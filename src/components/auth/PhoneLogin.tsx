@@ -83,9 +83,9 @@ export function PhoneLogin({ storage, onSignedIn }: { storage: StorageAdapter; o
             <Field label="اسمك">
               <TextInput value={name} onChange={(e) => setName(e.target.value)} placeholder="مثال: محمد" autoComplete="name" />
             </Field>
-            <Field group label="رقم الجوال" hint={normalized && valid ? `✓ سيُحفظ كـ ${formatPhoneDisplay(normalized)}` : phone.trim() && problem ? problem : "اختر الدولة ثم اكتب رقمك"}>
+            <Field group label="رقم الجوال" hint={normalized && valid ? <>✓ سيُحفظ كـ <bdi dir="ltr">{formatPhoneDisplay(normalized)}</bdi></> : phone.trim() && problem ? problem : "اختر الدولة ثم اكتب رقمك"}>
               <div className="flex gap-2" dir="ltr">
-                <Select value={country} onChange={(e) => setCountry(e.target.value)} className="w-28 shrink-0" aria-label="رمز الدولة">
+                <Select value={country} onChange={(e) => setCountry(e.target.value)} className="shrink-0" style={{ width: "8.25rem", flex: "0 0 8.25rem" }} aria-label="رمز الدولة">
                   {COUNTRY_OPTIONS.map((c) => (
                     <option key={c.code} value={c.code}>
                       {c.flag} +{c.code}
@@ -100,7 +100,7 @@ export function PhoneLogin({ storage, onSignedIn }: { storage: StorageAdapter; o
                   placeholder={country === "966" ? "05x xxx xxxx" : "رقم الجوال"}
                   aria-label="رقم الجوال"
                   type="tel"
-                  className="text-left"
+                  className="min-w-0 flex-1 text-left text-base tracking-wide"
                   onKeyDown={(e) => e.key === "Enter" && start()}
                 />
               </div>

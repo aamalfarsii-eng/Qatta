@@ -4,7 +4,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { ACCESS_COOKIE, gateDisabled, isValidAccessCookie, shareLinksPublic } from "./lib/accessGate";
 
-const ALWAYS_OPEN = ["/unlock", "/api/unlock", "/robots.txt"];
+const ALWAYS_OPEN = ["/unlock", "/api/unlock", "/robots.txt", "/manifest.webmanifest", "/icon-192.png", "/icon-512.png", "/apple-icon.png"];
 
 export async function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
