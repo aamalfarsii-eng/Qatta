@@ -2,7 +2,7 @@
 
 import type { EventBundle, Settlement, Transfer } from "@/types/budget";
 import { computeBalances, computeTransfers, isQattaItem } from "@/lib/accounting";
-import { formatDate, formatMoney } from "@/lib/format";
+import { currencySymbol, formatDate, formatMoney, formatNumber } from "@/lib/format";
 import { nowIso, uuid } from "@/lib/ids";
 import { Button, Card, EmptyState, SectionTitle, cx } from "../ui";
 
@@ -50,9 +50,9 @@ export function SettlementView({
               return (
                 <Card key={t.fromParticipantId + t.toParticipantId} className={cx("flex items-center gap-3 p-3", mine && "border-saffron-500 ring-2 ring-saffron-100")}>
                   <div className="min-w-0 flex-1">
-                    <p className="text-sm">
+                    <p className="flex flex-wrap items-baseline gap-x-1.5 text-sm">
                       <b>{name(t.fromParticipantId)}</b>
-                      <span className="mx-1.5 text-ink-500">يحوّل إلى</span>
+                      <span className="text-ink-500">يحوّل إلى ←</span>
                       <b>{name(t.toParticipantId)}</b>
                     </p>
                     <p className="num text-lg font-black text-teal-800">{formatMoney(t.amount, cur)}</p>
@@ -77,24 +77,30 @@ export function SettlementView({
       <Card className="overflow-hidden">
         <div className="border-b border-sand-100 px-4 py-3 font-bold">أرصدة المشاركين</div>
         <div className="overflow-x-auto">
-          <table className="w-full text-sm">
+          <table className="w-full text-xs sm:text-sm">
             <thead className="bg-sand-50 text-[11px] text-ink-500">
               <tr>
-                <th className="px-4 py-2 text-right font-semibold">المشارك</th>
-                <th className="px-2 py-2 text-left font-semibold">دفع</th>
-                <th className="px-2 py-2 text-left font-semibold">عليه</th>
-                <th className="px-4 py-2 text-left font-semibold">الصافي</th>
+                <th className="px-3 py-2 text-right font-semibold">المشارك</th>
+                <th className="px-1.5 py-2 text-left font-semibold">دفع</th>
+                <th className="px-1.5 py-2 text-left font-semibold">عليه</th>
+                <th className="px-3 py-2 text-left font-semibold">الصافي ({currencySymbol(cur)})</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-sand-100">
               {balances.map((b) => (
                 <tr key={b.participantId} className={cx(highlightParticipantId === b.participantId && "bg-saffron-100/50")}>
-                  <td className="px-4 py-2.5 font-semibold">{b.displayName}</td>
-                  <td className="num px-2 py-2.5 text-left">{formatMoney(b.paid, cur)}</td>
-                  <td className="num px-2 py-2.5 text-left">{formatMoney(b.owed, cur)}</td>
-                  <td className={cx("num px-4 py-2.5 text-left font-bold", b.net > 0.004 ? "text-save-600" : b.net < -0.004 ? "text-over-600" : "text-ink-500")}>
-                    {b.net > 0.004 ? "+" : ""}
-                    {formatMoney(b.net, cur)}
+                  <td className="px-3 py-2.5 font-semibold">{b.displayName}</td>
+                  <td className="whitespace-nowrap px-1.5 py-2.5 text-left">
+                    <span className="num">{formatNumber(b.paid)}</span>
+                  </td>
+                  <td className="whitespace-nowrap px-1.5 py-2.5 text-left">
+                    <span className="num">{formatNumber(b.owed)}</span>
+                  </td>
+                  <td className={cx("whitespace-nowrap px-3 py-2.5 text-left font-bold", b.net > 0.004 ? "text-save-600" : b.net < -0.004 ? "text-over-600" : "text-ink-500")}>
+                    <span className="num">
+                      {b.net > 0.004 ? "+" : ""}
+                      {formatNumber(b.net)}
+                    </span>
                   </td>
                 </tr>
               ))}
