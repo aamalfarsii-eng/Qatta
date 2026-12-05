@@ -1,0 +1,63 @@
+// توليد ملخص نصي منسق وجاهز للإرسال عبر واتساب
+
+import type { EventBundle } from "../types/budget.ts";
+import { CATEGORY_ICONS, EVENT_TYPE_ICONS, EVENT_TYPE_LABELS } from "../types/budget.ts";
+import { computeBalances, computeCategoryBreakdown, computeTotals, computeTransfers, participantSummary } from "./accounting.ts";
+import { formatDate, formatMoney, formatPercent } from "./format.ts";
+
+export function buildWhatsAppSummary(bundle: EventBundle, opts: { shareUrl?: string; participantId?: string } = {}): string {
+  const { event, participants } = bundle;
+  const cur = event.baseCurrency;
+  const t = computeTotals(bundle);
+  const name = (id: string) => participants.find((p) => p.id === id)?.displayName ?? "؟";
+  const lines: string[] = [];
+
+  lines.push(`${EVENT_TYPE_ICONS[event.type]} *${event.name}* (${EVENT_TYPE_LABELS[event.type]})`);
+  if (event.startDate) lines.push(`📅 ${formatDate(event.startDate)}${event.endDate ? " ← " + formatDate(event.endDate) : ""}`);
+  lines.push(`👥 ${participants.length} مشارك · ${t.totalWeight} حصة`);
+  lines.push("");
+  lines.push("💰 *الميزانية*");
+  lines.push(`• المخطط (شامل احتياطي ${event.contingencyPercent}%): ${formatMoney(t.plannedWithContingency, cur)}`);
+  lines.push(`• الفعلي: ${formatMoney(t.actualTotal, cur)}`);
+  const vIcon = t.variance > 0 ? "🔴" : "🟢";
+  lines.push(`• الانحراف: ${vIcon} ${formatMoney(t.variance, cur)} (${formatPercent(t.variancePercent)})`);
+  lines.push(`• نصيب الحصة الواحدة: ${formatMoney(t.perShareActual, cur)}`);
+
+  const cats = computeCategoryBreakdown(bundle).filter((c) => c.planned || c.actual);
+  if (cats.length) {
+    lines.push("");
+    lines.push("📊 *حسب التصنيف* (فعلي / مخطط)");
+    for (const c of cats) lines.push(`${CATEGORY_ICONS[c.key]} ${c.name}: ${formatMoney(c.actual, cur)} / ${formatMoney(c.planned, cur)}`);
+  }
+
+  if (opts.participantId) {
+    const s = participantSummary(bundle, opts.participantId);
+    if (s) {
+      lines.push("");
+      lines.push(`🙋 *حصة ${s.participant.displayName}*`);
+      lines.push(`• المستحق عليك: ${formatMoney(s.actualShare, cur)} · دفعت: ${formatMoney(s.paid, cur)}`);
+      for (const tr of s.toPay) lines.push(`• حوّل ${formatMoney(tr.amount, cur)} إلى ${name(tr.toParticipantId)}`);
+      for (const tr of s.toReceive) lines.push(`• تستلم ${formatMoney(tr.amount, cur)} من ${name(tr.fromParticipantId)}`);
+    }
+  } else {
+    const transfers = computeTransfers(bundle);
+    lines.push("");
+    lines.push("🔁 *تسوية القطة*");
+    if (transfers.length === 0) {
+      const anyPaid = computeBalances(bundle).some((b) => b.paid > 0);
+      lines.push(anyPaid ? "✅ الحسابات مصفّاة" : "لا توجد مدفوعات مسجلة بعد");
+    } else {
+      for (const tr of transfers) lines.push(`• ${name(tr.fromParticipantId)} ← يحوّل ${formatMoney(tr.amount, cur)} إلى ${name(tr.toParticipantId)}`);
+    }
+  }
+
+  if (opts.shareUrl) {
+    lines.push("");
+    lines.push(`🔗 التفاصيل: ${opts.shareUrl}`);
+  }
+  return lines.join("\n");
+}
+
+export function whatsappLink(text: string): string {
+  return `https://wa.me/?text=${encodeURIComponent(text)}`;
+}

@@ -1,0 +1,277 @@
+// ============================================================
+// أنواع البيانات المحاسبية: الأحداث، المشاركون، البنود، القطة
+// ============================================================
+
+export type CurrencyCode = string; // ISO 4217 مثل SAR, USD, EUR
+
+export type EventType = "trip" | "party" | "birthday" | "occasion";
+export type BudgetMode = "top_down" | "bottom_up";
+export type ItemStatus = "planned" | "booked" | "paid";
+export type CategoryKey = "transport" | "lodging" | "activities" | "food" | "supplies";
+export type SharePermission = "read" | "edit";
+
+/** الملف الشخصي — مرتبط برقم الجوال المطبّع (E.164) */
+export interface Profile {
+  id: string;
+  phoneNormalized: string; // مثال: +966501234567
+  displayName: string;
+  createdAt: string;
+}
+
+/** مشارك في حدث — قد يكون مرتبطاً بملف شخصي أو ضيفاً بالاسم/الجوال فقط */
+export interface Participant {
+  id: string;
+  eventId: string;
+  profileId: string | null;
+  displayName: string;
+  phoneNormalized: string | null;
+  /** الوزن / عدد الحصص: 1 للفرد، 2 أو 3 للعائلة */
+  weight: number;
+  createdAt: string;
+  /** في صفحة المشاركة العامة فقط: بصمة SHA-256 للرقم بدلاً من الرقم نفسه */
+  phoneHash?: string | null;
+  /** في صفحة المشاركة العامة فقط: رقم مُقنّع للعرض */
+  phoneMasked?: string | null;
+}
+
+/** تخصيص الميزانية لكل تصنيف (يستخدم في نمط الميزانية الكلية) */
+export interface BudgetCategory {
+  id: string;
+  eventId: string;
+  key: CategoryKey;
+  name: string;
+  /** المبلغ المخصص بالعملة الأساسية للحدث */
+  allocatedAmount: number;
+}
+
+export interface ExpenseItem {
+  id: string;
+  eventId: string;
+  title: string;
+  vendor: string | null;
+  categoryKey: CategoryKey;
+  status: ItemStatus;
+  /** عملة البند */
+  currency: CurrencyCode;
+  /** كم وحدة من العملة الأساسية تساوي وحدة واحدة من عملة البند (وقت الدفع) */
+  exchangeRate: number;
+  /** التكلفة المخططة بعملة البند */
+  plannedAmount: number;
+  /** التكلفة الفعلية بعملة البند (null = لم تُدفع/تُحدد بعد) */
+  actualAmount: number | null;
+  /** من دفع المبلغ الفعلي */
+  paidByParticipantId: string | null;
+  /** تاريخ الاستحقاق (YYYY-MM-DD) لجدولة الدفعات */
+  dueDate: string | null;
+  /** المشاركون المستبعدون من هذا البند */
+  excludedParticipantIds: string[];
+  notes: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** حصة مشارك في بند (مشتقة من الأوزان والاستبعاد) */
+export interface ExpenseSplit {
+  itemId: string;
+  participantId: string;
+  included: boolean;
+  amountBase: number;
+}
+
+/** تحويل تم تنفيذه لتسوية القطة */
+export interface Settlement {
+  id: string;
+  eventId: string;
+  fromParticipantId: string;
+  toParticipantId: string;
+  /** بالعملة الأساسية */
+  amount: number;
+  completedAt: string;
+}
+
+export interface BudgetEvent {
+  id: string;
+  ownerId: string;
+  name: string;
+  type: EventType;
+  baseCurrency: CurrencyCode;
+  startDate: string | null;
+  endDate: string | null;
+  budgetMode: BudgetMode;
+  /** الميزانية الكلية (نمط Top-Down) بالعملة الأساسية */
+  totalBudget: number;
+  /** نسبة صندوق الطوارئ (مثل 10 = 10%) */
+  contingencyPercent: number;
+  shareToken: string;
+  sharePermission: SharePermission;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** كل بيانات حدث واحد كوحدة حفظ واحدة */
+export interface EventBundle {
+  event: BudgetEvent;
+  participants: Participant[];
+  categories: BudgetCategory[];
+  items: ExpenseItem[];
+  settlements: Settlement[];
+}
+
+export interface EventSummary {
+  id: string;
+  name: string;
+  type: EventType;
+  baseCurrency: CurrencyCode;
+  startDate: string | null;
+  endDate: string | null;
+  participantCount: number;
+  plannedTotal: number;
+  actualTotal: number;
+  updatedAt: string;
+  isOwner: boolean;
+}
+
+// ---------- مخرجات المحرك المحاسبي ----------
+
+export interface BudgetTotals {
+  /** مجموع المخطط من البنود (بالعملة الأساسية) */
+  itemsPlanned: number;
+  /** الميزانية المخططة الأساسية حسب النمط (قبل الاحتياطي) */
+  plannedBase: number;
+  contingencyAmount: number;
+  /** المخطط شامل الاحتياطي */
+  plannedWithContingency: number;
+  actualTotal: number;
+  /** الفعلي - المخطط شامل الاحتياطي */
+  variance: number;
+  /** نسبة الانحراف % (null إذا كان المخطط صفراً) */
+  variancePercent: number | null;
+  /** إجمالي الحصص (مجموع الأوزان) */
+  totalWeight: number;
+  /** متوسط نصيب الحصة الواحدة من الفعلي */
+  perShareActual: number;
+  /** متوسط نصيب الحصة الواحدة من المخطط شامل الاحتياطي */
+  perSharePlanned: number;
+  /** المتبقي من الميزانية المخططة */
+  remainingBudget: number;
+}
+
+export interface CategoryBreakdown {
+  key: CategoryKey;
+  name: string;
+  allocated: number;
+  planned: number;
+  actual: number;
+  variance: number;
+}
+
+export interface ParticipantBalance {
+  participantId: string;
+  displayName: string;
+  paid: number;
+  owed: number;
+  settledOut: number;
+  settledIn: number;
+  /** موجب = له مستحقات، سالب = عليه */
+  net: number;
+}
+
+export interface Transfer {
+  fromParticipantId: string;
+  toParticipantId: string;
+  amount: number;
+}
+
+export interface PaymentMilestone {
+  itemId: string;
+  title: string;
+  dueDate: string | null;
+  remainingBase: number;
+  monthsLeft: number;
+  monthlyInstallment: number;
+  overdue: boolean;
+}
+
+// ---------- الاستيراد الذكي ----------
+
+export interface ParsedExpense {
+  vendor: string | null;
+  title: string | null;
+  date: string | null; // YYYY-MM-DD
+  currency: CurrencyCode | null;
+  amount: number | null;
+  categoryKey: CategoryKey | null;
+  confidence: "low" | "medium" | "high";
+  source: "ai" | "local";
+  rawTextPreview?: string;
+}
+
+// ---------- مساعد التخطيط ----------
+
+export type ScenarioKey = "economy" | "balanced" | "comfort";
+
+export interface PlannerScenarioLine {
+  categoryKey: CategoryKey;
+  title: string;
+  amount: number;
+}
+
+export interface PlannerScenario {
+  key: ScenarioKey;
+  label: string;
+  description: string;
+  total: number;
+  perDay: number;
+  perShare: number;
+  lines: PlannerScenarioLine[];
+}
+
+// ---------- ثوابت العرض ----------
+
+export const CATEGORY_LABELS: Record<CategoryKey, string> = {
+  transport: "طيران ومواصلات",
+  lodging: "فنادق وإقامة",
+  activities: "فعاليات وتذاكر",
+  food: "مطاعم وضيافة",
+  supplies: "تجهيزات وأخرى",
+};
+
+export const CATEGORY_ICONS: Record<CategoryKey, string> = {
+  transport: "✈️",
+  lodging: "🏨",
+  activities: "🎟️",
+  food: "🍽️",
+  supplies: "🎁",
+};
+
+export const CATEGORY_KEYS: CategoryKey[] = ["transport", "lodging", "activities", "food", "supplies"];
+
+export const STATUS_LABELS: Record<ItemStatus, string> = {
+  planned: "مخطط",
+  booked: "محجوز",
+  paid: "مدفوع",
+};
+
+export const EVENT_TYPE_LABELS: Record<EventType, string> = {
+  trip: "سفرة",
+  party: "حفلة",
+  birthday: "عيد ميلاد",
+  occasion: "مناسبة عامة",
+};
+
+export const EVENT_TYPE_ICONS: Record<EventType, string> = {
+  trip: "🧳",
+  party: "🎉",
+  birthday: "🎂",
+  occasion: "📅",
+};
+
+export const SUPPORTED_CURRENCIES: CurrencyCode[] = [
+  "SAR", "USD", "EUR", "CHF", "GBP", "AED", "KWD", "QAR", "BHD", "OMR", "EGP", "TRY", "JPY",
+];
+
+/** أسعار صرف تقريبية مقابل الريال السعودي كقيم افتراضية قابلة للتعديل */
+export const DEFAULT_RATES_TO_SAR: Record<string, number> = {
+  SAR: 1, USD: 3.75, EUR: 4.05, CHF: 4.25, GBP: 4.75, AED: 1.02, KWD: 12.2,
+  QAR: 1.03, BHD: 9.95, OMR: 9.74, EGP: 0.077, TRY: 0.11, JPY: 0.025,
+};

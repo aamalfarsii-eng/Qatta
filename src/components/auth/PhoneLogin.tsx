@@ -1,0 +1,129 @@
+"use client";
+
+import { useState } from "react";
+import type { Profile } from "@/types/budget";
+import { COUNTRY_OPTIONS, DEFAULT_COUNTRY_CODE, formatPhoneDisplay, isValidPhone, normalizePhone } from "@/lib/phone";
+import type { StorageAdapter } from "@/lib/storage";
+import { Button, Field, Select, TextInput } from "../ui";
+
+export function PhoneLogin({ storage, onSignedIn }: { storage: StorageAdapter; onSignedIn: (p: Profile) => void }) {
+  const [country, setCountry] = useState(DEFAULT_COUNTRY_CODE);
+  const [phone, setPhone] = useState("");
+  const [name, setName] = useState("");
+  const [otp, setOtp] = useState("");
+  const [step, setStep] = useState<"phone" | "otp">("phone");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const normalized = normalizePhone(phone, country);
+  const valid = isValidPhone(normalized);
+
+  const start = async () => {
+    if (!normalized || !valid) return setError("تحقق من رقم الجوال");
+    if (!name.trim()) return setError("اكتب اسمك ليظهر للمشاركين");
+    setBusy(true);
+    setError(null);
+    try {
+      const r = await storage.startPhoneSignIn(normalized, name);
+      if (r.otpRequired) setStep("otp");
+      else if (r.profile) onSignedIn(r.profile);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "حدث خطأ");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const verify = async () => {
+    if (!normalized) return;
+    setBusy(true);
+    setError(null);
+    try {
+      onSignedIn(await storage.verifyPhoneOtp(normalized, otp, name));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "حدث خطأ");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="flex min-h-dvh flex-col bg-teal-900 text-white">
+      <div className="safe-top mx-auto w-full max-w-md flex-1 px-6 pt-14">
+        <div className="mb-2 inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-saffron-500 text-2xl font-black text-teal-950">ح</div>
+        <h1 className="mt-4 text-3xl font-black leading-tight">
+          حسبة
+          <span className="block text-lg font-semibold text-teal-100">ميزانية السفرات والمناسبات… والقطة بدون إحراج</span>
+        </h1>
+        <ul className="mt-6 space-y-2 text-sm text-teal-100">
+          <li>• قارن المخطط بالفعلي لحظة بلحظة، بأي عملة</li>
+          <li>• قسّم المصاريف بالحصص واستبعد من لم يشارك</li>
+          <li>• أقل عدد تحويلات لتصفية الحساب، ورابط يفتح لأي أحد بدون تطبيق</li>
+        </ul>
+      </div>
+
+      <div className="safe-bottom mx-auto w-full max-w-md rounded-t-[2rem] bg-white px-6 pb-6 pt-7 text-ink-900">
+        {step === "phone" ? (
+          <div className="space-y-4">
+            <Field label="اسمك">
+              <TextInput value={name} onChange={(e) => setName(e.target.value)} placeholder="مثال: محمد" autoComplete="name" />
+            </Field>
+            <Field label="رقم الجوال" hint={normalized && valid ? `سيُحفظ كـ ${formatPhoneDisplay(normalized)}` : "مثال: 05xxxxxxxx"}>
+              <div className="flex gap-2" dir="ltr">
+                <Select value={country} onChange={(e) => setCountry(e.target.value)} className="w-28 shrink-0" aria-label="رمز الدولة">
+                  {COUNTRY_OPTIONS.map((c) => (
+                    <option key={c.code} value={c.code}>
+                      {c.flag} +{c.code}
+                    </option>
+                  ))}
+                </Select>
+                <TextInput
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                  inputMode="tel"
+                  autoComplete="tel"
+                  placeholder="5x xxx xxxx"
+                  className="text-left"
+                  onKeyDown={(e) => e.key === "Enter" && start()}
+                />
+              </div>
+            </Field>
+            {error && <p className="text-sm font-semibold text-over-600">{error}</p>}
+            <Button size="lg" className="w-full" onClick={start} disabled={busy}>
+              {busy ? "جارٍ المتابعة…" : storage.mode === "cloud" ? "إرسال رمز التحقق" : "متابعة"}
+            </Button>
+            {storage.mode === "local" && (
+              <p className="text-center text-[11px] text-ink-500">
+                الوضع المحلي: تُحفظ البيانات على هذا الجهاز. اربط Supabase لتفعيل المزامنة والتحقق برسالة SMS.
+              </p>
+            )}
+          </div>
+        ) : (
+          <div className="space-y-4">
+            <p className="text-sm text-ink-700">
+              أرسلنا رمزاً إلى <span className="num font-bold">{formatPhoneDisplay(normalized)}</span>
+            </p>
+            <Field label="رمز التحقق">
+              <TextInput
+                value={otp}
+                onChange={(e) => setOtp(e.target.value)}
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                maxLength={8}
+                className="text-center text-lg tracking-[0.5em]"
+                onKeyDown={(e) => e.key === "Enter" && verify()}
+              />
+            </Field>
+            {error && <p className="text-sm font-semibold text-over-600">{error}</p>}
+            <Button size="lg" className="w-full" onClick={verify} disabled={busy || otp.length < 4}>
+              {busy ? "جارٍ التحقق…" : "تأكيد"}
+            </Button>
+            <Button variant="ghost" className="w-full" onClick={() => setStep("phone")}>
+              تغيير الرقم
+            </Button>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

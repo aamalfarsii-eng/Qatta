@@ -1,0 +1,583 @@
+// ============================================================
+// طبقة التخزين الموحدة:
+//  • سحابي (Supabase) تلقائياً عند توفر مفاتيح البيئة
+//  • محلي (localStorage) كوضع تطوير/احتياطي بدون أي إعداد
+// الواجهات تتعامل مع StorageAdapter فقط ولا تعرف أي وضع يعمل.
+// ============================================================
+
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type {
+  BudgetCategory,
+  BudgetEvent,
+  EventBundle,
+  EventSummary,
+  ExpenseItem,
+  Participant,
+  Profile,
+  Settlement,
+} from "../types/budget.ts";
+import { computeTotals } from "./accounting.ts";
+import { nowIso, uuid } from "./ids.ts";
+import { looksLikePhone, normalizePhone } from "./phone.ts";
+import { sha256Hex, toPublicBundle } from "./privacy.ts";
+import { getSupabase } from "./supabase.ts";
+
+export type StorageMode = "cloud" | "local";
+
+export interface ContactResult {
+  profileId: string | null;
+  displayName: string;
+  phoneNormalized: string | null;
+}
+
+export interface SignInStart {
+  otpRequired: boolean;
+  profile?: Profile;
+}
+
+export interface StorageAdapter {
+  readonly mode: StorageMode;
+  getCurrentProfile(): Promise<Profile | null>;
+  startPhoneSignIn(phone: string, displayName: string): Promise<SignInStart>;
+  verifyPhoneOtp(phone: string, code: string, displayName: string): Promise<Profile>;
+  signOut(): Promise<void>;
+  updateDisplayName(name: string): Promise<Profile>;
+  listEvents(profile: Profile): Promise<EventSummary[]>;
+  getBundle(eventId: string): Promise<EventBundle | null>;
+  saveBundle(bundle: EventBundle): Promise<void>;
+  deleteEvent(eventId: string): Promise<void>;
+  searchContacts(query: string, profile: Profile): Promise<ContactResult[]>;
+  /** صفحة المشاركة: يعيد نسخة عامة (بدون أرقام جوالات صريحة) */
+  getSharedBundle(token: string): Promise<EventBundle | null>;
+  sharedSaveItem(token: string, item: ExpenseItem): Promise<void>;
+  sharedDeleteItem(token: string, itemId: string): Promise<void>;
+}
+
+export function summarize(bundle: EventBundle, profile: Profile | null): EventSummary {
+  const t = computeTotals(bundle);
+  return {
+    id: bundle.event.id,
+    name: bundle.event.name,
+    type: bundle.event.type,
+    baseCurrency: bundle.event.baseCurrency,
+    startDate: bundle.event.startDate,
+    endDate: bundle.event.endDate,
+    participantCount: bundle.participants.length,
+    plannedTotal: t.plannedWithContingency,
+    actualTotal: t.actualTotal,
+    updatedAt: bundle.event.updatedAt,
+    isOwner: !!profile && bundle.event.ownerId === profile.id,
+  };
+}
+
+function isMember(bundle: EventBundle, profile: Profile): boolean {
+  return (
+    bundle.event.ownerId === profile.id ||
+    bundle.participants.some((p) => p.profileId === profile.id || (!!p.phoneNormalized && p.phoneNormalized === profile.phoneNormalized))
+  );
+}
+
+function requirePhone(phone: string): string {
+  const n = normalizePhone(phone);
+  if (!n) throw new Error("رقم الجوال غير صحيح");
+  return n;
+}
+
+// ============================================================
+// الوضع المحلي (localStorage)
+// ============================================================
+
+interface LocalDb {
+  version: 1;
+  currentProfileId: string | null;
+  profiles: Profile[];
+  bundles: Record<string, EventBundle>;
+}
+
+const LOCAL_KEY = "qatta:v1:db";
+
+class LocalAdapter implements StorageAdapter {
+  readonly mode = "local" as const;
+
+  private read(): LocalDb {
+    const empty: LocalDb = { version: 1, currentProfileId: null, profiles: [], bundles: {} };
+    if (typeof window === "undefined") return empty;
+    try {
+      const raw = window.localStorage.getItem(LOCAL_KEY);
+      if (!raw) return empty;
+      const db = JSON.parse(raw) as LocalDb;
+      return { ...empty, ...db };
+    } catch {
+      return empty;
+    }
+  }
+
+  private write(db: LocalDb): void {
+    if (typeof window === "undefined") return;
+    try {
+      window.localStorage.setItem(LOCAL_KEY, JSON.stringify(db));
+    } catch {
+      throw new Error("تعذّر الحفظ محلياً (قد تكون مساحة المتصفح ممتلئة)");
+    }
+  }
+
+  async getCurrentProfile(): Promise<Profile | null> {
+    const db = this.read();
+    return db.profiles.find((p) => p.id === db.currentProfileId) ?? null;
+  }
+
+  async startPhoneSignIn(phone: string, displayName: string): Promise<SignInStart> {
+    const normalized = requirePhone(phone);
+    const db = this.read();
+    let profile = db.profiles.find((p) => p.phoneNormalized === normalized);
+    if (!profile) {
+      profile = { id: uuid(), phoneNormalized: normalized, displayName: displayName.trim() || normalized, createdAt: nowIso() };
+      db.profiles.push(profile);
+    } else if (displayName.trim() && displayName.trim() !== profile.displayName) {
+      profile = { ...profile, displayName: displayName.trim() };
+      db.profiles = db.profiles.map((p) => (p.id === profile!.id ? profile! : p));
+    }
+    // ربط المشاركات المضافة بنفس الرقم بهذا الملف (كما يفعل trigger قاعدة البيانات)
+    for (const b of Object.values(db.bundles)) {
+      for (const part of b.participants) {
+        if (part.phoneNormalized === normalized && !part.profileId) part.profileId = profile.id;
+      }
+    }
+    db.currentProfileId = profile.id;
+    this.write(db);
+    return { otpRequired: false, profile };
+  }
+
+  async verifyPhoneOtp(phone: string, _code: string, displayName: string): Promise<Profile> {
+    const r = await this.startPhoneSignIn(phone, displayName);
+    return r.profile!;
+  }
+
+  async signOut(): Promise<void> {
+    const db = this.read();
+    db.currentProfileId = null;
+    this.write(db);
+  }
+
+  async updateDisplayName(name: string): Promise<Profile> {
+    const db = this.read();
+    const cur = db.profiles.find((p) => p.id === db.currentProfileId);
+    if (!cur) throw new Error("لم يتم تسجيل الدخول");
+    const updated = { ...cur, displayName: name.trim() || cur.displayName };
+    db.profiles = db.profiles.map((p) => (p.id === cur.id ? updated : p));
+    this.write(db);
+    return updated;
+  }
+
+  async listEvents(profile: Profile): Promise<EventSummary[]> {
+    const db = this.read();
+    return Object.values(db.bundles)
+      .filter((b) => isMember(b, profile))
+      .map((b) => summarize(b, profile))
+      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  }
+
+  async getBundle(eventId: string): Promise<EventBundle | null> {
+    return this.read().bundles[eventId] ?? null;
+  }
+
+  async saveBundle(bundle: EventBundle): Promise<void> {
+    const db = this.read();
+    db.bundles[bundle.event.id] = bundle;
+    this.write(db);
+  }
+
+  async deleteEvent(eventId: string): Promise<void> {
+    const db = this.read();
+    delete db.bundles[eventId];
+    this.write(db);
+  }
+
+  async searchContacts(query: string, profile: Profile): Promise<ContactResult[]> {
+    const db = this.read();
+    const q = query.trim();
+    if (!q) return [];
+    const phone = looksLikePhone(q) ? normalizePhone(q) : null;
+    const map = new Map<string, ContactResult>();
+    const consider = (c: ContactResult) => {
+      const key = c.phoneNormalized ?? `name:${c.displayName}`;
+      if (!map.has(key) || (c.profileId && !map.get(key)!.profileId)) map.set(key, c);
+    };
+    for (const p of db.profiles) {
+      if (p.id === profile.id) continue;
+      if ((phone && p.phoneNormalized === phone) || (!phone && p.displayName.includes(q))) {
+        consider({ profileId: p.id, displayName: p.displayName, phoneNormalized: p.phoneNormalized });
+      }
+    }
+    // جهات سبق إضافتها في أحداث المستخدم
+    for (const b of Object.values(db.bundles)) {
+      if (!isMember(b, profile)) continue;
+      for (const part of b.participants) {
+        if (part.profileId === profile.id || part.phoneNormalized === profile.phoneNormalized) continue;
+        if ((phone && part.phoneNormalized === phone) || (!phone && part.displayName.includes(q))) {
+          consider({ profileId: part.profileId, displayName: part.displayName, phoneNormalized: part.phoneNormalized });
+        }
+      }
+    }
+    return [...map.values()].slice(0, 10);
+  }
+
+  async getSharedBundle(token: string): Promise<EventBundle | null> {
+    const b = Object.values(this.read().bundles).find((x) => x.event.shareToken === token);
+    return b ? toPublicBundle(b) : null;
+  }
+
+  async sharedSaveItem(token: string, item: ExpenseItem): Promise<void> {
+    const db = this.read();
+    const b = Object.values(db.bundles).find((x) => x.event.shareToken === token);
+    if (!b) throw new Error("الحدث غير متوفر على هذا الجهاز");
+    if (b.event.sharePermission !== "edit") throw new Error("غير مسموح بالتعديل على هذا الرابط");
+    const exists = b.items.some((i) => i.id === item.id);
+    b.items = exists ? b.items.map((i) => (i.id === item.id ? item : i)) : [...b.items, item];
+    b.event.updatedAt = nowIso();
+    this.write(db);
+  }
+
+  async sharedDeleteItem(token: string, itemId: string): Promise<void> {
+    const db = this.read();
+    const b = Object.values(db.bundles).find((x) => x.event.shareToken === token);
+    if (!b) throw new Error("الحدث غير متوفر على هذا الجهاز");
+    if (b.event.sharePermission !== "edit") throw new Error("غير مسموح بالتعديل على هذا الرابط");
+    b.items = b.items.filter((i) => i.id !== itemId);
+    this.write(db);
+  }
+}
+
+// ============================================================
+// الوضع السحابي (Supabase)
+// ============================================================
+
+type Row = Record<string, unknown>;
+const num = (v: unknown, d = 0): number => (v == null || v === "" ? d : Number(v));
+const str = (v: unknown): string | null => (v == null ? null : String(v));
+
+function rowToEvent(r: Row): BudgetEvent {
+  return {
+    id: String(r.id),
+    ownerId: String(r.owner_id),
+    name: String(r.name),
+    type: r.type as BudgetEvent["type"],
+    baseCurrency: String(r.base_currency),
+    startDate: str(r.start_date),
+    endDate: str(r.end_date),
+    budgetMode: r.budget_mode as BudgetEvent["budgetMode"],
+    totalBudget: num(r.total_budget),
+    contingencyPercent: num(r.contingency_percent),
+    shareToken: String(r.share_token),
+    sharePermission: r.share_permission as BudgetEvent["sharePermission"],
+    createdAt: String(r.created_at),
+    updatedAt: String(r.updated_at),
+  };
+}
+
+const eventToRow = (e: BudgetEvent): Row => ({
+  id: e.id,
+  owner_id: e.ownerId,
+  name: e.name,
+  type: e.type,
+  base_currency: e.baseCurrency,
+  start_date: e.startDate,
+  end_date: e.endDate,
+  budget_mode: e.budgetMode,
+  total_budget: e.totalBudget,
+  contingency_percent: e.contingencyPercent,
+  share_token: e.shareToken,
+  share_permission: e.sharePermission,
+});
+
+const rowToParticipant = (r: Row): Participant => ({
+  id: String(r.id),
+  eventId: String(r.event_id),
+  profileId: str(r.profile_id),
+  displayName: String(r.display_name),
+  phoneNormalized: str(r.phone_normalized),
+  weight: num(r.weight, 1),
+  createdAt: String(r.created_at ?? nowIso()),
+  phoneHash: str(r.phone_hash),
+  phoneMasked: str(r.phone_masked),
+});
+
+const participantToRow = (p: Participant): Row => ({
+  id: p.id,
+  event_id: p.eventId,
+  profile_id: p.profileId,
+  display_name: p.displayName,
+  phone_normalized: p.phoneNormalized,
+  weight: p.weight,
+});
+
+const rowToCategory = (r: Row): BudgetCategory => ({
+  id: String(r.id),
+  eventId: String(r.event_id),
+  key: r.key as BudgetCategory["key"],
+  name: String(r.name),
+  allocatedAmount: num(r.allocated_amount),
+});
+
+const categoryToRow = (c: BudgetCategory): Row => ({
+  id: c.id,
+  event_id: c.eventId,
+  key: c.key,
+  name: c.name,
+  allocated_amount: c.allocatedAmount,
+});
+
+function rowToItem(r: Row, excluded: string[]): ExpenseItem {
+  return {
+    id: String(r.id),
+    eventId: String(r.event_id),
+    title: String(r.title),
+    vendor: str(r.vendor),
+    categoryKey: r.category_key as ExpenseItem["categoryKey"],
+    status: r.status as ExpenseItem["status"],
+    currency: String(r.currency),
+    exchangeRate: num(r.exchange_rate, 1),
+    plannedAmount: num(r.planned_amount),
+    actualAmount: r.actual_amount == null ? null : num(r.actual_amount),
+    paidByParticipantId: str(r.paid_by_participant_id),
+    dueDate: str(r.due_date),
+    excludedParticipantIds: excluded,
+    notes: str(r.notes),
+    createdAt: String(r.created_at ?? nowIso()),
+    updatedAt: String(r.updated_at ?? nowIso()),
+  };
+}
+
+const itemToRow = (i: ExpenseItem): Row => ({
+  id: i.id,
+  event_id: i.eventId,
+  category_key: i.categoryKey,
+  title: i.title,
+  vendor: i.vendor,
+  status: i.status,
+  currency: i.currency,
+  exchange_rate: i.exchangeRate,
+  planned_amount: i.plannedAmount,
+  actual_amount: i.actualAmount,
+  paid_by_participant_id: i.paidByParticipantId,
+  due_date: i.dueDate,
+  notes: i.notes,
+});
+
+const rowToSettlement = (r: Row): Settlement => ({
+  id: String(r.id),
+  eventId: String(r.event_id),
+  fromParticipantId: String(r.from_participant_id),
+  toParticipantId: String(r.to_participant_id),
+  amount: num(r.amount),
+  completedAt: String(r.completed_at),
+});
+
+const settlementToRow = (s: Settlement): Row => ({
+  id: s.id,
+  event_id: s.eventId,
+  from_participant_id: s.fromParticipantId,
+  to_participant_id: s.toParticipantId,
+  amount: s.amount,
+  completed_at: s.completedAt,
+});
+
+function rowsToBundle(r: Row): EventBundle {
+  const splits = (r.expense_splits as Row[] | undefined) ?? (r.splits as Row[] | undefined) ?? [];
+  const excludedByItem = new Map<string, string[]>();
+  for (const s of splits) {
+    if (s.included === false) {
+      const k = String(s.item_id);
+      excludedByItem.set(k, [...(excludedByItem.get(k) ?? []), String(s.participant_id)]);
+    }
+  }
+  const items = ((r.expense_items as Row[] | undefined) ?? (r.items as Row[] | undefined) ?? [])
+    .map((i) => rowToItem(i, excludedByItem.get(String(i.id)) ?? []))
+    .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  return {
+    event: rowToEvent((r.event as Row | undefined) ?? r),
+    participants: ((r.event_participants as Row[] | undefined) ?? (r.participants as Row[] | undefined) ?? [])
+      .map(rowToParticipant)
+      .sort((a, b) => a.createdAt.localeCompare(b.createdAt)),
+    categories: ((r.budget_categories as Row[] | undefined) ?? (r.categories as Row[] | undefined) ?? []).map(rowToCategory),
+    items,
+    settlements: ((r.settlements as Row[] | undefined) ?? []).map(rowToSettlement),
+  };
+}
+
+const BUNDLE_SELECT = "*, event_participants(*), budget_categories(*), expense_items(*), expense_splits(*), settlements(*)";
+
+function fail(error: { message: string } | null, context: string): void {
+  if (error) throw new Error(`${context}: ${error.message}`);
+}
+
+class SupabaseAdapter implements StorageAdapter {
+  readonly mode = "cloud" as const;
+  constructor(private sb: SupabaseClient) {}
+
+  private async uid(): Promise<string | null> {
+    const { data } = await this.sb.auth.getSession();
+    return data.session?.user.id ?? null;
+  }
+
+  private async ensureProfile(displayName: string): Promise<Profile> {
+    const { data: userData, error: userErr } = await this.sb.auth.getUser();
+    fail(userErr, "تعذّر قراءة الحساب");
+    const user = userData.user;
+    if (!user) throw new Error("لم يتم تسجيل الدخول");
+    const phone = normalizePhone(user.phone ? "+" + user.phone.replace(/^\+/, "") : "") ?? "";
+    const { data: existing } = await this.sb.from("profiles").select("*").eq("id", user.id).maybeSingle();
+    const name = displayName.trim() || (existing?.display_name as string | undefined) || phone;
+    const { data, error } = await this.sb
+      .from("profiles")
+      .upsert({ id: user.id, phone_normalized: phone, display_name: name })
+      .select()
+      .single();
+    fail(error, "تعذّر حفظ الملف الشخصي");
+    return { id: data.id, phoneNormalized: data.phone_normalized, displayName: data.display_name, createdAt: data.created_at };
+  }
+
+  async getCurrentProfile(): Promise<Profile | null> {
+    const id = await this.uid();
+    if (!id) return null;
+    const { data } = await this.sb.from("profiles").select("*").eq("id", id).maybeSingle();
+    if (!data) return this.ensureProfile("");
+    return { id: data.id, phoneNormalized: data.phone_normalized, displayName: data.display_name, createdAt: data.created_at };
+  }
+
+  async startPhoneSignIn(phone: string): Promise<SignInStart> {
+    const normalized = requirePhone(phone);
+    const { error } = await this.sb.auth.signInWithOtp({ phone: normalized });
+    fail(error, "تعذّر إرسال رمز التحقق");
+    return { otpRequired: true };
+  }
+
+  async verifyPhoneOtp(phone: string, code: string, displayName: string): Promise<Profile> {
+    const normalized = requirePhone(phone);
+    const { error } = await this.sb.auth.verifyOtp({ phone: normalized, token: code.trim(), type: "sms" });
+    fail(error, "رمز التحقق غير صحيح");
+    return this.ensureProfile(displayName);
+  }
+
+  async signOut(): Promise<void> {
+    await this.sb.auth.signOut();
+  }
+
+  async updateDisplayName(name: string): Promise<Profile> {
+    return this.ensureProfile(name);
+  }
+
+  async listEvents(profile: Profile): Promise<EventSummary[]> {
+    const { data, error } = await this.sb.from("events").select(BUNDLE_SELECT).order("updated_at", { ascending: false });
+    fail(error, "تعذّر تحميل الأحداث");
+    return (data as Row[]).map((r) => summarize(rowsToBundle(r), profile));
+  }
+
+  async getBundle(eventId: string): Promise<EventBundle | null> {
+    const { data, error } = await this.sb.from("events").select(BUNDLE_SELECT).eq("id", eventId).maybeSingle();
+    fail(error, "تعذّر تحميل الحدث");
+    return data ? rowsToBundle(data as Row) : null;
+  }
+
+  private async deleteMissing(table: string, eventId: string, keepIds: string[]): Promise<void> {
+    let q = this.sb.from(table).delete().eq("event_id", eventId);
+    if (keepIds.length > 0) q = q.not("id", "in", `(${keepIds.join(",")})`);
+    const { error } = await q;
+    fail(error, `تعذّر تحديث ${table}`);
+  }
+
+  async saveBundle(bundle: EventBundle): Promise<void> {
+    const { event, participants, categories, items, settlements } = bundle;
+    const uid = await this.uid();
+
+    // 1) الحدث: المالك يستخدم upsert، والعضو يستخدم update فقط (سياسات RLS)
+    if (event.ownerId === uid) {
+      const { error } = await this.sb.from("events").upsert(eventToRow(event));
+      fail(error, "تعذّر حفظ الحدث");
+    } else {
+      const { owner_id: _owner, ...rest } = eventToRow(event);
+      const { error } = await this.sb.from("events").update(rest).eq("id", event.id);
+      fail(error, "تعذّر حفظ الحدث");
+    }
+
+    // 2) المشاركون ثم التصنيفات ثم البنود
+    if (participants.length) fail((await this.sb.from("event_participants").upsert(participants.map(participantToRow))).error, "تعذّر حفظ المشاركين");
+    if (categories.length) fail((await this.sb.from("budget_categories").upsert(categories.map(categoryToRow))).error, "تعذّر حفظ التصنيفات");
+    if (items.length) fail((await this.sb.from("expense_items").upsert(items.map(itemToRow))).error, "تعذّر حفظ البنود");
+    await this.deleteMissing("expense_items", event.id, items.map((i) => i.id));
+
+    // 3) الاستبعادات (expense_splits)
+    fail((await this.sb.from("expense_splits").delete().eq("event_id", event.id)).error, "تعذّر تحديث الحصص");
+    const splitRows = items.flatMap((i) =>
+      i.excludedParticipantIds
+        .filter((pid) => participants.some((p) => p.id === pid))
+        .map((pid) => ({ event_id: event.id, item_id: i.id, participant_id: pid, included: false })),
+    );
+    if (splitRows.length) fail((await this.sb.from("expense_splits").insert(splitRows)).error, "تعذّر حفظ الحصص");
+
+    // 4) التحويلات
+    if (settlements.length) fail((await this.sb.from("settlements").upsert(settlements.map(settlementToRow))).error, "تعذّر حفظ التحويلات");
+    await this.deleteMissing("settlements", event.id, settlements.map((s) => s.id));
+
+    // 5) حذف المشاركين المحذوفين أخيراً
+    await this.deleteMissing("event_participants", event.id, participants.map((p) => p.id));
+  }
+
+  async deleteEvent(eventId: string): Promise<void> {
+    fail((await this.sb.from("events").delete().eq("id", eventId)).error, "تعذّر حذف الحدث");
+  }
+
+  async searchContacts(query: string, profile: Profile): Promise<ContactResult[]> {
+    const q = query.trim();
+    if (!q) return [];
+    const phone = looksLikePhone(q) ? normalizePhone(q) : null;
+    const { data, error } = await this.sb.rpc("search_profiles", { q: phone ?? q });
+    fail(error, "تعذّر البحث");
+    return ((data as Row[] | null) ?? [])
+      .filter((r) => r.id !== profile.id)
+      .map((r) => ({ profileId: String(r.id), displayName: String(r.display_name), phoneNormalized: str(r.phone_normalized) }));
+  }
+
+  async getSharedBundle(token: string): Promise<EventBundle | null> {
+    const { data, error } = await this.sb.rpc("get_shared_event", { token });
+    fail(error, "تعذّر تحميل رابط المشاركة");
+    return data ? rowsToBundle(data as Row) : null;
+  }
+
+  async sharedSaveItem(token: string, item: ExpenseItem): Promise<void> {
+    const { error } = await this.sb.rpc("shared_upsert_item", {
+      token,
+      item: itemToRow(item),
+      excluded_ids: item.excludedParticipantIds,
+    });
+    fail(error, "تعذّر حفظ البند");
+  }
+
+  async sharedDeleteItem(token: string, itemId: string): Promise<void> {
+    const { error } = await this.sb.rpc("shared_delete_item", { token, target: itemId });
+    fail(error, "تعذّر حذف البند");
+  }
+}
+
+// ============================================================
+
+let adapter: StorageAdapter | null = null;
+
+/** يعيد طبقة التخزين المناسبة تلقائياً */
+export function getStorage(): StorageAdapter {
+  if (!adapter) {
+    const sb = getSupabase();
+    adapter = sb ? new SupabaseAdapter(sb) : new LocalAdapter();
+  }
+  return adapter;
+}
+
+/** مطابقة رقم مُدخل في صفحة المشاركة مع مشارك (بالرقم الصريح أو ببصمته) */
+export async function findParticipantByPhone(participants: Participant[], phoneInput: string): Promise<Participant | null> {
+  const n = normalizePhone(phoneInput);
+  if (!n) return null;
+  const direct = participants.find((p) => p.phoneNormalized === n);
+  if (direct) return direct;
+  const h = await sha256Hex(n);
+  return participants.find((p) => p.phoneHash === h) ?? null;
+}

@@ -1,0 +1,48 @@
+// تنسيق المبالغ والتواريخ والنسب للعرض بالعربية
+
+const CURRENCY_AR: Record<string, string> = {
+  SAR: "ر.س", USD: "$", EUR: "€", CHF: "CHF", GBP: "£", AED: "د.إ", KWD: "د.ك",
+  QAR: "ر.ق", BHD: "د.ب", OMR: "ر.ع", EGP: "ج.م", TRY: "₺", JPY: "¥",
+};
+
+export function currencySymbol(code: string): string {
+  return CURRENCY_AR[code] ?? code;
+}
+
+/** 15,000.50 ر.س — نستخدم أرقاماً إنجليزية لسهولة القراءة والنسخ */
+export function formatMoney(amount: number, currency = "SAR", opts: { decimals?: boolean } = {}): string {
+  const v = Number.isFinite(amount) ? amount : 0;
+  const hasFraction = Math.abs(v % 1) > 0.004;
+  const digits = opts.decimals === false ? 0 : hasFraction ? 2 : 0;
+  const s = new Intl.NumberFormat("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(v);
+  return `${s} ${currencySymbol(currency)}`;
+}
+
+export function formatNumber(v: number, maxFraction = 2): string {
+  return new Intl.NumberFormat("en-US", { maximumFractionDigits: maxFraction }).format(Number.isFinite(v) ? v : 0);
+}
+
+export function formatPercent(v: number | null): string {
+  if (v == null) return "—";
+  const sign = v > 0 ? "+" : "";
+  return `${sign}${formatNumber(v, 1)}%`;
+}
+
+export function formatDate(iso: string | null | undefined): string {
+  if (!iso) return "—";
+  const d = new Date(iso.length === 10 ? iso + "T00:00:00" : iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  return new Intl.DateTimeFormat("ar-SA-u-ca-gregory-nu-latn", { day: "numeric", month: "short", year: "numeric" }).format(d);
+}
+
+/** تحويل نص رقمي (قد يحتوي أرقاماً عربية وفواصل) إلى رقم */
+export function parseAmountInput(raw: string): number | null {
+  const latin = raw
+    .replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d)))
+    .replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d)))
+    .replace(/٫/g, ".")
+    .replace(/[,،\s]/g, "");
+  if (latin === "" || latin === "-") return null;
+  const n = Number(latin);
+  return Number.isFinite(n) ? n : null;
+}

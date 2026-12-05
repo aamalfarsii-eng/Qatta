@@ -1,0 +1,252 @@
+"use client";
+
+// مكونات واجهة أساسية مشتركة
+
+import { useEffect, useId, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
+import { formatMoney, parseAmountInput } from "@/lib/format";
+
+export function cx(...xs: (string | false | null | undefined)[]): string {
+  return xs.filter(Boolean).join(" ");
+}
+
+export function Card({ children, className, ...rest }: { children: ReactNode; className?: string } & React.HTMLAttributes<HTMLDivElement>) {
+  return (
+    <div className={cx("rounded-2xl border border-sand-200 bg-white shadow-[0_1px_0_rgba(24,33,31,0.04)]", className)} {...rest}>
+      {children}
+    </div>
+  );
+}
+
+export function SectionTitle({ children, action, hint }: { children: ReactNode; action?: ReactNode; hint?: ReactNode }) {
+  return (
+    <div className="mb-3 flex items-end justify-between gap-3">
+      <div>
+        <h2 className="text-base font-bold text-ink-900">{children}</h2>
+        {hint && <p className="mt-0.5 text-xs text-ink-500">{hint}</p>}
+      </div>
+      {action}
+    </div>
+  );
+}
+
+type Variant = "primary" | "secondary" | "ghost" | "danger" | "accent";
+
+export function Button({
+  variant = "primary",
+  size = "md",
+  className,
+  children,
+  ...rest
+}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant; size?: "sm" | "md" | "lg" }) {
+  const v: Record<Variant, string> = {
+    primary: "bg-teal-800 text-white hover:bg-teal-700 active:bg-teal-900",
+    secondary: "bg-teal-50 text-teal-900 hover:bg-teal-100 border border-teal-100",
+    ghost: "text-ink-700 hover:bg-sand-100",
+    danger: "bg-over-50 text-over-600 hover:bg-[#fbe2dc]",
+    accent: "bg-saffron-500 text-teal-950 hover:brightness-105",
+  };
+  const s = { sm: "h-8 px-3 text-xs", md: "h-10 px-4 text-sm", lg: "h-12 px-5 text-base" }[size];
+  return (
+    <button
+      className={cx(
+        "inline-flex items-center justify-center gap-1.5 rounded-xl font-semibold transition disabled:cursor-not-allowed disabled:opacity-50",
+        v[variant],
+        s,
+        className,
+      )}
+      {...rest}
+    >
+      {children}
+    </button>
+  );
+}
+
+/** حقل بعنوان. group: لمجموعات الأزرار (لا نستخدم <label> حتى لا يُفعّل الزر الأول عند الضغط على العنوان) */
+export function Field({ label, hint, children, className, group = false }: { label: string; hint?: ReactNode; children: ReactNode; className?: string; group?: boolean }) {
+  const body = (
+    <>
+      <span className="mb-1 block text-xs font-semibold text-ink-700">{label}</span>
+      {children}
+      {hint && <span className="mt-1 block text-[11px] text-ink-500">{hint}</span>}
+    </>
+  );
+  return group ? (
+    <div role="group" aria-label={label} className={cx("block", className)}>
+      {body}
+    </div>
+  ) : (
+    <label className={cx("block", className)}>{body}</label>
+  );
+}
+
+export const inputCls =
+  "h-10 w-full rounded-xl border border-sand-200 bg-sand-50 px-3 text-sm text-ink-900 outline-none transition placeholder:text-ink-500/60 focus:border-teal-600 focus:bg-white focus:ring-2 focus:ring-teal-100";
+
+export function TextInput(props: React.InputHTMLAttributes<HTMLInputElement>) {
+  return <input {...props} className={cx(inputCls, props.className)} />;
+}
+
+export function Select(props: React.SelectHTMLAttributes<HTMLSelectElement>) {
+  return <select {...props} className={cx(inputCls, "pe-8", props.className)} />;
+}
+
+/**
+ * حقل مبلغ: يقبل الأرقام العربية والفواصل، ويحفظ عند مغادرة الحقل أو Enter.
+ * nullable: يسمح بترك الحقل فارغاً (null) — مفيد للتكلفة الفعلية.
+ */
+export function AmountInput({
+  value,
+  onCommit,
+  nullable = false,
+  placeholder,
+  className,
+  ariaLabel,
+  disabled,
+}: {
+  value: number | null;
+  onCommit: (v: number | null) => void;
+  nullable?: boolean;
+  placeholder?: string;
+  className?: string;
+  ariaLabel?: string;
+  disabled?: boolean;
+}) {
+  const [text, setText] = useState(value == null ? "" : String(value));
+  useEffect(() => setText(value == null ? "" : String(value)), [value]);
+  const commit = () => {
+    const parsed = parseAmountInput(text);
+    if (parsed == null) {
+      if (nullable) onCommit(null);
+      else {
+        setText(value == null ? "" : String(value));
+        if (text.trim() === "") onCommit(0);
+      }
+      return;
+    }
+    if (parsed !== value) onCommit(Math.round(parsed * 100) / 100);
+  };
+  return (
+    <input
+      inputMode="decimal"
+      dir="ltr"
+      aria-label={ariaLabel}
+      disabled={disabled}
+      value={text}
+      placeholder={placeholder}
+      onChange={(e) => setText(e.target.value)}
+      onBlur={commit}
+      onKeyDown={(e) => {
+        if (e.key === "Enter") (e.target as HTMLInputElement).blur();
+      }}
+      className={cx(inputCls, "text-left tabular-nums", className)}
+    />
+  );
+}
+
+export function Money({ amount, currency, className }: { amount: number; currency: string; className?: string }) {
+  return <span className={cx("num", className)}>{formatMoney(amount, currency)}</span>;
+}
+
+export function Badge({ children, tone = "neutral", className }: { children: ReactNode; tone?: "neutral" | "teal" | "saffron" | "over" | "save"; className?: string }) {
+  const t = {
+    neutral: "bg-sand-100 text-ink-700",
+    teal: "bg-teal-50 text-teal-800",
+    saffron: "bg-saffron-100 text-[#7a5408]",
+    over: "bg-over-50 text-over-600",
+    save: "bg-save-50 text-save-600",
+  }[tone];
+  return <span className={cx("inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold", t, className)}>{children}</span>;
+}
+
+/** نافذة منبثقة من الأسفل على الجوال وفي الوسط على الشاشات الكبيرة */
+export function Sheet({ open, onClose, title, children }: { open: boolean; onClose: () => void; title: string; children: ReactNode }) {
+  const id = useId();
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open, onClose]);
+  if (!open) return null;
+  return (
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-ink-900/40 sm:items-center" onClick={onClose}>
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={id}
+        className="animate-sheet safe-bottom max-h-[92dvh] w-full overflow-y-auto rounded-t-3xl bg-white p-5 sm:max-w-lg sm:rounded-3xl"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="mb-4 flex items-center justify-between">
+          <h3 id={id} className="text-lg font-bold">{title}</h3>
+          <button onClick={onClose} className="grid h-9 w-9 place-items-center rounded-full text-ink-500 hover:bg-sand-100" aria-label="إغلاق">
+            ✕
+          </button>
+        </div>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+export function EmptyState({ icon, title, children }: { icon: string; title: string; children?: ReactNode }) {
+  return (
+    <div className="rounded-2xl border border-dashed border-sand-300 bg-white/60 px-6 py-10 text-center">
+      <div className="text-4xl">{icon}</div>
+      <p className="mt-3 font-bold text-ink-900">{title}</p>
+      {children && <div className="mt-1 text-sm text-ink-500">{children}</div>}
+    </div>
+  );
+}
+
+export function Segmented<T extends string>({ value, options, onChange, className }: { value: T; options: { value: T; label: string }[]; onChange: (v: T) => void; className?: string }) {
+  return (
+    <div className={cx("inline-flex rounded-xl bg-sand-100 p-1", className)} role="radiogroup">
+      {options.map((o) => (
+        <button
+          key={o.value}
+          role="radio"
+          aria-checked={value === o.value}
+          onClick={() => onChange(o.value)}
+          className={cx(
+            "rounded-lg px-3 py-1.5 text-xs font-semibold transition",
+            value === o.value ? "bg-white text-teal-900 shadow-sm" : "text-ink-500 hover:text-ink-900",
+          )}
+        >
+          {o.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** إشعار مؤقت بسيط */
+export function useToast(): [ReactNode, (msg: string) => void] {
+  const [msg, setMsg] = useState<string | null>(null);
+  useEffect(() => {
+    if (!msg) return;
+    const t = setTimeout(() => setMsg(null), 2200);
+    return () => clearTimeout(t);
+  }, [msg]);
+  const node = msg ? (
+    <div className="pointer-events-none fixed inset-x-0 bottom-6 z-[60] flex justify-center px-4">
+      <div className="animate-sheet rounded-full bg-ink-900 px-4 py-2 text-sm font-semibold text-white shadow-lg">{msg}</div>
+    </div>
+  ) : null;
+  return [node, setMsg];
+}
+
+export async function copyText(text: string): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    document.body.appendChild(ta);
+    ta.select();
+    const ok = document.execCommand("copy");
+    ta.remove();
+    return ok;
+  }
+}

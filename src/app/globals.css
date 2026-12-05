@@ -1,0 +1,48 @@
+@import "tailwindcss";
+
+@theme {
+  --color-sand-50: #fbf8f3;
+  --color-sand-100: #f5efe4;
+  --color-sand-200: #e9dfcd;
+  --color-sand-300: #d8c8ab;
+  --color-ink-900: #18211f;
+  --color-ink-700: #3a4644;
+  --color-ink-500: #66726f;
+  --color-teal-950: #072624;
+  --color-teal-900: #0c3a37;
+  --color-teal-800: #11504b;
+  --color-teal-700: #166660;
+  --color-teal-600: #1d8077;
+  --color-teal-100: #d7ece8;
+  --color-teal-50: #ecf6f4;
+  --color-saffron-500: #d99a1e;
+  --color-saffron-100: #fbefd2;
+  --color-over-600: #c2412d;
+  --color-over-50: #fdf0ed;
+  --color-save-600: #23845a;
+  --color-save-50: #eaf6ef;
+  --font-sans: "IBM Plex Sans Arabic", "Noto Sans Arabic", "Segoe UI", Tahoma, system-ui, sans-serif;
+}
+
+html, body {
+  background: var(--color-sand-50);
+  color: var(--color-ink-900);
+  font-family: var(--font-sans);
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* الأرقام بعرض ثابت لمحاذاة الجداول المالية */
+.num { font-variant-numeric: tabular-nums; direction: ltr; unicode-bidi: isolate; display: inline-block; }
+
+input[type="number"]::-webkit-inner-spin-button,
+input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+
+.scrollbar-none { scrollbar-width: none; }
+.scrollbar-none::-webkit-scrollbar { display: none; }
+
+/* مساحة آمنة لأجهزة الجوال (Capacitor / iOS) */
+.safe-bottom { padding-bottom: max(env(safe-area-inset-bottom), 0.75rem); }
+.safe-top { padding-top: env(safe-area-inset-top); }
+
+@keyframes sheet-up { from { transform: translateY(16px); opacity: 0 } to { transform: none; opacity: 1 } }
+.animate-sheet { animation: sheet-up 180ms ease-out; }

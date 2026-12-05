@@ -1,0 +1,129 @@
+"use client";
+
+import type { EventBundle, Settlement, Transfer } from "@/types/budget";
+import { computeBalances, computeTransfers, isQattaItem } from "@/lib/accounting";
+import { formatDate, formatMoney } from "@/lib/format";
+import { nowIso, uuid } from "@/lib/ids";
+import { Button, Card, EmptyState, SectionTitle, cx } from "../ui";
+
+export function SettlementView({
+  bundle,
+  readOnly = false,
+  highlightParticipantId,
+  onChange,
+}: {
+  bundle: EventBundle;
+  readOnly?: boolean;
+  highlightParticipantId?: string | null;
+  onChange?: (b: EventBundle) => void;
+}) {
+  const { event, participants } = bundle;
+  const cur = event.baseCurrency;
+  const balances = computeBalances(bundle);
+  const transfers = computeTransfers(bundle);
+  const name = (id: string) => participants.find((p) => p.id === id)?.displayName ?? "—";
+  const qattaItems = bundle.items.filter(isQattaItem);
+  const unassigned = bundle.items.filter((i) => i.actualAmount != null && i.actualAmount !== 0 && !i.paidByParticipantId);
+
+  const markDone = (t: Transfer) => {
+    const s: Settlement = { id: uuid(), eventId: event.id, fromParticipantId: t.fromParticipantId, toParticipantId: t.toParticipantId, amount: t.amount, completedAt: nowIso() };
+    onChange?.({ ...bundle, settlements: [...bundle.settlements, s] });
+  };
+  const undo = (id: string) => onChange?.({ ...bundle, settlements: bundle.settlements.filter((s) => s.id !== id) });
+
+  if (participants.length < 2) {
+    return <EmptyState icon="👥" title="أضف مشاركين أولاً">القطة تحتاج مشاركَين على الأقل.</EmptyState>;
+  }
+
+  return (
+    <div className="space-y-4">
+      <div>
+        <SectionTitle hint="أقل عدد ممكن من التحويلات لتصفية كل الحسابات">التحويلات المطلوبة</SectionTitle>
+        {transfers.length === 0 ? (
+          <EmptyState icon={qattaItems.length ? "✅" : "🪙"} title={qattaItems.length ? "الحسابات مصفّاة" : "لا توجد مدفوعات بعد"}>
+            {qattaItems.length ? "لا أحد مدين لأحد." : "سجّل المبلغ الفعلي ومن دفعه في أي بند ليظهر هنا."}
+          </EmptyState>
+        ) : (
+          <div className="space-y-2">
+            {transfers.map((t) => {
+              const mine = highlightParticipantId && (t.fromParticipantId === highlightParticipantId || t.toParticipantId === highlightParticipantId);
+              return (
+                <Card key={t.fromParticipantId + t.toParticipantId} className={cx("flex items-center gap-3 p-3", mine && "border-saffron-500 ring-2 ring-saffron-100")}>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm">
+                      <b>{name(t.fromParticipantId)}</b>
+                      <span className="mx-1.5 text-ink-500">يحوّل إلى</span>
+                      <b>{name(t.toParticipantId)}</b>
+                    </p>
+                    <p className="num text-lg font-black text-teal-800">{formatMoney(t.amount, cur)}</p>
+                  </div>
+                  {!readOnly && (
+                    <Button size="sm" variant="secondary" onClick={() => markDone(t)}>
+                      ✓ تم التحويل
+                    </Button>
+                  )}
+                </Card>
+              );
+            })}
+          </div>
+        )}
+        {unassigned.length > 0 && (
+          <p className="mt-2 rounded-xl bg-saffron-100 px-3 py-2 text-xs text-[#7a5408]">
+            ⚠️ {unassigned.length} بند له مبلغ فعلي بدون تحديد من دفعه — لن يدخل في القطة حتى تحدد الدافع.
+          </p>
+        )}
+      </div>
+
+      <Card className="overflow-hidden">
+        <div className="border-b border-sand-100 px-4 py-3 font-bold">أرصدة المشاركين</div>
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead className="bg-sand-50 text-[11px] text-ink-500">
+              <tr>
+                <th className="px-4 py-2 text-right font-semibold">المشارك</th>
+                <th className="px-2 py-2 text-left font-semibold">دفع</th>
+                <th className="px-2 py-2 text-left font-semibold">عليه</th>
+                <th className="px-4 py-2 text-left font-semibold">الصافي</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-sand-100">
+              {balances.map((b) => (
+                <tr key={b.participantId} className={cx(highlightParticipantId === b.participantId && "bg-saffron-100/50")}>
+                  <td className="px-4 py-2.5 font-semibold">{b.displayName}</td>
+                  <td className="num px-2 py-2.5 text-left">{formatMoney(b.paid, cur)}</td>
+                  <td className="num px-2 py-2.5 text-left">{formatMoney(b.owed, cur)}</td>
+                  <td className={cx("num px-4 py-2.5 text-left font-bold", b.net > 0.004 ? "text-save-600" : b.net < -0.004 ? "text-over-600" : "text-ink-500")}>
+                    {b.net > 0.004 ? "+" : ""}
+                    {formatMoney(b.net, cur)}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <p className="border-t border-sand-100 px-4 py-2 text-[11px] text-ink-500">الصافي = المدفوع − المستحق (بالحصص بعد الاستبعاد) ± التحويلات المنفذة. الموجب له، والسالب عليه.</p>
+      </Card>
+
+      {bundle.settlements.length > 0 && (
+        <Card>
+          <div className="border-b border-sand-100 px-4 py-3 font-bold">تحويلات منفّذة</div>
+          <ul className="divide-y divide-sand-100">
+            {bundle.settlements.map((s) => (
+              <li key={s.id} className="flex items-center justify-between gap-2 px-4 py-2.5 text-sm">
+                <span>
+                  {name(s.fromParticipantId)} ← {name(s.toParticipantId)} <span className="num font-bold">{formatMoney(s.amount, cur)}</span>
+                  <span className="block text-[11px] text-ink-500">{formatDate(s.completedAt)}</span>
+                </span>
+                {!readOnly && (
+                  <button onClick={() => undo(s.id)} className="text-xs text-ink-500 hover:text-over-600">
+                    تراجع
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
+    </div>
+  );
+}

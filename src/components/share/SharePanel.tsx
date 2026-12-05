@@ -1,0 +1,100 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import type { EventBundle, SharePermission } from "@/types/budget";
+import { shareToken } from "@/lib/ids";
+import { toPublicBundle } from "@/lib/privacy";
+import { encodeBundle } from "@/lib/shareCodec";
+import { siteUrl } from "@/lib/supabase";
+import { buildWhatsAppSummary, whatsappLink } from "@/lib/whatsapp";
+import { Button, Card, Field, SectionTitle, Segmented, copyText } from "../ui";
+
+export function SharePanel({
+  bundle,
+  mode,
+  onChange,
+  notify,
+}: {
+  bundle: EventBundle;
+  mode: "cloud" | "local";
+  onChange: (b: EventBundle) => void;
+  notify: (msg: string) => void;
+}) {
+  const { event } = bundle;
+  const baseLink = `${siteUrl()}/share/${event.shareToken}`;
+  const [link, setLink] = useState(baseLink);
+
+  // في الوضع المحلي نضمّن نسخة عامة مضغوطة من البيانات داخل الرابط ليفتح على أي جهاز
+  useEffect(() => {
+    let cancelled = false;
+    if (mode === "cloud") {
+      setLink(baseLink);
+      return;
+    }
+    (async () => {
+      const code = await encodeBundle(await toPublicBundle(bundle));
+      if (!cancelled) setLink(`${baseLink}#d=${code}`);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [bundle, baseLink, mode]);
+
+  const summary = buildWhatsAppSummary(bundle, { shareUrl: link });
+
+  return (
+    <Card className="p-4">
+      <SectionTitle hint="يفتح في أي متصفح مباشرة بدون تسجيل دخول أو تحميل التطبيق">رابط المشاركة</SectionTitle>
+      <div className="flex items-center gap-2 rounded-xl border border-sand-200 bg-sand-50 p-2">
+        <code className="num min-w-0 flex-1 truncate text-xs text-ink-700" dir="ltr">
+          {baseLink}
+        </code>
+        <Button size="sm" onClick={async () => notify((await copyText(link)) ? "تم نسخ الرابط" : "تعذّر النسخ")}>
+          نسخ
+        </Button>
+      </div>
+      {mode === "local" && (
+        <p className="mt-1.5 text-[11px] text-ink-500">
+          الوضع المحلي: الرابط يحمل نسخة مضغوطة من البيانات (للقراءة فقط على الأجهزة الأخرى). فعّل Supabase لرابط حي يتحدث تلقائياً.
+        </p>
+      )}
+
+      <Field group label="صلاحية الضيوف" className="mt-4">
+        <Segmented<SharePermission>
+          value={event.sharePermission}
+          onChange={(v) => onChange({ ...bundle, event: { ...event, sharePermission: v } })}
+          options={[
+            { value: "read", label: "للقراءة فقط" },
+            { value: "edit", label: "السماح بإضافة وتعديل المصاريف" },
+          ]}
+        />
+      </Field>
+
+      <div className="mt-4 grid grid-cols-2 gap-2">
+        <Button variant="secondary" onClick={async () => notify((await copyText(summary)) ? "تم نسخ الملخص" : "تعذّر النسخ")}>
+          📋 نسخ ملخص نصي للواتساب
+        </Button>
+        <a href={whatsappLink(summary)} target="_blank" rel="noopener noreferrer" className="inline-flex h-10 items-center justify-center rounded-xl bg-[#1f9d55] px-4 text-sm font-semibold text-white hover:brightness-105">
+          إرسال عبر واتساب
+        </a>
+      </div>
+
+      <details className="mt-3 rounded-xl bg-sand-50 p-3 text-xs">
+        <summary className="cursor-pointer font-semibold text-ink-700">معاينة الملخص</summary>
+        <pre className="mt-2 whitespace-pre-wrap font-sans leading-relaxed text-ink-700">{summary}</pre>
+      </details>
+
+      <button
+        className="mt-3 text-[11px] font-semibold text-over-600 hover:underline"
+        onClick={() => {
+          if (confirm("إلغاء الرابط الحالي وإنشاء رابط جديد؟ لن يعمل الرابط القديم بعد الآن.")) {
+            onChange({ ...bundle, event: { ...event, shareToken: shareToken() } });
+            notify("تم إنشاء رابط جديد");
+          }
+        }}
+      >
+        إلغاء الرابط وإنشاء رابط جديد
+      </button>
+    </Card>
+  );
+}

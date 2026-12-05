@@ -1,0 +1,201 @@
+"use client";
+
+// التطبيق الرئيسي: تسجيل الدخول برقم الجوال ← لوحة الأحداث ← مساحة عمل الحدث
+// الحفظ تلقائي (مع تأخير بسيط) عبر طبقة التخزين الموحدة (Supabase أو محلي).
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { EventBundle, EventSummary, Profile } from "@/types/budget";
+import { PhoneLogin } from "@/components/auth/PhoneLogin";
+import { EventsDashboard } from "@/components/events/EventsDashboard";
+import { EventWorkspace } from "@/components/events/EventWorkspace";
+import { useToast } from "@/components/ui";
+import { createEventBundle, touch, type NewEventInput } from "@/lib/factory";
+import { getStorage, summarize } from "@/lib/storage";
+
+type SyncState = "idle" | "saving" | "saved" | "error";
+
+export default function Home() {
+  const storage = useMemo(() => getStorage(), []);
+  const [booting, setBooting] = useState(true);
+  const [profile, setProfile] = useState<Profile | null>(null);
+  const [events, setEvents] = useState<EventSummary[]>([]);
+  const [loadingEvents, setLoadingEvents] = useState(false);
+  const [bundle, setBundle] = useState<EventBundle | null>(null);
+  const [sync, setSync] = useState<SyncState>("idle");
+  const [toast, notify] = useToast();
+
+  const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pending = useRef<EventBundle | null>(null);
+
+  // بدء التشغيل: استعادة الجلسة (العنوان الحقيقي يظهر فقط بعد تجاوز بوابة الوصول)
+  useEffect(() => {
+    storage
+      .getCurrentProfile()
+      .then(setProfile)
+      .catch(() => setProfile(null))
+      .finally(() => setBooting(false));
+  }, [storage]);
+
+  // العنوان الحقيقي يظهر فقط داخل التطبيق بعد تجاوز بوابة الوصول
+  useEffect(() => {
+    document.title = bundle ? `${bundle.event.name} — حسبة` : "حسبة — ميزانية الرحلات والمناسبات والقطة";
+  }, [booting, profile, bundle]);
+
+  const refreshEvents = useCallback(
+    async (p: Profile) => {
+      setLoadingEvents(true);
+      try {
+        setEvents(await storage.listEvents(p));
+      } catch (e) {
+        notify(e instanceof Error ? e.message : "تعذّر تحميل الأحداث");
+      } finally {
+        setLoadingEvents(false);
+      }
+    },
+    [storage, notify],
+  );
+
+  useEffect(() => {
+    if (profile) refreshEvents(profile);
+  }, [profile, refreshEvents]);
+
+  // فتح حدث من الرابط ?event=ID (مفيد لروابط التطبيق العميقة)
+  useEffect(() => {
+    if (!profile) return;
+    const id = new URLSearchParams(window.location.search).get("event");
+    if (id) openEvent(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [profile]);
+
+  const flush = useCallback(async () => {
+    if (saveTimer.current) clearTimeout(saveTimer.current);
+    saveTimer.current = null;
+    const b = pending.current;
+    if (!b) return;
+    pending.current = null;
+    setSync("saving");
+    try {
+      await storage.saveBundle(b);
+      setSync("saved");
+    } catch (e) {
+      setSync("error");
+      notify(e instanceof Error ? e.message : "تعذّر الحفظ");
+    }
+  }, [storage, notify]);
+
+  // حفظ قبل إغلاق الصفحة
+  useEffect(() => {
+    const onHide = () => void flush();
+    window.addEventListener("pagehide", onHide);
+    return () => window.removeEventListener("pagehide", onHide);
+  }, [flush]);
+
+  const updateBundle = useCallback(
+    (next: EventBundle) => {
+      const b = touch(next);
+      setBundle(b);
+      pending.current = b;
+      setSync("saving");
+      if (saveTimer.current) clearTimeout(saveTimer.current);
+      saveTimer.current = setTimeout(() => void flush(), 500);
+    },
+    [flush],
+  );
+
+  async function openEvent(id: string) {
+    try {
+      const b = await storage.getBundle(id);
+      if (!b) return notify("الحدث غير موجود أو لا تملك صلاحية الوصول");
+      setBundle(b);
+      setSync("idle");
+      window.history.replaceState(null, "", `?event=${id}`);
+      window.scrollTo(0, 0);
+    } catch (e) {
+      notify(e instanceof Error ? e.message : "تعذّر فتح الحدث");
+    }
+  }
+
+  const createEvent = async (input: NewEventInput) => {
+    if (!profile) return;
+    const b = createEventBundle(profile, input);
+    setSync("saving");
+    try {
+      await storage.saveBundle(b);
+      setSync("saved");
+      setEvents((xs) => [summarize(b, profile), ...xs]);
+      setBundle(b);
+      window.history.replaceState(null, "", `?event=${b.event.id}`);
+    } catch (e) {
+      setSync("error");
+      notify(e instanceof Error ? e.message : "تعذّر إنشاء الحدث");
+    }
+  };
+
+  const closeEvent = async () => {
+    await flush();
+    setBundle(null);
+    window.history.replaceState(null, "", window.location.pathname);
+    if (profile) refreshEvents(profile);
+  };
+
+  const deleteEvent = async () => {
+    if (!bundle) return;
+    pending.current = null;
+    if (saveTimer.current) clearTimeout(saveTimer.current);
+    try {
+      await storage.deleteEvent(bundle.event.id);
+      setBundle(null);
+      window.history.replaceState(null, "", window.location.pathname);
+      notify("حُذف الحدث");
+      if (profile) refreshEvents(profile);
+    } catch (e) {
+      notify(e instanceof Error ? e.message : "تعذّر الحذف");
+    }
+  };
+
+  const signOut = async () => {
+    await flush();
+    await storage.signOut();
+    setProfile(null);
+    setEvents([]);
+    setBundle(null);
+  };
+
+  if (booting) {
+    return (
+      <div className="grid min-h-dvh place-items-center bg-teal-900">
+        <div className="grid h-14 w-14 animate-pulse place-items-center rounded-2xl bg-saffron-500 text-2xl font-black text-teal-950">ح</div>
+      </div>
+    );
+  }
+
+  if (!profile) return <PhoneLogin storage={storage} onSignedIn={setProfile} />;
+
+  return (
+    <>
+      {bundle ? (
+        <EventWorkspace
+          bundle={bundle}
+          profile={profile}
+          storage={storage}
+          syncState={sync}
+          onChange={updateBundle}
+          onBack={closeEvent}
+          onDelete={deleteEvent}
+          notify={notify}
+        />
+      ) : (
+        <EventsDashboard
+          profile={profile}
+          events={events}
+          loading={loadingEvents}
+          mode={storage.mode}
+          onOpen={openEvent}
+          onCreate={createEvent}
+          onSignOut={signOut}
+        />
+      )}
+      {toast}
+    </>
+  );
+}
