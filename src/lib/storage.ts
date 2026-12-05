@@ -30,16 +30,42 @@ export interface ContactResult {
   phoneNormalized: string | null;
 }
 
-export interface SignInStart {
-  otpRequired: boolean;
-  profile?: Profile;
+/** أقل طول للرمز السري */
+export const MIN_PASSWORD_LENGTH = 6;
+
+/**
+ * في الوضع السحابي نستخدم دخول Supabase بالإيميل وكلمة المرور، والإيميل مشتق من رقم الجوال
+ * (لا يُرسل له شيء لأن تأكيد الإيميل مُعطّل). يجب أن يطابق auth_phone() في schema.sql.
+ */
+export function phoneToAuthEmail(normalized: string): string {
+  return `qatta+${normalized.replace(/^\+/, "")}@allinlingo.com`;
+}
+export function authEmailToPhone(email: string | null | undefined): string | null {
+  const m = email?.match(/^qatta\+(\d{8,15})@allinlingo\.com$/i);
+  return m ? "+" + m[1] : null;
+}
+
+function requirePassword(password: string): string {
+  if (!password || password.length < MIN_PASSWORD_LENGTH) throw new Error(`الرمز السري لازم يكون ${MIN_PASSWORD_LENGTH} خانات أو أكثر`);
+  return password;
+}
+
+/** PBKDF2-SHA256 للوضع المحلي (لا نخزّن الرمز نفسه أبداً) */
+async function hashPassword(password: string, saltHex?: string): Promise<{ salt: string; hash: string }> {
+  const salt = saltHex ? Uint8Array.from(saltHex.match(/../g)!.map((h) => parseInt(h, 16))) : crypto.getRandomValues(new Uint8Array(16));
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveBits"]);
+  const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt, iterations: 150_000 }, key, 256);
+  const hex = (b: Uint8Array) => Array.from(b).map((x) => x.toString(16).padStart(2, "0")).join("");
+  return { salt: hex(salt), hash: hex(new Uint8Array(bits)) };
 }
 
 export interface StorageAdapter {
   readonly mode: StorageMode;
   getCurrentProfile(): Promise<Profile | null>;
-  startPhoneSignIn(phone: string, displayName: string): Promise<SignInStart>;
-  verifyPhoneOtp(phone: string, code: string, displayName: string): Promise<Profile>;
+  /** حساب جديد برقم الجوال ورمز سري */
+  signUp(phone: string, password: string, displayName: string): Promise<Profile>;
+  /** دخول برقم الجوال والرمز السري */
+  signIn(phone: string, password: string): Promise<Profile>;
   signOut(): Promise<void>;
   updateDisplayName(name: string): Promise<Profile>;
   listEvents(profile: Profile): Promise<EventSummary[]>;
@@ -92,6 +118,8 @@ interface LocalDb {
   currentProfileId: string | null;
   profiles: Profile[];
   bundles: Record<string, EventBundle>;
+  /** بصمات الرموز السرية حسب معرّف الملف */
+  secrets?: Record<string, { salt: string; hash: string }>;
 }
 
 const LOCAL_KEY = "qatta:v1:db";
@@ -126,31 +154,59 @@ class LocalAdapter implements StorageAdapter {
     return db.profiles.find((p) => p.id === db.currentProfileId) ?? null;
   }
 
-  async startPhoneSignIn(phone: string, displayName: string): Promise<SignInStart> {
-    const normalized = requirePhone(phone);
-    const db = this.read();
-    let profile = db.profiles.find((p) => p.phoneNormalized === normalized);
-    if (!profile) {
-      profile = { id: uuid(), phoneNormalized: normalized, displayName: displayName.trim() || normalized, createdAt: nowIso() };
-      db.profiles.push(profile);
-    } else if (displayName.trim() && displayName.trim() !== profile.displayName) {
-      profile = { ...profile, displayName: displayName.trim() };
-      db.profiles = db.profiles.map((p) => (p.id === profile!.id ? profile! : p));
-    }
-    // ربط المشاركات المضافة بنفس الرقم بهذا الملف (كما يفعل trigger قاعدة البيانات)
+  /** ربط المشاركات المضافة بنفس الرقم بهذا الملف (كما يفعل trigger قاعدة البيانات) */
+  private linkParticipants(db: LocalDb, profile: Profile): void {
     for (const b of Object.values(db.bundles)) {
       for (const part of b.participants) {
-        if (part.phoneNormalized === normalized && !part.profileId) part.profileId = profile.id;
+        if (part.phoneNormalized === profile.phoneNormalized && !part.profileId) part.profileId = profile.id;
       }
     }
-    db.currentProfileId = profile.id;
-    this.write(db);
-    return { otpRequired: false, profile };
   }
 
-  async verifyPhoneOtp(phone: string, _code: string, displayName: string): Promise<Profile> {
-    const r = await this.startPhoneSignIn(phone, displayName);
-    return r.profile!;
+  async signUp(phone: string, password: string, displayName: string): Promise<Profile> {
+    const normalized = requirePhone(phone);
+    requirePassword(password);
+    const name = displayName.trim();
+    if (!name) throw new Error("اكتب اسمك ليظهر للمشاركين");
+    const db = this.read();
+    db.secrets ??= {};
+    let profile = db.profiles.find((p) => p.phoneNormalized === normalized);
+    if (profile && db.secrets[profile.id]) throw new Error("هذا الرقم مسجّل من قبل — اختر «دخول»");
+    if (!profile) {
+      profile = { id: uuid(), phoneNormalized: normalized, displayName: name, createdAt: nowIso() };
+      db.profiles.push(profile);
+    } else {
+      // حساب قديم بدون رمز سري: نثبّت الرمز ونحدّث الاسم
+      profile = { ...profile, displayName: name };
+      db.profiles = db.profiles.map((p) => (p.id === profile!.id ? profile! : p));
+    }
+    db.secrets[profile.id] = await hashPassword(password);
+    this.linkParticipants(db, profile);
+    db.currentProfileId = profile.id;
+    this.write(db);
+    return profile;
+  }
+
+  async signIn(phone: string, password: string): Promise<Profile> {
+    const normalized = requirePhone(phone);
+    if (!password) throw new Error("اكتب الرمز السري");
+    const db = this.read();
+    db.secrets ??= {};
+    const profile = db.profiles.find((p) => p.phoneNormalized === normalized);
+    if (!profile) throw new Error("ما فيه حساب بهذا الرقم على هذا الجهاز — اختر «حساب جديد»");
+    const secret = db.secrets[profile.id];
+    if (!secret) {
+      // حساب أُنشئ قبل إضافة الرموز السرية: أول رمز يُكتب يصبح رمزه
+      requirePassword(password);
+      db.secrets[profile.id] = await hashPassword(password);
+    } else {
+      const { hash } = await hashPassword(password, secret.salt);
+      if (hash !== secret.hash) throw new Error("الرمز السري غير صحيح");
+    }
+    this.linkParticipants(db, profile);
+    db.currentProfileId = profile.id;
+    this.write(db);
+    return profile;
   }
 
   async signOut(): Promise<void> {
@@ -425,7 +481,10 @@ class SupabaseAdapter implements StorageAdapter {
     fail(userErr, "تعذّر قراءة الحساب");
     const user = userData.user;
     if (!user) throw new Error("لم يتم تسجيل الدخول");
-    const phone = normalizePhone(user.phone ? "+" + user.phone.replace(/^\+/, "") : "") ?? "";
+    const phone =
+      authEmailToPhone(user.email) ??
+      normalizePhone(user.phone ? "+" + user.phone.replace(/^\+/, "") : "") ??
+      (typeof user.user_metadata?.phone === "string" ? user.user_metadata.phone : "");
     const { data: existing } = await this.sb.from("profiles").select("*").eq("id", user.id).maybeSingle();
     const name = displayName.trim() || (existing?.display_name as string | undefined) || phone;
     const { data, error } = await this.sb
@@ -445,18 +504,36 @@ class SupabaseAdapter implements StorageAdapter {
     return { id: data.id, phoneNormalized: data.phone_normalized, displayName: data.display_name, createdAt: data.created_at };
   }
 
-  async startPhoneSignIn(phone: string): Promise<SignInStart> {
+  async signUp(phone: string, password: string, displayName: string): Promise<Profile> {
     const normalized = requirePhone(phone);
-    const { error } = await this.sb.auth.signInWithOtp({ phone: normalized });
-    fail(error, "تعذّر إرسال رمز التحقق");
-    return { otpRequired: true };
+    requirePassword(password);
+    if (!displayName.trim()) throw new Error("اكتب اسمك ليظهر للمشاركين");
+    const { data, error } = await this.sb.auth.signUp({
+      email: phoneToAuthEmail(normalized),
+      password,
+      options: { data: { phone: normalized, display_name: displayName.trim() } },
+    });
+    if (error) {
+      if (/already|registered|exists/i.test(error.message)) throw new Error("هذا الرقم مسجّل من قبل — اختر «دخول»");
+      if (/password/i.test(error.message)) throw new Error("الرمز السري ضعيف — جرّب رمزاً أطول");
+      fail(error, "تعذّر إنشاء الحساب");
+    }
+    if (!data.session) {
+      // تأكيد الإيميل مفعّل في Supabase — لازم يُطفأ لأن الإيميل وهمي
+      throw new Error("إعداد ناقص في Supabase: أطفئ «Confirm email» من Authentication ← Sign In / Providers ← Email");
+    }
+    return this.ensureProfile(displayName);
   }
 
-  async verifyPhoneOtp(phone: string, code: string, displayName: string): Promise<Profile> {
+  async signIn(phone: string, password: string): Promise<Profile> {
     const normalized = requirePhone(phone);
-    const { error } = await this.sb.auth.verifyOtp({ phone: normalized, token: code.trim(), type: "sms" });
-    fail(error, "رمز التحقق غير صحيح");
-    return this.ensureProfile(displayName);
+    if (!password) throw new Error("اكتب الرمز السري");
+    const { error } = await this.sb.auth.signInWithPassword({ email: phoneToAuthEmail(normalized), password });
+    if (error) {
+      if (/invalid login credentials/i.test(error.message)) throw new Error("رقم الجوال أو الرمز السري غير صحيح");
+      fail(error, "تعذّر الدخول");
+    }
+    return this.ensureProfile("");
   }
 
   async signOut(): Promise<void> {

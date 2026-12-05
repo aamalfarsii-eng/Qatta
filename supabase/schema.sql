@@ -119,6 +119,19 @@ create index if not exists settlements_event_idx on public.settlements (event_id
 -- دوال مساعدة للصلاحيات (security definer لتفادي التكرار في RLS)
 -- ============================================================
 
+-- رقم الجوال الموثوق للمستخدم الحالي، من هوية الدخول نفسها (لا من بيانات يكتبها المستخدم):
+--  • دخول برقم الجوال والرمز السري: الإيميل المشتق qatta+966…@allinlingo.com (انظر phoneToAuthEmail)
+--  • دخول برسالة SMS (إن فُعّل لاحقاً): خانة phone في الـ JWT
+create or replace function public.auth_phone() returns text
+language sql stable as $$
+  select case
+    when coalesce(auth.jwt() ->> 'phone', '') <> '' then '+' || ltrim(auth.jwt() ->> 'phone', '+')
+    when (auth.jwt() ->> 'email') ~* '^qatta\+[0-9]{8,15}@allinlingo\.com$'
+      then '+' || substring(auth.jwt() ->> 'email' from '^qatta\+([0-9]{8,15})@')
+    else null
+  end
+$$;
+
 create or replace function public.current_phone() returns text
 language sql stable security definer set search_path = public as $$
   select phone_normalized from public.profiles where id = auth.uid()
@@ -190,9 +203,10 @@ create policy profiles_select on public.profiles for select using (
   )
 );
 drop policy if exists profiles_insert on public.profiles;
-create policy profiles_insert on public.profiles for insert with check (id = auth.uid());
+-- لا يستطيع أحد ادعاء رقم غير رقمه: الرقم في الملف لازم يطابق هوية الدخول
+create policy profiles_insert on public.profiles for insert with check (id = auth.uid() and phone_normalized = public.auth_phone());
 drop policy if exists profiles_update on public.profiles;
-create policy profiles_update on public.profiles for update using (id = auth.uid()) with check (id = auth.uid());
+create policy profiles_update on public.profiles for update using (id = auth.uid()) with check (id = auth.uid() and phone_normalized = public.auth_phone());
 
 -- الأحداث
 drop policy if exists events_select on public.events;

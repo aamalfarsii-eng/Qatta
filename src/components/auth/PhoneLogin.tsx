@@ -3,15 +3,16 @@
 import { useEffect, useState } from "react";
 import type { Profile } from "@/types/budget";
 import { COUNTRY_OPTIONS, DEFAULT_COUNTRY_CODE, formatPhoneDisplay, guessCountryCode, isValidPhone, normalizePhone, phoneProblem } from "@/lib/phone";
-import type { StorageAdapter } from "@/lib/storage";
-import { Button, Field, Select, TextInput } from "../ui";
+import { MIN_PASSWORD_LENGTH, type StorageAdapter } from "@/lib/storage";
+import { Button, Field, Segmented, Select, TextInput } from "../ui";
 
 export function PhoneLogin({ storage, onSignedIn }: { storage: StorageAdapter; onSignedIn: (p: Profile) => void }) {
   const [country, setCountry] = useState(DEFAULT_COUNTRY_CODE);
   const [phone, setPhone] = useState("");
   const [name, setName] = useState("");
-  const [otp, setOtp] = useState("");
-  const [step, setStep] = useState<"phone" | "otp">("phone");
+  const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [mode, setMode] = useState<"signup" | "signin">("signup");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -33,30 +34,20 @@ export function PhoneLogin({ storage, onSignedIn }: { storage: StorageAdapter; o
     }
   };
 
-  const start = async () => {
+  const submit = async () => {
     if (!normalized || !valid) return setError(problem ?? "اكتب رقم الجوال");
-    if (!name.trim()) return setError("اكتب اسمك ليظهر للمشاركين");
-    setBusy(true);
-    setError(null);
-    try {
-      const r = await storage.startPhoneSignIn(normalized, name);
-      if (r.otpRequired) setStep("otp");
-      else if (r.profile) onSignedIn(r.profile);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "حدث خطأ");
-    } finally {
-      setBusy(false);
+    if (mode === "signup" && !name.trim()) return setError("اكتب اسمك ليظهر للمشاركين");
+    if (password.length < (mode === "signup" ? MIN_PASSWORD_LENGTH : 1)) {
+      return setError(mode === "signup" ? `الرمز السري لازم يكون ${MIN_PASSWORD_LENGTH} خانات أو أكثر` : "اكتب الرمز السري");
     }
-  };
-
-  const verify = async () => {
-    if (!normalized) return;
     setBusy(true);
     setError(null);
     try {
-      onSignedIn(await storage.verifyPhoneOtp(normalized, otp, name));
+      onSignedIn(mode === "signup" ? await storage.signUp(normalized, password, name) : await storage.signIn(normalized, password));
     } catch (e) {
-      setError(e instanceof Error ? e.message : "حدث خطأ");
+      const msg = e instanceof Error ? e.message : "حدث خطأ";
+      setError(msg);
+      if (mode === "signup" && msg.includes("مسجّل")) setMode("signin");
     } finally {
       setBusy(false);
     }
@@ -79,68 +70,91 @@ export function PhoneLogin({ storage, onSignedIn }: { storage: StorageAdapter; o
       </div>
 
       <div className="glass dock-in safe-bottom relative mx-auto w-full max-w-md rounded-t-[32px] !bg-white/90 px-6 pb-6 pt-7 text-ink-900">
-        {step === "phone" ? (
-          <div className="space-y-4">
+        <form
+          className="space-y-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void submit();
+          }}
+        >
+          <Segmented
+            value={mode}
+            onChange={(m) => {
+              setMode(m);
+              setError(null);
+            }}
+            options={[
+              { value: "signup", label: "حساب جديد" },
+              { value: "signin", label: "دخول" },
+            ]}
+            className="grid w-full grid-cols-2"
+          />
+          {mode === "signup" && (
             <Field label="اسمك">
               <TextInput value={name} onChange={(e) => setName(e.target.value)} placeholder="مثال: محمد" autoComplete="name" />
             </Field>
-            <Field group label="رقم الجوال" hint={normalized && valid ? <>✓ سيُحفظ كـ <bdi dir="ltr">{formatPhoneDisplay(normalized)}</bdi></> : phone.trim() && problem ? problem : "اختر الدولة ثم اكتب رقمك"}>
-              <div className="flex gap-2" dir="ltr">
-                <Select value={country} onChange={(e) => setCountry(e.target.value)} className="shrink-0" style={{ width: "8.25rem", flex: "0 0 8.25rem" }} aria-label="رمز الدولة">
-                  {COUNTRY_OPTIONS.map((c) => (
-                    <option key={c.code} value={c.code}>
-                      {c.flag} +{c.code}
-                    </option>
-                  ))}
-                </Select>
-                <TextInput
-                  value={phone}
-                  onChange={(e) => onPhone(e.target.value)}
-                  inputMode="tel"
-                  autoComplete="tel"
-                  placeholder={country === "966" ? "05x xxx xxxx" : "رقم الجوال"}
-                  aria-label="رقم الجوال"
-                  type="tel"
-                  className="min-w-0 flex-1 text-left text-base tracking-wide"
-                  onKeyDown={(e) => e.key === "Enter" && start()}
-                />
-              </div>
-            </Field>
-            {error && <p className="text-sm font-semibold text-over-600">{error}</p>}
-            <Button size="lg" className="w-full" onClick={start} disabled={busy}>
-              {busy ? "جارٍ المتابعة…" : storage.mode === "cloud" ? "إرسال رمز التحقق" : "متابعة"}
-            </Button>
-            {storage.mode === "local" && (
-              <p className="text-center text-[11px] text-ink-500">
-                الوضع المحلي: تُحفظ البيانات على هذا الجهاز. اربط Supabase لتفعيل المزامنة والتحقق برسالة SMS.
-              </p>
-            )}
-          </div>
-        ) : (
-          <div className="space-y-4">
-            <p className="text-sm text-ink-700">
-              أرسلنا رمزاً إلى <span className="num font-bold">{formatPhoneDisplay(normalized)}</span>
-            </p>
-            <Field label="رمز التحقق">
+          )}
+          <Field group label="رقم الجوال" hint={normalized && valid ? <>✓ <bdi dir="ltr">{formatPhoneDisplay(normalized)}</bdi></> : phone.trim() && problem ? problem : "اختر الدولة ثم اكتب رقمك"}>
+            <div className="flex gap-2" dir="ltr">
+              <Select value={country} onChange={(e) => setCountry(e.target.value)} className="shrink-0" style={{ width: "8.25rem", flex: "0 0 8.25rem" }} aria-label="رمز الدولة">
+                {COUNTRY_OPTIONS.map((c) => (
+                  <option key={c.code} value={c.code}>
+                    {c.flag} +{c.code}
+                  </option>
+                ))}
+              </Select>
               <TextInput
-                value={otp}
-                onChange={(e) => setOtp(e.target.value)}
-                inputMode="numeric"
-                autoComplete="one-time-code"
-                maxLength={8}
-                className="text-center text-lg tracking-[0.5em]"
-                onKeyDown={(e) => e.key === "Enter" && verify()}
+                value={phone}
+                onChange={(e) => onPhone(e.target.value)}
+                inputMode="tel"
+                autoComplete="tel"
+                name="username"
+                placeholder={country === "966" ? "05x xxx xxxx" : "رقم الجوال"}
+                aria-label="رقم الجوال"
+                type="tel"
+                className="min-w-0 flex-1 text-left text-base tracking-wide"
               />
-            </Field>
-            {error && <p className="text-sm font-semibold text-over-600">{error}</p>}
-            <Button size="lg" className="w-full" onClick={verify} disabled={busy || otp.length < 4}>
-              {busy ? "جارٍ التحقق…" : "تأكيد"}
-            </Button>
-            <Button variant="ghost" className="w-full" onClick={() => setStep("phone")}>
-              تغيير الرقم
-            </Button>
-          </div>
-        )}
+            </div>
+          </Field>
+          <Field group label="الرمز السري" hint={mode === "signup" ? `${MIN_PASSWORD_LENGTH} خانات أو أكثر — احفظه، تحتاجه كل مرة تدخل` : undefined}>
+            <div className="relative">
+              <TextInput
+                value={password}
+                onChange={(e) => {
+                  setPassword(e.target.value);
+                  setError(null);
+                }}
+                type={showPassword ? "text" : "password"}
+                name="password"
+                autoComplete={mode === "signup" ? "new-password" : "current-password"}
+                aria-label="الرمز السري"
+                dir="ltr"
+                className="pe-3 ps-16 text-left text-base tracking-wide"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((v) => !v)}
+                className="press absolute inset-y-1 left-1 rounded-[10px] px-3 text-xs font-semibold text-teal-700 hover:bg-teal-50"
+                aria-pressed={showPassword}
+              >
+                {showPassword ? "إخفاء" : "إظهار"}
+              </button>
+            </div>
+          </Field>
+          {error && (
+            <p role="alert" className="text-sm font-semibold text-over-600">
+              {error}
+            </p>
+          )}
+          <Button type="submit" size="lg" className="w-full" disabled={busy}>
+            {busy ? "لحظة…" : mode === "signup" ? "إنشاء الحساب" : "دخول"}
+          </Button>
+          {storage.mode === "local" && (
+            <p className="text-center text-[11px] leading-relaxed text-ink-500">
+              حسابك وبياناتك محفوظة على هذا الجهاز. لتدخل من جهاز ثاني نحتاج تفعيل المزامنة السحابية.
+            </p>
+          )}
+        </form>
       </div>
     </div>
   );

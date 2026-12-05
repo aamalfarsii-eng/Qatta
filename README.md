@@ -38,12 +38,14 @@ npm run build
 
 | الوضع | متى | ملاحظات |
 |---|---|---|
-| **سحابي (Supabase)** | عند ضبط `NEXT_PUBLIC_SUPABASE_URL` و `NEXT_PUBLIC_SUPABASE_ANON_KEY` | تسجيل برمز SMS، مزامنة بين الأجهزة، رابط مشاركة حي، تعديل الضيوف عبر RPC |
-| **محلي (localStorage)** | بدون مفاتيح | كل شيء يعمل على الجهاز؛ رابط المشاركة يحمل نسخة مضغوطة للقراءة فقط (`#d=…`) |
+| **سحابي (Supabase)** | عند ضبط `NEXT_PUBLIC_SUPABASE_URL` و `NEXT_PUBLIC_SUPABASE_ANON_KEY` | دخول برقم الجوال ورمز سري، مزامنة بين الأجهزة، رابط مشاركة حي، تعديل الضيوف عبر RPC |
+| **محلي (localStorage)** | بدون مفاتيح | دخول برقم الجوال ورمز سري (بصمة PBKDF2 على الجهاز)؛ رابط المشاركة يحمل نسخة مضغوطة للقراءة فقط (`#d=…`) |
 
 ### إعداد Supabase
 1. أنشئ مشروعاً ونفّذ `supabase/schema.sql` في SQL Editor.
-2. فعّل **Phone Auth** واربط مزود SMS (Twilio / MessageBird / Vonage).
+2. **الدخول برقم الجوال ورمز سري (مجاني، بدون SMS):** Authentication ← Sign In / Providers ← **Email**: مفعّل، و **Confirm email: مطفأ**.
+   التطبيق يحوّل رقم الجوال إلى إيميل داخلي `qatta+966…@allinlingo.com` لا يُرسل له شيء، والرمز السري يحفظه Supabase مشفّراً.
+   قاعدة البيانات تمنع أي حساب من ادعاء رقم غير رقمه (`auth_phone()` في السياسات).
 3. في Authentication → URL Configuration اضبط `Site URL` على `https://qatta.allinlingo.com`.
 4. ضع المفاتيح في `.env.local` أو في إعدادات الاستضافة.
 
