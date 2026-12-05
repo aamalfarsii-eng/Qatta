@@ -83,7 +83,7 @@ export function PhoneLogin({ storage, onSignedIn }: { storage: StorageAdapter; o
             <Field label="اسمك">
               <TextInput value={name} onChange={(e) => setName(e.target.value)} placeholder="مثال: محمد" autoComplete="name" />
             </Field>
-            <Field label="رقم الجوال" hint={normalized && valid ? `✓ سيُحفظ كـ ${formatPhoneDisplay(normalized)}` : phone.trim() && problem ? problem : "اختر الدولة ثم اكتب رقمك"}>
+            <Field group label="رقم الجوال" hint={normalized && valid ? `✓ سيُحفظ كـ ${formatPhoneDisplay(normalized)}` : phone.trim() && problem ? problem : "اختر الدولة ثم اكتب رقمك"}>
               <div className="flex gap-2" dir="ltr">
                 <Select value={country} onChange={(e) => setCountry(e.target.value)} className="w-28 shrink-0" aria-label="رمز الدولة">
                   {COUNTRY_OPTIONS.map((c) => (
@@ -98,6 +98,8 @@ export function PhoneLogin({ storage, onSignedIn }: { storage: StorageAdapter; o
                   inputMode="tel"
                   autoComplete="tel"
                   placeholder={country === "966" ? "05x xxx xxxx" : "رقم الجوال"}
+                  aria-label="رقم الجوال"
+                  type="tel"
                   className="text-left"
                   onKeyDown={(e) => e.key === "Enter" && start()}
                 />
