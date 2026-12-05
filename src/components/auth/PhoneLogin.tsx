@@ -63,9 +63,10 @@ export function PhoneLogin({ storage, onSignedIn }: { storage: StorageAdapter; o
   };
 
   return (
-    <div className="flex min-h-dvh flex-col bg-teal-900 text-white">
-      <div className="safe-top mx-auto w-full max-w-md flex-1 px-6 pt-14">
-        <div className="mb-2 inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-saffron-500 text-2xl font-black text-teal-950">ح</div>
+    <div className="relative flex min-h-dvh flex-col overflow-hidden bg-[radial-gradient(120%_70%_at_80%_0%,#1d8077_0%,#0c3a37_50%,#072624_100%)] text-white">
+      <div aria-hidden className="pointer-events-none absolute -left-24 top-1/3 h-72 w-72 rounded-full bg-[#2aa194]/30 blur-3xl" />
+      <div className="stagger safe-top relative mx-auto w-full max-w-md flex-1 px-6 pt-14">
+        <div className="ambient fab-glow mb-2 inline-flex"><div className="fab-core inline-flex h-14 w-14 items-center justify-center rounded-[18px] text-2xl font-black">ح</div></div>
         <h1 className="mt-4 text-3xl font-black leading-tight">
           حسبة
           <span className="block text-lg font-semibold text-teal-100">ميزانية السفرات والمناسبات… والقطة بدون إحراج</span>
@@ -77,7 +78,7 @@ export function PhoneLogin({ storage, onSignedIn }: { storage: StorageAdapter; o
         </ul>
       </div>
 
-      <div className="safe-bottom mx-auto w-full max-w-md rounded-t-[2rem] bg-white px-6 pb-6 pt-7 text-ink-900">
+      <div className="glass dock-in safe-bottom relative mx-auto w-full max-w-md rounded-t-[32px] !bg-white/90 px-6 pb-6 pt-7 text-ink-900">
         {step === "phone" ? (
           <div className="space-y-4">
             <Field label="اسمك">

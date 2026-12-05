@@ -11,7 +11,7 @@ export function cx(...xs: (string | false | null | undefined)[]): string {
 
 export function Card({ children, className, ...rest }: { children: ReactNode; className?: string } & React.HTMLAttributes<HTMLDivElement>) {
   return (
-    <div className={cx("rounded-2xl border border-sand-200 bg-white shadow-[0_1px_0_rgba(24,33,31,0.04)]", className)} {...rest}>
+    <div className={cx("glass rounded-[22px]", className)} {...rest}>
       {children}
     </div>
   );
@@ -39,17 +39,18 @@ export function Button({
   ...rest
 }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant; size?: "sm" | "md" | "lg" }) {
   const v: Record<Variant, string> = {
-    primary: "bg-teal-800 text-white hover:bg-teal-700 active:bg-teal-900",
-    secondary: "bg-teal-50 text-teal-900 hover:bg-teal-100 border border-teal-100",
-    ghost: "text-ink-700 hover:bg-sand-100",
-    danger: "bg-over-50 text-over-600 hover:bg-[#fbe2dc]",
-    accent: "bg-saffron-500 text-teal-950 hover:brightness-105",
+    primary:
+      "bg-[linear-gradient(180deg,#1d8077,#11504b)] text-white shadow-[inset_0_1px_0_rgb(255_255_255/0.22),0_8px_18px_-8px_rgb(17_80_75/0.7)] hover:brightness-110",
+    secondary: "bg-white/70 text-teal-900 shadow-[inset_0_0_0_1px_rgb(29_128_119/0.18),inset_0_1px_0_rgb(255_255_255/0.9)] hover:bg-white",
+    ghost: "text-ink-700 hover:bg-white/60",
+    danger: "bg-over-50/90 text-over-600 shadow-[inset_0_0_0_1px_rgb(194_65_45/0.15)] hover:bg-[#fbe2dc]",
+    accent: "fab-core hover:brightness-105",
   };
   const s = { sm: "h-8 px-3 text-xs", md: "h-10 px-4 text-sm", lg: "h-12 px-5 text-base" }[size];
   return (
     <button
       className={cx(
-        "inline-flex items-center justify-center gap-1.5 rounded-xl font-semibold transition disabled:cursor-not-allowed disabled:opacity-50",
+        "press inline-flex items-center justify-center gap-1.5 rounded-[14px] font-semibold disabled:cursor-not-allowed disabled:opacity-50",
         v[variant],
         s,
         className,
@@ -169,17 +170,17 @@ export function Sheet({ open, onClose, title, children }: { open: boolean; onClo
   }, [open, onClose]);
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-ink-900/40 sm:items-center" onClick={onClose}>
+    <div className="veil fixed inset-0 z-50 flex items-end justify-center bg-teal-950/35 sm:items-center" onClick={onClose}>
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby={id}
-        className="animate-sheet safe-bottom max-h-[92dvh] w-full overflow-y-auto rounded-t-3xl bg-white p-5 sm:max-w-lg sm:rounded-3xl"
+        className="glass animate-sheet safe-bottom max-h-[92dvh] w-full overflow-y-auto rounded-t-[28px] !bg-white/90 p-5 sm:max-w-lg sm:rounded-[28px]"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="mb-4 flex items-center justify-between">
           <h3 id={id} className="text-lg font-bold">{title}</h3>
-          <button onClick={onClose} className="grid h-9 w-9 place-items-center rounded-full text-ink-500 hover:bg-sand-100" aria-label="إغلاق">
+          <button onClick={onClose} className="press grid h-9 w-9 place-items-center rounded-full bg-sand-100/70 text-ink-500 hover:bg-sand-100" aria-label="إغلاق">
             ✕
           </button>
         </div>
@@ -191,7 +192,7 @@ export function Sheet({ open, onClose, title, children }: { open: boolean; onClo
 
 export function EmptyState({ icon, title, children }: { icon: string; title: string; children?: ReactNode }) {
   return (
-    <div className="rounded-2xl border border-dashed border-sand-300 bg-white/60 px-6 py-10 text-center">
+    <div className="rounded-[22px] border border-dashed border-teal-600/25 bg-white/45 px-6 py-10 text-center backdrop-blur-md">
       <div className="text-4xl">{icon}</div>
       <p className="mt-3 font-bold text-ink-900">{title}</p>
       {children && <div className="mt-1 text-sm text-ink-500">{children}</div>}
@@ -229,8 +230,8 @@ export function useToast(): [ReactNode, (msg: string) => void] {
     return () => clearTimeout(t);
   }, [msg]);
   const node = msg ? (
-    <div className="pointer-events-none fixed inset-x-0 bottom-6 z-[60] flex justify-center px-4">
-      <div className="animate-sheet rounded-full bg-ink-900 px-4 py-2 text-sm font-semibold text-white shadow-lg">{msg}</div>
+    <div className="pointer-events-none fixed inset-x-0 top-[max(env(safe-area-inset-top),0.75rem)] z-[60] flex justify-center px-4">
+      <div role="status" className="glass-dark toast-in rounded-full px-5 py-2.5 text-sm font-semibold text-white">{msg}</div>
     </div>
   ) : null;
   return [node, setMsg];
@@ -249,4 +250,23 @@ export async function copyText(text: string): Promise<boolean> {
     ta.remove();
     return ok;
   }
+}
+
+/** الكبسولة الزجاجية السفلية بزر دائري مركزي متوهج */
+export function Dock({ label, onClick, className }: { label: string; onClick: () => void; className?: string }) {
+  return (
+    <div className={cx("safe-bottom pointer-events-none fixed inset-x-0 bottom-0 z-20 flex justify-center px-4 pt-8", className)}>
+      <button
+        onClick={onClick}
+        className="press glass dock-in pointer-events-auto flex h-[68px] w-full max-w-sm items-center gap-3 rounded-full ps-2.5 pe-6 text-base font-bold text-teal-950"
+      >
+        <span className="ambient fab-glow">
+          <span className="fab-core grid h-[50px] w-[50px] place-items-center rounded-full text-[28px] font-light leading-none" aria-hidden>
+            +
+          </span>
+        </span>
+        <span className="flex-1 text-center">{label}</span>
+      </button>
+    </div>
+  );
 }

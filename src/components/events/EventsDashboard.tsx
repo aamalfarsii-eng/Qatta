@@ -6,7 +6,7 @@ import { EVENT_TYPE_ICONS, EVENT_TYPE_LABELS, SUPPORTED_CURRENCIES } from "@/typ
 import type { NewEventInput } from "@/lib/factory";
 import { formatDate, formatMoney } from "@/lib/format";
 import { formatPhoneDisplay } from "@/lib/phone";
-import { AmountInput, Badge, Button, Card, EmptyState, Field, Segmented, Select, Sheet, TextInput, cx } from "../ui";
+import { AmountInput, Badge, Button, Card, Dock, EmptyState, Field, Segmented, Select, Sheet, TextInput, cx } from "../ui";
 
 export function EventsDashboard({
   profile,
@@ -29,16 +29,17 @@ export function EventsDashboard({
 
   return (
     <div className="mx-auto min-h-dvh max-w-3xl">
-      <header className="safe-top bg-teal-900 px-5 pb-16 pt-6 text-white">
+      <header className="safe-top relative overflow-hidden rounded-b-[32px] bg-[radial-gradient(120%_90%_at_85%_0%,#1d8077_0%,#0c3a37_55%,#072624_100%)] px-5 pb-16 pt-6 text-white">
+        <div aria-hidden className="pointer-events-none absolute -bottom-28 -left-20 h-64 w-64 rounded-full bg-[#2aa194]/35 blur-3xl" />
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="grid h-10 w-10 place-items-center rounded-xl bg-saffron-500 font-black text-teal-950">ح</div>
+            <div className="fab-core grid h-10 w-10 place-items-center rounded-[14px] font-black">ح</div>
             <div>
               <p className="text-xs text-teal-100">أهلاً</p>
               <p className="font-bold">{profile.displayName}</p>
             </div>
           </div>
-          <div className="text-left">
+          <div className="flex flex-col items-end gap-0.5 text-left">
             <p className="num text-[11px] text-teal-100">{formatPhoneDisplay(profile.phoneNormalized)}</p>
             <button onClick={onSignOut} className="text-xs font-semibold text-saffron-500 hover:underline">
               تسجيل الخروج
@@ -51,7 +52,7 @@ export function EventsDashboard({
         </p>
       </header>
 
-      <main className="-mt-10 space-y-3 px-4 pb-28">
+      <main className="stagger relative -mt-10 space-y-3 px-4 pb-32">
         {loading && <Card className="p-6 text-center text-sm text-ink-500">جارٍ التحميل…</Card>}
         {!loading && events.length === 0 && (
           <EmptyState icon="🧳" title="لا توجد أحداث بعد">
@@ -62,10 +63,10 @@ export function EventsDashboard({
           const over = e.actualTotal > e.plannedTotal && e.plannedTotal > 0;
           const pct = e.plannedTotal > 0 ? Math.min(100, (e.actualTotal / e.plannedTotal) * 100) : 0;
           return (
-            <Card key={e.id} className="cursor-pointer p-4 transition hover:border-teal-600" onClick={() => onOpen(e.id)} role="button" tabIndex={0} onKeyDown={(ev) => ev.key === "Enter" && onOpen(e.id)}>
+            <Card key={e.id} className="press cursor-pointer p-4" onClick={() => onOpen(e.id)} role="button" tabIndex={0} onKeyDown={(ev) => ev.key === "Enter" && onOpen(e.id)}>
               <div className="flex items-start justify-between gap-3">
                 <div className="flex items-center gap-3">
-                  <span className="grid h-11 w-11 place-items-center rounded-xl bg-sand-100 text-xl">{EVENT_TYPE_ICONS[e.type]}</span>
+                  <span className="grid h-11 w-11 place-items-center rounded-[14px] bg-white/80 text-xl shadow-[inset_0_0_0_1px_rgb(12_58_55/0.06),0_4px_10px_-4px_rgb(12_58_55/0.15)]">{EVENT_TYPE_ICONS[e.type]}</span>
                   <div>
                     <p className="font-bold">{e.name}</p>
                     <p className="text-xs text-ink-500">
@@ -84,8 +85,8 @@ export function EventsDashboard({
                   من <span className="num">{formatMoney(e.plannedTotal, e.baseCurrency)}</span>
                 </span>
               </div>
-              <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-sand-100">
-                <div className={cx("h-full rounded-full", over ? "bg-over-600" : "bg-teal-600")} style={{ width: `${pct}%` }} />
+              <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-teal-900/[0.07]">
+                <div className={cx("bar-fill h-full rounded-full", over ? "bg-[linear-gradient(90deg,#e0644e,#c2412d)]" : "bg-[linear-gradient(90deg,#2aa194,#166660)]")} style={{ width: `${pct}%` }} />
               </div>
             </Card>
           );
@@ -95,11 +96,7 @@ export function EventsDashboard({
         )}
       </main>
 
-      <div className="safe-bottom fixed inset-x-0 bottom-0 flex justify-center bg-gradient-to-t from-sand-50 via-sand-50/90 px-4 pt-6">
-        <Button size="lg" variant="accent" className="w-full max-w-md shadow-lg" onClick={() => setCreating(true)}>
-          + حدث جديد
-        </Button>
-      </div>
+      <Dock label="حدث جديد" onClick={() => setCreating(true)} />
 
       <Sheet open={creating} onClose={() => setCreating(false)} title="حدث جديد">
         <NewEventForm
@@ -131,8 +128,8 @@ function NewEventForm({ onSubmit }: { onSubmit: (input: NewEventInput) => void }
             key={t}
             onClick={() => setType(t)}
             className={cx(
-              "rounded-xl border p-2 text-center text-xs font-semibold transition",
-              type === t ? "border-teal-600 bg-teal-50 text-teal-900" : "border-sand-200 text-ink-700",
+              "press rounded-[14px] border p-2 text-center text-xs font-semibold",
+              type === t ? "border-teal-600/60 bg-teal-50/90 text-teal-900 shadow-[0_6px_16px_-8px_rgb(29_128_119/0.6)]" : "border-sand-200/80 bg-white/50 text-ink-700",
             )}
           >
             <span className="block text-xl">{EVENT_TYPE_ICONS[t]}</span>

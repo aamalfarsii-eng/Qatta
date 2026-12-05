@@ -10,9 +10,14 @@ export function VarianceBar({ totals, currency, contingencyPercent, className, s
   const saved = totals.variance < -0.004;
   const pct = totals.plannedWithContingency > 0 ? Math.min(100, (totals.actualTotal / totals.plannedWithContingency) * 100) : totals.actualTotal > 0 ? 100 : 0;
 
+  const near = !over && pct >= 85;
+  const state = over ? "over" : near ? "near" : "healthy";
+
   return (
-    <div className={cx(sticky && "sticky top-0 z-30", "border-b border-teal-950/20 bg-teal-900 text-white shadow-md", className)}>
-      <div className="mx-auto grid max-w-5xl grid-cols-2 gap-x-4 gap-y-2 px-4 py-3 sm:grid-cols-4">
+    <div data-budget={state} className={cx(sticky && "sticky top-0 z-30", "glass-dark overflow-hidden text-white", className)}>
+      {/* توهج حالة الميزانية: فيروزي مطمئن، زعفراني قرب الحد، أحمر عند التجاوز */}
+      <div aria-hidden className="pointer-events-none absolute -bottom-14 left-1/2 h-24 w-[80%] -translate-x-1/2 rounded-full bg-[radial-gradient(closest-side,rgb(var(--glow)/0.45),transparent)] blur-2xl transition-[background] duration-700" />
+      <div className="relative mx-auto grid max-w-5xl grid-cols-2 gap-x-4 gap-y-2 px-4 py-3 sm:grid-cols-4">
         <Stat label={`المخطط + احتياطي ${contingencyPercent}%`} value={formatMoney(totals.plannedWithContingency, currency)} sub={totals.contingencyAmount > 0 ? `احتياطي ${formatMoney(totals.contingencyAmount, currency)}` : undefined} />
         <Stat label="الفعلي" value={formatMoney(totals.actualTotal, currency)} sub={`المتبقي ${formatMoney(totals.remainingBudget, currency)}`} />
         <div>
@@ -28,8 +33,11 @@ export function VarianceBar({ totals, currency, contingencyPercent, className, s
         </div>
         <Stat label="متوسط نصيب الحصة" value={formatMoney(totals.perShareActual, currency)} sub={`مخطط ${formatMoney(totals.perSharePlanned, currency)} · ${totals.totalWeight} حصة`} />
       </div>
-      <div className="h-1 bg-teal-950/40">
-        <div className={cx("h-full transition-all", over ? "bg-over-600" : "bg-saffron-500")} style={{ width: `${pct}%` }} />
+      <div className="relative h-1 bg-black/25">
+        <div
+          className={cx("bar-fill h-full rounded-e-full", over ? "bg-[linear-gradient(90deg,#e0644e,#ff9b85)]" : near ? "bg-[linear-gradient(90deg,#d99a1e,#f3c45e)]" : "bg-[linear-gradient(90deg,#2aa194,#8fe3d5)]")}
+          style={{ width: `${pct}%`, boxShadow: "0 0 12px rgb(var(--glow) / 0.9)" }}
+        />
       </div>
     </div>
   );

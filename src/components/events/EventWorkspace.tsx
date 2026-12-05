@@ -16,7 +16,7 @@ import { ParticipantsManager } from "../participants/ParticipantsManager";
 import { SmartPlanner } from "../planner/SmartPlanner";
 import { SettlementView } from "../qatta/SettlementView";
 import { SharePanel } from "../share/SharePanel";
-import { Button, Sheet, cx } from "../ui";
+import { Button, Dock, Sheet, cx } from "../ui";
 import { EventSettings } from "./EventSettings";
 
 type Tab = "budget" | "people" | "qatta" | "schedule" | "import" | "planner" | "share";
@@ -64,9 +64,9 @@ export function EventWorkspace({
 
   return (
     <div className="min-h-dvh pb-24">
-      <header className="safe-top bg-teal-900 px-4 pt-3 text-white">
+      <header className="safe-top bg-[linear-gradient(180deg,#0c3a37,#11504b)] px-4 pt-3 text-white">
         <div className="mx-auto flex max-w-5xl items-center gap-3">
-          <button onClick={onBack} className="grid h-9 w-9 place-items-center rounded-full bg-white/10 hover:bg-white/20" aria-label="رجوع">
+          <button onClick={onBack} className="press grid h-9 w-9 place-items-center rounded-full bg-white/10 shadow-[inset_0_1px_0_rgb(255_255_255/0.18)] hover:bg-white/20" aria-label="رجوع">
             →
           </button>
           <div className="min-w-0 flex-1">
@@ -88,15 +88,17 @@ export function EventWorkspace({
       <div className="sticky top-0 z-30">
       <VarianceBar sticky={false} totals={totals} currency={event.baseCurrency} contingencyPercent={event.contingencyPercent} />
 
-      <nav className="border-b border-sand-200 bg-sand-50/95 backdrop-blur">
-        <div className="scrollbar-none mx-auto flex max-w-5xl gap-1 overflow-x-auto px-3 py-2">
+      <nav className="glass rounded-b-[22px]">
+        <div className="bloom scrollbar-none mx-auto flex max-w-5xl gap-1 overflow-x-auto px-3 py-2">
           {TABS.map((t) => (
             <button
               key={t.key}
               onClick={() => setTab(t.key)}
               className={cx(
-                "shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold transition",
-                tab === t.key ? "bg-teal-800 text-white" : "text-ink-700 hover:bg-sand-100",
+                "press shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold",
+                tab === t.key
+                  ? "bg-[linear-gradient(180deg,#1d8077,#11504b)] text-white shadow-[inset_0_1px_0_rgb(255_255_255/0.22),0_6px_14px_-6px_rgb(17_80_75/0.7)]"
+                  : "text-ink-700 hover:bg-white/70",
               )}
             >
               <span className="me-1">{t.icon}</span>
@@ -107,7 +109,7 @@ export function EventWorkspace({
       </nav>
       </div>
 
-      <main className="mx-auto max-w-5xl space-y-4 px-4 py-4">
+      <main key={tab} className="settle mx-auto max-w-5xl space-y-4 px-4 pb-32 pt-4">
         {tab === "budget" && (
           <>
             {event.budgetMode === "top_down" && <CategoryAllocation bundle={bundle} onChange={(categories) => onChange({ ...bundle, categories })} />}
@@ -142,11 +144,7 @@ export function EventWorkspace({
       </main>
 
       {(tab === "budget" || tab === "qatta") && (
-        <div className="safe-bottom fixed inset-x-0 bottom-0 z-20 flex justify-center bg-gradient-to-t from-sand-50 via-sand-50/90 px-4 pt-5">
-          <Button size="lg" variant="accent" className="w-full max-w-md shadow-lg" onClick={() => openNew()}>
-            + إضافة بند / مصروف
-          </Button>
-        </div>
+        <Dock label="إضافة بند أو مصروف" onClick={() => openNew()} />
       )}
 
       <Sheet open={!!editing} onClose={() => setEditing(null)} title={editing?.isNew ? "بند جديد" : "تعديل البند"}>

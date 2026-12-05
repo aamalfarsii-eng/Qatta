@@ -24,8 +24,9 @@
   --font-sans: "IBM Plex Sans Arabic", "Noto Sans Arabic", "Segoe UI", Tahoma, system-ui, sans-serif;
 }
 
+html { background: var(--color-sand-50); }
 html, body {
-  background: var(--color-sand-50);
+  overscroll-behavior-y: none;
   color: var(--color-ink-900);
   font-family: var(--font-sans);
   -webkit-tap-highlight-color: transparent;
@@ -42,7 +43,145 @@ input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; marg
 
 /* مساحة آمنة لأجهزة الجوال (Capacitor / iOS) */
 .safe-bottom { padding-bottom: max(env(safe-area-inset-bottom), 0.75rem); }
-.safe-top { padding-top: env(safe-area-inset-top); }
+/* حد شفاف بدل الحشو حتى لا يلغي مسافات pt-* (الخلفية تمتد تحته) */
+.safe-top { border-top: env(safe-area-inset-top) solid transparent; }
 
-@keyframes sheet-up { from { transform: translateY(16px); opacity: 0 } to { transform: none; opacity: 1 } }
-.animate-sheet { animation: sheet-up 180ms ease-out; }
+/* ============================================================
+   نظام العمق: زجاج ضبابي، إضاءة محيطية، فيزياء نابضية
+   ============================================================ */
+:root {
+  --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --glide: cubic-bezier(0.22, 1, 0.36, 1);
+  --glow: 29 128 119;              /* لون التوهج الحالي (RGB) — يتغير بحالة الميزانية */
+  --lift-1: 0 1px 1px rgb(12 58 55 / 0.04);
+  --lift-2: 0 6px 14px -4px rgb(12 58 55 / 0.08);
+  --lift-3: 0 22px 40px -18px rgb(12 58 55 / 0.22);
+}
+
+/* حقل الضوء المحيطي خلف كل شيء: يعطي الزجاج ما يُضبّبه */
+body::before {
+  content: "";
+  position: fixed;
+  inset: -20vmax;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(40vmax 34vmax at 85% 8%, rgb(29 128 119 / 0.16), transparent 70%),
+    radial-gradient(36vmax 30vmax at 10% 92%, rgb(217 154 30 / 0.14), transparent 70%),
+    radial-gradient(30vmax 26vmax at 12% 30%, rgb(215 236 232 / 0.55), transparent 70%);
+}
+
+/* زجاج فاتح: طبقتان شفافتان + حد مضيء من الأعلى + ظل ثلاثي الطبقات */
+.glass {
+  position: relative;
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.9), rgb(255 255 255 / 0.72));
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  backdrop-filter: blur(24px) saturate(180%);
+  box-shadow: var(--lift-1), var(--lift-2), var(--lift-3);
+}
+.glass::before,
+.glass-dark::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  pointer-events: none;
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.95), rgb(255 255 255 / 0.35) 38%, rgb(12 58 55 / 0.10));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+}
+
+/* زجاج داكن (شريط الميزانية والرؤوس) */
+.glass-dark {
+  position: relative;
+  background: linear-gradient(180deg, rgb(17 80 75 / 0.88), rgb(7 38 36 / 0.92));
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  backdrop-filter: blur(24px) saturate(180%);
+  box-shadow: 0 1px 0 rgb(255 255 255 / 0.06) inset, 0 18px 40px -20px rgb(7 38 36 / 0.7);
+}
+.glass-dark::before {
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.30), rgb(255 255 255 / 0.06) 45%, transparent);
+}
+
+/* توهج محيطي هادئ خلف عنصر محوري؛ لونه من --glow */
+.ambient { position: relative; isolation: isolate; }
+.ambient::after {
+  content: "";
+  position: absolute;
+  inset: 10% 6% -30%;
+  z-index: -1;
+  border-radius: 999px;
+  background: radial-gradient(closest-side, rgb(var(--glow) / 0.55), transparent);
+  filter: blur(30px);
+  opacity: 0.9;
+  transition: background 700ms var(--glide);
+  pointer-events: none;
+}
+[data-budget="healthy"] { --glow: 29 128 119; }
+[data-budget="near"]    { --glow: 217 154 30; }
+[data-budget="over"]    { --glow: 194 65 45; }
+
+/* تفاعل لمسي فوري بانضغاط نابضي */
+.press { transition: transform 420ms var(--spring), box-shadow 300ms var(--glide), background-color 200ms var(--glide), filter 200ms; }
+.press:active { transform: scale(0.96); transition-duration: 90ms; }
+
+/* قلب الزر الدائري المركزي */
+.fab-core {
+  background: radial-gradient(120% 120% at 30% 20%, #f3c45e, #d99a1e 55%, #b97c0c);
+  color: var(--color-teal-950);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.55), inset 0 -2px 6px rgb(120 70 0 / 0.25), 0 8px 22px -6px rgb(217 154 30 / 0.75);
+}
+.fab-glow { --glow: 217 154 30; }
+
+/* دخول متتابع: مرة واحدة عند الفتح */
+@keyframes rise { from { opacity: 0; transform: translateY(18px) scale(0.98); } }
+.stagger > * { animation: rise 720ms var(--spring) both; }
+.stagger > *:nth-child(1) { animation-delay: 40ms; }
+.stagger > *:nth-child(2) { animation-delay: 100ms; }
+.stagger > *:nth-child(3) { animation-delay: 160ms; }
+.stagger > *:nth-child(4) { animation-delay: 220ms; }
+.stagger > *:nth-child(5) { animation-delay: 280ms; }
+.stagger > *:nth-child(6) { animation-delay: 340ms; }
+.stagger > *:nth-child(n + 7) { animation-delay: 400ms; }
+
+/* أيقونات الشريط تتفتح واحدة تلو الأخرى */
+@keyframes bloom { from { opacity: 0; transform: scale(0.6) translateY(6px); } }
+.bloom > * { animation: bloom 560ms var(--spring) both; }
+.bloom > *:nth-child(1) { animation-delay: 60ms; }
+.bloom > *:nth-child(2) { animation-delay: 110ms; }
+.bloom > *:nth-child(3) { animation-delay: 160ms; }
+.bloom > *:nth-child(4) { animation-delay: 210ms; }
+.bloom > *:nth-child(5) { animation-delay: 260ms; }
+.bloom > *:nth-child(6) { animation-delay: 310ms; }
+.bloom > *:nth-child(n + 7) { animation-delay: 360ms; }
+
+/* محتوى التبويب عند التبديل */
+@keyframes settle { from { opacity: 0; transform: translateY(10px); } }
+.settle { animation: settle 520ms var(--spring) both; }
+
+/* الكبسولة السفلية تصعد من الأسفل */
+@keyframes dock-in { from { opacity: 0; transform: translateY(40px) scale(0.92); } }
+.dock-in { animation: dock-in 760ms var(--spring) 260ms both; }
+
+/* النافذة المنبثقة */
+@keyframes sheet-up { from { transform: translateY(48px) scale(0.98); opacity: 0 } to { transform: none; opacity: 1 } }
+@keyframes veil-in { from { opacity: 0 } }
+.animate-sheet { animation: sheet-up 560ms var(--spring) both; }
+.veil { animation: veil-in 260ms var(--glide) both; -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+
+@keyframes toast-in { from { opacity: 0; transform: translateY(-28px) scale(0.9); } }
+.toast-in { animation: toast-in 600ms var(--spring) both; }
+
+/* شريط التقدم ينمو بنعومة */
+.bar-fill { transition: width 900ms var(--spring), background-color 500ms var(--glide); }
+
+:focus-visible { outline: 2px solid var(--color-teal-600); outline-offset: 2px; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 1ms !important; animation-delay: 0ms !important; transition-duration: 1ms !important; }
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .glass { background: rgb(255 255 255 / 0.96); }
+}

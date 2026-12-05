@@ -12,7 +12,7 @@ import { BudgetLedger } from "../budget/BudgetLedger";
 import { ItemForm, type ItemDraft } from "../budget/ItemForm";
 import { VarianceBar } from "../budget/VarianceBar";
 import { SettlementView } from "../qatta/SettlementView";
-import { Badge, Button, Card, EmptyState, Segmented, Select, Sheet, TextInput, copyText, cx, useToast } from "../ui";
+import { Badge, Button, Card, Dock, EmptyState, Segmented, Select, Sheet, TextInput, copyText, cx, useToast } from "../ui";
 
 type Source = "storage" | "link";
 
@@ -113,7 +113,7 @@ export function SharedEventView({ token }: { token: string }) {
 
   return (
     <div className="min-h-dvh pb-24">
-      <header className="safe-top bg-teal-900 px-4 pb-3 pt-4 text-white">
+      <header className="safe-top bg-[linear-gradient(180deg,#0c3a37,#11504b)] px-4 pb-3 pt-4 text-white">
         <div className="mx-auto flex max-w-3xl items-center justify-between gap-3">
           <div className="min-w-0">
             <h1 className="truncate text-xl font-black">
@@ -131,7 +131,7 @@ export function SharedEventView({ token }: { token: string }) {
 
       <VarianceBar totals={totals} currency={cur} contingencyPercent={event.contingencyPercent} />
 
-      <main className="mx-auto max-w-3xl space-y-4 px-4 py-4">
+      <main className="stagger mx-auto max-w-3xl space-y-4 px-4 pb-32 pt-4">
         {/* اختر اسمك أو رقم جوالك */}
         <Card className={cx("p-4", !meValid && "border-saffron-500 ring-2 ring-saffron-100")}>
           {!meValid ? (
@@ -239,11 +239,7 @@ export function SharedEventView({ token }: { token: string }) {
       </main>
 
       {canEdit && view === "items" && (
-        <div className="safe-bottom fixed inset-x-0 bottom-0 z-20 flex justify-center bg-gradient-to-t from-sand-50 via-sand-50/90 px-4 pt-5">
-          <Button size="lg" variant="accent" className="w-full max-w-md shadow-lg" onClick={() => setEditing({ draft: { paidByParticipantId: meValid }, isNew: true })}>
-            + إضافة مصروف
-          </Button>
-        </div>
+        <Dock label="إضافة مصروف" onClick={() => setEditing({ draft: { paidByParticipantId: meValid }, isNew: true })} />
       )}
 
       <Sheet open={!!editing} onClose={() => setEditing(null)} title={editing?.isNew ? "مصروف جديد" : "تعديل البند"}>
