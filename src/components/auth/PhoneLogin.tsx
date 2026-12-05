@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { Profile } from "@/types/budget";
-import { COUNTRY_OPTIONS, DEFAULT_COUNTRY_CODE, formatPhoneDisplay, isValidPhone, normalizePhone } from "@/lib/phone";
+import { COUNTRY_OPTIONS, DEFAULT_COUNTRY_CODE, formatPhoneDisplay, guessCountryCode, isValidPhone, normalizePhone, phoneProblem } from "@/lib/phone";
 import type { StorageAdapter } from "@/lib/storage";
 import { Button, Field, Select, TextInput } from "../ui";
 
@@ -15,11 +15,26 @@ export function PhoneLogin({ storage, onSignedIn }: { storage: StorageAdapter; o
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  useEffect(() => setCountry(guessCountryCode()), []);
+
   const normalized = normalizePhone(phone, country);
   const valid = isValidPhone(normalized);
+  const problem = phoneProblem(phone, country);
+
+  // إذا كتب الرقم برمز دولة، نحدّث قائمة الدولة تلقائياً
+  const onPhone = (v: string) => {
+    setPhone(v);
+    setError(null);
+    const n = normalizePhone(v, country);
+    if (n && isValidPhone(n)) {
+      const d = n.slice(1);
+      const c = [...COUNTRY_OPTIONS].sort((a, b) => b.code.length - a.code.length).find((x) => d.startsWith(x.code));
+      if (c && c.code !== country) setCountry(c.code);
+    }
+  };
 
   const start = async () => {
-    if (!normalized || !valid) return setError("تحقق من رقم الجوال");
+    if (!normalized || !valid) return setError(problem ?? "اكتب رقم الجوال");
     if (!name.trim()) return setError("اكتب اسمك ليظهر للمشاركين");
     setBusy(true);
     setError(null);
@@ -68,7 +83,7 @@ export function PhoneLogin({ storage, onSignedIn }: { storage: StorageAdapter; o
             <Field label="اسمك">
               <TextInput value={name} onChange={(e) => setName(e.target.value)} placeholder="مثال: محمد" autoComplete="name" />
             </Field>
-            <Field label="رقم الجوال" hint={normalized && valid ? `سيُحفظ كـ ${formatPhoneDisplay(normalized)}` : "مثال: 05xxxxxxxx"}>
+            <Field label="رقم الجوال" hint={normalized && valid ? `✓ سيُحفظ كـ ${formatPhoneDisplay(normalized)}` : phone.trim() && problem ? problem : "اختر الدولة ثم اكتب رقمك"}>
               <div className="flex gap-2" dir="ltr">
                 <Select value={country} onChange={(e) => setCountry(e.target.value)} className="w-28 shrink-0" aria-label="رمز الدولة">
                   {COUNTRY_OPTIONS.map((c) => (
@@ -79,10 +94,10 @@ export function PhoneLogin({ storage, onSignedIn }: { storage: StorageAdapter; o
                 </Select>
                 <TextInput
                   value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
+                  onChange={(e) => onPhone(e.target.value)}
                   inputMode="tel"
                   autoComplete="tel"
-                  placeholder="5x xxx xxxx"
+                  placeholder={country === "966" ? "05x xxx xxxx" : "رقم الجوال"}
                   className="text-left"
                   onKeyDown={(e) => e.key === "Enter" && start()}
                 />

@@ -61,8 +61,11 @@ export function normalizePhone(input: string, defaultCountryCode: string = DEFAU
     full = s.slice(2);
   } else {
     const country = COUNTRY_OPTIONS.find((c) => c.code === defaultCountryCode);
-    if (s.startsWith(defaultCountryCode) && s.length > defaultCountryCode.length + 6) {
-      // كتب رمز الدولة بدون + (مثل 966501234567)
+    // كتب رمز دولة معروفة بدون + (مثل 966501234567 أو 96891234567)
+    const withCode = detectCountryPrefix(s);
+    if (withCode && !(country && s.length === country.nationalLength[0])) {
+      full = s;
+    } else if (s.startsWith(defaultCountryCode) && s.length > defaultCountryCode.length + 6) {
       full = s;
     } else {
       // رقم محلي: إزالة الأصفار البادئة (مثل 0501234567 → 501234567)
@@ -87,6 +90,50 @@ export function normalizePhone(input: string, defaultCountryCode: string = DEFAU
 
   if (full.length < 8 || full.length > 15) return null;
   return "+" + full;
+}
+
+/** يكتشف رمز دولة معروفة في بداية رقم مكتوب بدون + إذا كان طول الباقي مطابقاً */
+export function detectCountryPrefix(digits: string): CountryOption | null {
+  const sorted = [...COUNTRY_OPTIONS].sort((a, b) => b.code.length - a.code.length);
+  for (const c of sorted) {
+    if (!digits.startsWith(c.code)) continue;
+    const rest = digits.slice(c.code.length).replace(/^0+/, "");
+    if (c.nationalLength.includes(rest.length) && c.code.length > 1) return c;
+  }
+  return null;
+}
+
+/** رمز الدولة الافتراضي حسب المنطقة الزمنية للجهاز */
+export function guessCountryCode(): string {
+  try {
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "";
+    const map: Record<string, string> = {
+      "Asia/Riyadh": "966", "Asia/Dubai": "971", "Asia/Kuwait": "965", "Asia/Qatar": "974",
+      "Asia/Bahrain": "973", "Asia/Muscat": "968", "Africa/Cairo": "20", "Asia/Amman": "962", "Europe/London": "44",
+    };
+    if (map[tz]) return map[tz];
+    if (tz.startsWith("America/")) return "1";
+  } catch {
+    /* ignore */
+  }
+  return DEFAULT_COUNTRY_CODE;
+}
+
+/** سبب رفض الرقم (للعرض للمستخدم) أو null إذا كان صالحاً */
+export function phoneProblem(input: string, countryCode: string): string | null {
+  const digits = toLatinDigits(input).replace(/[^\d]/g, "");
+  if (!digits) return null;
+  const n = normalizePhone(input, countryCode);
+  if (isValidPhone(n)) return null;
+  const d = (n ?? "").replace(/^\+/, "");
+  const sorted = [...COUNTRY_OPTIONS].sort((a, b) => b.code.length - a.code.length);
+  const country = sorted.find((c) => d.startsWith(c.code)) ?? COUNTRY_OPTIONS.find((c) => c.code === countryCode);
+  if (!country) return "تحقق من الرقم";
+  const national = d.slice(country.code.length);
+  if (country.code === "966" && national.length === 9 && !national.startsWith("5")) {
+    return "الجوال السعودي يبدأ بـ 05 — إذا رقمك من دولة ثانية غيّر رمز الدولة";
+  }
+  return `رقم ${country.name} يتكون من ${country.nationalLength[0]} أرقام بعد رمز الدولة — تأكد من الرقم أو غيّر رمز الدولة`;
 }
 
 /** هل الرقم المطبّع صالح؟ (يتحقق من الطول حسب الدولة إن كانت معروفة) */
