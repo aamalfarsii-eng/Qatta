@@ -33,7 +33,7 @@ export function EventsDashboard({
         <div aria-hidden className="pointer-events-none absolute -bottom-28 -left-20 h-64 w-64 rounded-full bg-[#2aa194]/35 blur-3xl" />
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="fab-core grid h-10 w-10 place-items-center rounded-[14px] font-black">ح</div>
+            <div className="fab-core font-display grid h-10 w-10 place-items-center rounded-[14px] text-xl font-bold">ح</div>
             <div>
               <p className="text-xs text-teal-100">أهلاً</p>
               <p className="font-bold">{profile.displayName}</p>
@@ -46,7 +46,7 @@ export function EventsDashboard({
             </button>
           </div>
         </div>
-        <h1 className="mt-6 text-2xl font-black">أحداثك</h1>
+        <h1 className="font-display mt-6 text-3xl font-bold">أحداثك</h1>
         <p className="text-sm text-teal-100">
           سفرات وحفلات ومناسبات — تظهر هنا تلقائياً أي مناسبة أضافك إليها أحد برقم جوالك.
         </p>

@@ -21,7 +21,10 @@
   --color-over-50: #fdf0ed;
   --color-save-600: #23845a;
   --color-save-50: #eaf6ef;
-  --font-sans: "IBM Plex Sans Arabic", "Noto Sans Arabic", "Segoe UI", Tahoma, system-ui, sans-serif;
+  /* Readex Pro: نص الواجهة والأرقام — هندسي هادئ بأرقام واضحة
+     Reem Kufi: العناوين — خط كوفي بهوية خليجية */
+  --font-sans: "Readex Pro Variable", "Noto Sans Arabic", "Segoe UI", Tahoma, system-ui, sans-serif;
+  --font-display: "Reem Kufi Variable", "Readex Pro Variable", "Noto Kufi Arabic", system-ui, sans-serif;
 }
 
 html { background: var(--color-sand-50); }
@@ -33,7 +36,7 @@ html, body {
 }
 
 /* الأرقام بعرض ثابت لمحاذاة الجداول المالية */
-.num { font-variant-numeric: tabular-nums; direction: ltr; unicode-bidi: isolate; display: inline-block; }
+.num { font-family: var(--font-sans); font-variant-numeric: tabular-nums; direction: ltr; unicode-bidi: isolate; display: inline-block; }
 
 input[type="number"]::-webkit-inner-spin-button,
 input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }

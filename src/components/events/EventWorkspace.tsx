@@ -70,7 +70,7 @@ export function EventWorkspace({
             →
           </button>
           <div className="min-w-0 flex-1">
-            <h1 className="truncate text-lg font-black">
+            <h1 className="font-display truncate text-xl font-bold">
               {EVENT_TYPE_ICONS[event.type]} {event.name}
             </h1>
             <p className="truncate text-[11px] text-teal-100">

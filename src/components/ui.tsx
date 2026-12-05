@@ -50,7 +50,7 @@ export function Button({
   return (
     <button
       className={cx(
-        "press inline-flex items-center justify-center gap-1.5 rounded-[14px] font-semibold disabled:cursor-not-allowed disabled:opacity-50",
+        "press inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-[14px] font-semibold disabled:cursor-not-allowed disabled:opacity-50",
         v[variant],
         s,
         className,
@@ -179,7 +179,7 @@ export function Sheet({ open, onClose, title, children }: { open: boolean; onClo
         onClick={(e) => e.stopPropagation()}
       >
         <div className="mb-4 flex items-center justify-between">
-          <h3 id={id} className="text-lg font-bold">{title}</h3>
+          <h3 id={id} className="font-display text-xl font-bold">{title}</h3>
           <button onClick={onClose} className="press grid h-9 w-9 place-items-center rounded-full bg-sand-100/70 text-ink-500 hover:bg-sand-100" aria-label="إغلاق">
             ✕
           </button>

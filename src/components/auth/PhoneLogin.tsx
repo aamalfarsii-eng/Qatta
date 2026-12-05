@@ -66,10 +66,10 @@ export function PhoneLogin({ storage, onSignedIn }: { storage: StorageAdapter; o
     <div className="relative flex min-h-dvh flex-col overflow-hidden bg-[radial-gradient(120%_70%_at_80%_0%,#1d8077_0%,#0c3a37_50%,#072624_100%)] text-white">
       <div aria-hidden className="pointer-events-none absolute -left-24 top-1/3 h-72 w-72 rounded-full bg-[#2aa194]/30 blur-3xl" />
       <div className="stagger safe-top relative mx-auto w-full max-w-md flex-1 px-6 pt-14">
-        <div className="ambient fab-glow mb-2 inline-flex"><div className="fab-core inline-flex h-14 w-14 items-center justify-center rounded-[18px] text-2xl font-black">ح</div></div>
-        <h1 className="mt-4 text-3xl font-black leading-tight">
+        <div className="ambient fab-glow mb-2 inline-flex"><div className="fab-core inline-flex h-14 w-14 items-center justify-center rounded-[18px] font-display text-3xl font-bold">ح</div></div>
+        <h1 className="font-display mt-4 text-4xl font-bold leading-tight">
           حسبة
-          <span className="block text-lg font-semibold text-teal-100">ميزانية السفرات والمناسبات… والقطة بدون إحراج</span>
+          <span className="mt-1 block font-sans text-lg font-medium text-teal-100">ميزانية السفرات والمناسبات… والقطة بدون إحراج</span>
         </h1>
         <ul className="mt-6 space-y-2 text-sm text-teal-100">
           <li>• قارن المخطط بالفعلي لحظة بلحظة، بأي عملة</li>
