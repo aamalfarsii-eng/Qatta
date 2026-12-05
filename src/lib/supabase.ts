@@ -22,5 +22,5 @@ export function getSupabase(): SupabaseClient | null {
 /** الرابط الأساسي للتطبيق (قابل للتغيير عند نقل الدومين دون التأثير على البيانات) */
 export function siteUrl(): string {
   if (typeof window !== "undefined") return window.location.origin;
-  return (process.env.NEXT_PUBLIC_SITE_URL || "https://www.allinlingo.com").replace(/\/$/, "");
+  return (process.env.NEXT_PUBLIC_SITE_URL || "https://qatta.allinlingo.com").replace(/\/$/, "");
 }

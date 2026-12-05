@@ -15,6 +15,27 @@ npm run typecheck            # فحص TypeScript
 npm run build
 ```
 
+## الخصوصية: التطبيق كله مقفل برمز
+- كل الصفحات ومسارات API تتطلب **رمز الوصول** (`APP_ACCESS_CODE`). الزائر بدون الرمز يرى صفحة «صفحة خاصة» محايدة لا تذكر اسم التطبيق.
+- إذا لم يُضبط الرمز في الإنتاج يبقى التطبيق مقفلاً بالكامل (لا يفتح بالخطأ).
+- روابط المشاركة `/share/[token]` تفتح للضيوف بدون رمز (الرمز العشوائي في الرابط لا يُخمَّن). لقفلها أيضاً: `SHARE_LINKS_PUBLIC=false`.
+- محركات البحث ممنوعة (`robots.txt` + `X-Robots-Tag: noindex`).
+- تغيير `APP_ACCESS_CODE` يُخرج كل الأجهزة التي دخلت سابقاً.
+
+## النشر على نطاق فرعي (qatta.allinlingo.com) دون المساس بموقع AllinLingo
+1. **Vercel** → Add New Project → استورد هذا المستودع (Framework: Next.js، بدون أي إعداد إضافي).
+2. **Environment Variables** في Vercel:
+   - `APP_ACCESS_CODE` = رمز قوي تختاره (إلزامي)
+   - `NEXT_PUBLIC_SITE_URL` = `https://qatta.allinlingo.com`
+   - `NEXT_PUBLIC_SUPABASE_URL` و `NEXT_PUBLIC_SUPABASE_ANON_KEY` (اختياري — بدونها يعمل محلياً على كل جهاز)
+   - `ANTHROPIC_API_KEY` (اختياري — لقراءة الصور والفواتير بالذكاء الاصطناعي)
+3. Vercel → Settings → **Domains** → أضف `qatta.allinlingo.com`.
+4. **Cloudflare** → DNS لنطاق allinlingo.com → سجل جديد:
+   `CNAME` · الاسم `qatta` · القيمة `cname.vercel-dns.com` · **Proxy: DNS only (السحابة رمادية)**.
+5. (عند استخدام Supabase) Authentication → URL Configuration → `Site URL` = `https://qatta.allinlingo.com`.
+
+موقع `www.allinlingo.com` الحالي لا يتأثر إطلاقاً: لا تعديل على مستودعه ولا على `_worker.js`.
+
 ## أوضاع التخزين
 
 | الوضع | متى | ملاحظات |
@@ -25,7 +46,7 @@ npm run build
 ### إعداد Supabase
 1. أنشئ مشروعاً ونفّذ `supabase/schema.sql` في SQL Editor.
 2. فعّل **Phone Auth** واربط مزود SMS (Twilio / MessageBird / Vonage).
-3. في Authentication → URL Configuration اضبط `Site URL` على `https://www.allinlingo.com`.
+3. في Authentication → URL Configuration اضبط `Site URL` على `https://qatta.allinlingo.com`.
 4. ضع المفاتيح في `.env.local` أو في إعدادات الاستضافة.
 
 **نقل الدومين لاحقاً:** البيانات في Supabase وليست مرتبطة بالدومين. أضف `301 Redirect` في Cloudflare من الدومين القديم للجديد،

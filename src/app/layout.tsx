@@ -4,7 +4,7 @@ import "./globals.css";
 // بيانات وصفية محايدة: صفحة القفل لا تكشف اسم التطبيق أو وصفه لأي زائر
 export const metadata: Metadata = {
   title: "صفحة خاصة",
-  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || "https://www.allinlingo.com"),
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || "https://qatta.allinlingo.com"),
   robots: { index: false, follow: false, nocache: true },
 };
 

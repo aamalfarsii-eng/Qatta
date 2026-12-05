@@ -3,9 +3,9 @@
   "appName": "حسبة",
   "webDir": "public",
   "server": {
-    "url": "https://www.allinlingo.com",
+    "url": "https://qatta.allinlingo.com",
     "cleartext": false,
-    "allowNavigation": ["www.allinlingo.com", "*.supabase.co"]
+    "allowNavigation": ["qatta.allinlingo.com", "*.supabase.co"]
   },
   "ios": { "contentInset": "always" },
   "android": { "allowMixedContent": false }
