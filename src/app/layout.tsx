@@ -1,12 +1,22 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 
-// بيانات وصفية محايدة: صفحة القفل لا تكشف اسم التطبيق أو وصفه لأي زائر
-export const metadata: Metadata = {
-  title: "صفحة خاصة",
-  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || "https://qatta.allinlingo.com"),
-  robots: { index: false, follow: false, nocache: true },
-};
+const metadataBase = new URL(process.env.NEXT_PUBLIC_SITE_URL || "https://qatta.allinlingo.com");
+
+// عند تفعيل رمز الوصول نستخدم بيانات محايدة حتى لا تكشف صفحة القفل اسم التطبيق
+export function generateMetadata(): Metadata {
+  if (process.env.APP_ACCESS_CODE?.trim()) {
+    return { title: "صفحة خاصة", metadataBase, robots: { index: false, follow: false, nocache: true } };
+  }
+  return {
+    title: "حسبة — ميزانية الرحلات والمناسبات والقطة",
+    description: "خطط ميزانية سفرتك أو مناسبتك، قارن المخطط بالفعلي، وقسّم القطة بين المشاركين بأقل عدد من التحويلات.",
+    applicationName: "حسبة",
+    metadataBase,
+    openGraph: { locale: "ar_SA", type: "website", siteName: "حسبة" },
+    robots: { index: false, follow: false },
+  };
+}
 
 export const viewport: Viewport = {
   width: "device-width",

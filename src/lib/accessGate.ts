@@ -1,4 +1,4 @@
-// بوابة الوصول الخاصة: التطبيق كله مقفل برمز يعرفه المالك فقط.
+// بوابة وصول اختيارية: إذا ضُبط APP_ACCESS_CODE يُقفل التطبيق برمز، وإلا يبقى مفتوحاً للجميع.
 // الكوكي يحمل توقيع HMAC للرمز (وليس الرمز نفسه)، وتغيير APP_ACCESS_CODE يُبطل كل الجلسات السابقة.
 // يعمل في proxy (Edge) وفي مسارات Node لأنه يستخدم WebCrypto فقط.
 
@@ -10,9 +10,9 @@ export function accessCode(): string | null {
   return c ? c : null;
 }
 
-/** هل البوابة مفتوحة بالكامل؟ (فقط أثناء التطوير المحلي بدون رمز) */
+/** البوابة معطلة (التطبيق مفتوح للجميع) ما لم يُضبط رمز وصول */
 export function gateDisabled(): boolean {
-  return !accessCode() && process.env.NODE_ENV === "development";
+  return !accessCode();
 }
 
 export function shareLinksPublic(): boolean {

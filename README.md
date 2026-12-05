@@ -15,17 +15,15 @@ npm run typecheck            # فحص TypeScript
 npm run build
 ```
 
-## الخصوصية: التطبيق كله مقفل برمز
-- كل الصفحات ومسارات API تتطلب **رمز الوصول** (`APP_ACCESS_CODE`). الزائر بدون الرمز يرى صفحة «صفحة خاصة» محايدة لا تذكر اسم التطبيق.
-- إذا لم يُضبط الرمز في الإنتاج يبقى التطبيق مقفلاً بالكامل (لا يفتح بالخطأ).
-- روابط المشاركة `/share/[token]` تفتح للضيوف بدون رمز (الرمز العشوائي في الرابط لا يُخمَّن). لقفلها أيضاً: `SHARE_LINKS_PUBLIC=false`.
-- محركات البحث ممنوعة (`robots.txt` + `X-Robots-Tag: noindex`).
-- تغيير `APP_ACCESS_CODE` يُخرج كل الأجهزة التي دخلت سابقاً.
+## الظهور والخصوصية
+- التطبيق على نطاق فرعي مستقل (`qatta.allinlingo.com`) ولا يوجد له أي رابط من موقع AllinLingo، فزوار الموقع الأساسي لا يرونه.
+- محركات البحث ممنوعة من فهرسته (`robots.txt` + `X-Robots-Tag: noindex`) حتى لا يظهر بجانب AllinLingo في نتائج البحث.
+- **قفل اختياري:** ضع `APP_ACCESS_CODE` لقفل التطبيق كله برمز؛ عندها يرى الزائر صفحة «صفحة خاصة» محايدة فقط، وتبقى روابط `/share/[token]` مفتوحة للضيوف (أو اقفلها بـ `SHARE_LINKS_PUBLIC=false`).
 
 ## النشر على نطاق فرعي (qatta.allinlingo.com) دون المساس بموقع AllinLingo
 1. **Vercel** → Add New Project → استورد هذا المستودع (Framework: Next.js، بدون أي إعداد إضافي).
 2. **Environment Variables** في Vercel:
-   - `APP_ACCESS_CODE` = رمز قوي تختاره (إلزامي)
+   - `APP_ACCESS_CODE` = (اختياري) فقط إذا أردت قفل التطبيق برمز
    - `NEXT_PUBLIC_SITE_URL` = `https://qatta.allinlingo.com`
    - `NEXT_PUBLIC_SUPABASE_URL` و `NEXT_PUBLIC_SUPABASE_ANON_KEY` (اختياري — بدونها يعمل محلياً على كل جهاز)
    - `ANTHROPIC_API_KEY` (اختياري — لقراءة الصور والفواتير بالذكاء الاصطناعي)
