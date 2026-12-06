@@ -82,7 +82,7 @@ npx cap sync
 supabase/schema.sql                 جداول + RLS + RPC (search_profiles, get_shared_event, shared_upsert_item, shared_delete_item)
 src/types/budget.ts                 أنواع البيانات
 src/lib/phone.ts                    تطبيع والتحقق من أرقام الجوال (E.164)
-src/lib/accounting.ts               العملات، الإجماليات، الانحراف، الحصص، الاستبعاد، الدفعات، تقليل التحويلات
+src/lib/accounting.ts               العملات، الإجماليات، الفرق عن الخطة، الحصص، الاستبعاد، المدفوعات القادمة، تقليل التحويلات
 src/lib/supabase.ts, storage.ts     عميل Supabase وطبقة التخزين الموحدة (سحابي + محلي)
 src/lib/parseExpense.ts, pdfText.ts المستخرج المحلي للفواتير و PDF
 src/lib/planner.ts                  سيناريوهات اقتصادي / متوازن / مريح
@@ -90,5 +90,5 @@ src/lib/whatsapp.ts                 ملخص نصي للواتساب
 src/app/api/parse-expense/route.ts  تحليل الفواتير والحجوزات
 src/app/share/[token]/page.tsx      صفحة المشاركة العامة
 src/app/page.tsx                    التطبيق الرئيسي
-src/components/…                    الشاشات (الأحداث، السجل، المشاركون، القطة، الدفعات، الاستيراد، المساعد، المشاركة)
+src/components/…                    الشاشات (الأحداث، السجل والمدفوعات القادمة، المشاركون، القطة، الاستيراد، المساعد، المشاركة)
 ```

@@ -1,7 +1,7 @@
 "use client";
 
 import type { BudgetTotals } from "@/types/budget";
-import { formatMoney, formatPercent } from "@/lib/format";
+import { formatMoney, formatNumber } from "@/lib/format";
 import { cx } from "../ui";
 
 /** شريط الملخص الثابت: المخطط (شامل الاحتياطي) مقابل الفعلي، الانحراف، ونصيب الفرد */
@@ -21,14 +21,18 @@ export function VarianceBar({ totals, currency, contingencyPercent, className, s
         <Stat label={`المخطط + احتياطي ${contingencyPercent}%`} value={formatMoney(totals.plannedWithContingency, currency)} sub={totals.contingencyAmount > 0 ? `احتياطي ${formatMoney(totals.contingencyAmount, currency)}` : undefined} />
         <Stat label="الفعلي" value={formatMoney(totals.actualTotal, currency)} sub={`المتبقي ${formatMoney(totals.remainingBudget, currency)}`} />
         <div>
-          <p className="text-[11px] text-teal-100">الانحراف</p>
+          <p className="text-[11px] text-teal-100">الفرق عن الخطة</p>
           <p className={cx("num text-lg font-black leading-tight", over ? "text-[#ff9b85]" : saved ? "text-[#8fe3b5]" : "text-white")}>
-            {totals.variance > 0 ? "+" : ""}
-            {formatMoney(totals.variance, currency)}
+            {formatMoney(Math.abs(totals.variance), currency)}
           </p>
           <p className={cx("text-[11px] font-semibold", over ? "text-[#ff9b85]" : saved ? "text-[#8fe3b5]" : "text-teal-100")}>
-            {over ? "▲ تجاوز " : saved ? "▼ توفير " : ""}
-            <span className="num">{formatPercent(totals.variancePercent)}</span>
+            {over ? "▲ أكثر من الخطة" : saved ? "▼ أقل من الخطة" : "على الخطة تماماً"}
+            {(over || saved) && totals.variancePercent != null && (
+              <>
+                {" بـ "}
+                <span className="num">{formatNumber(Math.abs(totals.variancePercent), 1)}%</span>
+              </>
+            )}
           </p>
         </div>
         <Stat label="متوسط نصيب الحصة" value={formatMoney(totals.perShareActual, currency)} sub={`مخطط ${formatMoney(totals.perSharePlanned, currency)} · ${totals.totalWeight} حصة`} />

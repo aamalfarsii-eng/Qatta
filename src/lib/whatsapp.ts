@@ -3,7 +3,7 @@
 import type { EventBundle } from "../types/budget.ts";
 import { CATEGORY_ICONS, EVENT_TYPE_ICONS, EVENT_TYPE_LABELS } from "../types/budget.ts";
 import { computeBalances, computeCategoryBreakdown, computeTotals, computeTransfers, participantSummary } from "./accounting.ts";
-import { formatDate, formatMoney, formatPercent } from "./format.ts";
+import { formatDate, formatMoney, formatNumber } from "./format.ts";
 
 export function buildWhatsAppSummary(bundle: EventBundle, opts: { shareUrl?: string; participantId?: string } = {}): string {
   const { event, participants } = bundle;
@@ -19,8 +19,15 @@ export function buildWhatsAppSummary(bundle: EventBundle, opts: { shareUrl?: str
   lines.push("💰 *الميزانية*");
   lines.push(`• المخطط (شامل احتياطي ${event.contingencyPercent}%): ${formatMoney(t.plannedWithContingency, cur)}`);
   lines.push(`• الفعلي: ${formatMoney(t.actualTotal, cur)}`);
-  const vIcon = t.variance > 0 ? "🔴" : "🟢";
-  lines.push(`• الانحراف: ${vIcon} ${formatMoney(t.variance, cur)} (${formatPercent(t.variancePercent)})`);
+  const diff = Math.abs(t.variance);
+  const pct = t.variancePercent == null ? "" : ` (${formatNumber(Math.abs(t.variancePercent), 1)}%)`;
+  lines.push(
+    t.variance > 0.004
+      ? `• الفرق عن الخطة: 🔴 أكثر بـ ${formatMoney(diff, cur)}${pct}`
+      : t.variance < -0.004
+        ? `• الفرق عن الخطة: 🟢 أقل بـ ${formatMoney(diff, cur)}${pct}`
+        : "• الفرق عن الخطة: على الخطة تماماً",
+  );
   lines.push(`• نصيب الحصة الواحدة: ${formatMoney(t.perShareActual, cur)}`);
 
   const cats = computeCategoryBreakdown(bundle).filter((c) => c.planned || c.actual);

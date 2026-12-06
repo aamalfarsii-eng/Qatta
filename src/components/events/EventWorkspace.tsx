@@ -9,7 +9,7 @@ import type { StorageAdapter } from "@/lib/storage";
 import { BudgetLedger } from "../budget/BudgetLedger";
 import { CategoryAllocation } from "../budget/CategoryAllocation";
 import { ItemForm, type ItemDraft } from "../budget/ItemForm";
-import { PaymentSchedule } from "../budget/PaymentSchedule";
+import { UpcomingPayments } from "../budget/UpcomingPayments";
 import { VarianceBar } from "../budget/VarianceBar";
 import { SmartImport } from "../import/SmartImport";
 import { ParticipantsManager } from "../participants/ParticipantsManager";
@@ -19,13 +19,12 @@ import { SharePanel } from "../share/SharePanel";
 import { Button, Dock, Sheet, cx } from "../ui";
 import { EventSettings } from "./EventSettings";
 
-type Tab = "budget" | "people" | "qatta" | "schedule" | "import" | "planner" | "share";
+type Tab = "budget" | "people" | "qatta" | "import" | "planner" | "share";
 
 const TABS: { key: Tab; label: string; icon: string }[] = [
   { key: "budget", label: "الميزانية", icon: "🧾" },
   { key: "people", label: "المشاركون", icon: "👥" },
   { key: "qatta", label: "القطة", icon: "🔁" },
-  { key: "schedule", label: "الدفعات", icon: "📆" },
   { key: "import", label: "استيراد", icon: "✨" },
   { key: "planner", label: "المساعد", icon: "🧭" },
   { key: "share", label: "مشاركة وإعدادات", icon: "🔗" },
@@ -112,6 +111,7 @@ export function EventWorkspace({
       <main key={tab} className="settle mx-auto max-w-5xl space-y-4 px-4 pb-32 pt-4">
         {tab === "budget" && (
           <>
+            <UpcomingPayments bundle={bundle} onOpenItem={(item) => setEditing({ draft: item, isNew: false })} />
             {event.budgetMode === "top_down" && <CategoryAllocation bundle={bundle} onChange={(categories) => onChange({ ...bundle, categories })} />}
             <BudgetLedger
               bundle={bundle}
@@ -123,7 +123,6 @@ export function EventWorkspace({
         )}
         {tab === "people" && <ParticipantsManager bundle={bundle} profile={profile} storage={storage} onChange={onChange} notify={notify} />}
         {tab === "qatta" && <SettlementView bundle={bundle} onChange={onChange} highlightParticipantId={bundle.participants.find((p) => p.profileId === profile.id)?.id} />}
-        {tab === "schedule" && <PaymentSchedule bundle={bundle} />}
         {tab === "import" && <SmartImport event={event} onUse={(draft) => openNew(draft.categoryKey ?? "supplies", draft)} />}
         {tab === "planner" && (
           <SmartPlanner
