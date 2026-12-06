@@ -41,13 +41,13 @@ export function UnlockForm() {
           autoComplete="current-password"
           autoFocus
           aria-label="رمز الوصول"
-          className="mt-5 h-11 w-full rounded-xl border border-sand-200 bg-white px-3 text-center text-base outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-100"
+          className="mt-5 h-11 w-full rounded-xl border border-sand-200 bg-surface px-3 text-center text-base outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-100"
         />
         {error && <p className="mt-2 text-sm font-semibold text-over-600">{error}</p>}
         <button
           type="submit"
           disabled={busy || !code}
-          className="mt-4 h-11 w-full rounded-xl bg-teal-800 text-sm font-semibold text-white disabled:opacity-50"
+          className="mt-4 h-11 w-full rounded-xl btn-primary text-sm font-semibold disabled:opacity-50"
         >
           {busy ? "…" : "دخول"}
         </button>

@@ -5,6 +5,7 @@ import type { EventSummary, EventType, Profile } from "@/types/budget";
 import { EVENT_TYPE_ICONS, EVENT_TYPE_LABELS, SUPPORTED_CURRENCIES } from "@/types/budget";
 import type { NewEventInput } from "@/lib/factory";
 import { ChangePasswordForm } from "../auth/ChangePassword";
+import { ThemePicker } from "../theme/ThemePicker";
 import { formatDate, formatMoney } from "@/lib/format";
 import { formatPhoneDisplay } from "@/lib/phone";
 import { AmountInput, Badge, Button, Card, Dock, EmptyState, Field, Segmented, Select, Sheet, TextInput, cx } from "../ui";
@@ -34,11 +35,12 @@ export function EventsDashboard({
 }) {
   const [creating, setCreating] = useState(false);
   const [changingPw, setChangingPw] = useState(false);
+  const [theming, setTheming] = useState(false);
 
   return (
     <div className="mx-auto min-h-dvh max-w-3xl">
-      <header className="safe-top relative overflow-hidden rounded-b-[32px] bg-[radial-gradient(120%_90%_at_85%_0%,#1d8077_0%,#0c3a37_55%,#072624_100%)] px-5 pb-16 pt-6 text-white">
-        <div aria-hidden className="pointer-events-none absolute -bottom-28 -left-20 h-64 w-64 rounded-full bg-[#2aa194]/35 blur-3xl" />
+      <header className="safe-top relative overflow-hidden rounded-b-[32px] hero-bg px-5 pb-16 pt-6 text-white">
+        <div aria-hidden className="pointer-events-none absolute -bottom-28 -left-20 h-64 w-64 rounded-full blob opacity-35 blur-3xl" />
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
             <div className="fab-core font-display grid h-10 w-10 place-items-center rounded-[14px] text-xl font-bold">ح</div>
@@ -55,6 +57,9 @@ export function EventsDashboard({
                   لوحة الأدمن
                 </a>
               )}
+              <button onClick={() => setTheming(true)} className="text-xs font-semibold text-teal-100 hover:underline">
+                المظهر
+              </button>
               <button onClick={() => setChangingPw(true)} className="text-xs font-semibold text-teal-100 hover:underline">
                 الرمز السري
               </button>
@@ -68,6 +73,7 @@ export function EventsDashboard({
         <p className="text-sm text-teal-100">
           سفرات وحفلات ومناسبات — تظهر هنا تلقائياً أي مناسبة أضافك إليها أحد برقم جوالك.
         </p>
+        <div aria-hidden className="sadu mt-5" />
       </header>
 
       <main className="stagger relative -mt-10 space-y-3 px-4 pb-32">
@@ -84,7 +90,7 @@ export function EventsDashboard({
             <Card key={e.id} className="press cursor-pointer p-4" onClick={() => onOpen(e.id)} role="button" tabIndex={0} onKeyDown={(ev) => ev.key === "Enter" && onOpen(e.id)}>
               <div className="flex items-start justify-between gap-3">
                 <div className="flex items-center gap-3">
-                  <span className="grid h-11 w-11 place-items-center rounded-[14px] bg-white/80 text-xl shadow-[inset_0_0_0_1px_rgb(12_58_55/0.06),0_4px_10px_-4px_rgb(12_58_55/0.15)]">{EVENT_TYPE_ICONS[e.type]}</span>
+                  <span className="grid h-11 w-11 place-items-center rounded-[14px] bg-surface/80 text-xl shadow-[inset_0_0_0_1px_rgb(12_58_55/0.06),0_4px_10px_-4px_rgb(12_58_55/0.15)]">{EVENT_TYPE_ICONS[e.type]}</span>
                   <div>
                     <p className="font-bold">{e.name}</p>
                     <p className="text-xs text-ink-500">
@@ -104,7 +110,7 @@ export function EventsDashboard({
                 </span>
               </div>
               <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-teal-900/[0.07]">
-                <div className={cx("bar-fill h-full rounded-full", over ? "bg-[linear-gradient(90deg,#e0644e,#c2412d)]" : "bg-[linear-gradient(90deg,#2aa194,#166660)]")} style={{ width: `${pct}%` }} />
+                <div className={cx("bar-fill h-full rounded-full", over ? "bg-[linear-gradient(90deg,#e0644e,#c2412d)]" : "bg-[linear-gradient(90deg,var(--color-teal-600),var(--color-teal-800))]")} style={{ width: `${pct}%` }} />
               </div>
             </Card>
           );
@@ -115,6 +121,10 @@ export function EventsDashboard({
       </main>
 
       <Dock label="حدث جديد" onClick={() => setCreating(true)} />
+
+      <Sheet open={theming} onClose={() => setTheming(false)} title="المظهر">
+        <ThemePicker />
+      </Sheet>
 
       <Sheet open={changingPw} onClose={() => setChangingPw(false)} title="تغيير الرمز السري">
         {changingPw && (
@@ -159,7 +169,7 @@ function NewEventForm({ onSubmit }: { onSubmit: (input: NewEventInput) => void }
             onClick={() => setType(t)}
             className={cx(
               "press rounded-[14px] border p-2 text-center text-xs font-semibold",
-              type === t ? "border-teal-600/60 bg-teal-50/90 text-teal-900 shadow-[0_6px_16px_-8px_rgb(29_128_119/0.6)]" : "border-sand-200/80 bg-white/50 text-ink-700",
+              type === t ? "border-teal-600/60 bg-teal-50/90 text-teal-900 shadow-[0_6px_16px_-8px_rgb(29_128_119/0.6)]" : "border-sand-200/80 bg-surface/50 text-ink-700",
             )}
           >
             <span className="block text-xl">{EVENT_TYPE_ICONS[t]}</span>

@@ -88,7 +88,7 @@ export function SmartImport({ event, onUse }: { event: BudgetEvent; onUse: (draf
             onChange={(e) => setText(e.target.value)}
             rows={6}
             placeholder={"مثال:\nشراء عبر نقاط البيع بمبلغ 245.50 SAR لدى STARBUCKS بتاريخ 2026-12-01"}
-            className="w-full rounded-xl border border-sand-200 bg-sand-50 p-3 text-sm outline-none focus:border-teal-600 focus:bg-white focus:ring-2 focus:ring-teal-100"
+            className="w-full rounded-xl border border-sand-200 bg-sand-50 p-3 text-sm outline-none focus:border-teal-600 focus:bg-surface focus:ring-2 focus:ring-teal-100"
           />
         ) : (
           <button

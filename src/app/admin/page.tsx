@@ -39,7 +39,7 @@ export default function AdminPage() {
 
   return (
     <div className="mx-auto min-h-dvh max-w-4xl pb-16">
-      <header className="safe-top rounded-b-[32px] bg-[radial-gradient(120%_90%_at_85%_0%,#1d8077_0%,#0c3a37_55%,#072624_100%)] px-5 pb-12 pt-6 text-white">
+      <header className="safe-top rounded-b-[32px] hero-bg px-5 pb-12 pt-6 text-white">
         <div className="flex items-center justify-between">
           <h1 className="font-display text-3xl font-bold">لوحة الأدمن</h1>
           <Link href="/" className="press rounded-full bg-white/10 px-4 py-2 text-sm font-semibold shadow-[inset_0_1px_0_rgb(255_255_255/0.18)] hover:bg-white/20">
@@ -47,6 +47,7 @@ export default function AdminPage() {
           </Link>
         </div>
         <p className="mt-2 text-sm text-teal-100">مستخدمو حسبة — منفصلة عن حسابات AllinLingo.</p>
+        <div aria-hidden className="sadu mt-5" />
       </header>
 
       <main className="stagger -mt-8 space-y-4 px-4">
@@ -73,7 +74,7 @@ export default function AdminPage() {
                   onChange={(e) => setQ(e.target.value)}
                   placeholder="ابحث بالاسم أو الرقم"
                   aria-label="بحث في المستخدمين"
-                  className="h-9 w-full rounded-xl border border-sand-200 bg-white/70 px-3 text-sm outline-none focus:border-teal-600 sm:w-60"
+                  className="h-9 w-full rounded-xl border border-sand-200 bg-surface/70 px-3 text-sm outline-none focus:border-teal-600 sm:w-60"
                 />
               </div>
               {users.length === 0 ? (

@@ -169,8 +169,8 @@ export default function Home() {
 
   if (booting) {
     return (
-      <div className="grid min-h-dvh place-items-center bg-teal-900">
-        <div className="grid h-14 w-14 animate-pulse place-items-center rounded-2xl bg-saffron-500 text-2xl font-black text-teal-950">ح</div>
+      <div className="hero-bg grid min-h-dvh place-items-center">
+        <div className="grid h-14 w-14 animate-pulse place-items-center fab-core rounded-2xl font-display text-2xl font-bold">ح</div>
       </div>
     );
   }

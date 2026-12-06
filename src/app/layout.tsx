@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import "@fontsource-variable/readex-pro";
 import "@fontsource-variable/reem-kufi";
 import "./globals.css";
+import { THEME_BOOT } from "@/lib/theme";
 
 const metadataBase = new URL(process.env.NEXT_PUBLIC_SITE_URL || "https://qatta.allinlingo.com");
 
@@ -31,7 +32,10 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="ar" dir="rtl">
+    <html lang="ar" dir="rtl" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_BOOT }} />
+      </head>
       <body className="min-h-dvh antialiased">{children}</body>
     </html>
   );

@@ -40,9 +40,9 @@ export function Button({
 }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant; size?: "sm" | "md" | "lg" }) {
   const v: Record<Variant, string> = {
     primary:
-      "bg-[linear-gradient(180deg,#1d8077,#11504b)] text-white shadow-[inset_0_1px_0_rgb(255_255_255/0.22),0_8px_18px_-8px_rgb(17_80_75/0.7)] hover:brightness-110",
-    secondary: "bg-white/70 text-teal-900 shadow-[inset_0_0_0_1px_rgb(29_128_119/0.18),inset_0_1px_0_rgb(255_255_255/0.9)] hover:bg-white",
-    ghost: "text-ink-700 hover:bg-white/60",
+      "btn-primary hover:brightness-110",
+    secondary: "bg-surface/70 text-teal-900 shadow-[inset_0_0_0_1px_rgb(29_128_119/0.18),inset_0_1px_0_rgb(255_255_255/0.9)] hover:bg-surface",
+    ghost: "text-ink-700 hover:bg-surface/60",
     danger: "bg-over-50/90 text-over-600 shadow-[inset_0_0_0_1px_rgb(194_65_45/0.15)] hover:bg-[#fbe2dc]",
     accent: "fab-core hover:brightness-105",
   };
@@ -81,7 +81,7 @@ export function Field({ label, hint, children, className, group = false }: { lab
 }
 
 export const inputCls =
-  "h-10 w-full rounded-xl border border-sand-200 bg-sand-50 px-3 text-sm text-ink-900 outline-none transition placeholder:text-ink-500/60 focus:border-teal-600 focus:bg-white focus:ring-2 focus:ring-teal-100";
+  "h-10 w-full rounded-xl border border-sand-200 bg-sand-50 px-3 text-sm text-ink-900 outline-none transition placeholder:text-ink-500/60 focus:border-teal-600 focus:bg-surface focus:ring-2 focus:ring-teal-100";
 
 export function TextInput(props: React.InputHTMLAttributes<HTMLInputElement>) {
   return <input {...props} className={cx(inputCls, props.className)} />;
@@ -152,7 +152,7 @@ export function Badge({ children, tone = "neutral", className }: { children: Rea
   const t = {
     neutral: "bg-sand-100 text-ink-700",
     teal: "bg-teal-50 text-teal-800",
-    saffron: "bg-saffron-100 text-[#7a5408]",
+    saffron: "bg-saffron-100 text-saffron-800",
     over: "bg-over-50 text-over-600",
     save: "bg-save-50 text-save-600",
   }[tone];
@@ -175,7 +175,7 @@ export function Sheet({ open, onClose, title, children }: { open: boolean; onClo
         role="dialog"
         aria-modal="true"
         aria-labelledby={id}
-        className="glass animate-sheet safe-bottom max-h-[92dvh] w-full overflow-y-auto rounded-t-[28px] !bg-white/90 p-5 sm:max-w-lg sm:rounded-[28px]"
+        className="glass animate-sheet safe-bottom max-h-[92dvh] w-full overflow-y-auto rounded-t-[28px] !bg-surface/90 p-5 sm:max-w-lg sm:rounded-[28px]"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="mb-4 flex items-center justify-between">
@@ -192,7 +192,7 @@ export function Sheet({ open, onClose, title, children }: { open: boolean; onClo
 
 export function EmptyState({ icon, title, children }: { icon: string; title: string; children?: ReactNode }) {
   return (
-    <div className="rounded-[22px] border border-dashed border-teal-600/25 bg-white/45 px-6 py-10 text-center backdrop-blur-md">
+    <div className="rounded-[22px] border border-dashed border-teal-600/25 bg-surface/45 px-6 py-10 text-center backdrop-blur-md">
       <div className="text-4xl">{icon}</div>
       <p className="mt-3 font-bold text-ink-900">{title}</p>
       {children && <div className="mt-1 text-sm text-ink-500">{children}</div>}
@@ -211,7 +211,7 @@ export function Segmented<T extends string>({ value, options, onChange, classNam
           onClick={() => onChange(o.value)}
           className={cx(
             "rounded-lg px-3 py-1.5 text-xs font-semibold transition",
-            value === o.value ? "bg-white text-teal-900 shadow-sm" : "text-ink-500 hover:text-ink-900",
+            value === o.value ? "bg-surface text-teal-900 shadow-sm" : "text-ink-500 hover:text-ink-900",
           )}
         >
           {o.label}
@@ -258,7 +258,7 @@ export function Dock({ label, onClick, className }: { label: string; onClick: ()
     <div className={cx("safe-bottom pointer-events-none fixed inset-x-0 bottom-0 z-20 flex justify-center px-4 pt-8", className)}>
       <button
         onClick={onClick}
-        className="press glass dock-in pointer-events-auto flex h-[68px] w-full max-w-sm items-center gap-3 rounded-full ps-2.5 pe-6 text-base font-bold text-teal-950"
+        className="press glass dock-in pointer-events-auto flex h-[68px] w-full max-w-sm items-center gap-3 rounded-full ps-2.5 pe-6 text-base font-bold text-ink-900"
       >
         <span className="ambient fab-glow">
           <span className="fab-core grid h-[50px] w-[50px] place-items-center rounded-full text-[28px] font-light leading-none" aria-hidden>

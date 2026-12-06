@@ -185,7 +185,7 @@ function LedgerRow({
                   onClick={() => onUpdate?.(toggleExclusion(item, s.participantId))}
                   className={cx(
                     "rounded-full border px-2.5 py-1 text-[11px] font-semibold transition",
-                    s.included ? "border-teal-600 bg-white text-teal-900" : "border-sand-200 bg-sand-100 text-ink-500 line-through",
+                    s.included ? "border-teal-600 bg-surface text-teal-900" : "border-sand-200 bg-sand-100 text-ink-500 line-through",
                   )}
                 >
                   {p.displayName} {s.included && <span className="num opacity-70">{formatMoney(s.amountBase, cur)}</span>}

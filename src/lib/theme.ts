@@ -1,0 +1,55 @@
+// الثيمات: تُحفظ في الجهاز وتُطبّق قبل أول رسم (انظر THEME_BOOT في layout)
+
+export const THEMES = [
+  { id: "oasis", name: "واحة", mood: "فيروزي وزعفران، هدوء الواحة", meta: "#0c3a37" },
+  { id: "night", name: "ليل الصحراء", mood: "داكن ومريح للعين في الليل", meta: "#0b1a20" },
+  { id: "lavender", name: "خزامى", mood: "بنفسجي ناعم مع لمسة عسل", meta: "#34245c" },
+  { id: "sea", name: "بحر", mood: "كحلي عميق ومرجان", meta: "#112e52" },
+  { id: "coffee", name: "قهوة", mood: "بُنّ القهوة العربية وأخضر الهيل", meta: "#42291c" },
+] as const;
+
+export type ThemeId = (typeof THEMES)[number]["id"];
+
+export const THEME_KEY = "qatta:theme";
+
+/** يُنفّذ في <head> قبل الرسم حتى لا يومض الثيم الافتراضي */
+export const THEME_BOOT = `(function(){try{var t=localStorage.getItem("${THEME_KEY}");var m=${JSON.stringify(
+  Object.fromEntries(THEMES.map((t) => [t.id, t.meta])),
+)};if(t&&m[t]){document.documentElement.dataset.theme=t;var x=document.querySelector('meta[name="theme-color"]');if(x)x.setAttribute("content",m[t]);}}catch(e){}})();`;
+
+export function currentTheme(): ThemeId {
+  if (typeof document === "undefined") return "oasis";
+  const t = document.documentElement.dataset.theme;
+  return (THEMES.some((x) => x.id === t) ? t : "oasis") as ThemeId;
+}
+
+type VTDocument = Document & { startViewTransition?: (cb: () => void) => { ready: Promise<void> } };
+
+/** تطبيق الثيم؛ مع origin تنتشر الألوان الجديدة كدائرة من نقطة اللمس */
+export function applyTheme(id: ThemeId, origin?: { x: number; y: number }): void {
+  const root = document.documentElement;
+  const theme = THEMES.find((t) => t.id === id)!;
+  const set = () => {
+    root.dataset.theme = id;
+    try {
+      localStorage.setItem(THEME_KEY, id);
+    } catch {
+      /* وضع التصفح الخاص */
+    }
+    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", theme.meta);
+  };
+  const doc = document as VTDocument;
+  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (!doc.startViewTransition || reduce || !origin) return set();
+  const { x, y } = origin;
+  const r = Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y));
+  doc
+    .startViewTransition(set)
+    .ready.then(() =>
+      root.animate(
+        { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${r}px at ${x}px ${y}px)`] },
+        { duration: 720, easing: "cubic-bezier(0.22, 1, 0.36, 1)", pseudoElement: "::view-transition-new(root)" },
+      ),
+    )
+    .catch(() => undefined);
+}

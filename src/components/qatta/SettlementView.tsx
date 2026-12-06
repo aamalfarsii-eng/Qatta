@@ -68,7 +68,7 @@ export function SettlementView({
           </div>
         )}
         {unassigned.length > 0 && (
-          <p className="mt-2 rounded-xl bg-saffron-100 px-3 py-2 text-xs text-[#7a5408]">
+          <p className="mt-2 rounded-xl bg-saffron-100 px-3 py-2 text-xs text-saffron-800">
             ⚠️ {unassigned.length} بند له مبلغ فعلي بدون تحديد من دفعه — لن يدخل في القطة حتى تحدد الدافع.
           </p>
         )}

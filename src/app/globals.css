@@ -17,6 +17,8 @@
   --color-teal-50: #ecf6f4;
   --color-saffron-500: #d99a1e;
   --color-saffron-100: #fbefd2;
+  --color-saffron-800: #7a5408;
+  --color-surface: #ffffff;
   --color-over-600: #c2412d;
   --color-over-50: #fdf0ed;
   --color-save-600: #23845a;
@@ -27,7 +29,113 @@
   --font-display: "Reem Kufi Variable", "Readex Pro Variable", "Noto Kufi Arabic", system-ui, sans-serif;
 }
 
-html { background: var(--color-sand-50); }
+html { background: var(--color-sand-50); color-scheme: light; transition: background-color 400ms; }
+
+/* ============================================================
+   الثيمات: كل ثيم يعيد تعريف ألوان Tailwind نفسها، فتتبدّل الواجهة كلها.
+   تعمل على أي عنصر (لمعاينة الثيم داخل بطاقته في منتقي المظهر).
+   ============================================================ */
+:root, [data-theme="oasis"], [data-theme="lavender"], [data-theme="sea"], [data-theme="coffee"] {
+  /* أساس مشترك للثيمات الفاتحة (حتى تعمل المعاينة داخل ثيم داكن) */
+  color-scheme: light;
+  --color-surface: #ffffff;
+  --color-over-50: #fdf0ed; --color-over-600: #c2412d; --color-save-50: #eaf6ef; --color-save-600: #23845a;
+  --surface-rgb: 255 255 255;
+  --hairline: rgb(255 255 255 / 0.95);
+}
+:root, [data-theme="oasis"] {
+  --color-teal-50: #ecf6f4; --color-teal-100: #d7ece8; --color-teal-600: #1d8077; --color-teal-700: #166660;
+  --color-teal-800: #11504b; --color-teal-900: #0c3a37; --color-teal-950: #072624;
+  --color-saffron-100: #fbefd2; --color-saffron-500: #d99a1e; --color-saffron-800: #7a5408;
+  --color-sand-50: #fbf8f3; --color-sand-100: #f5efe4; --color-sand-200: #e9dfcd; --color-sand-300: #d8c8ab;
+  --color-ink-900: #18211f; --color-ink-700: #3a4644; --color-ink-500: #66726f;
+  --hero-1: #1d8077; --hero-2: #0c3a37; --hero-3: #072624;
+  --btn-1: #1d8077;  --btn-2: #11504b;
+  --blob: #2aa194;
+  --tint-a: #1d8077; --tint-b: #d99a1e; --tint-c: #d7ece8;
+  --shade-rgb: 12 58 55;
+  --glow-healthy: #1d8077;
+}
+[data-theme="night"] {
+  color-scheme: dark;
+  --color-teal-50: #132a2a; --color-teal-100: #cdeee8; --color-teal-600: #3fb3a3; --color-teal-700: #66c9bb;
+  --color-teal-800: #8fdccf; --color-teal-900: #b8ebe2; --color-teal-950: #03090b;
+  --color-saffron-100: #3a2c10; --color-saffron-500: #e6b547; --color-saffron-800: #f3d38a;
+  --color-sand-50: #0b1215; --color-sand-100: #18232a; --color-sand-200: #253139; --color-sand-300: #36444d;
+  --color-ink-900: #e9efee; --color-ink-700: #bdc8c6; --color-ink-500: #8a9896;
+  --color-surface: #121b20;
+  --color-over-50: #3a1a15; --color-over-600: #ff8a73; --color-save-50: #10301f; --color-save-600: #5fd39a;
+  --hero-1: #1b4d58; --hero-2: #0b1a20; --hero-3: #05090c;
+  --btn-1: #2a8a80; --btn-2: #165a55;
+  --blob: #2aa194;
+  --tint-a: #1d8077; --tint-b: #e6b547; --tint-c: #0f2a33;
+  --surface-rgb: 18 27 32;
+  --shade-rgb: 0 0 0;
+  --hairline: rgb(255 255 255 / 0.14);
+  --glow-healthy: #3fb3a3;
+}
+[data-theme="lavender"] {
+  --color-teal-50: #f4f0fb; --color-teal-100: #e6dcf6; --color-teal-600: #6e4bb8; --color-teal-700: #5a3a9c;
+  --color-teal-800: #46307a; --color-teal-900: #34245c; --color-teal-950: #1f1538;
+  --color-saffron-100: #fdf0d6; --color-saffron-500: #e0a43a; --color-saffron-800: #7a5410;
+  --color-sand-50: #faf8fd; --color-sand-100: #f1ecf8; --color-sand-200: #e2d9ef; --color-sand-300: #cbbde0;
+  --color-ink-900: #1d1828; --color-ink-700: #423a52; --color-ink-500: #6d6580;
+  --hero-1: #7a55c8; --hero-2: #34245c; --hero-3: #1a1030;
+  --btn-1: #7a55c8; --btn-2: #46307a;
+  --blob: #9b7be0;
+  --tint-a: #7a55c8; --tint-b: #e0a43a; --tint-c: #e6dcf6;
+  --shade-rgb: 52 36 92;
+  --glow-healthy: #6e4bb8;
+}
+[data-theme="sea"] {
+  --color-teal-50: #eef4fb; --color-teal-100: #d9e6f6; --color-teal-600: #2563a8; --color-teal-700: #1d4f8a;
+  --color-teal-800: #173f6e; --color-teal-900: #112e52; --color-teal-950: #0a1c34;
+  --color-saffron-100: #ffe6df; --color-saffron-500: #f0714f; --color-saffron-800: #8a3016;
+  --color-sand-50: #f6f9fc; --color-sand-100: #edf2f8; --color-sand-200: #dbe4ef; --color-sand-300: #bccbdd;
+  --color-ink-900: #121b27; --color-ink-700: #34425a; --color-ink-500: #5f6d82;
+  --hero-1: #2b74c4; --hero-2: #112e52; --hero-3: #08152a;
+  --btn-1: #2b6db8; --btn-2: #173f6e;
+  --blob: #4a90d9;
+  --tint-a: #2b74c4; --tint-b: #f0714f; --tint-c: #d9e6f6;
+  --shade-rgb: 17 46 82;
+  --glow-healthy: #2563a8;
+}
+[data-theme="coffee"] {
+  --color-teal-50: #f7f2ed; --color-teal-100: #ecdfd3; --color-teal-600: #8a5a3c; --color-teal-700: #714730;
+  --color-teal-800: #5a3826; --color-teal-900: #42291c; --color-teal-950: #2a1911;
+  --color-saffron-100: #e8f1d6; --color-saffron-500: #8fae3f; --color-saffron-800: #44561a;
+  --color-sand-50: #fbf7f1; --color-sand-100: #f3ebdf; --color-sand-200: #e6d8c3; --color-sand-300: #d2bd9f;
+  --color-ink-900: #221a14; --color-ink-700: #4a3d33; --color-ink-500: #7a6b5f;
+  --hero-1: #9a6644; --hero-2: #42291c; --hero-3: #22140c;
+  --btn-1: #8a5a3c; --btn-2: #5a3826;
+  --blob: #b07a52;
+  --tint-a: #9a6644; --tint-b: #8fae3f; --tint-c: #ecdfd3;
+  --shade-rgb: 66 41 28;
+  --glow-healthy: #8a5a3c;
+}
+
+/* خلفيات الرؤوس والأزرار من متغيرات الثيم */
+.hero-bg { background: radial-gradient(120% 90% at 85% 0%, var(--hero-1) 0%, var(--hero-2) 55%, var(--hero-3) 100%); }
+.bar-bg { background: linear-gradient(180deg, var(--hero-2), color-mix(in srgb, var(--hero-1) 55%, var(--hero-2))); }
+.btn-primary {
+  background: linear-gradient(180deg, var(--btn-1), var(--btn-2));
+  color: #fff;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.22), 0 8px 18px -8px color-mix(in srgb, var(--btn-2) 75%, transparent);
+}
+.blob { background: var(--blob); }
+
+/* شريط السدو: نقشة النسيج البدوي، بلون لمسة الثيم */
+.sadu {
+  height: 12px;
+  background:
+    linear-gradient(90deg, transparent, var(--color-saffron-500) 12%, var(--color-saffron-500) 88%, transparent);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='12'%3E%3Cpath d='M0 12 6 0l6 12zM12 0l6 12 6-12z' opacity='.9'/%3E%3Cpath d='M10 6l2-2.5L14 6l-2 2.5z'/%3E%3C/svg%3E") repeat-x center / 24px 12px;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='12'%3E%3Cpath d='M0 12 6 0l6 12zM12 0l6 12 6-12z' opacity='.9'/%3E%3Cpath d='M10 6l2-2.5L14 6l-2 2.5z'/%3E%3C/svg%3E") repeat-x center / 24px 12px;
+  opacity: 0.55;
+}
+
+/* تبديل الثيم: دائرة تنتشر من نقطة اللمس (View Transitions) */
+::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
 html, body {
   overscroll-behavior-y: none;
   color: var(--color-ink-900);
@@ -55,10 +163,10 @@ input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; marg
 :root {
   --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
   --glide: cubic-bezier(0.22, 1, 0.36, 1);
-  --glow: 29 128 119;              /* لون التوهج الحالي (RGB) — يتغير بحالة الميزانية */
-  --lift-1: 0 1px 1px rgb(12 58 55 / 0.04);
-  --lift-2: 0 6px 14px -4px rgb(12 58 55 / 0.08);
-  --lift-3: 0 22px 40px -18px rgb(12 58 55 / 0.22);
+  --glow: var(--glow-healthy);     /* لون التوهج الحالي — يتغير بحالة الميزانية والثيم */
+  --lift-1: 0 1px 1px rgb(var(--shade-rgb) / 0.05);
+  --lift-2: 0 6px 14px -4px rgb(var(--shade-rgb) / 0.09);
+  --lift-3: 0 22px 40px -18px rgb(var(--shade-rgb) / 0.24);
 }
 
 /* حقل الضوء المحيطي خلف كل شيء: يعطي الزجاج ما يُضبّبه */
@@ -69,15 +177,15 @@ body::before {
   z-index: -1;
   pointer-events: none;
   background:
-    radial-gradient(40vmax 34vmax at 85% 8%, rgb(29 128 119 / 0.16), transparent 70%),
-    radial-gradient(36vmax 30vmax at 10% 92%, rgb(217 154 30 / 0.14), transparent 70%),
-    radial-gradient(30vmax 26vmax at 12% 30%, rgb(215 236 232 / 0.55), transparent 70%);
+    radial-gradient(40vmax 34vmax at 85% 8%, color-mix(in srgb, var(--tint-a) 16%, transparent), transparent 70%),
+    radial-gradient(36vmax 30vmax at 10% 92%, color-mix(in srgb, var(--tint-b) 14%, transparent), transparent 70%),
+    radial-gradient(30vmax 26vmax at 12% 30%, color-mix(in srgb, var(--tint-c) 55%, transparent), transparent 70%);
 }
 
 /* زجاج فاتح: طبقتان شفافتان + حد مضيء من الأعلى + ظل ثلاثي الطبقات */
 .glass {
   position: relative;
-  background: linear-gradient(180deg, rgb(255 255 255 / 0.9), rgb(255 255 255 / 0.72));
+  background: linear-gradient(180deg, rgb(var(--surface-rgb) / 0.9), rgb(var(--surface-rgb) / 0.72));
   -webkit-backdrop-filter: blur(24px) saturate(180%);
   backdrop-filter: blur(24px) saturate(180%);
   box-shadow: var(--lift-1), var(--lift-2), var(--lift-3);
@@ -90,7 +198,7 @@ body::before {
   border-radius: inherit;
   padding: 1px;
   pointer-events: none;
-  background: linear-gradient(180deg, rgb(255 255 255 / 0.95), rgb(255 255 255 / 0.35) 38%, rgb(12 58 55 / 0.10));
+  background: linear-gradient(180deg, var(--hairline), rgb(255 255 255 / 0.08) 38%, rgb(var(--shade-rgb) / 0.10));
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
   -webkit-mask-composite: xor;
   mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
@@ -99,10 +207,10 @@ body::before {
 /* زجاج داكن (شريط الميزانية والرؤوس) */
 .glass-dark {
   position: relative;
-  background: linear-gradient(180deg, rgb(17 80 75 / 0.88), rgb(7 38 36 / 0.92));
+  background: linear-gradient(180deg, color-mix(in srgb, var(--btn-2) 90%, transparent), color-mix(in srgb, var(--hero-3) 92%, transparent));
   -webkit-backdrop-filter: blur(24px) saturate(180%);
   backdrop-filter: blur(24px) saturate(180%);
-  box-shadow: 0 1px 0 rgb(255 255 255 / 0.06) inset, 0 18px 40px -20px rgb(7 38 36 / 0.7);
+  box-shadow: 0 1px 0 rgb(255 255 255 / 0.06) inset, 0 18px 40px -20px color-mix(in srgb, var(--hero-3) 70%, transparent);
 }
 .glass-dark::before {
   background: linear-gradient(180deg, rgb(255 255 255 / 0.30), rgb(255 255 255 / 0.06) 45%, transparent);
@@ -116,15 +224,15 @@ body::before {
   inset: 10% 6% -30%;
   z-index: -1;
   border-radius: 999px;
-  background: radial-gradient(closest-side, rgb(var(--glow) / 0.55), transparent);
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--glow) 55%, transparent), transparent);
   filter: blur(30px);
   opacity: 0.9;
   transition: background 700ms var(--glide);
   pointer-events: none;
 }
-[data-budget="healthy"] { --glow: 29 128 119; }
-[data-budget="near"]    { --glow: 217 154 30; }
-[data-budget="over"]    { --glow: 194 65 45; }
+[data-budget="healthy"] { --glow: var(--glow-healthy); }
+[data-budget="near"]    { --glow: #d99a1e; }
+[data-budget="over"]    { --glow: #c2412d; }
 
 /* تفاعل لمسي فوري بانضغاط نابضي */
 .press { transition: transform 420ms var(--spring), box-shadow 300ms var(--glide), background-color 200ms var(--glide), filter 200ms; }
@@ -132,11 +240,11 @@ body::before {
 
 /* قلب الزر الدائري المركزي */
 .fab-core {
-  background: radial-gradient(120% 120% at 30% 20%, #f3c45e, #d99a1e 55%, #b97c0c);
-  color: var(--color-teal-950);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.55), inset 0 -2px 6px rgb(120 70 0 / 0.25), 0 8px 22px -6px rgb(217 154 30 / 0.75);
+  background: radial-gradient(120% 120% at 30% 20%, color-mix(in srgb, var(--color-saffron-500) 55%, #fff), var(--color-saffron-500) 55%, color-mix(in srgb, var(--color-saffron-500) 82%, #000));
+  color: var(--hero-3);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.55), inset 0 -2px 6px rgb(0 0 0 / 0.18), 0 8px 22px -6px color-mix(in srgb, var(--color-saffron-500) 75%, transparent);
 }
-.fab-glow { --glow: 217 154 30; }
+.fab-glow { --glow: var(--color-saffron-500); }
 
 /* دخول متتابع: مرة واحدة عند الفتح */
 @keyframes rise { from { opacity: 0; transform: translateY(18px) scale(0.98); } }
@@ -186,5 +294,5 @@ body::before {
   *, *::before, *::after { animation-duration: 1ms !important; animation-delay: 0ms !important; transition-duration: 1ms !important; }
 }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .glass { background: rgb(255 255 255 / 0.96); }
+  .glass { background: rgb(var(--surface-rgb) / 0.96); }
 }

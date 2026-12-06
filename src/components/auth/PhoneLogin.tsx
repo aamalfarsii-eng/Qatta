@@ -4,7 +4,8 @@ import { useEffect, useState } from "react";
 import type { Profile } from "@/types/budget";
 import { COUNTRY_OPTIONS, DEFAULT_COUNTRY_CODE, formatPhoneDisplay, guessCountryCode, isValidPhone, normalizePhone, phoneProblem } from "@/lib/phone";
 import { MIN_PASSWORD_LENGTH, type StorageAdapter } from "@/lib/storage";
-import { Button, Field, Segmented, Select, TextInput } from "../ui";
+import { Button, Field, Segmented, Select, Sheet, TextInput } from "../ui";
+import { ThemePicker } from "../theme/ThemePicker";
 
 export function PhoneLogin({ storage, onSignedIn }: { storage: StorageAdapter; onSignedIn: (p: Profile) => void }) {
   const [country, setCountry] = useState(DEFAULT_COUNTRY_CODE);
@@ -14,6 +15,7 @@ export function PhoneLogin({ storage, onSignedIn }: { storage: StorageAdapter; o
   const [showPassword, setShowPassword] = useState(false);
   const [mode, setMode] = useState<"signup" | "signin">("signup");
   const [busy, setBusy] = useState(false);
+  const [theming, setTheming] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => setCountry(guessCountryCode()), []);
@@ -54,8 +56,15 @@ export function PhoneLogin({ storage, onSignedIn }: { storage: StorageAdapter; o
   };
 
   return (
-    <div className="relative flex min-h-dvh flex-col overflow-hidden bg-[radial-gradient(120%_70%_at_80%_0%,#1d8077_0%,#0c3a37_50%,#072624_100%)] text-white">
-      <div aria-hidden className="pointer-events-none absolute -left-24 top-1/3 h-72 w-72 rounded-full bg-[#2aa194]/30 blur-3xl" />
+    <div className="relative flex min-h-dvh flex-col overflow-hidden hero-bg text-white">
+      <div aria-hidden className="pointer-events-none absolute -left-24 top-1/3 h-72 w-72 rounded-full blob opacity-30 blur-3xl" />
+      <button
+        type="button"
+        onClick={() => setTheming(true)}
+        className="press safe-top absolute left-4 top-4 z-10 rounded-full bg-white/10 px-3.5 py-1.5 text-xs font-semibold text-white shadow-[inset_0_1px_0_rgb(255_255_255/0.18)] hover:bg-white/20"
+      >
+        المظهر
+      </button>
       <div className="stagger safe-top relative mx-auto w-full max-w-md flex-1 px-6 pt-14">
         <div className="ambient fab-glow mb-2 inline-flex"><div className="fab-core inline-flex h-14 w-14 items-center justify-center rounded-[18px] font-display text-3xl font-bold">ح</div></div>
         <h1 className="font-display mt-4 text-4xl font-bold leading-tight">
@@ -67,9 +76,10 @@ export function PhoneLogin({ storage, onSignedIn }: { storage: StorageAdapter; o
           <li>• قسّم المصاريف بالحصص واستبعد من لم يشارك</li>
           <li>• أقل عدد تحويلات لتصفية الحساب، ورابط يفتح لأي أحد بدون تطبيق</li>
         </ul>
+        <div aria-hidden className="sadu mt-7 mb-6" />
       </div>
 
-      <div className="glass dock-in safe-bottom relative mx-auto w-full max-w-md rounded-t-[32px] !bg-white/90 px-6 pb-6 pt-7 text-ink-900">
+      <div className="glass dock-in safe-bottom relative mx-auto w-full max-w-md rounded-t-[32px] !bg-surface/90 px-6 pb-6 pt-7 text-ink-900">
         <form
           className="space-y-4"
           onSubmit={(e) => {
@@ -156,6 +166,9 @@ export function PhoneLogin({ storage, onSignedIn }: { storage: StorageAdapter; o
           )}
         </form>
       </div>
+      <Sheet open={theming} onClose={() => setTheming(false)} title="المظهر">
+        <ThemePicker />
+      </Sheet>
     </div>
   );
 }

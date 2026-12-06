@@ -64,13 +64,13 @@ export function EventWorkspace({
 
   return (
     <div className="min-h-dvh pb-24">
-      <header className="safe-top bg-[linear-gradient(180deg,#0c3a37,#11504b)] px-4 pt-3 text-white">
+      <header className="safe-top bar-bg px-4 pt-3 text-white">
         <div className="mx-auto flex max-w-5xl items-center gap-3">
           <button onClick={onBack} className="press grid h-9 w-9 place-items-center rounded-full bg-white/10 shadow-[inset_0_1px_0_rgb(255_255_255/0.18)] hover:bg-white/20" aria-label="رجوع">
             →
           </button>
           <div className="min-w-0 flex-1">
-            <h1 className="font-display truncate text-xl font-bold">
+            <h1 className="truncate text-lg font-bold">
               {EVENT_TYPE_ICONS[event.type]} {event.name}
             </h1>
             <p className="truncate text-[11px] text-teal-100">
@@ -97,8 +97,8 @@ export function EventWorkspace({
               className={cx(
                 "press shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold",
                 tab === t.key
-                  ? "bg-[linear-gradient(180deg,#1d8077,#11504b)] text-white shadow-[inset_0_1px_0_rgb(255_255_255/0.22),0_6px_14px_-6px_rgb(17_80_75/0.7)]"
-                  : "text-ink-700 hover:bg-white/70",
+                  ? "btn-primary"
+                  : "text-ink-700 hover:bg-surface/70",
               )}
             >
               <span className="me-1">{t.icon}</span>
