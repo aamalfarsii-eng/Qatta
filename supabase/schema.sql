@@ -345,3 +345,16 @@ grant execute on function public.get_shared_event(text) to anon, authenticated;
 grant execute on function public.shared_upsert_item(text, jsonb, uuid[]) to anon, authenticated;
 grant execute on function public.shared_delete_item(text, uuid) to anon, authenticated;
 grant execute on function public.search_profiles(text) to authenticated;
+
+-- ============================================================
+-- صلاحيات الجداول للمستخدمين المسجّلين
+-- مشاريع Supabase الجديدة لا تمنحها تلقائياً للجداول المنشأة بـ SQL.
+-- الصفوف نفسها محمية بسياسات RLS أعلاه؛ الزوار (anon) لا يصلون للجداول إلا عبر دوال المشاركة.
+-- ============================================================
+grant usage on schema public to anon, authenticated;
+grant select, insert, update, delete on all tables in schema public to authenticated;
+grant usage, select on all sequences in schema public to authenticated;
+grant execute on function public.auth_phone() to authenticated;
+grant execute on function public.current_phone() to authenticated;
+grant execute on function public.is_event_owner(uuid) to authenticated;
+grant execute on function public.is_event_member(uuid) to authenticated;
