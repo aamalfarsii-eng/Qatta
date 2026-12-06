@@ -16,6 +16,7 @@ export function EventsDashboard({
   onOpen,
   onCreate,
   onSignOut,
+  isAdmin = false,
 }: {
   profile: Profile;
   events: EventSummary[];
@@ -24,6 +25,7 @@ export function EventsDashboard({
   onOpen: (id: string) => void;
   onCreate: (input: NewEventInput) => void;
   onSignOut: () => void;
+  isAdmin?: boolean;
 }) {
   const [creating, setCreating] = useState(false);
 
@@ -41,9 +43,16 @@ export function EventsDashboard({
           </div>
           <div className="flex flex-col items-end gap-0.5 text-left">
             <p className="num text-[11px] text-teal-100">{formatPhoneDisplay(profile.phoneNormalized)}</p>
-            <button onClick={onSignOut} className="text-xs font-semibold text-saffron-500 hover:underline">
-              تسجيل الخروج
-            </button>
+            <div className="flex gap-3">
+              {isAdmin && (
+                <a href="/admin" className="text-xs font-semibold text-teal-100 hover:underline">
+                  لوحة الأدمن
+                </a>
+              )}
+              <button onClick={onSignOut} className="text-xs font-semibold text-saffron-500 hover:underline">
+                تسجيل الخروج
+              </button>
+            </div>
           </div>
         </div>
         <h1 className="font-display mt-6 text-3xl font-bold">أحداثك</h1>

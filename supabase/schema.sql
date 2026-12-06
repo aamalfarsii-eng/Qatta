@@ -347,6 +347,59 @@ grant execute on function public.shared_delete_item(text, uuid) to anon, authent
 grant execute on function public.search_profiles(text) to authenticated;
 
 -- ============================================================
+-- لوحة الأدمن: أرقام الأدمن تُضاف من SQL Editor فقط (لا تُكتب في الكود)
+--   insert into public.app_admins (phone) values ('+9665XXXXXXXX');
+-- ============================================================
+create table if not exists public.app_admins (
+  phone    text primary key check (phone ~ '^\+[0-9]{8,15}$'),
+  added_at timestamptz not null default now()
+);
+alter table public.app_admins enable row level security;
+-- بدون سياسات عمداً: لا أحد يقرأ الجدول أو يعدّله من التطبيق
+
+create or replace function public.is_app_admin() returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.app_admins where phone = public.auth_phone())
+$$;
+
+create or replace function public.admin_overview() returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare
+  result jsonb;
+begin
+  if not public.is_app_admin() then
+    raise exception 'not allowed' using errcode = '42501';
+  end if;
+  select jsonb_build_object(
+    'totals', jsonb_build_object(
+      'users',        (select count(*) from public.profiles),
+      'events',       (select count(*) from public.events),
+      'items',        (select count(*) from public.expense_items),
+      'participants', (select count(*) from public.event_participants)
+    ),
+    'users', coalesce((
+      select jsonb_agg(u order by u.created_at desc) from (
+        select p.display_name,
+               p.phone_normalized as phone,
+               p.created_at,
+               (select count(*) from public.events e where e.owner_id = p.id) as events_owned,
+               (select count(distinct ep.event_id) from public.event_participants ep
+                 join public.events e2 on e2.id = ep.event_id
+                 where ep.profile_id = p.id and e2.owner_id <> p.id) as events_joined,
+               (select max(e.updated_at) from public.events e where e.owner_id = p.id) as last_activity
+          from public.profiles p
+      ) u
+    ), '[]'::jsonb)
+  ) into result;
+  return result;
+end $$;
+
+revoke all on function public.admin_overview() from public, anon;
+revoke all on function public.is_app_admin() from public, anon;
+grant execute on function public.is_app_admin() to authenticated;
+grant execute on function public.admin_overview() to authenticated;
+
+-- ============================================================
 -- صلاحيات الجداول للمستخدمين المسجّلين
 -- مشاريع Supabase الجديدة لا تمنحها تلقائياً للجداول المنشأة بـ SQL.
 -- الصفوف نفسها محمية بسياسات RLS أعلاه؛ الزوار (anon) لا يصلون للجداول إلا عبر دوال المشاركة.

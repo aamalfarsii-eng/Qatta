@@ -22,6 +22,7 @@ export default function Home() {
   const [loadingEvents, setLoadingEvents] = useState(false);
   const [bundle, setBundle] = useState<EventBundle | null>(null);
   const [sync, setSync] = useState<SyncState>("idle");
+  const [isAdmin, setIsAdmin] = useState(false);
   const [toast, notify] = useToast();
 
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -58,6 +59,11 @@ export default function Home() {
   useEffect(() => {
     if (profile) refreshEvents(profile);
   }, [profile, refreshEvents]);
+
+  useEffect(() => {
+    if (!profile) return setIsAdmin(false);
+    storage.isAdmin().then(setIsAdmin).catch(() => setIsAdmin(false));
+  }, [profile, storage]);
 
   // فتح حدث من الرابط ?event=ID (مفيد لروابط التطبيق العميقة)
   useEffect(() => {
@@ -193,6 +199,7 @@ export default function Home() {
           onOpen={openEvent}
           onCreate={createEvent}
           onSignOut={signOut}
+          isAdmin={isAdmin}
         />
       )}
       {toast}

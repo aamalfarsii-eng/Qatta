@@ -7,6 +7,7 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type {
+  AdminOverview,
   BudgetCategory,
   BudgetEvent,
   EventBundle,
@@ -68,6 +69,10 @@ export interface StorageAdapter {
   signIn(phone: string, password: string): Promise<Profile>;
   signOut(): Promise<void>;
   updateDisplayName(name: string): Promise<Profile>;
+  /** هل المستخدم الحالي أدمن؟ (السحابي فقط) */
+  isAdmin(): Promise<boolean>;
+  /** إحصاءات ومستخدمو التطبيق للأدمن */
+  adminOverview(): Promise<AdminOverview>;
   listEvents(profile: Profile): Promise<EventSummary[]>;
   getBundle(eventId: string): Promise<EventBundle | null>;
   saveBundle(bundle: EventBundle): Promise<void>;
@@ -213,6 +218,14 @@ class LocalAdapter implements StorageAdapter {
     const db = this.read();
     db.currentProfileId = null;
     this.write(db);
+  }
+
+  async isAdmin(): Promise<boolean> {
+    return false;
+  }
+
+  async adminOverview(): Promise<AdminOverview> {
+    throw new Error("لوحة الأدمن تحتاج المزامنة السحابية (Supabase)");
   }
 
   async updateDisplayName(name: string): Promise<Profile> {
@@ -544,6 +557,31 @@ class SupabaseAdapter implements StorageAdapter {
 
   async signOut(): Promise<void> {
     await this.sb.auth.signOut();
+  }
+
+  async isAdmin(): Promise<boolean> {
+    const { data, error } = await this.sb.rpc("is_app_admin");
+    return !error && data === true;
+  }
+
+  async adminOverview(): Promise<AdminOverview> {
+    const { data, error } = await this.sb.rpc("admin_overview");
+    if (error) {
+      if (/not allowed|permission/i.test(error.message)) throw new Error("هذه الصفحة للأدمن فقط");
+      fail(error, "تعذّر تحميل لوحة الأدمن");
+    }
+    const d = data as { totals: AdminOverview["totals"]; users: Record<string, unknown>[] };
+    return {
+      totals: d.totals,
+      users: d.users.map((u) => ({
+        displayName: String(u.display_name ?? ""),
+        phone: String(u.phone ?? ""),
+        createdAt: String(u.created_at ?? ""),
+        eventsOwned: Number(u.events_owned ?? 0),
+        eventsJoined: Number(u.events_joined ?? 0),
+        lastActivity: (u.last_activity as string | null) ?? null,
+      })),
+    };
   }
 
   async updateDisplayName(name: string): Promise<Profile> {

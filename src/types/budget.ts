@@ -117,6 +117,20 @@ export interface EventBundle {
   settlements: Settlement[];
 }
 
+/** لوحة الأدمن (الوضع السحابي فقط) */
+export interface AdminUserRow {
+  displayName: string;
+  phone: string;
+  createdAt: string;
+  eventsOwned: number;
+  eventsJoined: number;
+  lastActivity: string | null;
+}
+export interface AdminOverview {
+  totals: { users: number; events: number; items: number; participants: number };
+  users: AdminUserRow[];
+}
+
 export interface EventSummary {
   id: string;
   name: string;
