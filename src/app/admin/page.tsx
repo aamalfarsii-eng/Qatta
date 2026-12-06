@@ -4,11 +4,11 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import type { AdminOverview } from "@/types/budget";
+import type { AdminOverview, AdminUserRow } from "@/types/budget";
 import { formatDate } from "@/lib/format";
 import { formatPhoneDisplay } from "@/lib/phone";
 import { getStorage } from "@/lib/storage";
-import { Card, EmptyState } from "@/components/ui";
+import { Button, Card, EmptyState, Field, Sheet, TextInput, copyText } from "@/components/ui";
 
 type State = { kind: "loading" } | { kind: "denied"; reason: string } | { kind: "ready"; data: AdminOverview };
 
@@ -16,6 +16,7 @@ export default function AdminPage() {
   const storage = useMemo(() => getStorage(), []);
   const [state, setState] = useState<State>({ kind: "loading" });
   const [q, setQ] = useState("");
+  const [resetFor, setResetFor] = useState<AdminUserRow | null>(null);
 
   useEffect(() => {
     document.title = "لوحة الأدمن — حسبة";
@@ -85,7 +86,7 @@ export default function AdminPage() {
                         <p className="truncate font-semibold">{u.displayName || "—"}</p>
                         <p className="num text-xs text-ink-500">{formatPhoneDisplay(u.phone)}</p>
                       </div>
-                      <div className="flex gap-4 text-xs text-ink-500">
+                      <div className="flex flex-wrap items-center gap-4 text-xs text-ink-500">
                         <span>
                           سجّل <b className="text-ink-700">{formatDate(u.createdAt)}</b>
                         </span>
@@ -95,6 +96,9 @@ export default function AdminPage() {
                         <span>
                           مضاف في <b className="num text-ink-700">{u.eventsJoined}</b>
                         </span>
+                        <button onClick={() => setResetFor(u)} className="press rounded-full bg-sand-100 px-3 py-1 font-semibold text-teal-800 hover:bg-teal-50">
+                          إعادة تعيين الرمز
+                        </button>
                       </div>
                     </li>
                   ))}
@@ -104,7 +108,88 @@ export default function AdminPage() {
           </>
         )}
       </main>
+
+      <Sheet open={!!resetFor} onClose={() => setResetFor(null)} title="إعادة تعيين الرمز">
+        {resetFor && <ResetPassword user={resetFor} onReset={(pw) => storage.adminResetPassword(resetFor.phone, pw)} />}
+      </Sheet>
     </div>
+  );
+}
+
+function tempPassword(): string {
+  const digits = crypto.getRandomValues(new Uint32Array(1))[0] % 1_000_000;
+  return "qt" + String(digits).padStart(6, "0");
+}
+
+function ResetPassword({ user, onReset }: { user: AdminUserRow; onReset: (pw: string) => Promise<void> }) {
+  const [pw, setPw] = useState(tempPassword);
+  const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+  const message = `أهلاً ${user.displayName}، رمزك المؤقت في حسبة: ${pw}\nادخل من qatta.allinlingo.com وغيّره من «الرمز السري».`;
+
+  if (done) {
+    return (
+      <div className="space-y-4">
+        <p className="rounded-xl bg-save-50 px-3 py-2 text-sm font-semibold text-save-600">
+          تم. الرمز المؤقت لـ {user.displayName}: <b className="num">{pw}</b>
+        </p>
+        <p className="text-xs text-ink-500">أرسله له، وبعد ما يدخل يغيّره من «الرمز السري».</p>
+        <div className="grid grid-cols-2 gap-2">
+          <Button
+            variant="secondary"
+            onClick={async () => {
+              setCopied(await copyText(message));
+            }}
+          >
+            {copied ? "تم النسخ" : "نسخ الرسالة"}
+          </Button>
+          <a
+            href={`https://wa.me/${user.phone.replace(/\D/g, "")}?text=${encodeURIComponent(message)}`}
+            target="_blank"
+            rel="noreferrer"
+            className="press inline-flex h-10 items-center justify-center rounded-[14px] bg-[#25d366] text-sm font-semibold text-white"
+          >
+            إرسال واتساب
+          </a>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <form
+      className="space-y-4"
+      onSubmit={async (e) => {
+        e.preventDefault();
+        setBusy(true);
+        setError(null);
+        try {
+          await onReset(pw);
+          setDone(true);
+        } catch (err) {
+          setError(err instanceof Error ? err.message : "تعذّر إعادة التعيين");
+        } finally {
+          setBusy(false);
+        }
+      }}
+    >
+      <p className="text-sm text-ink-700">
+        رمز مؤقت جديد لـ <b>{user.displayName}</b> <bdi dir="ltr" className="num text-ink-500">{formatPhoneDisplay(user.phone)}</bdi>. رمزه القديم يتوقف فوراً.
+      </p>
+      <Field label="الرمز المؤقت">
+        <TextInput value={pw} onChange={(e) => setPw(e.target.value)} dir="ltr" className="text-left text-base tracking-wide" />
+      </Field>
+      {error && (
+        <p role="alert" className="text-sm font-semibold text-over-600">
+          {error}
+        </p>
+      )}
+      <Button type="submit" size="lg" className="w-full" disabled={busy || pw.length < 6}>
+        {busy ? "لحظة…" : "تعيين الرمز المؤقت"}
+      </Button>
+    </form>
   );
 }
 

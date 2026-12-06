@@ -75,6 +75,8 @@ export interface StorageAdapter {
   isAdmin(): Promise<boolean>;
   /** إحصاءات ومستخدمو التطبيق للأدمن */
   adminOverview(): Promise<AdminOverview>;
+  /** الأدمن يضع رمزاً مؤقتاً لمستخدم نسي رمزه */
+  adminResetPassword(phone: string, newPassword: string): Promise<void>;
   listEvents(profile: Profile): Promise<EventSummary[]>;
   getBundle(eventId: string): Promise<EventBundle | null>;
   saveBundle(bundle: EventBundle): Promise<void>;
@@ -243,6 +245,10 @@ class LocalAdapter implements StorageAdapter {
   }
 
   async adminOverview(): Promise<AdminOverview> {
+    throw new Error("لوحة الأدمن تحتاج المزامنة السحابية (Supabase)");
+  }
+
+  async adminResetPassword(): Promise<void> {
     throw new Error("لوحة الأدمن تحتاج المزامنة السحابية (Supabase)");
   }
 
@@ -596,6 +602,16 @@ class SupabaseAdapter implements StorageAdapter {
   async isAdmin(): Promise<boolean> {
     const { data, error } = await this.sb.rpc("is_app_admin");
     return !error && data === true;
+  }
+
+  async adminResetPassword(phone: string, newPassword: string): Promise<void> {
+    requirePassword(newPassword);
+    const { error } = await this.sb.rpc("admin_reset_password", { target_phone: phone, new_password: newPassword });
+    if (error) {
+      if (/not allowed/i.test(error.message)) throw new Error("هذه العملية للأدمن فقط");
+      if (/user not found/i.test(error.message)) throw new Error("ما لقيت حساب بهذا الرقم");
+      fail(error, "تعذّر إعادة تعيين الرمز");
+    }
   }
 
   async adminOverview(): Promise<AdminOverview> {

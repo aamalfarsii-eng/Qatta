@@ -395,6 +395,28 @@ begin
   return result;
 end $$;
 
+-- إعادة تعيين رمز مستخدم نسيه (الأدمن فقط): يضع رمزاً مؤقتاً يغيّره المستخدم بعد الدخول
+create or replace function public.admin_reset_password(target_phone text, new_password text) returns void
+language plpgsql volatile security definer set search_path = public, extensions as $$
+begin
+  if not public.is_app_admin() then
+    raise exception 'not allowed' using errcode = '42501';
+  end if;
+  if length(coalesce(new_password, '')) < 6 then
+    raise exception 'password too short';
+  end if;
+  update auth.users
+     set encrypted_password = extensions.crypt(new_password, extensions.gen_salt('bf')),
+         updated_at = now()
+   where email = 'qatta+' || ltrim(target_phone, '+') || '@allinlingo.com';
+  if not found then
+    raise exception 'user not found';
+  end if;
+end $$;
+
+revoke all on function public.admin_reset_password(text, text) from public, anon;
+grant execute on function public.admin_reset_password(text, text) to authenticated;
+
 revoke all on function public.admin_overview() from public, anon;
 revoke all on function public.is_app_admin() from public, anon;
 grant execute on function public.is_app_admin() to authenticated;
