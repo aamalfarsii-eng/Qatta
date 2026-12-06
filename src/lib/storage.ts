@@ -512,13 +512,15 @@ class SupabaseAdapter implements StorageAdapter {
     const normalized = requirePhone(phone);
     requirePassword(password);
     if (!displayName.trim()) throw new Error("اكتب اسمك ليظهر للمشاركين");
+    // جلسة قديمة (مثلاً لحساب حُذف) قد تُربك التسجيل
+    await this.sb.auth.signOut({ scope: "local" }).catch(() => undefined);
     const { data, error } = await this.sb.auth.signUp({
       email: phoneToAuthEmail(normalized),
       password,
       options: { data: { phone: normalized, display_name: displayName.trim() } },
     });
     if (error) {
-      if (/already|registered|exists/i.test(error.message)) throw new Error("هذا الرقم مسجّل من قبل — اختر «دخول»");
+      if (/user already registered|already been registered/i.test(error.message)) throw new Error("هذا الرقم مسجّل من قبل — اختر «دخول»");
       if (/password/i.test(error.message)) throw new Error("الرمز السري ضعيف — جرّب رمزاً أطول");
       fail(error, "تعذّر إنشاء الحساب");
     }
