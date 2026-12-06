@@ -210,11 +210,12 @@ create policy profiles_update on public.profiles for update using (id = auth.uid
 
 -- الأحداث
 drop policy if exists events_select on public.events;
-create policy events_select on public.events for select using (public.is_event_member(id));
+-- owner_id = auth.uid() مباشرة أولاً: عند إنشاء حدث جديد لا تراه الدالة بعد (لقطة بداية الاستعلام)
+create policy events_select on public.events for select using (owner_id = auth.uid() or public.is_event_member(id));
 drop policy if exists events_insert on public.events;
 create policy events_insert on public.events for insert with check (owner_id = auth.uid());
 drop policy if exists events_update on public.events;
-create policy events_update on public.events for update using (public.is_event_member(id));
+create policy events_update on public.events for update using (owner_id = auth.uid() or public.is_event_member(id));
 drop policy if exists events_delete on public.events;
 create policy events_delete on public.events for delete using (owner_id = auth.uid());
 
