@@ -69,6 +69,8 @@ export interface StorageAdapter {
   signIn(phone: string, password: string): Promise<Profile>;
   signOut(): Promise<void>;
   updateDisplayName(name: string): Promise<Profile>;
+  /** تغيير الرمز السري بعد التحقق من الرمز الحالي */
+  changePassword(current: string, next: string): Promise<void>;
   /** هل المستخدم الحالي أدمن؟ (السحابي فقط) */
   isAdmin(): Promise<boolean>;
   /** إحصاءات ومستخدمو التطبيق للأدمن */
@@ -217,6 +219,22 @@ class LocalAdapter implements StorageAdapter {
   async signOut(): Promise<void> {
     const db = this.read();
     db.currentProfileId = null;
+    this.write(db);
+  }
+
+  async changePassword(current: string, next: string): Promise<void> {
+    requirePassword(next);
+    const db = this.read();
+    db.secrets ??= {};
+    const id = db.currentProfileId;
+    if (!id) throw new Error("لم يتم تسجيل الدخول");
+    const secret = db.secrets[id];
+    if (secret) {
+      const { hash } = await hashPassword(current, secret.salt);
+      if (hash !== secret.hash) throw new Error("الرمز الحالي غير صحيح");
+    }
+    if (current === next) throw new Error("الرمز الجديد لازم يختلف عن الحالي");
+    db.secrets[id] = await hashPassword(next);
     this.write(db);
   }
 
@@ -557,6 +575,22 @@ class SupabaseAdapter implements StorageAdapter {
 
   async signOut(): Promise<void> {
     await this.sb.auth.signOut();
+  }
+
+  async changePassword(current: string, next: string): Promise<void> {
+    requirePassword(next);
+    if (current === next) throw new Error("الرمز الجديد لازم يختلف عن الحالي");
+    const { data: userData } = await this.sb.auth.getUser();
+    const email = userData.user?.email;
+    if (!email) throw new Error("لم يتم تسجيل الدخول");
+    // تحقق من الرمز الحالي قبل التغيير
+    const { error: checkErr } = await this.sb.auth.signInWithPassword({ email, password: current });
+    if (checkErr) throw new Error("الرمز الحالي غير صحيح");
+    const { error } = await this.sb.auth.updateUser({ password: next });
+    if (error) {
+      if (/different|same/i.test(error.message)) throw new Error("الرمز الجديد لازم يختلف عن الحالي");
+      fail(error, "تعذّر تغيير الرمز السري");
+    }
   }
 
   async isAdmin(): Promise<boolean> {

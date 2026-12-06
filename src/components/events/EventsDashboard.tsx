@@ -4,6 +4,7 @@ import { useState } from "react";
 import type { EventSummary, EventType, Profile } from "@/types/budget";
 import { EVENT_TYPE_ICONS, EVENT_TYPE_LABELS, SUPPORTED_CURRENCIES } from "@/types/budget";
 import type { NewEventInput } from "@/lib/factory";
+import { ChangePasswordForm } from "../auth/ChangePassword";
 import { formatDate, formatMoney } from "@/lib/format";
 import { formatPhoneDisplay } from "@/lib/phone";
 import { AmountInput, Badge, Button, Card, Dock, EmptyState, Field, Segmented, Select, Sheet, TextInput, cx } from "../ui";
@@ -17,6 +18,8 @@ export function EventsDashboard({
   onCreate,
   onSignOut,
   isAdmin = false,
+  onChangePassword,
+  onPasswordChanged,
 }: {
   profile: Profile;
   events: EventSummary[];
@@ -26,8 +29,11 @@ export function EventsDashboard({
   onCreate: (input: NewEventInput) => void;
   onSignOut: () => void;
   isAdmin?: boolean;
+  onChangePassword: (current: string, next: string) => Promise<void>;
+  onPasswordChanged?: () => void;
 }) {
   const [creating, setCreating] = useState(false);
+  const [changingPw, setChangingPw] = useState(false);
 
   return (
     <div className="mx-auto min-h-dvh max-w-3xl">
@@ -49,6 +55,9 @@ export function EventsDashboard({
                   لوحة الأدمن
                 </a>
               )}
+              <button onClick={() => setChangingPw(true)} className="text-xs font-semibold text-teal-100 hover:underline">
+                الرمز السري
+              </button>
               <button onClick={onSignOut} className="text-xs font-semibold text-saffron-500 hover:underline">
                 تسجيل الخروج
               </button>
@@ -106,6 +115,18 @@ export function EventsDashboard({
       </main>
 
       <Dock label="حدث جديد" onClick={() => setCreating(true)} />
+
+      <Sheet open={changingPw} onClose={() => setChangingPw(false)} title="تغيير الرمز السري">
+        {changingPw && (
+          <ChangePasswordForm
+            onSubmit={onChangePassword}
+            onDone={() => {
+              setChangingPw(false);
+              onPasswordChanged?.();
+            }}
+          />
+        )}
+      </Sheet>
 
       <Sheet open={creating} onClose={() => setCreating(false)} title="حدث جديد">
         <NewEventForm

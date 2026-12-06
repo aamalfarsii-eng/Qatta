@@ -200,6 +200,8 @@ export default function Home() {
           onCreate={createEvent}
           onSignOut={signOut}
           isAdmin={isAdmin}
+          onChangePassword={(cur, next) => storage.changePassword(cur, next)}
+          onPasswordChanged={() => notify("تم تغيير الرمز السري")}
         />
       )}
       {toast}
