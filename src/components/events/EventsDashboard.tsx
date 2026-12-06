@@ -21,6 +21,7 @@ export function EventsDashboard({
   isAdmin = false,
   onChangePassword,
   onPasswordChanged,
+  onRename,
 }: {
   profile: Profile;
   events: EventSummary[];
@@ -32,42 +33,29 @@ export function EventsDashboard({
   isAdmin?: boolean;
   onChangePassword: (current: string, next: string) => Promise<void>;
   onPasswordChanged?: () => void;
+  onRename: (name: string) => Promise<void>;
 }) {
   const [creating, setCreating] = useState(false);
-  const [changingPw, setChangingPw] = useState(false);
-  const [theming, setTheming] = useState(false);
+  const [account, setAccount] = useState<AccountView | null>(null);
 
   return (
     <div className="mx-auto min-h-dvh max-w-3xl">
       <header className="safe-top relative overflow-hidden rounded-b-[32px] hero-bg px-5 pb-16 pt-6 text-white">
         <div aria-hidden className="pointer-events-none absolute -bottom-28 -left-20 h-64 w-64 rounded-full blob opacity-35 blur-3xl" />
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="fab-core font-display grid h-10 w-10 place-items-center rounded-[14px] text-xl font-bold">ح</div>
-            <div>
+        <div className="relative flex items-center justify-between gap-3">
+          <div className="flex min-w-0 items-center gap-3">
+            <div className="fab-core font-display grid h-10 w-10 shrink-0 place-items-center rounded-[14px] text-xl font-bold">ح</div>
+            <div className="min-w-0">
               <p className="text-xs text-teal-100">أهلاً</p>
-              <p className="font-bold">{profile.displayName}</p>
+              <p className="truncate font-bold">{profile.displayName}</p>
             </div>
           </div>
-          <div className="flex flex-col items-end gap-0.5 text-left">
-            <p className="num text-[11px] text-teal-100">{formatPhoneDisplay(profile.phoneNormalized)}</p>
-            <div className="flex gap-3">
-              {isAdmin && (
-                <a href="/admin" className="text-xs font-semibold text-teal-100 hover:underline">
-                  لوحة الأدمن
-                </a>
-              )}
-              <button onClick={() => setTheming(true)} className="text-xs font-semibold text-teal-100 hover:underline">
-                المظهر
-              </button>
-              <button onClick={() => setChangingPw(true)} className="text-xs font-semibold text-teal-100 hover:underline">
-                الرمز السري
-              </button>
-              <button onClick={onSignOut} className="text-xs font-semibold text-saffron-500 hover:underline">
-                تسجيل الخروج
-              </button>
-            </div>
-          </div>
+          <button
+            onClick={() => setAccount("menu")}
+            className="press shrink-0 rounded-full bg-white/10 px-4 py-2 text-xs font-semibold shadow-[inset_0_1px_0_rgb(255_255_255/0.18)] hover:bg-white/20"
+          >
+            حسابي
+          </button>
         </div>
         <h1 className="font-display mt-6 text-3xl font-bold">أحداثك</h1>
         <p className="text-sm text-teal-100">
@@ -122,19 +110,33 @@ export function EventsDashboard({
 
       <Dock label="حدث جديد" onClick={() => setCreating(true)} />
 
-      <Sheet open={theming} onClose={() => setTheming(false)} title="المظهر">
-        <ThemePicker />
-      </Sheet>
-
-      <Sheet open={changingPw} onClose={() => setChangingPw(false)} title="تغيير الرمز السري">
-        {changingPw && (
+      <Sheet open={!!account} onClose={() => setAccount(null)} title={ACCOUNT_TITLES[account ?? "menu"]}>
+        {account === "menu" && (
+          <AccountMenu
+            profile={profile}
+            isAdmin={isAdmin}
+            onPick={setAccount}
+            onSignOut={() => {
+              setAccount(null);
+              onSignOut();
+            }}
+          />
+        )}
+        {account === "theme" && <ThemePicker />}
+        {account === "password" && (
           <ChangePasswordForm
             onSubmit={onChangePassword}
             onDone={() => {
-              setChangingPw(false);
+              setAccount(null);
               onPasswordChanged?.();
             }}
           />
+        )}
+        {account === "name" && <RenameForm current={profile.displayName} onSubmit={onRename} onDone={() => setAccount("menu")} />}
+        {account && account !== "menu" && (
+          <button onClick={() => setAccount("menu")} className="mt-4 w-full text-center text-xs font-semibold text-teal-700 hover:underline">
+            رجوع لحسابي
+          </button>
         )}
       </Sheet>
 
@@ -235,5 +237,85 @@ function NewEventForm({ onSubmit }: { onSubmit: (input: NewEventInput) => void }
         إنشاء
       </Button>
     </div>
+  );
+}
+
+type AccountView = "menu" | "theme" | "password" | "name";
+const ACCOUNT_TITLES: Record<AccountView, string> = { menu: "حسابي", theme: "المظهر", password: "تغيير الرمز السري", name: "تعديل الاسم" };
+
+function AccountMenu({ profile, isAdmin, onPick, onSignOut }: { profile: Profile; isAdmin: boolean; onPick: (v: AccountView) => void; onSignOut: () => void }) {
+  const row = "press flex w-full items-center gap-3 px-4 py-3.5 text-right text-sm font-semibold hover:bg-surface/60";
+  return (
+    <div className="space-y-4">
+      <div className="hero-bg flex items-center gap-3 rounded-[20px] p-4 text-white">
+        <div className="fab-core font-display grid h-12 w-12 shrink-0 place-items-center rounded-full text-2xl font-bold">
+          {profile.displayName.trim().charAt(0) || "ح"}
+        </div>
+        <div className="min-w-0">
+          <p className="truncate text-lg font-bold">{profile.displayName}</p>
+          <p className="num text-xs text-teal-100">{formatPhoneDisplay(profile.phoneNormalized)}</p>
+        </div>
+      </div>
+      <Card className="divide-y divide-sand-100 overflow-hidden">
+        <button className={row} onClick={() => onPick("name")}>
+          <span aria-hidden>✏️</span>
+          <span className="flex-1">تعديل الاسم</span>
+        </button>
+        <button className={row} onClick={() => onPick("theme")}>
+          <span aria-hidden>🎨</span>
+          <span className="flex-1">المظهر</span>
+        </button>
+        <button className={row} onClick={() => onPick("password")}>
+          <span aria-hidden>🔑</span>
+          <span className="flex-1">الرمز السري</span>
+        </button>
+        {isAdmin && (
+          <a className={row} href="/admin">
+            <span aria-hidden>🛡️</span>
+            <span className="flex-1">لوحة الأدمن</span>
+          </a>
+        )}
+      </Card>
+      <Button variant="danger" className="w-full" onClick={onSignOut}>
+        تسجيل الخروج
+      </Button>
+    </div>
+  );
+}
+
+function RenameForm({ current, onSubmit, onDone }: { current: string; onSubmit: (name: string) => Promise<void>; onDone: () => void }) {
+  const [name, setName] = useState(/^\+?\d+$/.test(current) ? "" : current);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  return (
+    <form
+      className="space-y-4"
+      onSubmit={async (e) => {
+        e.preventDefault();
+        if (!name.trim()) return setError("اكتب اسمك");
+        setBusy(true);
+        setError(null);
+        try {
+          await onSubmit(name.trim());
+          onDone();
+        } catch (err) {
+          setError(err instanceof Error ? err.message : "تعذّر حفظ الاسم");
+        } finally {
+          setBusy(false);
+        }
+      }}
+    >
+      <Field label="اسمك كما يظهر للمشاركين">
+        <TextInput value={name} onChange={(e) => setName(e.target.value)} placeholder="مثال: أحمد" autoFocus autoComplete="name" />
+      </Field>
+      {error && (
+        <p role="alert" className="text-sm font-semibold text-over-600">
+          {error}
+        </p>
+      )}
+      <Button type="submit" size="lg" className="w-full" disabled={busy}>
+        {busy ? "لحظة…" : "حفظ الاسم"}
+      </Button>
+    </form>
   );
 }

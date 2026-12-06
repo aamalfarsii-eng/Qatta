@@ -527,7 +527,11 @@ class SupabaseAdapter implements StorageAdapter {
       normalizePhone(user.phone ? "+" + user.phone.replace(/^\+/, "") : "") ??
       (typeof user.user_metadata?.phone === "string" ? user.user_metadata.phone : "");
     const { data: existing } = await this.sb.from("profiles").select("*").eq("id", user.id).maybeSingle();
-    const name = displayName.trim() || (existing?.display_name as string | undefined) || phone;
+    const metaName = typeof user.user_metadata?.display_name === "string" ? user.user_metadata.display_name.trim() : "";
+    const existingName = (existing?.display_name as string | undefined)?.trim() ?? "";
+    // اسم يساوي الرقم يعني أنه لم يُحفظ وقت التسجيل؛ نستعيد الاسم المكتوب في التسجيل
+    const usable = (n: string) => n && !/^\+?\d+$/.test(n);
+    const name = displayName.trim() || (usable(existingName) ? existingName : "") || metaName || existingName || phone;
     const { data, error } = await this.sb
       .from("profiles")
       .upsert({ id: user.id, phone_normalized: phone, display_name: name })
@@ -542,6 +546,7 @@ class SupabaseAdapter implements StorageAdapter {
     if (!id) return null;
     const { data } = await this.sb.from("profiles").select("*").eq("id", id).maybeSingle();
     if (!data) return this.ensureProfile("");
+    if (/^\+?\d+$/.test(String(data.display_name ?? "").trim())) return this.ensureProfile("");
     return { id: data.id, phoneNormalized: data.phone_normalized, displayName: data.display_name, createdAt: data.created_at };
   }
 

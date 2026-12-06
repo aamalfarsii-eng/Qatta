@@ -51,7 +51,8 @@ export function ItemForm({
       title: title.trim() || CATEGORY_LABELS[categoryKey],
       vendor: vendor.trim() || null,
       categoryKey,
-      status: actual != null && status === "planned" ? "paid" : status,
+      // دفعة جزئية تبقى «محجوز» حتى يكتمل المبلغ المخطط
+      status: actual != null && status === "planned" ? (actual >= (planned ?? 0) ? "paid" : "booked") : status,
       currency,
       exchangeRate: foreign ? rate && rate > 0 ? rate : 1 : 1,
       plannedAmount: planned ?? 0,

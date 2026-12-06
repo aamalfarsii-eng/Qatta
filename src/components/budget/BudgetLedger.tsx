@@ -159,7 +159,7 @@ function LedgerRow({
               value={item.actualAmount}
               nullable
               placeholder="—"
-              onCommit={(v) => update({ actualAmount: v, ...(v != null && item.status === "planned" ? { status: "paid" as const } : {}) })}
+              onCommit={(v) => update({ actualAmount: v, ...(v != null && item.status === "planned" ? { status: v >= item.plannedAmount ? ("paid" as const) : ("booked" as const) } : {}) })}
               className="h-9"
             />
           )}
