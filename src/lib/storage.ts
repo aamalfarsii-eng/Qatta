@@ -20,7 +20,7 @@ import { computeTotals } from "./accounting.ts";
 import { nowIso, uuid } from "./ids.ts";
 import { looksLikePhone, normalizePhone } from "./phone.ts";
 import { sha256Hex, toPublicBundle } from "./privacy.ts";
-import { getSupabase } from "./supabase.ts";
+import { getSupabase, keyFingerprint } from "./supabase.ts";
 
 export type StorageMode = "cloud" | "local";
 
@@ -464,7 +464,11 @@ function rowsToBundle(r: Row): EventBundle {
 const BUNDLE_SELECT = "*, event_participants(*), budget_categories(*), expense_items(*), expense_splits(*), settlements(*)";
 
 function fail(error: { message: string } | null, context: string): void {
-  if (error) throw new Error(`${context}: ${error.message}`);
+  if (!error) return;
+  if (/invalid api key|no api key/i.test(error.message)) {
+    throw new Error(`مفتاح Supabase غير صحيح في إعدادات Vercel. المفتاح الواصل: ${keyFingerprint()}`);
+  }
+  throw new Error(`${context}: ${error.message}`);
 }
 
 class SupabaseAdapter implements StorageAdapter {
