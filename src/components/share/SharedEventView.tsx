@@ -248,6 +248,8 @@ export function SharedEventView({ token }: { token: string }) {
             key={editing.draft.id ?? "new"}
             event={event}
             participants={participants}
+            canAssignPhase={false}
+            categories={bundle.event.type !== "trip" ? bundle.categories : undefined}
             initial={editing.draft}
             onSave={(item) => {
               saveItem(item);

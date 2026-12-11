@@ -43,11 +43,13 @@ export function createEventBundle(owner: Profile, input: NewEventInput): EventBu
     createdAt: ts,
     updatedAt: ts,
   };
-  const categories: BudgetCategory[] = CATEGORY_KEYS.map((key) => ({
+  const occasionLabels = ["الموقع", "الديكور", "الترفيه والتصوير", "الضيافة", "التجهيزات"];
+  const keys = input.type === "project" ? ["supplies" as const] : CATEGORY_KEYS;
+  const categories: BudgetCategory[] = keys.map((key, index) => ({
     id: uuid(),
     eventId: id,
     key,
-    name: CATEGORY_LABELS[key],
+    name: input.type === "project" ? "مصروفات عامة" : input.type === "trip" ? CATEGORY_LABELS[key] : occasionLabels[index],
     allocatedAmount: 0,
   }));
   const ownerParticipant: Participant = {

@@ -12,6 +12,8 @@ import { AmountInput, Badge, Button, Card, Dock, EmptyState, Field, Segmented, S
 
 export function EventsDashboard({
   profile,
+  section,
+  onSectionChange,
   events,
   loading,
   mode,
@@ -24,6 +26,8 @@ export function EventsDashboard({
   onRename,
 }: {
   profile: Profile;
+  section: "events" | "projects";
+  onSectionChange: (section: "events" | "projects") => void;
   events: EventSummary[];
   loading: boolean;
   mode: "cloud" | "local";
@@ -35,12 +39,14 @@ export function EventsDashboard({
   onPasswordChanged?: () => void;
   onRename: (name: string) => Promise<void>;
 }) {
+  const projects = section === "projects";
+  const visibleEvents = events.filter((event) => (event.type === "project") === projects);
   const [creating, setCreating] = useState(false);
   const [account, setAccount] = useState<AccountView | null>(null);
 
   return (
-    <div className="mx-auto min-h-dvh max-w-3xl">
-      <header className="safe-top relative overflow-hidden rounded-b-[32px] hero-bg px-5 pb-16 pt-6 text-white">
+    <div className="mx-auto min-h-dvh max-w-6xl">
+      <header className="safe-top relative overflow-hidden rounded-b-[32px] hero-bg px-5 pb-8 pt-6 text-white">
         <div aria-hidden className="pointer-events-none absolute -bottom-28 -left-20 h-64 w-64 rounded-full blob opacity-35 blur-3xl" />
         <div className="relative flex items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-3">
@@ -57,21 +63,27 @@ export function EventsDashboard({
             حسابي
           </button>
         </div>
-        <h1 className="font-display mt-6 text-3xl font-bold">أحداثك</h1>
+        <h1 className="font-display mt-6 text-3xl font-bold">حسبة</h1>
         <p className="text-sm text-teal-100">
-          سفرات وحفلات ومناسبات — تظهر هنا تلقائياً أي مناسبة أضافك إليها أحد برقم جوالك.
+          خطّط للمصاريف واعرف المدفوع والمتبقي.
         </p>
-        <div aria-hidden className="sadu mt-5" />
+
       </header>
 
-      <main className="stagger relative -mt-10 space-y-3 px-4 pb-32">
+      <main className="space-y-5 px-4 pb-32 pt-5">
+        <nav aria-label="أقسام حسبة" className="flex gap-2 border-b border-sand-200 pb-3">
+          <Button variant={projects ? "secondary" : "primary"} aria-pressed={!projects} onClick={() => onSectionChange("events")}>الأحداث</Button>
+          <Button variant={projects ? "primary" : "secondary"} aria-pressed={projects} onClick={() => onSectionChange("projects")}>المشاريع</Button>
+        </nav>
+        <h2 className="font-display text-2xl font-bold">{projects ? "مشاريعك" : "أحداثك"}</h2>
         {loading && <Card className="p-6 text-center text-sm text-ink-500">جارٍ التحميل…</Card>}
-        {!loading && events.length === 0 && (
-          <EmptyState icon="🧳" title="لا توجد أحداث بعد">
-            ابدأ بإنشاء سفرة أو حفلة، وأضف أصحابك برقم الجوال.
+        {!loading && visibleEvents.length === 0 && (
+          <EmptyState icon="🧳" title={projects ? "لا توجد مشاريع بعد" : "لا توجد أحداث بعد"}>
+            {projects ? "أنشئ مشروعًا وسجّل بنوده ومصاريفه." : "ابدأ بإنشاء سفرة أو حفلة، وأضف أصحابك برقم الجوال."}
           </EmptyState>
         )}
-        {events.map((e) => {
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {visibleEvents.map((e) => {
           const over = e.actualTotal > e.plannedTotal && e.plannedTotal > 0;
           const pct = e.plannedTotal > 0 ? Math.min(100, (e.actualTotal / e.plannedTotal) * 100) : 0;
           return (
@@ -103,12 +115,13 @@ export function EventsDashboard({
             </Card>
           );
         })}
+        </div>
         {mode === "local" && (
           <p className="pt-2 text-center text-[11px] text-ink-500">الوضع المحلي — البيانات محفوظة على هذا الجهاز فقط.</p>
         )}
       </main>
 
-      <Dock label="حدث جديد" onClick={() => setCreating(true)} />
+      <Dock label={projects ? "مشروع جديد" : "حدث جديد"} onClick={() => setCreating(true)} />
 
       <Sheet open={!!account} onClose={() => setAccount(null)} title={ACCOUNT_TITLES[account ?? "menu"]}>
         {account === "menu" && (
@@ -140,8 +153,10 @@ export function EventsDashboard({
         )}
       </Sheet>
 
-      <Sheet open={creating} onClose={() => setCreating(false)} title="حدث جديد">
+      <Sheet open={creating} onClose={() => setCreating(false)} title={projects ? "مشروع جديد" : "حدث جديد"}>
         <NewEventForm
+          key={section}
+          project={projects}
           onSubmit={(input) => {
             onCreate(input);
             setCreating(false);
@@ -152,20 +167,20 @@ export function EventsDashboard({
   );
 }
 
-function NewEventForm({ onSubmit }: { onSubmit: (input: NewEventInput) => void }) {
+function NewEventForm({ onSubmit, project }: { project: boolean; onSubmit: (input: NewEventInput) => void }) {
   const [name, setName] = useState("");
-  const [type, setType] = useState<EventType>("trip");
+  const [type, setType] = useState<EventType>(project ? "project" : "trip");
   const [currency, setCurrency] = useState("SAR");
   const [start, setStart] = useState("");
   const [end, setEnd] = useState("");
   const [mode, setMode] = useState<"top_down" | "bottom_up">("bottom_up");
   const [total, setTotal] = useState<number | null>(null);
-  const [contingency, setContingency] = useState<number | null>(10);
+  const [contingency, setContingency] = useState<number | null>(project ? 0 : 10);
 
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-4 gap-2">
-        {(Object.keys(EVENT_TYPE_LABELS) as EventType[]).map((t) => (
+      {!project && <div className="grid grid-cols-4 gap-2">
+        {(Object.keys(EVENT_TYPE_LABELS) as EventType[]).filter((t) => t !== "project").map((t) => (
           <button
             key={t}
             onClick={() => setType(t)}
@@ -178,9 +193,9 @@ function NewEventForm({ onSubmit }: { onSubmit: (input: NewEventInput) => void }
             {EVENT_TYPE_LABELS[t]}
           </button>
         ))}
-      </div>
-      <Field label="اسم الحدث">
-        <TextInput value={name} onChange={(e) => setName(e.target.value)} placeholder="مثال: سفرة سويسرا الصيفية" autoFocus />
+      </div>}
+      <Field label={project ? "اسم المشروع" : "اسم الحدث"}>
+        <TextInput value={name} onChange={(e) => setName(e.target.value)} placeholder={project ? "مثال: متجر منزلي" : "مثال: سفرة سويسرا الصيفية"} autoFocus />
       </Field>
       <div className="grid grid-cols-2 gap-3">
         <Field label="تاريخ البداية">

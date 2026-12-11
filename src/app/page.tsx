@@ -16,6 +16,7 @@ type SyncState = "idle" | "saving" | "saved" | "error";
 
 export default function Home() {
   const storage = useMemo(() => getStorage(), []);
+  const [dashboardSection, setDashboardSection] = useState<"events" | "projects">("events");
   const [booting, setBooting] = useState(true);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [events, setEvents] = useState<EventSummary[]>([]);
@@ -193,6 +194,8 @@ export default function Home() {
       ) : (
         <EventsDashboard
           profile={profile}
+          section={dashboardSection}
+          onSectionChange={setDashboardSection}
           events={events}
           loading={loadingEvents}
           mode={storage.mode}

@@ -296,3 +296,36 @@ body::before {
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   .glass { background: rgb(var(--surface-rgb) / 0.96); }
 }
+
+/* Shared surfaces and navigation for the dashboard and workspaces */
+body::before {
+  inset: 0;
+  background: linear-gradient(160deg, var(--color-sand-50), var(--color-sand-100));
+}
+
+.hero-bg,
+.bar-bg {
+  background: linear-gradient(120deg, var(--hero-3), var(--hero-2));
+}
+
+.glass {
+  background: rgb(var(--surface-rgb) / 0.97);
+  border: 1px solid var(--color-sand-200);
+  backdrop-filter: none;
+  box-shadow: 0 2px 8px rgb(var(--shade-rgb) / 0.06);
+}
+
+.glass::before { content: none; }
+
+.budget-summary {
+  background: var(--hero-2);
+  box-shadow: none;
+}
+
+.budget-summary .relative.grid > * {
+  padding: 0.35rem 0.5rem;
+}
+
+.workspace-nav button {
+  min-height: 2.75rem;
+}

@@ -23,10 +23,11 @@ create table if not exists public.events (
   id                  uuid primary key default gen_random_uuid(),
   owner_id            uuid not null references public.profiles (id) on delete cascade,
   name                text not null,
-  type                text not null default 'trip' check (type in ('trip', 'party', 'birthday', 'occasion')),
+  type                text not null default 'trip' check (type in ('trip', 'party', 'birthday', 'occasion', 'project')),
   base_currency       text not null default 'SAR',
   start_date          date,
   end_date            date,
+  project_phases      jsonb not null default '[]'::jsonb,
   budget_mode         text not null default 'bottom_up' check (budget_mode in ('top_down', 'bottom_up')),
   total_budget        numeric(14, 2) not null default 0,
   contingency_percent numeric(5, 2) not null default 10 check (contingency_percent >= 0 and contingency_percent <= 100),
@@ -61,7 +62,7 @@ create unique index if not exists participants_event_phone_uq
 create table if not exists public.budget_categories (
   id               uuid primary key default gen_random_uuid(),
   event_id         uuid not null references public.events (id) on delete cascade,
-  key              text not null check (key in ('transport', 'lodging', 'activities', 'food', 'supplies')),
+  key              text not null check (key in ('transport', 'lodging', 'activities', 'food', 'supplies') or key ~ '^custom-[0-9a-f-]+$'),
   name             text not null,
   allocated_amount numeric(14, 2) not null default 0,
   unique (event_id, key)
@@ -73,7 +74,8 @@ create table if not exists public.budget_categories (
 create table if not exists public.expense_items (
   id                     uuid primary key default gen_random_uuid(),
   event_id               uuid not null references public.events (id) on delete cascade,
-  category_key           text not null check (category_key in ('transport', 'lodging', 'activities', 'food', 'supplies')),
+  category_key           text not null check (category_key in ('transport', 'lodging', 'activities', 'food', 'supplies') or category_key ~ '^custom-[0-9a-f-]+$'),
+  project_phase_id       uuid,
   title                  text not null,
   vendor                 text,
   status                 text not null default 'planned' check (status in ('planned', 'booked', 'paid')),
