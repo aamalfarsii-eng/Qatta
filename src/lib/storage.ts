@@ -18,6 +18,7 @@ import type {
   Settlement,
 } from "../types/budget.ts";
 import { computeTotals } from "./accounting.ts";
+import { latestMonthKey, monthView } from "./monthly.ts";
 import { nowIso, uuid } from "./ids.ts";
 import { looksLikePhone, normalizePhone } from "./phone.ts";
 import { sha256Hex, toPublicBundle } from "./privacy.ts";
@@ -89,7 +90,8 @@ export interface StorageAdapter {
 }
 
 export function summarize(bundle: EventBundle, profile: Profile | null): EventSummary {
-  const t = computeTotals(bundle);
+  // القطة الشهرية: البطاقة تعرض آخر شهر فقط
+  const t = computeTotals(bundle.event.type === "monthly" ? monthView(bundle, latestMonthKey(bundle)) : bundle);
   return {
     id: bundle.event.id,
     name: bundle.event.name,
@@ -276,7 +278,8 @@ class LocalAdapter implements StorageAdapter {
 
   async saveBundle(bundle: EventBundle): Promise<void> {
     const db = this.read();
-    db.bundles[bundle.event.id] = bundle;
+    const { carry: _carry, ...stored } = bundle;
+    db.bundles[bundle.event.id] = stored;
     this.write(db);
   }
 
@@ -353,6 +356,7 @@ function rowToEvent(r: Row): BudgetEvent {
   return {
     id: String(r.id),
     phases: Array.isArray(r.project_phases) ? r.project_phases as BudgetEvent["phases"] : undefined,
+    months: Array.isArray(r.qatta_months) && r.qatta_months.length ? (r.qatta_months as BudgetEvent["months"]) : undefined,
     ownerId: String(r.owner_id),
     name: String(r.name),
     type: r.type as BudgetEvent["type"],
@@ -372,6 +376,8 @@ function rowToEvent(r: Row): BudgetEvent {
 const eventToRow = (e: BudgetEvent): Row => ({
   id: e.id,
   ...(e.type === "project" ? { project_phases: e.phases ?? [] } : {}),
+  // أعمدة القطة الشهرية تُرسل فقط لهذا النوع حتى لا يتأثر الحفظ قبل تشغيل ترحيلها
+  ...(e.type === "monthly" ? { qatta_months: e.months ?? [] } : {}),
   owner_id: e.ownerId,
   name: e.name,
   type: e.type,
@@ -395,6 +401,8 @@ const rowToParticipant = (r: Row): Participant => ({
   createdAt: String(r.created_at ?? nowIso()),
   phoneHash: str(r.phone_hash),
   phoneMasked: str(r.phone_masked),
+  ...(r.active_from ? { activeFrom: String(r.active_from) } : {}),
+  ...(r.active_to ? { activeTo: String(r.active_to) } : {}),
 });
 
 const participantToRow = (p: Participant): Row => ({
@@ -404,6 +412,8 @@ const participantToRow = (p: Participant): Row => ({
   display_name: p.displayName,
   phone_normalized: p.phoneNormalized,
   weight: p.weight,
+  ...(p.activeFrom !== undefined ? { active_from: p.activeFrom } : {}),
+  ...(p.activeTo !== undefined ? { active_to: p.activeTo } : {}),
 });
 
 const rowToCategory = (r: Row): BudgetCategory => ({
@@ -434,6 +444,8 @@ function rowToItem(r: Row, excluded: string[]): ExpenseItem {
     exchangeRate: num(r.exchange_rate, 1),
     plannedAmount: num(r.planned_amount),
     phaseId: "project_phase_id" in r ? str(r.project_phase_id) : undefined,
+    ...(r.month_key ? { monthKey: String(r.month_key) } : {}),
+    ...(r.recurring === true ? { recurring: true } : {}),
     actualAmount: r.actual_amount == null ? null : num(r.actual_amount),
     paidByParticipantId: str(r.paid_by_participant_id),
     dueDate: str(r.due_date),
@@ -455,6 +467,7 @@ const itemToRow = (i: ExpenseItem): Row => ({
   exchange_rate: i.exchangeRate,
   planned_amount: i.plannedAmount,
   ...(i.phaseId !== undefined ? { project_phase_id: i.phaseId } : {}),
+  ...(i.monthKey !== undefined ? { month_key: i.monthKey, recurring: !!i.recurring } : {}),
   actual_amount: i.actualAmount,
   paid_by_participant_id: i.paidByParticipantId,
   due_date: i.dueDate,
@@ -468,6 +481,7 @@ const rowToSettlement = (r: Row): Settlement => ({
   toParticipantId: String(r.to_participant_id),
   amount: num(r.amount),
   completedAt: String(r.completed_at),
+  ...(r.month_key ? { monthKey: String(r.month_key) } : {}),
 });
 
 const settlementToRow = (s: Settlement): Row => ({
@@ -477,6 +491,7 @@ const settlementToRow = (s: Settlement): Row => ({
   to_participant_id: s.toParticipantId,
   amount: s.amount,
   completed_at: s.completedAt,
+  ...(s.monthKey !== undefined ? { month_key: s.monthKey } : {}),
 });
 
 function rowsToBundle(r: Row): EventBundle {

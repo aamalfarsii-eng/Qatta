@@ -23,11 +23,12 @@ create table if not exists public.events (
   id                  uuid primary key default gen_random_uuid(),
   owner_id            uuid not null references public.profiles (id) on delete cascade,
   name                text not null,
-  type                text not null default 'trip' check (type in ('trip', 'party', 'birthday', 'occasion', 'project')),
+  type                text not null default 'trip' check (type in ('trip', 'party', 'birthday', 'occasion', 'project', 'monthly')),
   base_currency       text not null default 'SAR',
   start_date          date,
   end_date            date,
   project_phases      jsonb not null default '[]'::jsonb,
+  qatta_months        jsonb not null default '[]'::jsonb,
   budget_mode         text not null default 'bottom_up' check (budget_mode in ('top_down', 'bottom_up')),
   total_budget        numeric(14, 2) not null default 0,
   contingency_percent numeric(5, 2) not null default 10 check (contingency_percent >= 0 and contingency_percent <= 100),
@@ -48,6 +49,8 @@ create table if not exists public.event_participants (
   display_name     text not null,
   phone_normalized text check (phone_normalized is null or phone_normalized ~ '^\+[0-9]{8,15}$'),
   weight           numeric(6, 2) not null default 1 check (weight >= 0),
+  active_from      text check (active_from is null or active_from ~ '^\d{4}-(0[1-9]|1[0-2])$'),
+  active_to        text check (active_to is null or active_to ~ '^\d{4}-(0[1-9]|1[0-2])$'),
   created_at       timestamptz not null default now()
 );
 create index if not exists participants_event_idx on public.event_participants (event_id);
@@ -86,10 +89,13 @@ create table if not exists public.expense_items (
   paid_by_participant_id uuid references public.event_participants (id) on delete set null,
   due_date               date,
   notes                  text,
+  month_key              text check (month_key is null or month_key ~ '^\d{4}-(0[1-9]|1[0-2])$'),
+  recurring              boolean not null default false,
   created_at             timestamptz not null default now(),
   updated_at             timestamptz not null default now()
 );
 create index if not exists items_event_idx on public.expense_items (event_id);
+create index if not exists expense_items_event_month_idx on public.expense_items (event_id, month_key);
 
 -- ------------------------------------------------------------
 -- 6) الحصص في البنود: صف لكل مشارك مستبعد (included = false).
@@ -113,7 +119,8 @@ create table if not exists public.settlements (
   from_participant_id uuid not null references public.event_participants (id) on delete cascade,
   to_participant_id   uuid not null references public.event_participants (id) on delete cascade,
   amount              numeric(14, 2) not null check (amount > 0),
-  completed_at        timestamptz not null default now()
+  completed_at        timestamptz not null default now(),
+  month_key           text check (month_key is null or month_key ~ '^\d{4}-(0[1-9]|1[0-2])$')
 );
 create index if not exists settlements_event_idx on public.settlements (event_id);
 
@@ -290,17 +297,18 @@ end $$;
 create or replace function public.shared_upsert_item(token text, item jsonb, excluded_ids uuid[] default '{}')
 returns uuid
 language plpgsql security definer set search_path = public as $$
-declare ev public.events; v_item_id uuid;
+declare ev public.events; v_item_id uuid; v_month text;
 begin
   select * into ev from public.events where share_token = token;
   if not found or ev.share_permission <> 'edit' then
     raise exception 'غير مسموح بالتعديل على هذا الرابط';
   end if;
   v_item_id := coalesce((item ->> 'id')::uuid, gen_random_uuid());
+  v_month := case when (item ->> 'month_key') ~ '^\d{4}-(0[1-9]|1[0-2])$' then item ->> 'month_key' end;
 
   insert into public.expense_items as x (
     id, event_id, category_key, title, vendor, status, currency, exchange_rate,
-    planned_amount, actual_amount, paid_by_participant_id, due_date, notes
+    planned_amount, actual_amount, paid_by_participant_id, due_date, notes, month_key
   ) values (
     v_item_id, ev.id,
     coalesce(item ->> 'category_key', 'supplies'),
@@ -313,13 +321,15 @@ begin
     (item ->> 'actual_amount')::numeric,
     (select p.id from public.event_participants p where p.id = (item ->> 'paid_by_participant_id')::uuid and p.event_id = ev.id),
     (item ->> 'due_date')::date,
-    item ->> 'notes'
+    item ->> 'notes',
+    v_month
   )
   on conflict (id) do update set
     category_key = excluded.category_key, title = excluded.title, vendor = excluded.vendor,
     status = excluded.status, currency = excluded.currency, exchange_rate = excluded.exchange_rate,
     planned_amount = excluded.planned_amount, actual_amount = excluded.actual_amount,
-    paid_by_participant_id = excluded.paid_by_participant_id, due_date = excluded.due_date, notes = excluded.notes
+    paid_by_participant_id = excluded.paid_by_participant_id, due_date = excluded.due_date, notes = excluded.notes,
+    month_key = coalesce(x.month_key, excluded.month_key)
   where x.event_id = ev.id;
 
   delete from public.expense_splits s where s.item_id = v_item_id;

@@ -12,6 +12,7 @@ import type {
 } from "../types/budget.ts";
 import { CATEGORY_KEYS, CATEGORY_LABELS, DEFAULT_RATES_TO_SAR } from "../types/budget.ts";
 import { nowIso, shareToken, uuid } from "./ids.ts";
+import { monthKeyOf, newMonth } from "./monthly.ts";
 
 export interface NewEventInput {
   name: string;
@@ -37,19 +38,24 @@ export function createEventBundle(owner: Profile, input: NewEventInput): EventBu
     endDate: input.endDate || null,
     budgetMode: input.budgetMode || "bottom_up",
     totalBudget: input.totalBudget || 0,
-    contingencyPercent: input.contingencyPercent ?? 10,
+    contingencyPercent: input.contingencyPercent ?? (input.type === "monthly" || input.type === "project" ? 0 : 10),
     shareToken: shareToken(),
     sharePermission: "read",
     createdAt: ts,
     updatedAt: ts,
+    ...(input.type === "monthly" ? { months: [newMonth(monthKeyOf())] } : {}),
   };
   const occasionLabels = ["الموقع", "الديكور", "الترفيه والتصوير", "الضيافة", "التجهيزات"];
-  const keys = input.type === "project" ? ["supplies" as const] : CATEGORY_KEYS;
+  const keys = input.type === "project" ? ["supplies" as const] : input.type === "monthly" ? MONTHLY_KEYS : CATEGORY_KEYS;
   const categories: BudgetCategory[] = keys.map((key, index) => ({
     id: uuid(),
     eventId: id,
     key,
-    name: input.type === "project" ? "مصروفات عامة" : input.type === "trip" ? CATEGORY_LABELS[key] : occasionLabels[index],
+    name:
+      input.type === "project" ? "مصروفات عامة"
+      : input.type === "monthly" ? MONTHLY_LABELS[key]
+      : input.type === "trip" ? CATEGORY_LABELS[key]
+      : occasionLabels[index],
     allocatedAmount: 0,
   }));
   const ownerParticipant: Participant = {
@@ -64,8 +70,22 @@ export function createEventBundle(owner: Profile, input: NewEventInput): EventBu
   return { event, participants: [ownerParticipant], categories, items: [], settlements: [] };
 }
 
-export function createParticipant(eventId: string, data: { displayName: string; phoneNormalized?: string | null; profileId?: string | null; weight?: number }): Participant {
+/** تصنيفات القطة الشهرية: الإيجار أولاً لأنه الأكثر تكراراً */
+const MONTHLY_KEYS: CategoryKey[] = ["lodging", "supplies", "activities", "food", "transport"];
+const MONTHLY_LABELS: Record<string, string> = {
+  lodging: "الإيجار والسكن",
+  supplies: "فواتير وخدمات",
+  activities: "اشتراكات وترفيه",
+  food: "مقاضي وضيافة",
+  transport: "مواصلات وأخرى",
+};
+
+export function createParticipant(
+  eventId: string,
+  data: { displayName: string; phoneNormalized?: string | null; profileId?: string | null; weight?: number; activeFrom?: string | null },
+): Participant {
   return {
+    ...(data.activeFrom ? { activeFrom: data.activeFrom } : {}),
     id: uuid(),
     eventId,
     profileId: data.profileId ?? null,
@@ -106,6 +126,9 @@ export function createItem(
     dueDate: data.dueDate ?? null,
     excludedParticipantIds: data.excludedParticipantIds ?? [],
     notes: data.notes ?? null,
+    ...(data.phaseId !== undefined ? { phaseId: data.phaseId } : {}),
+    ...(data.monthKey ? { monthKey: data.monthKey } : {}),
+    ...(data.recurring ? { recurring: true } : {}),
     createdAt: ts,
     updatedAt: ts,
   };

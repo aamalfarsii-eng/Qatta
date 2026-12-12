@@ -209,14 +209,16 @@ export function computeBalances(bundle: EventBundle): ParticipantBalance[] {
     add(sOut, s.fromParticipantId, toCents(s.amount));
     add(sIn, s.toParticipantId, toCents(s.amount));
   }
+  const carry = bundle.carry ?? {};
 
   return participants.map((p) => {
     const pc = paid.get(p.id) ?? 0;
     const oc = owed.get(p.id) ?? 0;
     const so = sOut.get(p.id) ?? 0;
     const si = sIn.get(p.id) ?? 0;
-    // من حوّل مبلغاً يزيد رصيده، ومن استلم ينقص رصيده
-    const net = pc - oc + so - si;
+    const cc = toCents(carry[p.id] ?? 0);
+    // من حوّل مبلغاً يزيد رصيده، ومن استلم ينقص رصيده، والرصيد المنقول يُضاف كما هو
+    const net = cc + pc - oc + so - si;
     return {
       participantId: p.id,
       displayName: p.displayName,
@@ -224,6 +226,7 @@ export function computeBalances(bundle: EventBundle): ParticipantBalance[] {
       owed: fromCents(oc),
       settledOut: fromCents(so),
       settledIn: fromCents(si),
+      carried: fromCents(cc),
       net: fromCents(net),
     };
   });

@@ -1,0 +1,133 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { computeBalances, computeTransfers } from "../src/lib/accounting.ts";
+import { createEventBundle, createItem, createParticipant } from "../src/lib/factory.ts";
+import {
+  activeParticipants,
+  addMonths,
+  carryInto,
+  closeMonth,
+  mergeMonthView,
+  monthView,
+  monthsOf,
+  recurringSuggestions,
+  removeFromMonth,
+  reopenMonth,
+  startNextMonth,
+} from "../src/lib/monthly.ts";
+import type { EventBundle, Profile } from "../src/types/budget.ts";
+
+const owner: Profile = { id: "u1", phoneNormalized: "+966501111111", displayName: "أحمد", createdAt: "" };
+const JAN = new Date(2027, 0, 15);
+
+/** استراحة بين ثلاثة: أحمد دفع إيجار يناير 3000 */
+function rest(): EventBundle {
+  const b = createEventBundle(owner, { name: "الاستراحة", type: "monthly" });
+  b.event.months = [{ key: "2027-01", status: "open", closedAt: null, closedBy: null }];
+  const [a] = b.participants;
+  b.participants.push(createParticipant(b.event.id, { displayName: "خالد" }), createParticipant(b.event.id, { displayName: "سعد" }));
+  b.items.push(
+    createItem(b.event, { title: "إيجار", categoryKey: "lodging", plannedAmount: 3000, actualAmount: 3000, paidByParticipantId: a.id, monthKey: "2027-01", recurring: true }),
+    createItem(b.event, { title: "كهرباء", categoryKey: "supplies", plannedAmount: 300, monthKey: "2027-01", recurring: true }),
+    createItem(b.event, { title: "عشاء", categoryKey: "food", plannedAmount: 150, monthKey: "2027-01" }),
+  );
+  return b;
+}
+
+test("month keys roll over the year", () => {
+  assert.equal(addMonths("2026-12", 1), "2027-01");
+  assert.equal(addMonths("2027-01", -1), "2026-12");
+  assert.equal(addMonths("2027-03", 12), "2028-03");
+});
+
+test("new monthly event starts with this month and no contingency", () => {
+  const b = createEventBundle(owner, { name: "سكن", type: "monthly" });
+  assert.equal(b.event.months?.length, 1);
+  assert.equal(b.event.contingencyPercent, 0);
+});
+
+test("starting a month carries people and suggests recurring items only", () => {
+  const b = rest();
+  const picks = recurringSuggestions(b, JAN);
+  assert.deepEqual(picks.map((p) => p.item.title), ["إيجار", "كهرباء"]);
+  const { bundle: next, key } = startNextMonth(b, picks, JAN);
+  assert.equal(key, "2027-02");
+  assert.deepEqual(monthsOf(next, JAN).map((m) => m.key), ["2027-01", "2027-02"]);
+  const feb = next.items.filter((i) => i.monthKey === "2027-02");
+  assert.equal(feb.length, 2);
+  assert.ok(feb.every((i) => i.actualAmount === null && i.paidByParticipantId === null && i.status === "planned"));
+  assert.equal(feb.find((i) => i.title === "إيجار")?.plannedAmount, 3000);
+  assert.equal(activeParticipants(next, "2027-02").length, 3);
+});
+
+test("unpaid balance of January carries into February", () => {
+  const { bundle: b } = startNextMonth(rest(), [], JAN);
+  const [a, k, s] = b.participants;
+  const carry = carryInto(b, "2027-02", JAN);
+  assert.equal(carry[a.id], 2000);
+  assert.equal(carry[k.id], -1000);
+  assert.equal(carry[s.id], -1000);
+  // February alone has no items, yet the transfers still settle January
+  const feb = monthView(b, "2027-02", JAN);
+  assert.equal(feb.items.length, 0);
+  const t = computeTransfers(feb);
+  assert.equal(t.length, 2);
+  assert.ok(t.every((x) => x.toParticipantId === a.id && x.amount === 1000));
+});
+
+test("settling in January leaves nothing to carry", () => {
+  const b = rest();
+  const jan = monthView(b, "2027-01", JAN);
+  const settlements = computeTransfers(jan).map((t, n) => ({ id: `s${n}`, eventId: b.event.id, ...t, completedAt: "", monthKey: "2027-01" }));
+  const settled = mergeMonthView(b, { ...jan, settlements }, "2027-01", JAN);
+  const { bundle: next } = startNextMonth(settled, [], JAN);
+  assert.deepEqual(carryInto(next, "2027-02", JAN), {});
+});
+
+test("removing someone from February keeps January intact", () => {
+  const { bundle: b } = startNextMonth(rest(), recurringSuggestions(rest(), JAN), JAN);
+  const s = b.participants[2];
+  const out = removeFromMonth(b, s.id, "2027-02", JAN);
+  assert.equal(out.participants.length, 3, "kept for history");
+  assert.equal(out.participants[2].activeTo, "2027-01");
+  assert.equal(activeParticipants(out, "2027-02").length, 2);
+  // January balances unchanged
+  const before = computeBalances(monthView(b, "2027-01", JAN)).map((x) => x.net);
+  const after = computeBalances(monthView(out, "2027-01", JAN)).map((x) => x.net);
+  assert.deepEqual(after, before);
+  // Saad still owes January's 1000 and shows in February with weight 0
+  const feb = monthView(out, "2027-02", JAN);
+  const saad = feb.participants.find((p) => p.id === s.id);
+  assert.equal(saad?.weight, 0);
+  assert.equal(computeBalances(feb).find((x) => x.participantId === s.id)?.net, -1000);
+});
+
+test("someone added in February is not charged for January", () => {
+  const { bundle: b } = startNextMonth(rest(), [], JAN);
+  const n = createParticipant(b.event.id, { displayName: "نايف", activeFrom: "2027-02" });
+  const withN = { ...b, participants: [...b.participants, n] };
+  assert.equal(carryInto(withN, "2027-02", JAN)[n.id], undefined);
+  assert.equal(activeParticipants(withN, "2027-01").length, 3);
+  // removing him in his first month deletes him entirely
+  assert.equal(removeFromMonth(withN, n.id, "2027-02", JAN).participants.length, 3);
+});
+
+test("merging a month view only touches that month", () => {
+  const { bundle: b } = startNextMonth(rest(), recurringSuggestions(rest(), JAN), JAN);
+  const feb = monthView(b, "2027-02", JAN);
+  const edited = { ...feb, items: feb.items.filter((i) => i.title !== "كهرباء") };
+  const merged = mergeMonthView(b, edited, "2027-02", JAN);
+  assert.equal(merged.items.filter((i) => i.monthKey === "2027-01").length, 3);
+  assert.equal(merged.items.filter((i) => i.monthKey === "2027-02").length, 1);
+  assert.equal(merged.carry, undefined, "carry is never saved");
+});
+
+test("closing and reopening records who and when", () => {
+  const closed = closeMonth(rest(), "2027-01", "أحمد", JAN);
+  assert.equal(monthsOf(closed, JAN)[0].status, "closed");
+  const reopened = reopenMonth(closed, "2027-01", "خالد", JAN);
+  const m = monthsOf(reopened, JAN)[0];
+  assert.equal(m.status, "open");
+  assert.equal(m.reopenedBy, "خالد");
+  assert.ok(m.reopenedAt);
+});
