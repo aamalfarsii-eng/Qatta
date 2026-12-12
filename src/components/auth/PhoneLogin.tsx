@@ -7,6 +7,7 @@ import { COUNTRY_OPTIONS, DEFAULT_COUNTRY_CODE, formatPhoneDisplay, guessCountry
 import { MIN_PASSWORD_LENGTH, type StorageAdapter } from "@/lib/storage";
 import { Button, Field, Segmented, Select, Sheet, TextInput } from "../ui";
 import { ThemePicker } from "../theme/ThemePicker";
+import { SeaHorizon, WaveRule } from "../art/SeaArt";
 
 export function PhoneLogin({ storage, onSignedIn }: { storage: StorageAdapter; onSignedIn: (p: Profile) => void }) {
   const [country, setCountry] = useState(DEFAULT_COUNTRY_CODE);
@@ -65,17 +66,20 @@ export function PhoneLogin({ storage, onSignedIn }: { storage: StorageAdapter; o
       >
         المظهر
       </button>
-      <div className="stagger safe-top relative mx-auto w-full max-w-md flex-1 px-6 pt-20 sm:pt-24">
-        <h1 className="space-y-5 leading-tight">
+      <div className="stagger safe-top relative mx-auto flex w-full max-w-md flex-1 flex-col px-6 pt-20 sm:pt-24">
+        <h1 className="space-y-4">
           <BrandSignature width={224} className="h-auto w-44 sm:w-56" priority />
-          <span className="block font-sans text-lg font-medium text-teal-100">خطّط للميزانية وقسّم المصاريف</span>
+          <span className="title-md block font-medium text-white">خطّط للميزانية، وقسّم المصاريف بالعدل.</span>
         </h1>
-        <ul className="mt-6 space-y-2 text-sm text-teal-100/90">
-          <li>• قارن المخطط بالفعلي لحظة بلحظة، بأي عملة</li>
-          <li>• قسّم المصاريف بالحصص واستبعد من لم يشارك</li>
-          <li>• أقل عدد تحويلات لتصفية الحساب، ورابط يفتح لأي أحد بدون تطبيق</li>
+        <ul className="lede mt-5 space-y-1.5 text-teal-100">
+          {["المخطط مقابل الفعلي لحظة بلحظة، بأي عملة.", "قطة شهرية بشهورها، ومن دخل ومن طلع.", "أقل عدد تحويلات للتصفية، ورابط يفتح لأي أحد."].map((line) => (
+            <li key={line} className="flex items-center gap-2.5">
+              <WaveRule className="h-2 w-5 shrink-0 text-saffron-500" />
+              {line}
+            </li>
+          ))}
         </ul>
-        <div aria-hidden className="mt-7 mb-6 h-px bg-white/15" />
+        <SeaHorizon className="-mx-6 mt-auto block h-24 w-[calc(100%+3rem)] opacity-90" />
       </div>
 
       <div className="glass dock-in safe-bottom relative mx-auto w-full max-w-md rounded-t-[32px] !bg-surface/90 px-6 pb-6 pt-7 text-ink-900">

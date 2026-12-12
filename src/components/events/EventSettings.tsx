@@ -37,9 +37,10 @@ export function EventSettings({
         <Field label={project ? "اسم المشروع" : "اسم الحدث"}>
           <TextInput value={event.name} onChange={(e) => set({ name: e.target.value })} />
         </Field>
-        {!project && <Field label="النوع">
+        {/* القطة الشهرية والمشروع لهما بيانات خاصة (شهور ومراحل) فلا يُحوَّلان من وإلى غيرهما */}
+        {!project && event.type !== "monthly" && <Field label="النوع">
           <Select value={event.type} onChange={(e) => set({ type: e.target.value as EventType })}>
-            {(Object.keys(EVENT_TYPE_LABELS) as EventType[]).filter((type) => type !== "project").map((t) => (
+            {(Object.keys(EVENT_TYPE_LABELS) as EventType[]).filter((type) => type !== "project" && type !== "monthly").map((t) => (
               <option key={t} value={t}>
                 {EVENT_TYPE_ICONS[t]} {EVENT_TYPE_LABELS[t]}
               </option>

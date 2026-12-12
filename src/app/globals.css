@@ -43,7 +43,7 @@ html { background: var(--color-sand-50); color-scheme: light; transition: backgr
   --surface-rgb: 255 255 255;
   --hairline: rgb(255 255 255 / 0.95);
 }
-:root, [data-theme="oasis"] {
+[data-theme="oasis"] {
   --color-teal-50: #ecf6f4; --color-teal-100: #d7ece8; --color-teal-600: #1d8077; --color-teal-700: #166660;
   --color-teal-800: #11504b; --color-teal-900: #0c3a37; --color-teal-950: #072624;
   --color-saffron-100: #fbefd2; --color-saffron-500: #d99a1e; --color-saffron-800: #7a5408;
@@ -87,7 +87,8 @@ html { background: var(--color-sand-50); color-scheme: light; transition: backgr
   --shade-rgb: 52 36 92;
   --glow-healthy: #6e4bb8;
 }
-[data-theme="sea"] {
+/* بحر هو الثيم الافتراضي (:root) لكل من لم يختر ثيماً */
+:root:not([data-theme]), [data-theme="sea"] {
   --color-teal-50: #eef4fb; --color-teal-100: #d9e6f6; --color-teal-600: #2563a8; --color-teal-700: #1d4f8a;
   --color-teal-800: #173f6e; --color-teal-900: #112e52; --color-teal-950: #0a1c34;
   --color-saffron-100: #ffe6df; --color-saffron-500: #f0714f; --color-saffron-800: #8a3016;
@@ -333,3 +334,13 @@ body::before {
 .hisaab-login-bg {
   background: radial-gradient(ellipse at 80% 0%, var(--hero-1), var(--hero-2) 56%, var(--hero-3));
 }
+
+/* رسومات البحر: تمايل هادئ للقارب فقط، ويتوقف لمن يفضّل تقليل الحركة */
+@keyframes art-bob { 0%, 100% { transform: translateY(0) rotate(0deg); } 50% { transform: translateY(-2.5px) rotate(-1.2deg); } }
+.art-bob { transform-box: fill-box; transform-origin: 50% 100%; animation: art-bob 6.5s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .art-bob { animation: none !important; } }
+
+/* سلّم الخط: العناوين الكوفية كبيرة ومتقاربة السطور، والنص الشارح أهدأ */
+.title-xl { font-family: var(--font-display); font-weight: 700; font-size: clamp(2.25rem, 7vw, 3rem); line-height: 1.08; letter-spacing: 0; }
+.title-md { font-family: var(--font-display); font-weight: 700; font-size: 1.375rem; line-height: 1.25; }
+.lede { font-size: 0.9375rem; line-height: 1.75; }

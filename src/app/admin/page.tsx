@@ -8,6 +8,7 @@ import type { AdminOverview, AdminUserRow } from "@/types/budget";
 import { formatDate } from "@/lib/format";
 import { formatPhoneDisplay } from "@/lib/phone";
 import { getStorage } from "@/lib/storage";
+import { ArtLighthouse } from "@/components/art/SeaArt";
 import { Button, Card, EmptyState, Field, Sheet, TextInput, copyText } from "@/components/ui";
 
 type State = { kind: "loading" } | { kind: "denied"; reason: string } | { kind: "ready"; data: AdminOverview };
@@ -53,7 +54,7 @@ export default function AdminPage() {
       <main className="stagger -mt-8 space-y-4 px-4">
         {state.kind === "loading" && <Card className="p-6 text-center text-sm text-ink-500">جارٍ التحميل…</Card>}
         {state.kind === "denied" && (
-          <EmptyState icon="🔒" title="ما تقدر تدخل هذه الصفحة">
+          <EmptyState art={<ArtLighthouse />} title="ما تقدر تدخل هذه الصفحة">
             {state.reason}
           </EmptyState>
         )}

@@ -1,12 +1,12 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { THEMES, applyTheme, currentTheme, type ThemeId } from "@/lib/theme";
+import { DEFAULT_THEME, THEMES, applyTheme, currentTheme, type ThemeId } from "@/lib/theme";
 import { cx } from "../ui";
 
 /** منتقي المظهر: كل بطاقة تعرض نفسها بألوان ثيمها (data-theme على البطاقة) */
 export function ThemePicker() {
-  const [active, setActive] = useState<ThemeId>("oasis");
+  const [active, setActive] = useState<ThemeId>(DEFAULT_THEME);
   useEffect(() => setActive(currentTheme()), []);
 
   return (

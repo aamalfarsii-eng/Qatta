@@ -6,6 +6,7 @@ import type { CategoryKey, EventBundle, ExpenseItem, Profile } from "@/types/bud
 import { EVENT_TYPE_ICONS, EVENT_TYPE_LABELS } from "@/types/budget";
 import { computeTotals } from "@/lib/accounting";
 import { formatDate } from "@/lib/format";
+import { activeParticipants, closeMonth, formatMonth, isMonthly, latestMonthKey, mergeMonthView, monthView, monthsOf, reopenMonth, startNextMonth } from "@/lib/monthly";
 import type { StorageAdapter } from "@/lib/storage";
 import { BudgetLedger } from "../budget/BudgetLedger";
 import { CategoryAllocation } from "../budget/CategoryAllocation";
@@ -15,9 +16,12 @@ import { VarianceBar } from "../budget/VarianceBar";
 import { SmartImport } from "../import/SmartImport";
 import { ParticipantsManager } from "../participants/ParticipantsManager";
 import { SmartPlanner } from "../planner/SmartPlanner";
+import { MonthBar, MonthStatus, StartMonthForm, monthSettled } from "../monthly/MonthTools";
+import { MyBalanceCard } from "../qatta/MyBalanceCard";
 import { SettlementView } from "../qatta/SettlementView";
 import { SharePanel } from "../share/SharePanel";
-import { AmountInput, Button, Dock, Field, Sheet, cx } from "../ui";
+import { AmountInput, Button, Dock, Field, Segmented, Sheet, cx } from "../ui";
+import { computeTransfers } from "@/lib/accounting";
 import { ProjectTools } from "./ProjectTools";
 import { EventSettings } from "./EventSettings";
 
@@ -33,11 +37,11 @@ const TABS: { key: Tab; label: string; icon: string }[] = [
 ];
 
 export function EventWorkspace({
-  bundle,
+  bundle: full,
   profile,
   storage,
   syncState,
-  onChange,
+  onChange: onFullChange,
   onBack,
   onDelete,
   notify,
@@ -54,12 +58,27 @@ export function EventWorkspace({
   const [budgetSettings, setBudgetSettings] = useState(false);
   const [tab, setTab] = useState<Tab>("budget");
   const [editing, setEditing] = useState<{ draft: ItemDraft; isNew: boolean } | null>(null);
-  const { event } = bundle;
+  const [startingMonth, setStartingMonth] = useState(false);
+  const { event } = full;
   const project = event.type === "project";
+  const monthly = isMonthly(full);
   const tabs = TABS.filter((entry) => entry.key !== "planner" || event.type === "trip");
+
+  // القطة الشهرية: كل شهر يُعرض وحده (بنوده وتسويته ورصيده المنقول) ثم تُدمج تعديلاته في الحدث كاملاً
+  const [pickedMonth, setPickedMonth] = useState<string | null>(null);
+  const months = monthly ? monthsOf(full) : [];
+  const monthKey = monthly ? (months.some((m) => m.key === pickedMonth) ? pickedMonth! : latestMonthKey(full)) : undefined;
+  const month = months.find((m) => m.key === monthKey);
+  const locked = month?.status === "closed";
+  const bundle = monthly && monthKey ? monthView(full, monthKey) : full;
+  const onChange = (next: EventBundle) => onFullChange(monthly && monthKey ? mergeMonthView(full, next, monthKey) : next);
   const totals = computeTotals(bundle);
+  const me = full.participants.find((p) => (p.profileId && p.profileId === profile.id) || (!!profile.phoneNormalized && p.phoneNormalized === profile.phoneNormalized));
+  const pendingTransfers = monthly ? computeTransfers(bundle).length : 0;
+  const memberCount = monthly && monthKey ? activeParticipants(full, monthKey).length : full.participants.length;
 
   const upsertItem = (item: ExpenseItem) => {
+    if (locked) return;
     const exists = bundle.items.some((i) => i.id === item.id);
     onChange({ ...bundle, items: exists ? bundle.items.map((i) => (i.id === item.id ? item : i)) : [...bundle.items, item] });
   };
@@ -80,20 +99,20 @@ export function EventWorkspace({
             →
           </button>
           <div className="min-w-0 flex-1">
-            <h1 className="truncate text-lg font-bold">
-              {EVENT_TYPE_ICONS[event.type]} {event.name}
-            </h1>
-            <p className="truncate text-[11px] text-teal-100">
-              {EVENT_TYPE_LABELS[event.type]}
-              {event.startDate && ` · ${formatDate(event.startDate)}`}
-              {event.endDate && ` ← ${formatDate(event.endDate)}`} · {bundle.participants.length} مشارك
+            <h1 className="truncate font-display text-2xl font-bold leading-tight">{event.name}</h1>
+            <p className="truncate text-xs text-teal-100">
+              {EVENT_TYPE_ICONS[event.type]} {EVENT_TYPE_LABELS[event.type]}
+              {monthly && monthKey && `، ${formatMonth(monthKey)}`}
+              {event.startDate && `، ${formatDate(event.startDate)}`}
+              {event.endDate && ` إلى ${formatDate(event.endDate)}`}، {memberCount} مشارك
             </p>
           </div>
-          <Button variant="secondary" size="sm" onClick={() => setBudgetSettings(true)}>تعديل المخطط</Button>
+          <Button variant="secondary" size="sm" onClick={() => setBudgetSettings(true)}>تعديل الخطة</Button>
         </div>
       </header>
 
-      <div className="sm:sticky sm:top-0 z-30">
+      {/* الشريط ثابت أعلى الشاشة في الجوال والكمبيوتر */}
+      <div className="sticky top-0 z-30">
       <VarianceBar sticky={false} totals={totals} currency={event.baseCurrency} contingencyPercent={event.contingencyPercent} />
 
       <nav aria-label="أدوات الميزانية" className="glass workspace-nav rounded-b-[22px]">
@@ -119,21 +138,43 @@ export function EventWorkspace({
       </div>
 
       <main key={tab} className="settle mx-auto max-w-5xl space-y-4 px-4 pb-32 pt-4">
+        {monthly && monthKey && month && (tab === "budget" || tab === "people" || tab === "qatta") && (
+          <div className="space-y-3">
+            <MonthBar bundle={full} selected={monthKey} onSelect={setPickedMonth} onStartNext={() => setStartingMonth(true)} />
+            <MonthStatus
+              month={month}
+              settled={monthSettled(full, monthKey)}
+              pending={pendingTransfers}
+              onClose={() => {
+                if (pendingTransfers && !confirm(`باقي ${pendingTransfers} تحويل في ${formatMonth(monthKey)}. يُقفل الشهر وينتقل الباقي للشهر التالي كرصيد سابق. متابعة؟`)) return;
+                onFullChange(closeMonth(full, monthKey, profile.displayName));
+                notify(`أُقفل ${formatMonth(monthKey)}`);
+              }}
+              onReopen={() => {
+                if (!confirm(`إعادة فتح ${formatMonth(monthKey)}؟ سيُسجّل أنك فتحته الآن.`)) return;
+                onFullChange(reopenMonth(full, monthKey, profile.displayName));
+                notify(`أُعيد فتح ${formatMonth(monthKey)}`);
+              }}
+            />
+          </div>
+        )}
         {tab === "budget" && (
           <>
-            <UpcomingPayments bundle={bundle} onOpenItem={(item) => setEditing({ draft: item, isNew: false })} />
+            <MyBalanceCard bundle={bundle} meId={me?.id} onOpenSettlement={() => setTab("qatta")} />
+            <UpcomingPayments bundle={bundle} onOpenItem={(item) => !locked && setEditing({ draft: item, isNew: false })} />
             {event.budgetMode === "top_down" && <CategoryAllocation bundle={bundle} onChange={(categories) => onChange({ ...bundle, categories })} />}
             <BudgetLedger
               bundle={bundle}
+              readOnly={locked}
               onUpdateItem={upsertItem}
               onEditItem={(item) => setEditing({ draft: item, isNew: false })}
-              onAddItem={(k) => openNew(k)}
+              onAddItem={locked ? undefined : (k) => openNew(k)}
             />
             {project && <ProjectTools bundle={bundle} onChange={onChange} />}
           </>
         )}
-        {tab === "people" && <ParticipantsManager bundle={bundle} profile={profile} storage={storage} onChange={onChange} notify={notify} />}
-        {tab === "qatta" && <SettlementView bundle={bundle} onChange={onChange} highlightParticipantId={bundle.participants.find((p) => p.profileId === profile.id)?.id} />}
+        {tab === "people" && <ParticipantsManager bundle={full} profile={profile} storage={storage} onChange={onFullChange} notify={notify} monthKey={monthKey} locked={locked} />}
+        {tab === "qatta" && <SettlementView bundle={bundle} readOnly={locked} onChange={onChange} highlightParticipantId={me?.id} />}
         {tab === "import" && <SmartImport event={event} onUse={(draft) => openNew(project ? bundle.categories[0]?.key : draft.categoryKey ?? "supplies", project ? { ...draft, categoryKey: undefined } : draft)} />}
         {tab === "planner" && event.type === "trip" && (
           <SmartPlanner
@@ -147,24 +188,60 @@ export function EventWorkspace({
         )}
         {tab === "share" && (
           <>
-            <SharePanel bundle={bundle} mode={storage.mode} onChange={onChange} notify={notify} />
-            <EventSettings bundle={bundle} canDelete={event.ownerId === profile.id} onChange={onChange} onDelete={onDelete} />
+            <SharePanel bundle={full} mode={storage.mode} onChange={onFullChange} notify={notify} />
+            <EventSettings bundle={full} canDelete={event.ownerId === profile.id} onChange={onChange} onDelete={onDelete} />
           </>
         )}
       </main>
 
-      {(tab === "budget" || tab === "qatta") && (
-        <Dock label="إضافة بند أو مصروف" onClick={() => openNew()} />
+      {(tab === "budget" || tab === "qatta") && !locked && (
+        <Dock label={monthly ? "إضافة مصروف للشهر" : "إضافة مصروف"} onClick={() => openNew()} />
       )}
 
-      <Sheet open={budgetSettings} onClose={() => setBudgetSettings(false)} title="تعديل الميزانية المخططة">
-        <Field label="الميزانية الأساسية" hint="الاحتياطي يُحسب بشكل منفصل">
-          <AmountInput value={totals.plannedBase} onCommit={(value) => {
-            if (value == null || value === totals.plannedBase) return;
-            onChange({ ...bundle, event: { ...event, budgetMode: "top_down", totalBudget: value } });
-          }} />
-        </Field>
-        <Button className="mt-4 w-full" onClick={() => setBudgetSettings(false)}>تم</Button>
+      {/* تعديل الخطة: النمط يُختار صراحة، ولا يتغير من تلقاء نفسه */}
+      <Sheet open={budgetSettings} onClose={() => setBudgetSettings(false)} title="تعديل الخطة">
+        <div className="space-y-4">
+          <Field group label="طريقة حساب المخطط">
+            <Segmented
+              value={event.budgetMode}
+              onChange={(v) => onFullChange({ ...full, event: { ...event, budgetMode: v, totalBudget: v === "top_down" && !event.totalBudget ? totals.plannedBase : event.totalBudget } })}
+              options={[
+                { value: "bottom_up", label: "مجموع البنود" },
+                { value: "top_down", label: monthly ? "ميزانية شهرية ثابتة" : "ميزانية كلية ثابتة" },
+              ]}
+            />
+          </Field>
+          {event.budgetMode === "top_down" ? (
+            <Field label={monthly ? "الميزانية لكل شهر" : "الميزانية الكلية"} hint="البنود تُقارن بهذا الرقم">
+              <AmountInput value={event.totalBudget} onCommit={(value) => onFullChange({ ...full, event: { ...event, totalBudget: value ?? 0 } })} />
+            </Field>
+          ) : (
+            <p className="rounded-xl bg-sand-50 px-3 py-2 text-xs text-ink-700">
+              المخطط الآن = مجموع مبالغ البنود. لتغييره عدّل البنود نفسها، أو اختر ميزانية ثابتة.
+            </p>
+          )}
+          <Field label="احتياطي %" hint="يُضاف فوق المخطط للطوارئ">
+            <AmountInput value={event.contingencyPercent} onCommit={(v) => onFullChange({ ...full, event: { ...event, contingencyPercent: Math.min(100, Math.max(0, v ?? 0)) } })} />
+          </Field>
+          <Button size="lg" className="w-full" onClick={() => setBudgetSettings(false)}>
+            تم
+          </Button>
+        </div>
+      </Sheet>
+
+      <Sheet open={startingMonth} onClose={() => setStartingMonth(false)} title="ابدأ الشهر الجديد">
+        {startingMonth && (
+          <StartMonthForm
+            bundle={full}
+            onStart={(picks) => {
+              const { bundle: next, key } = startNextMonth(full, picks);
+              onFullChange(next);
+              setPickedMonth(key);
+              setStartingMonth(false);
+              notify(`بدأ ${formatMonth(key)}`);
+            }}
+          />
+        )}
       </Sheet>
 
       <Sheet open={!!editing} onClose={() => setEditing(null)} title={editing?.isNew ? "بند جديد" : "تعديل البند"}>
@@ -172,7 +249,9 @@ export function EventWorkspace({
           <ItemForm
             key={editing.draft.id ?? "new"}
             event={event}
-            participants={bundle.participants}
+            participants={monthly && monthKey ? activeParticipants(full, monthKey) : bundle.participants}
+            meParticipantId={me?.id}
+            monthKey={monthKey}
             categories={event.type !== "trip" ? bundle.categories : undefined}
             initial={editing.draft}
             onSave={(item) => {

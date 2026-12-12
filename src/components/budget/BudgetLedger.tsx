@@ -5,6 +5,7 @@ import type { CategoryKey, EventBundle, ExpenseItem, ItemStatus } from "@/types/
 import { CATEGORY_ICONS, STATUS_LABELS } from "@/types/budget";
 import { computeCategoryBreakdown, computeItemSplits, itemActualBase, itemPlannedBase, toggleExclusion } from "@/lib/accounting";
 import { formatDate, formatMoney } from "@/lib/format";
+import { ArtShell } from "../art/SeaArt";
 import { AmountInput, Badge, Button, Card, EmptyState, cx } from "../ui";
 
 const NEXT_STATUS: Record<ItemStatus, ItemStatus> = { planned: "booked", booked: "paid", paid: "planned" };
@@ -30,7 +31,7 @@ export function BudgetLedger({
 
   if (items.length === 0) {
     return (
-      <EmptyState icon="🧾" title="لا توجد بنود بعد">
+      <EmptyState art={<ArtShell />} title="لا توجد بنود بعد">
         {readOnly ? "لم يُضف أي مصروف حتى الآن." : "أضف بندًا مخططًا أو سجّل مصروفًا فعليًا."}
       </EmptyState>
     );

@@ -3,13 +3,14 @@
 import { BrandSignature } from "@/components/brand/BrandMark";
 import { useState } from "react";
 import type { EventSummary, EventType, Profile } from "@/types/budget";
-import { EVENT_TYPE_ICONS, EVENT_TYPE_LABELS, SUPPORTED_CURRENCIES } from "@/types/budget";
+import { EVENT_TYPE_ICONS, EVENT_TYPE_LABELS } from "@/types/budget";
 import type { NewEventInput } from "@/lib/factory";
 import { ChangePasswordForm } from "../auth/ChangePassword";
 import { ThemePicker } from "../theme/ThemePicker";
 import { formatDate, formatMoney } from "@/lib/format";
 import { formatPhoneDisplay } from "@/lib/phone";
-import { AmountInput, Badge, Button, Card, Dock, EmptyState, Field, Segmented, Select, Sheet, TextInput, cx } from "../ui";
+import { ArtCalmBoat, SeaHorizon } from "../art/SeaArt";
+import { Badge, Button, Card, Dock, EmptyState, Field, Sheet, TextInput, cx } from "../ui";
 
 export function EventsDashboard({
   profile,
@@ -47,16 +48,9 @@ export function EventsDashboard({
 
   return (
     <div className="mx-auto min-h-dvh max-w-6xl">
-      <header className="safe-top relative overflow-hidden rounded-b-[32px] hero-bg px-5 pb-8 pt-6 text-white">
-        <div aria-hidden className="pointer-events-none absolute -bottom-28 -left-20 h-64 w-64 rounded-full blob opacity-35 blur-3xl" />
-        <div className="relative flex items-center justify-between gap-3">
-          <div className="flex min-w-0 items-center gap-3">
-            <BrandSignature width={92} className="shrink-0" />
-            <div className="min-w-0">
-              <p className="text-xs text-teal-100">أهلاً</p>
-              <p className="truncate font-bold">{profile.displayName}</p>
-            </div>
-          </div>
+      <header className="safe-top relative overflow-hidden hero-bg pt-6 text-white">
+        <div className="relative flex items-center justify-between gap-3 px-5">
+          <BrandSignature width={92} className="shrink-0" />
           <button
             onClick={() => setAccount("menu")}
             className="press shrink-0 rounded-full bg-white/10 px-4 py-2 text-xs font-semibold shadow-[inset_0_1px_0_rgb(255_255_255/0.18)] hover:bg-white/20"
@@ -64,21 +58,33 @@ export function EventsDashboard({
             حسابي
           </button>
         </div>
-        <h1 className="font-display mt-6 text-3xl font-bold">{projects ? "مشاريعك" : "أحداثك"}</h1>
-        <p className="text-sm text-teal-100">
-          خطّط للمصاريف واعرف المدفوع والمتبقي.
-        </p>
-
+        <div className="relative px-5 pt-8">
+          <p className="text-sm text-teal-100">أهلاً {profile.displayName}</p>
+          <h1 className="title-xl mt-1">{projects ? "مشاريعك" : "أحداثك"}</h1>
+          <p className="lede mt-2 max-w-[30ch] text-teal-100">
+            {projects ? "كل مشروع بمراحله وبنوده، والمصروف منه أول بأول." : "سفرة أو حفلة أو قطة شهرية: خطّط، وسجّل المدفوع، وقسّم بالعدل."}
+          </p>
+        </div>
+        <SeaHorizon className="relative -mb-px mt-2 block h-24 w-full sm:h-32" />
       </header>
 
-      <main className="space-y-5 px-4 pb-32 pt-5">
-        <nav aria-label="أقسام حسبة" className="flex gap-2 border-b border-sand-200 pb-3">
-          <Button variant={projects ? "secondary" : "primary"} aria-pressed={!projects} onClick={() => onSectionChange("events")}>الأحداث</Button>
-          <Button variant={projects ? "primary" : "secondary"} aria-pressed={projects} onClick={() => onSectionChange("projects")}>المشاريع</Button>
+      <main className="space-y-5 px-4 pb-32 pt-1">
+        <nav aria-label="أقسام حسبة" className="flex gap-6 px-1">
+          {([["events", "الأحداث", !projects], ["projects", "المشاريع", projects]] as const).map(([key, label, on]) => (
+            <button
+              key={key}
+              aria-pressed={on}
+              onClick={() => onSectionChange(key)}
+              className={cx("press relative pb-2 font-display text-lg font-bold transition-colors", on ? "text-teal-900" : "text-ink-500 hover:text-ink-700")}
+            >
+              {label}
+              {on && <span aria-hidden className="absolute inset-x-0 -bottom-0.5 h-[3px] rounded-full bg-saffron-500" />}
+            </button>
+          ))}
         </nav>
         {loading && <Card className="p-6 text-center text-sm text-ink-500">جارٍ التحميل…</Card>}
         {!loading && visibleEvents.length === 0 && (
-          <EmptyState icon="🧳" title={projects ? "لا توجد مشاريع بعد" : "لا توجد أحداث بعد"}>
+          <EmptyState art={<ArtCalmBoat />} title={projects ? "لا توجد مشاريع بعد" : "لا توجد أحداث بعد"}>
             {projects ? "أنشئ مشروعًا وسجّل بنوده ومصاريفه." : "ابدأ بإنشاء سفرة أو حفلة، وأضف أصحابك برقم الجوال."}
           </EmptyState>
         )}
@@ -89,35 +95,32 @@ export function EventsDashboard({
           return (
             <Card key={e.id} className="press cursor-pointer p-4" onClick={() => onOpen(e.id)} role="button" tabIndex={0} onKeyDown={(ev) => ev.key === "Enter" && onOpen(e.id)}>
               <div className="flex items-start justify-between gap-3">
-                <div className="flex items-center gap-3">
-                  <span className="grid h-11 w-11 place-items-center rounded-[14px] bg-surface/80 text-xl shadow-[inset_0_0_0_1px_rgb(12_58_55/0.06),0_4px_10px_-4px_rgb(12_58_55/0.15)]">{EVENT_TYPE_ICONS[e.type]}</span>
-                  <div>
-                    <p className="font-bold">{e.name}</p>
-                    <p className="text-xs text-ink-500">
-                      {EVENT_TYPE_LABELS[e.type]} · {e.participantCount} مشارك
-                      {e.startDate ? ` · ${formatDate(e.startDate)}` : ""}
-                    </p>
-                  </div>
+                <div className="min-w-0">
+                  <p className="text-xs font-semibold text-teal-700">
+                    {EVENT_TYPE_ICONS[e.type]} {EVENT_TYPE_LABELS[e.type]}
+                  </p>
+                  <p className="mt-0.5 truncate font-display text-xl font-bold leading-snug text-ink-900">{e.name}</p>
+                  <p className="text-xs text-ink-500">
+                    {e.participantCount} مشارك{e.startDate ? `، ${formatDate(e.startDate)}` : ""}
+                  </p>
                 </div>
                 {!e.isOwner && <Badge tone="saffron">مُضاف إليه</Badge>}
               </div>
-              <div className="mt-3 flex items-baseline justify-between text-sm">
-                <span className="text-ink-500">
-                  الفعلي <b className="num text-ink-900">{formatMoney(e.actualTotal, e.baseCurrency)}</b>
-                </span>
-                <span className="text-ink-500">
+              <div className="mt-4 flex items-baseline justify-between gap-2">
+                <b className="num text-lg font-bold text-ink-900">{formatMoney(e.actualTotal, e.baseCurrency)}</b>
+                <span className="text-xs text-ink-500">
                   من <span className="num">{formatMoney(e.plannedTotal, e.baseCurrency)}</span>
                 </span>
               </div>
               <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-teal-900/[0.07]">
-                <div className={cx("bar-fill h-full rounded-full", over ? "bg-[linear-gradient(90deg,#e0644e,#c2412d)]" : "bg-[linear-gradient(90deg,var(--color-teal-600),var(--color-teal-800))]")} style={{ width: `${pct}%` }} />
+                <div className={cx("bar-fill h-full rounded-full", over ? "bg-over-600" : "bg-teal-700")} style={{ width: `${pct}%` }} />
               </div>
             </Card>
           );
         })}
         </div>
         {mode === "local" && (
-          <p className="pt-2 text-center text-[11px] text-ink-500">الوضع المحلي — البيانات محفوظة على هذا الجهاز فقط.</p>
+          <p className="pt-2 text-center text-[11px] text-ink-500">الوضع المحلي: البيانات محفوظة على هذا الجهاز فقط.</p>
         )}
       </main>
 
@@ -167,91 +170,52 @@ export function EventsDashboard({
   );
 }
 
+/** حدث جديد: الاسم والنوع فقط. التواريخ والعملة والميزانية لاحقاً من «تعديل الخطة» والإعدادات */
 function NewEventForm({ onSubmit, project }: { project: boolean; onSubmit: (input: NewEventInput) => void }) {
   const [name, setName] = useState("");
   const [type, setType] = useState<EventType>(project ? "project" : "trip");
-  const [currency, setCurrency] = useState("SAR");
-  const [start, setStart] = useState("");
-  const [end, setEnd] = useState("");
-  const [mode, setMode] = useState<"top_down" | "bottom_up">("bottom_up");
-  const [total, setTotal] = useState<number | null>(null);
-  const [contingency, setContingency] = useState<number | null>(project ? 0 : 10);
+  const create = () => name.trim() && onSubmit({ name, type });
 
   return (
-    <div className="space-y-4">
-      {!project && <div className="grid grid-cols-4 gap-2">
-        {(Object.keys(EVENT_TYPE_LABELS) as EventType[]).filter((t) => t !== "project").map((t) => (
-          <button
-            key={t}
-            onClick={() => setType(t)}
-            className={cx(
-              "press rounded-[14px] border p-2 text-center text-xs font-semibold",
-              type === t ? "border-teal-600/60 bg-teal-50/90 text-teal-900 shadow-[0_6px_16px_-8px_rgb(29_128_119/0.6)]" : "border-sand-200/80 bg-surface/50 text-ink-700",
-            )}
-          >
-            <span className="block text-xl">{EVENT_TYPE_ICONS[t]}</span>
-            {EVENT_TYPE_LABELS[t]}
-          </button>
-        ))}
-      </div>}
-      <Field label={project ? "اسم المشروع" : "اسم الحدث"}>
-        <TextInput value={name} onChange={(e) => setName(e.target.value)} placeholder={project ? "مثال: متجر منزلي" : "مثال: سفرة سويسرا الصيفية"} autoFocus />
-      </Field>
-      <div className="grid grid-cols-2 gap-3">
-        <Field label="تاريخ البداية">
-          <TextInput type="date" value={start} onChange={(e) => setStart(e.target.value)} />
-        </Field>
-        <Field label="تاريخ النهاية">
-          <TextInput type="date" value={end} min={start || undefined} onChange={(e) => setEnd(e.target.value)} />
-        </Field>
-      </div>
-      <Field group label="نمط الميزانية">
-        <Segmented
-          value={mode}
-          onChange={setMode}
-          options={[
-            { value: "bottom_up", label: "تجميع من البنود" },
-            { value: "top_down", label: "ميزانية كلية أولاً" },
-          ]}
+    <form
+      className="space-y-4"
+      onSubmit={(e) => {
+        e.preventDefault();
+        create();
+      }}
+    >
+      {!project && (
+        <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
+          {(Object.keys(EVENT_TYPE_LABELS) as EventType[])
+            .filter((t) => t !== "project")
+            .map((t) => (
+              <button
+                key={t}
+                type="button"
+                onClick={() => setType(t)}
+                className={cx(
+                  "press rounded-[14px] border p-2 text-center text-xs font-semibold",
+                  type === t ? "border-teal-600/60 bg-teal-50/90 text-teal-900 shadow-[0_6px_16px_-8px_rgb(29_128_119/0.6)]" : "border-sand-200/80 bg-surface/50 text-ink-700",
+                )}
+              >
+                <span className="block text-xl">{EVENT_TYPE_ICONS[t]}</span>
+                {EVENT_TYPE_LABELS[t]}
+              </button>
+            ))}
+        </div>
+      )}
+      <Field label={project ? "اسم المشروع" : "اسم الحدث"} hint={type === "monthly" ? "مثال: قطة البيت. كل شهر له بنوده وتسويته" : "التواريخ والعملة والميزانية تقدر تضبطها بعدين"}>
+        <TextInput
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          placeholder={project ? "مثال: متجر منزلي" : type === "monthly" ? "مثال: قطة الشقة" : "مثال: سفرة سويسرا الصيفية"}
+          autoFocus
         />
       </Field>
-      <div className="grid grid-cols-2 gap-3">
-        {mode === "top_down" && (
-          <Field label="الميزانية الكلية">
-            <AmountInput value={total} onCommit={setTotal} nullable placeholder="15,000" />
-          </Field>
-        )}
-        <Field label="العملة الأساسية">
-          <Select value={currency} onChange={(e) => setCurrency(e.target.value)}>
-            {SUPPORTED_CURRENCIES.map((c) => (
-              <option key={c}>{c}</option>
-            ))}
-          </Select>
-        </Field>
-        <Field label="احتياطي الطوارئ %">
-          <AmountInput value={contingency} onCommit={setContingency} nullable placeholder="10" />
-        </Field>
-      </div>
-      <Button
-        size="lg"
-        className="w-full"
-        disabled={!name.trim()}
-        onClick={() =>
-          onSubmit({
-            name,
-            type,
-            baseCurrency: currency,
-            startDate: start || null,
-            endDate: end || null,
-            budgetMode: mode,
-            totalBudget: total ?? 0,
-            contingencyPercent: contingency ?? 0,
-          })
-        }
-      >
+      <Button type="submit" size="lg" className="h-14 w-full text-lg" disabled={!name.trim()}>
         إنشاء
       </Button>
-    </div>
+    </form>
   );
 }
 

@@ -21,7 +21,7 @@ export function SectionTitle({ children, action, hint }: { children: ReactNode; 
   return (
     <div className="mb-3 flex items-end justify-between gap-3">
       <div>
-        <h2 className="text-base font-bold text-ink-900">{children}</h2>
+        <h2 className="font-display text-lg font-bold leading-snug text-teal-900">{children}</h2>
         {hint && <p className="mt-0.5 text-xs text-ink-500">{hint}</p>}
       </div>
       {action}
@@ -190,12 +190,12 @@ export function Sheet({ open, onClose, title, children }: { open: boolean; onClo
   );
 }
 
-export function EmptyState({ icon, title, children }: { icon: string; title: string; children?: ReactNode }) {
+export function EmptyState({ icon, art, title, children }: { icon?: string; art?: ReactNode; title: string; children?: ReactNode }) {
   return (
-    <div className="rounded-[22px] border border-dashed border-teal-600/25 bg-surface/45 px-6 py-10 text-center backdrop-blur-md">
-      <div className="text-4xl">{icon}</div>
-      <p className="mt-3 font-bold text-ink-900">{title}</p>
-      {children && <div className="mt-1 text-sm text-ink-500">{children}</div>}
+    <div className="px-6 pb-8 pt-4 text-center">
+      {art ? <div className="mx-auto w-48 max-w-full">{art}</div> : icon ? <div className="text-4xl">{icon}</div> : null}
+      <p className="title-md mt-2 text-teal-900">{title}</p>
+      {children && <div className="lede mx-auto mt-1 max-w-xs text-ink-500">{children}</div>}
     </div>
   );
 }

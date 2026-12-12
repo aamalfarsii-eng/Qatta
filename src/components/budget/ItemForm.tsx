@@ -1,20 +1,34 @@
 "use client";
 
 import { useState } from "react";
-import type { BudgetCategory, BudgetEvent, CategoryKey, ExpenseItem, ItemStatus, Participant } from "@/types/budget";
-import { CATEGORY_ICONS, CATEGORY_KEYS, CATEGORY_LABELS, STATUS_LABELS, SUPPORTED_CURRENCIES } from "@/types/budget";
+import type { BudgetCategory, BudgetEvent, CategoryKey, ExpenseItem, Participant } from "@/types/budget";
+import { CATEGORY_ICONS, CATEGORY_KEYS, CATEGORY_LABELS, SUPPORTED_CURRENCIES } from "@/types/budget";
 import { toBase } from "@/lib/accounting";
 import { createItem, defaultRate } from "@/lib/factory";
 import { formatMoney } from "@/lib/format";
-import { AmountInput, Button, Field, Segmented, Select, TextInput, cx } from "../ui";
+import { AmountInput, Button, Field, Select, TextInput, cx } from "../ui";
 
 export type ItemDraft = Partial<ExpenseItem>;
 
+/** هل بدأ الحدث؟ قبل بدايته نفترض أن البند مخطط، وبعدها نفترض أنه مدفوع */
+function startedAlready(event: BudgetEvent): boolean {
+  if (!event.startDate) return true;
+  return event.startDate <= new Date().toISOString().slice(0, 10);
+}
+
+/**
+ * نموذج البند: الاسم والمبلغ فقط، والباقي تلقائي.
+ * - الدافع = أنت، والمشاركون = الكل، والعملة = عملة الحدث.
+ * - مبلغ واحد مع مفتاح «مدفوع» بدل المخطط/الفعلي/الحالة.
+ * - الفئة والدافع والاستبعاد والعملة والجهة والاستحقاق والمرحلة والملاحظات تحت «تفاصيل».
+ */
 export function ItemForm({
   event,
   participants,
   categories,
   canAssignPhase = true,
+  meParticipantId,
+  monthKey,
   initial,
   onSave,
   onDelete,
@@ -23,23 +37,41 @@ export function ItemForm({
   participants: Participant[];
   categories?: BudgetCategory[];
   canAssignPhase?: boolean;
+  /** مشارك المستخدم الحالي: الدافع الافتراضي */
+  meParticipantId?: string | null;
+  /** في القطة الشهرية: شهر البند */
+  monthKey?: string;
   initial?: ItemDraft;
   onSave: (item: ExpenseItem) => void;
   onDelete?: () => void;
 }) {
+  const editing = !!initial?.id;
+  const wasPaid = initial?.actualAmount != null;
+  const monthly = event.type === "monthly";
+  // بند مخطط يتحول إلى مدفوع: نحتفظ بمبلغه المخطط للمقارنة بالخطة
+  const keptPlan = editing && !wasPaid && (initial?.plannedAmount ?? 0) > 0 ? initial!.plannedAmount! : null;
+
   const [title, setTitle] = useState(initial?.title ?? "");
-  const [vendor, setVendor] = useState(initial?.vendor ?? "");
-  const [categoryKey, setCategoryKey] = useState<CategoryKey>(initial?.categoryKey ?? categories?.[0]?.key ?? "transport");
-  const [phaseId, setPhaseId] = useState(initial?.phaseId ?? "");
-  const [status, setStatus] = useState<ItemStatus>(initial?.status ?? "planned");
+  const [paid, setPaid] = useState(editing ? wasPaid : initial?.actualAmount != null || (initial?.plannedAmount == null && startedAlready(event)));
+  const [amount, setAmount] = useState<number | null>(wasPaid ? initial!.actualAmount! : initial?.plannedAmount ?? null);
+  // المبلغ المخطط يظهر منفصلاً فقط إن اختلف عن المدفوع
+  const [planOverride, setPlanOverride] = useState<number | null>(
+    wasPaid && (initial?.plannedAmount ?? 0) > 0 && initial!.plannedAmount !== initial!.actualAmount ? initial!.plannedAmount! : null,
+  );
+  const [recurring, setRecurring] = useState(!!initial?.recurring);
+
+  const defaultPayer =
+    initial?.paidByParticipantId ?? (meParticipantId && participants.some((p) => p.id === meParticipantId) ? meParticipantId : participants.length === 1 ? participants[0].id : "");
+  const [paidBy, setPaidBy] = useState<string>(defaultPayer);
+  const [categoryKey, setCategoryKey] = useState<CategoryKey>(initial?.categoryKey ?? categories?.[0]?.key ?? "supplies");
+  const [excluded, setExcluded] = useState<string[]>(initial?.excludedParticipantIds ?? []);
   const [currency, setCurrency] = useState(initial?.currency ?? event.baseCurrency);
   const [rate, setRate] = useState<number | null>(initial?.exchangeRate ?? defaultRate(initial?.currency ?? event.baseCurrency, event.baseCurrency));
-  const [planned, setPlanned] = useState<number | null>(initial?.plannedAmount ?? null);
-  const [actual, setActual] = useState<number | null>(initial?.actualAmount ?? null);
-  const [paidBy, setPaidBy] = useState<string>(initial?.paidByParticipantId ?? (participants.length === 1 ? participants[0].id : ""));
+  const [vendor, setVendor] = useState(initial?.vendor ?? "");
   const [dueDate, setDueDate] = useState(initial?.dueDate ?? "");
+  const [phaseId, setPhaseId] = useState(initial?.phaseId ?? "");
   const [notes, setNotes] = useState(initial?.notes ?? "");
-  const [excluded, setExcluded] = useState<string[]>(initial?.excludedParticipantIds ?? []);
+  const [details, setDetails] = useState(false);
 
   const foreign = currency !== event.baseCurrency;
   const changeCurrency = (c: string) => {
@@ -47,23 +79,32 @@ export function ItemForm({
     setRate(defaultRate(c, event.baseCurrency));
   };
 
+  const needsPayer = paid && (amount ?? 0) > 0 && participants.length > 0 && !paidBy;
+  const sharing = participants.filter((p) => !excluded.includes(p.id));
+  const payerName = participants.find((p) => p.id === paidBy)?.displayName;
+  const categoryName = categories?.find((c) => c.key === categoryKey)?.name ?? CATEGORY_LABELS[categoryKey] ?? "مصروف";
+
   const save = () => {
-    const base = initial?.id
-      ? ({ ...(initial as ExpenseItem) } as ExpenseItem)
-      : createItem(event, { title: title || "بند", categoryKey });
+    if (needsPayer) {
+      setDetails(true);
+      return;
+    }
+    const base = editing ? ({ ...(initial as ExpenseItem) } as ExpenseItem) : createItem(event, { title: title || "بند", categoryKey, monthKey });
+    const value = amount ?? 0;
+    const planned = paid ? planOverride ?? keptPlan ?? value : value;
     onSave({
       ...base,
-      title: title.trim() || categories?.find((category) => category.key === categoryKey)?.name || CATEGORY_LABELS[categoryKey] || "مصروف",
+      title: title.trim() || categoryName,
       ...(event.type === "project" ? { phaseId: phaseId || null } : {}),
+      ...(monthly ? { recurring } : {}),
       vendor: vendor.trim() || null,
       categoryKey,
-      // دفعة جزئية تبقى «محجوز» حتى يكتمل المبلغ المخطط
-      status: actual != null && status === "planned" ? (actual >= (planned ?? 0) ? "paid" : "booked") : status,
+      status: paid ? "paid" : initial?.status === "booked" ? "booked" : "planned",
       currency,
-      exchangeRate: foreign ? rate && rate > 0 ? rate : 1 : 1,
-      plannedAmount: planned ?? 0,
-      actualAmount: actual,
-      paidByParticipantId: paidBy || null,
+      exchangeRate: foreign ? (rate && rate > 0 ? rate : 1) : 1,
+      plannedAmount: planned,
+      actualAmount: paid ? value : null,
+      paidByParticipantId: paid ? paidBy || null : null,
       dueDate: dueDate || null,
       notes: notes.trim() || null,
       excludedParticipantIds: excluded,
@@ -73,121 +114,183 @@ export function ItemForm({
 
   return (
     <div className="space-y-4">
-      {categories?.length ? (
-        <Field label="البند الرئيسي">
-          <Select value={categoryKey} onChange={(e) => setCategoryKey(e.target.value as CategoryKey)}>
-            {categories.map((category) => <option key={category.id} value={category.key}>{category.name}</option>)}
-          </Select>
-        </Field>
-      ) : <div className="grid grid-cols-5 gap-1.5">
-        {CATEGORY_KEYS.map((k) => (
-          <button
-            key={k}
-            onClick={() => setCategoryKey(k)}
-            className={cx(
-              "rounded-xl border px-1 py-2 text-center text-[10px] font-semibold leading-tight transition",
-              categoryKey === k ? "border-teal-600 bg-teal-50 text-teal-900" : "border-sand-200 text-ink-700",
-            )}
-          >
-            <span className="block text-lg">{CATEGORY_ICONS[k]}</span>
-            {CATEGORY_LABELS[k]}
-          </button>
-        ))}
-      </div>}
-      {canAssignPhase && !!event.phases?.length && <Field label="المرحلة">
-        <Select value={phaseId} onChange={(e) => setPhaseId(e.target.value)}>
-          <option value="">بدون مرحلة</option>
-          {event.phases.map((phase) => <option key={phase.id} value={phase.id}>{phase.title}</option>)}
-        </Select>
-      </Field>}
-
-      <div className="grid grid-cols-2 gap-3">
-        <Field label="اسم البند" className="col-span-2 sm:col-span-1">
-          <TextInput value={title} onChange={(e) => setTitle(e.target.value)} placeholder={event.type === "trip" ? "مثال: تذاكر الرياض ← جنيف" : "مثال: دفعة المورد"} />
-        </Field>
-        <Field label="الجهة" className="col-span-2 sm:col-span-1">
-          <TextInput value={vendor} onChange={(e) => setVendor(e.target.value)} placeholder="شركة طيران، فندق…" />
-        </Field>
-      </div>
-
-      <Field group label="الحالة">
-        <Segmented value={status} onChange={setStatus} options={(Object.keys(STATUS_LABELS) as ItemStatus[]).map((s) => ({ value: s, label: STATUS_LABELS[s] }))} />
+      <Field label="وش المصروف؟">
+        <TextInput
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+          placeholder={monthly ? "مثال: فاتورة الكهرباء" : event.type === "trip" ? "مثال: عشاء أول ليلة" : "مثال: دفعة المورد"}
+          autoFocus={!editing}
+        />
       </Field>
 
-      <div className="grid grid-cols-2 gap-3">
-        <Field label="العملة">
-          <Select value={currency} onChange={(e) => changeCurrency(e.target.value)}>
-            {SUPPORTED_CURRENCIES.map((c) => (
-              <option key={c}>{c}</option>
-            ))}
-          </Select>
+      <div className="flex items-end gap-2">
+        <Field label={`المبلغ (${currency})`} className="flex-1" hint={foreign && amount ? `≈ ${formatMoney(toBase(amount, rate ?? 1), event.baseCurrency)}` : undefined}>
+          <AmountInput value={amount} onCommit={setAmount} nullable placeholder="0" className="h-12 text-xl font-bold" />
         </Field>
-        {foreign ? (
-          <Field label={`سعر الصرف (1 ${currency} = ? ${event.baseCurrency})`} hint="سعر وقت الدفع الفعلي">
-            <AmountInput value={rate} onCommit={setRate} nullable />
-          </Field>
-        ) : (
-          <Field label="تاريخ الاستحقاق">
-            <TextInput type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
-          </Field>
-        )}
-        <Field label="التكلفة المخططة" hint={foreign && planned ? `≈ ${formatMoney(toBase(planned, rate ?? 1), event.baseCurrency)}` : undefined}>
-          <AmountInput value={planned} onCommit={setPlanned} nullable placeholder="0" />
-        </Field>
-        <Field label="التكلفة الفعلية" hint={foreign && actual ? `≈ ${formatMoney(toBase(actual, rate ?? 1), event.baseCurrency)}` : "اتركها فارغة حتى الدفع"}>
-          <AmountInput value={actual} onCommit={setActual} nullable placeholder="—" />
-        </Field>
-        {foreign && (
-          <Field label="تاريخ الاستحقاق">
-            <TextInput type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
-          </Field>
-        )}
-        <Field label="مين دفع؟" className={foreign ? "" : "col-span-2"}>
-          <Select value={paidBy} onChange={(e) => setPaidBy(e.target.value)}>
-            <option value="">— لم يُحدد —</option>
-            {participants.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.displayName}
-              </option>
-            ))}
-          </Select>
-        </Field>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={paid}
+          onClick={() => setPaid(!paid)}
+          className={cx("press h-12 shrink-0 rounded-[14px] px-4 text-sm font-bold transition", paid ? "btn-primary" : "bg-sand-100 text-ink-700")}
+        >
+          {paid ? "✓ مدفوع" : "لم يُدفع بعد"}
+        </button>
       </div>
 
-      {participants.length > 1 && (
-        <Field group label="من يشارك في هذا البند؟" hint="اضغط على الاسم لاستبعاده أو إشراكه — تُعاد قسمة التكلفة تلقائياً">
-          <div className="flex flex-wrap gap-1.5">
-            {participants.map((p) => {
-              const out = excluded.includes(p.id);
-              return (
-                <button
-                  key={p.id}
-                  type="button"
-                  onClick={() => setExcluded(out ? excluded.filter((x) => x !== p.id) : [...excluded, p.id])}
-                  className={cx(
-                    "rounded-full border px-3 py-1 text-xs font-semibold transition",
-                    out ? "border-sand-200 bg-sand-100 text-ink-500 line-through" : "border-teal-600 bg-teal-50 text-teal-900",
-                  )}
-                >
-                  {p.displayName}
-                  {p.weight !== 1 && <span className="num ms-1 opacity-70">×{p.weight}</span>}
-                </button>
-              );
-            })}
-          </div>
-        </Field>
+      {monthly && (
+        <label className="flex cursor-pointer items-center gap-2 text-sm font-semibold text-ink-700">
+          <input type="checkbox" checked={recurring} onChange={(e) => setRecurring(e.target.checked)} className="h-5 w-5 accent-teal-700" />
+          يتكرر كل شهر
+          <span className="text-[11px] font-normal text-ink-500">يُقترح عند بدء الشهر الجديد</span>
+        </label>
       )}
 
-      <Field label="ملاحظات">
-        <TextInput value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="رقم الحجز، تفاصيل…" />
-      </Field>
+      {/* ملخص الافتراضات بدل الحقول، وزر واحد لتغييرها */}
+      <button
+        type="button"
+        onClick={() => setDetails(!details)}
+        aria-expanded={details}
+        className={cx(
+          "flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-right text-xs",
+          needsPayer ? "bg-saffron-100 text-saffron-800" : "bg-sand-50 text-ink-700",
+        )}
+      >
+        <span className="min-w-0">
+          <span className="font-semibold">{categoryName}</span>
+          {paid && <> · {needsPayer ? "حدد من دفع" : `دفعها ${paidBy && paidBy === meParticipantId ? "أنت" : payerName ?? "—"}`}</>}
+          {participants.length > 1 && <> · {excluded.length ? `على ${sharing.length} من ${participants.length}` : "على الكل"}</>}
+          {foreign && <> · {currency}</>}
+        </span>
+        <span className="shrink-0 font-bold text-teal-700">{details ? "إخفاء" : "تفاصيل"}</span>
+      </button>
+
+      {details && (
+        <div className="space-y-4 rounded-2xl border border-sand-200 p-3">
+          {categories?.length ? (
+            <Field label="البند الرئيسي">
+              <Select value={categoryKey} onChange={(e) => setCategoryKey(e.target.value as CategoryKey)}>
+                {categories.map((category) => (
+                  <option key={category.id} value={category.key}>
+                    {category.name}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+          ) : (
+            <div className="grid grid-cols-5 gap-1.5">
+              {CATEGORY_KEYS.map((k) => (
+                <button
+                  key={k}
+                  type="button"
+                  onClick={() => setCategoryKey(k)}
+                  className={cx(
+                    "rounded-xl border px-1 py-2 text-center text-[10px] font-semibold leading-tight transition",
+                    categoryKey === k ? "border-teal-600 bg-teal-50 text-teal-900" : "border-sand-200 text-ink-700",
+                  )}
+                >
+                  <span className="block text-lg">{CATEGORY_ICONS[k]}</span>
+                  {CATEGORY_LABELS[k]}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {paid && participants.length > 0 && (
+            <Field label="مين دفع؟">
+              <Select value={paidBy} onChange={(e) => setPaidBy(e.target.value)}>
+                <option value="">— لم يُحدد —</option>
+                {participants.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.displayName}
+                    {p.id === meParticipantId ? " (أنت)" : ""}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+          )}
+
+          {participants.length > 1 && (
+            <Field group label="من يشارك في هذا البند؟" hint="اضغط على الاسم لاستبعاده أو إشراكه">
+              <div className="flex flex-wrap gap-1.5">
+                {participants.map((p) => {
+                  const out = excluded.includes(p.id);
+                  return (
+                    <button
+                      key={p.id}
+                      type="button"
+                      onClick={() => setExcluded(out ? excluded.filter((x) => x !== p.id) : [...excluded, p.id])}
+                      className={cx(
+                        "rounded-full border px-3 py-1 text-xs font-semibold transition",
+                        out ? "border-sand-200 bg-sand-100 text-ink-500 line-through" : "border-teal-600 bg-teal-50 text-teal-900",
+                      )}
+                    >
+                      {p.displayName}
+                      {p.weight !== 1 && <span className="num ms-1 opacity-70">×{p.weight}</span>}
+                    </button>
+                  );
+                })}
+              </div>
+            </Field>
+          )}
+
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="العملة">
+              <Select value={currency} onChange={(e) => changeCurrency(e.target.value)}>
+                {SUPPORTED_CURRENCIES.map((c) => (
+                  <option key={c}>{c}</option>
+                ))}
+              </Select>
+            </Field>
+            {foreign ? (
+              <Field label={`1 ${currency} = ? ${event.baseCurrency}`} hint="سعر تقريبي، عدّله إن لزم">
+                <AmountInput value={rate} onCommit={setRate} nullable />
+              </Field>
+            ) : (
+              <Field label="تاريخ الاستحقاق">
+                <TextInput type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
+              </Field>
+            )}
+            {paid && (
+              <Field label="المبلغ المخطط" hint="اتركه فارغاً إن كان مثل المدفوع">
+                <AmountInput value={planOverride} onCommit={setPlanOverride} nullable placeholder={keptPlan != null ? String(keptPlan) : "—"} />
+              </Field>
+            )}
+            {foreign && (
+              <Field label="تاريخ الاستحقاق">
+                <TextInput type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
+              </Field>
+            )}
+            <Field label="الجهة" className={paid === foreign ? "col-span-2" : ""}>
+              <TextInput value={vendor} onChange={(e) => setVendor(e.target.value)} placeholder="متجر، شركة…" />
+            </Field>
+          </div>
+
+          {canAssignPhase && !!event.phases?.length && (
+            <Field label="المرحلة">
+              <Select value={phaseId} onChange={(e) => setPhaseId(e.target.value)}>
+                <option value="">بدون مرحلة</option>
+                {event.phases.map((phase) => (
+                  <option key={phase.id} value={phase.id}>
+                    {phase.title}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+          )}
+
+          <Field label="ملاحظات">
+            <TextInput value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="رقم الحجز، تفاصيل…" />
+          </Field>
+        </div>
+      )}
 
       <div className="flex gap-2 pt-1">
-        <Button size="lg" className="flex-1" disabled={(actual ?? 0) > 0 && participants.length > 0 && !paidBy} onClick={save}>
-          حفظ
+        <Button size="lg" className="h-14 flex-1 text-lg" onClick={save}>
+          {needsPayer ? "حدد من دفع" : "حفظ"}
         </Button>
         {onDelete && (
-          <Button size="lg" variant="danger" onClick={onDelete}>
+          <Button size="lg" variant="danger" className="h-14" onClick={onDelete}>
             حذف
           </Button>
         )}

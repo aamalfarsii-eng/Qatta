@@ -4,7 +4,7 @@
 
 export type CurrencyCode = string; // ISO 4217 مثل SAR, USD, EUR
 
-export type EventType = "trip" | "party" | "birthday" | "occasion" | "project";
+export type EventType = "trip" | "party" | "birthday" | "occasion" | "project" | "monthly";
 export type BudgetMode = "top_down" | "bottom_up";
 export type ItemStatus = "planned" | "booked" | "paid";
 export type CategoryKey = "transport" | "lodging" | "activities" | "food" | "supplies" | `custom-${string}`;
@@ -32,6 +32,10 @@ export interface Participant {
   phoneHash?: string | null;
   /** في صفحة المشاركة العامة فقط: رقم مُقنّع للعرض */
   phoneMasked?: string | null;
+  /** القطة الشهرية: أول شهر يشارك فيه (YYYY-MM). فارغ = من البداية */
+  activeFrom?: string | null;
+  /** القطة الشهرية: آخر شهر يشارك فيه (YYYY-MM). فارغ = مستمر */
+  activeTo?: string | null;
 }
 
 /** تخصيص الميزانية لكل تصنيف (يستخدم في نمط الميزانية الكلية) */
@@ -46,6 +50,10 @@ export interface BudgetCategory {
 
 export interface ExpenseItem {
   phaseId?: string | null;
+  /** القطة الشهرية: الشهر الذي ينتمي له البند (YYYY-MM) */
+  monthKey?: string | null;
+  /** القطة الشهرية: يُقترح تلقائياً في الشهر التالي */
+  recurring?: boolean;
   id: string;
   eventId: string;
   title: string;
@@ -88,6 +96,8 @@ export interface Settlement {
   /** بالعملة الأساسية */
   amount: number;
   completedAt: string;
+  /** القطة الشهرية: الشهر الذي تمت فيه التسوية (YYYY-MM) */
+  monthKey?: string | null;
 }
 
 export interface ProjectPhase {
@@ -96,8 +106,21 @@ export interface ProjectPhase {
   status: "pending" | "active" | "done";
 }
 
+/** شهر في القطة الشهرية */
+export interface QattaMonth {
+  /** YYYY-MM */
+  key: string;
+  status: "open" | "closed";
+  closedAt: string | null;
+  closedBy: string | null;
+  reopenedAt?: string | null;
+  reopenedBy?: string | null;
+}
+
 export interface BudgetEvent {
   phases?: ProjectPhase[];
+  /** القطة الشهرية: الشهور بترتيبها */
+  months?: QattaMonth[];
   id: string;
   ownerId: string;
   name: string;
@@ -123,6 +146,11 @@ export interface EventBundle {
   categories: BudgetCategory[];
   items: ExpenseItem[];
   settlements: Settlement[];
+  /**
+   * القطة الشهرية (للعرض فقط، لا يُحفظ): الرصيد المنقول من الشهور السابقة لكل مشارك.
+   * موجب = له، سالب = عليه.
+   */
+  carry?: Record<string, number>;
 }
 
 /** لوحة الأدمن (الوضع السحابي فقط) */
@@ -194,6 +222,8 @@ export interface ParticipantBalance {
   owed: number;
   settledOut: number;
   settledIn: number;
+  /** القطة الشهرية: رصيد منقول من الشهور السابقة */
+  carried: number;
   /** موجب = له مستحقات، سالب = عليه */
   net: number;
 }
@@ -280,6 +310,7 @@ export const EVENT_TYPE_LABELS: Record<EventType, string> = {
   birthday: "عيد ميلاد",
   occasion: "مناسبة عامة",
   project: "مشروع",
+  monthly: "قطة شهرية",
 };
 
 export const EVENT_TYPE_ICONS: Record<EventType, string> = {
@@ -288,6 +319,7 @@ export const EVENT_TYPE_ICONS: Record<EventType, string> = {
   birthday: "🎂",
   occasion: "📅",
   project: "▦",
+  monthly: "🗓️",
 };
 
 export const SUPPORTED_CURRENCIES: CurrencyCode[] = [
