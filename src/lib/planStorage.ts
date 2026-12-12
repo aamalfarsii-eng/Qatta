@@ -289,7 +289,7 @@ class SupabasePlanStore implements PlanStore {
       p_display_name: profile.displayName,
       p_settings: input.settings,
     });
-    fail(error, "تعذّر إنشاء ميزانية البيت");
+    fail(error, "تعذّر إنشاء مصروف البيت");
     return data as string;
   }
   async loadPlan(id: string): Promise<PlanBundle | null> {

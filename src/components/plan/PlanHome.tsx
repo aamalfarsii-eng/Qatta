@@ -110,7 +110,7 @@ export function PlanHome({
         else setLoading(false);
       } catch (e) {
         if (!alive) return;
-        notify(e instanceof Error ? e.message : "تعذّر تحميل ميزانية البيت");
+        notify(e instanceof Error ? e.message : "تعذّر تحميل مصروف البيت");
         setLoading(false);
       }
     })();
@@ -162,13 +162,13 @@ export function PlanHome({
     }
   };
 
-  if (loading) return <Card className="p-6 text-center text-sm text-ink-500">جارٍ تحميل ميزانية البيت…</Card>;
+  if (loading) return <Card className="p-6 text-center text-sm text-ink-500">جارٍ تحميل مصروف البيت…</Card>;
 
   if (!plan) {
     return (
       <>
         <Card className="overflow-hidden">
-          <EmptyState art={<ArtMoonTides />} title="ميزانية البيت، شهراً بشهر">
+          <EmptyState art={<ArtMoonTides />} title="مصروف البيت، شهراً بشهر">
             دخلك ومصاريفك الثابتة والمتغيرة، وكم تدّخر للطوارئ والاستثمار. وفي آخر الشهر يروح المتبقي للخزينة، وتشاركها عائلتك إذا حبيت.
           </EmptyState>
           <div className="px-5 pb-6">
@@ -305,7 +305,7 @@ export function PlanHome({
         </button>
       )}
 
-      <nav aria-label="أقسام ميزانية البيت" className="glass flex rounded-2xl p-1">
+      <nav aria-label="أقسام مصروف البيت" className="glass flex rounded-2xl p-1">
         {(
           [
             ["month", "الشهر"],

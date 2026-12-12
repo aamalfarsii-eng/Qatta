@@ -120,7 +120,7 @@ export function MonthBoard({ ctx, lastKnown }: { ctx: PlanCtx; lastKnown: string
 
       {qattaToAdd.length > 0 && ctx.canEdit && !closed && (
         <Card className="space-y-2 p-4">
-          <p className="text-xs font-semibold text-teal-700">من القطة الشهرية</p>
+          <p className="text-xs font-semibold text-teal-700">من الصندوق المشترك</p>
           {qattaToAdd.map((q) => (
             <div key={q.eventId} className="flex items-center justify-between gap-3">
               <p className="min-w-0 text-sm">
@@ -131,7 +131,7 @@ export function MonthBoard({ ctx, lastKnown }: { ctx: PlanCtx; lastKnown: string
                 variant="secondary"
                 onClick={() =>
                   ctx.saveLines(
-                    [{ ...newLine(plan, ctx.meId, { kind: "fixed", monthKey: key, title: `حصتي في ${q.name}`, planned: q.amount, note: "من القطة الشهرية" }), seriesId: q.eventId }],
+                    [{ ...newLine(plan, ctx.meId, { kind: "fixed", monthKey: key, title: `حصتي في ${q.name}`, planned: q.amount, note: "من الصندوق المشترك" }), seriesId: q.eventId }],
                     "أُضيفت للمصاريف الثابتة",
                   )
                 }
