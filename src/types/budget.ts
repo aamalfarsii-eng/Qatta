@@ -318,7 +318,7 @@ export const EVENT_TYPE_LABELS: Record<EventType, string> = {
   birthday: "عيد ميلاد",
   occasion: "مناسبة عامة",
   project: "مشروع",
-  monthly: "قطة شهرية",
+  monthly: "صندوق مشترك",
 };
 
 export const EVENT_TYPE_ICONS: Record<EventType, string> = {

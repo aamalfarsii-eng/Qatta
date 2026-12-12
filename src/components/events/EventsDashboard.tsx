@@ -9,7 +9,7 @@ import { ChangePasswordForm } from "../auth/ChangePassword";
 import { ThemePicker } from "../theme/ThemePicker";
 import { formatDate, formatMoney } from "@/lib/format";
 import { formatPhoneDisplay } from "@/lib/phone";
-import { ArtCalmBoat, SeaHorizon } from "../art/SeaArt";
+import { ArtCalmBoat, ArtTwoBoats, SeaHorizon } from "../art/SeaArt";
 import { Badge, Button, Card, Dock, EmptyState, Field, Sheet, TextInput, cx } from "../ui";
 
 export type DashboardSection = "events" | "projects" | "home";
@@ -48,7 +48,23 @@ export function EventsDashboard({
 }) {
   const projects = section === "projects";
   const isHome = section === "home";
-  const visibleEvents = events.filter((event) => (event.type === "project") === projects);
+  // في «الشهري» قسمان: مصروف البيت، والصناديق المشتركة (القطة الشهرية سابقاً)
+  const [monthlyTab, setMonthlyTab] = useState<MonthlyTab>(() => {
+    if (typeof window === "undefined") return "house";
+    return window.localStorage.getItem("qatta-monthly-tab") === "shared" ? "shared" : "house";
+  });
+  const pickMonthlyTab = (t: MonthlyTab) => {
+    setMonthlyTab(t);
+    try {
+      window.localStorage.setItem("qatta-monthly-tab", t);
+    } catch {}
+  };
+  const shared = isHome && monthlyTab === "shared";
+  const listKind: NewKind = projects ? "project" : shared ? "monthly" : "event";
+  const visibleEvents = events.filter((event) =>
+    listKind === "project" ? event.type === "project" : listKind === "monthly" ? event.type === "monthly" : event.type !== "project" && event.type !== "monthly",
+  );
+  const showList = !isHome || shared;
   const [creating, setCreating] = useState(false);
   const [account, setAccount] = useState<AccountView | null>(null);
 
@@ -66,13 +82,13 @@ export function EventsDashboard({
         </div>
         <div className="relative px-5 pt-8">
           <p className="text-sm text-teal-100">أهلاً {profile.displayName}</p>
-          <h1 className="title-xl mt-1">{isHome ? "ميزانية البيت" : projects ? "مشاريعك" : "أحداثك"}</h1>
+          <h1 className="title-xl mt-1">{isHome ? "الشهري" : projects ? "مشاريعك" : "أحداثك"}</h1>
           <p className="lede mt-2 max-w-[30ch] text-teal-100">
             {isHome
-              ? "دخلك ومصاريفك وادخارك شهراً بشهر، والمتبقي يتجمع في الخزينة."
+              ? "مصروف بيتك وصناديقك المشتركة مع أهلك وربعك، شهراً بشهر."
               : projects
                 ? "كل مشروع بمراحله وبنوده، والمصروف منه أول بأول."
-                : "سفرة أو حفلة أو قطة شهرية: خطّط، وسجّل المدفوع، وقسّم بالعدل."}
+                : "سفرة أو حفلة أو مناسبة: خطّط، وسجّل المدفوع، وقسّم بالعدل."}
           </p>
         </div>
         <SeaHorizon className="relative -mb-px mt-2 block h-24 w-full sm:h-32" />
@@ -80,7 +96,7 @@ export function EventsDashboard({
 
       <main className="space-y-5 px-4 pb-32 pt-1">
         <nav aria-label="أقسام حسبة" className="flex gap-5 overflow-x-auto px-1">
-          {([["events", "الأحداث", section === "events"], ["projects", "المشاريع", projects], ["home", "ميزانية البيت", isHome]] as const).map(([key, label, on]) => (
+          {([["events", "الأحداث", section === "events"], ["projects", "المشاريع", projects], ["home", "الشهري", isHome]] as const).map(([key, label, on]) => (
             <button
               key={key}
               aria-pressed={on}
@@ -92,15 +108,33 @@ export function EventsDashboard({
             </button>
           ))}
         </nav>
-        {isHome && home}
-        {!isHome && loading && <Card className="p-6 text-center text-sm text-ink-500">جارٍ التحميل…</Card>}
-        {!isHome && !loading && visibleEvents.length === 0 && (
-          <EmptyState art={<ArtCalmBoat />} title={projects ? "لا توجد مشاريع بعد" : "لا توجد أحداث بعد"}>
-            {projects ? "أنشئ مشروعًا وسجّل بنوده ومصاريفه." : "ابدأ بإنشاء سفرة أو حفلة، وأضف أصحابك برقم الجوال."}
+        {isHome && (
+          <div className="glass flex rounded-2xl p-1" role="tablist" aria-label="أقسام الشهري">
+            {([["house", "مصروف البيت"], ["shared", "الصناديق المشتركة"]] as const).map(([key, label]) => (
+              <button
+                key={key}
+                role="tab"
+                aria-selected={monthlyTab === key}
+                onClick={() => pickMonthlyTab(key)}
+                className={cx(
+                  "press flex-1 rounded-xl px-3 py-2 text-sm font-bold transition-colors",
+                  monthlyTab === key ? "bg-teal-900 text-white shadow-[0_6px_16px_-8px_rgb(15_40_70/0.7)]" : "text-ink-700",
+                )}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
+        {isHome && !shared && home}
+        {showList && loading && <Card className="p-6 text-center text-sm text-ink-500">جارٍ التحميل…</Card>}
+        {showList && !loading && visibleEvents.length === 0 && (
+          <EmptyState art={shared ? <ArtTwoBoats /> : <ArtCalmBoat />} title={EMPTY[listKind].title}>
+            {EMPTY[listKind].body}
           </EmptyState>
         )}
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {!isHome && visibleEvents.map((e) => {
+        {showList && visibleEvents.map((e) => {
           const over = e.actualTotal > e.plannedTotal && e.plannedTotal > 0;
           const pct = e.plannedTotal > 0 ? Math.min(100, (e.actualTotal / e.plannedTotal) * 100) : 0;
           return (
@@ -135,7 +169,7 @@ export function EventsDashboard({
         )}
       </main>
 
-      {!isHome && <Dock label={projects ? "مشروع جديد" : "حدث جديد"} onClick={() => setCreating(true)} />}
+      {showList && <Dock label={NEW_LABEL[listKind]} onClick={() => setCreating(true)} />}
 
       <Sheet open={!!account} onClose={() => setAccount(null)} title={ACCOUNT_TITLES[account ?? "menu"]}>
         {account === "menu" && (
@@ -167,10 +201,10 @@ export function EventsDashboard({
         )}
       </Sheet>
 
-      <Sheet open={creating} onClose={() => setCreating(false)} title={projects ? "مشروع جديد" : "حدث جديد"}>
+      <Sheet open={creating} onClose={() => setCreating(false)} title={NEW_LABEL[listKind]}>
         <NewEventForm
-          key={section}
-          project={projects}
+          key={listKind}
+          kind={listKind}
           onSubmit={(input) => {
             onCreate(input);
             setCreating(false);
@@ -181,10 +215,20 @@ export function EventsDashboard({
   );
 }
 
+type MonthlyTab = "house" | "shared";
+type NewKind = "event" | "project" | "monthly";
+const NEW_LABEL: Record<NewKind, string> = { event: "حدث جديد", project: "مشروع جديد", monthly: "صندوق جديد" };
+const EMPTY: Record<NewKind, { title: string; body: string }> = {
+  event: { title: "لا توجد أحداث بعد", body: "ابدأ بإنشاء سفرة أو حفلة، وأضف أصحابك برقم الجوال." },
+  project: { title: "لا توجد مشاريع بعد", body: "أنشئ مشروعًا وسجّل بنوده ومصاريفه." },
+  monthly: { title: "ما عندك صندوق مشترك بعد", body: "للاستراحة أو الشقة أو أي مصروف يتقاسمه أكثر من شخص كل شهر: لكل شهر بنوده وتسويته، ومن دخل ومن طلع." },
+};
+
 /** حدث جديد: الاسم والنوع فقط. التواريخ والعملة والميزانية لاحقاً من «تعديل الخطة» والإعدادات */
-function NewEventForm({ onSubmit, project }: { project: boolean; onSubmit: (input: NewEventInput) => void }) {
+function NewEventForm({ onSubmit, kind }: { kind: NewKind; onSubmit: (input: NewEventInput) => void }) {
+  const project = kind === "project";
   const [name, setName] = useState("");
-  const [type, setType] = useState<EventType>(project ? "project" : "trip");
+  const [type, setType] = useState<EventType>(kind === "project" ? "project" : kind === "monthly" ? "monthly" : "trip");
   const create = () => name.trim() && onSubmit({ name, type });
 
   return (
@@ -195,10 +239,10 @@ function NewEventForm({ onSubmit, project }: { project: boolean; onSubmit: (inpu
         create();
       }}
     >
-      {!project && (
+      {kind === "event" && (
         <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
           {(Object.keys(EVENT_TYPE_LABELS) as EventType[])
-            .filter((t) => t !== "project")
+            .filter((t) => t !== "project" && t !== "monthly")
             .map((t) => (
               <button
                 key={t}
@@ -215,11 +259,11 @@ function NewEventForm({ onSubmit, project }: { project: boolean; onSubmit: (inpu
             ))}
         </div>
       )}
-      <Field label={project ? "اسم المشروع" : "اسم الحدث"} hint={type === "monthly" ? "مثال: قطة البيت. كل شهر له بنوده وتسويته" : "التواريخ والعملة والميزانية تقدر تضبطها بعدين"}>
+      <Field label={project ? "اسم المشروع" : type === "monthly" ? "اسم الصندوق" : "اسم الحدث"} hint={type === "monthly" ? "كل شهر له بنوده وتسويته، وتضيف ربعك برقم الجوال" : "التواريخ والعملة والميزانية تقدر تضبطها بعدين"}>
         <TextInput
           value={name}
           onChange={(e) => setName(e.target.value)}
-          placeholder={project ? "مثال: متجر منزلي" : type === "monthly" ? "مثال: قطة الشقة" : "مثال: سفرة سويسرا الصيفية"}
+          placeholder={project ? "مثال: متجر منزلي" : type === "monthly" ? "مثال: الاستراحة" : "مثال: سفرة سويسرا الصيفية"}
           autoFocus
         />
       </Field>
