@@ -98,14 +98,14 @@ export function EventWorkspace({
 
   return (
     <div className="min-h-dvh pb-24">
-      <header className="safe-top hero-flat px-4 pt-3 text-white">
-        <div className="mx-auto flex max-w-5xl items-center gap-3 pb-1">
-          <button onClick={onBack} className="press grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white/10 hover:bg-white/20" aria-label="رجوع">
+      <header className="safe-top event-head px-5 pt-7">
+        <div className="mx-auto flex max-w-5xl items-center gap-3 pb-2">
+          <button onClick={onBack} className="press grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white/8 hover:bg-white/15" aria-label="رجوع">
             →
           </button>
           <div className="min-w-0 flex-1">
-            <h1 className="truncate font-display text-2xl font-bold">{event.name}</h1>
-            <p className="truncate text-xs text-teal-100/80">
+            <h1 className="head-title truncate text-2xl">{event.name}</h1>
+            <p className="head-muted truncate text-xs">
               {EVENT_TYPE_ICONS[event.type]} {EVENT_TYPE_LABELS[event.type]}
               {monthly && monthKey && `، ${formatMonth(monthKey)}`}
               {event.startDate && `، ${formatDate(event.startDate)}`}
@@ -115,7 +115,7 @@ export function EventWorkspace({
             </p>
           </div>
           {!limited && role !== "viewer" && (
-            <button onClick={() => setBudgetSettings(true)} className="press shrink-0 rounded-full bg-white/10 px-3 py-2 text-xs font-semibold hover:bg-white/20">
+            <button onClick={() => setBudgetSettings(true)} className="press shrink-0 rounded-full bg-white/8 px-3 py-2 text-xs hover:bg-white/15">
               تعديل الخطة
             </button>
           )}
@@ -126,8 +126,8 @@ export function EventWorkspace({
       <div className="sticky top-0 z-30">
       {!limited && <VarianceBar sticky={false} totals={totals} currency={event.baseCurrency} contingencyPercent={event.contingencyPercent} />}
 
-      <nav aria-label="أدوات الميزانية" className="glass workspace-nav rounded-b-[22px]">
-        <div className="bloom scrollbar-none mx-auto flex max-w-5xl gap-2 overflow-x-auto px-3 py-2">
+      <nav aria-label="أدوات الميزانية" className="event-head workspace-nav rounded-b-[24px] shadow-[0_14px_30px_-22px_rgb(0_0_0/0.6)]">
+        <div className="scrollbar-none mx-auto flex max-w-5xl gap-2 overflow-x-auto px-4 pb-3 pt-1">
           {tabs.map((t) => (
             <button
               key={t.key}
@@ -135,9 +135,7 @@ export function EventWorkspace({
               onClick={() => setTab(t.key)}
               className={cx(
                 "press shrink-0 rounded-full px-3.5 py-2.5 text-xs font-semibold",
-                tab === t.key
-                  ? "btn-primary"
-                  : "text-ink-700 hover:bg-surface/70",
+                "head-tab",
               )}
             >
               <span className="me-1">{t.icon}</span>
