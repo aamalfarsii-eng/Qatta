@@ -17,6 +17,7 @@ export function EventSettings({
   onDelete: () => void;
 }) {
   const { event } = bundle;
+  const project = event.type === "project";
   const set = (patch: Partial<BudgetEvent>) => onChange({ ...bundle, event: { ...event, ...patch } });
 
   const changeBase = (base: string) => {
@@ -31,20 +32,20 @@ export function EventSettings({
 
   return (
     <Card className="p-4">
-      <SectionTitle>إعدادات الحدث</SectionTitle>
+      <SectionTitle>{project ? "إعدادات المشروع" : "إعدادات الحدث"}</SectionTitle>
       <div className="space-y-4">
-        <Field label="اسم الحدث">
+        <Field label={project ? "اسم المشروع" : "اسم الحدث"}>
           <TextInput value={event.name} onChange={(e) => set({ name: e.target.value })} />
         </Field>
-        <Field label="النوع">
+        {!project && <Field label="النوع">
           <Select value={event.type} onChange={(e) => set({ type: e.target.value as EventType })}>
-            {(Object.keys(EVENT_TYPE_LABELS) as EventType[]).map((t) => (
+            {(Object.keys(EVENT_TYPE_LABELS) as EventType[]).filter((type) => type !== "project").map((t) => (
               <option key={t} value={t}>
                 {EVENT_TYPE_ICONS[t]} {EVENT_TYPE_LABELS[t]}
               </option>
             ))}
           </Select>
-        </Field>
+        </Field>}
         <div className="grid grid-cols-2 gap-3">
           <Field label="تاريخ البداية">
             <TextInput type="date" value={event.startDate ?? ""} onChange={(e) => set({ startDate: e.target.value || null })} />
@@ -88,7 +89,7 @@ export function EventSettings({
               if (confirm(`حذف «${event.name}» نهائياً مع كل بنوده؟`)) onDelete();
             }}
           >
-            حذف الحدث
+            {project ? "حذف المشروع" : "حذف الحدث"}
           </Button>
         )}
       </div>

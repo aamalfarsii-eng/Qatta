@@ -4,10 +4,10 @@
 
 export type CurrencyCode = string; // ISO 4217 مثل SAR, USD, EUR
 
-export type EventType = "trip" | "party" | "birthday" | "occasion";
+export type EventType = "trip" | "party" | "birthday" | "occasion" | "project";
 export type BudgetMode = "top_down" | "bottom_up";
 export type ItemStatus = "planned" | "booked" | "paid";
-export type CategoryKey = "transport" | "lodging" | "activities" | "food" | "supplies";
+export type CategoryKey = "transport" | "lodging" | "activities" | "food" | "supplies" | `custom-${string}`;
 export type SharePermission = "read" | "edit";
 
 /** الملف الشخصي — مرتبط برقم الجوال المطبّع (E.164) */
@@ -45,6 +45,7 @@ export interface BudgetCategory {
 }
 
 export interface ExpenseItem {
+  phaseId?: string | null;
   id: string;
   eventId: string;
   title: string;
@@ -89,7 +90,14 @@ export interface Settlement {
   completedAt: string;
 }
 
+export interface ProjectPhase {
+  id: string;
+  title: string;
+  status: "pending" | "active" | "done";
+}
+
 export interface BudgetEvent {
+  phases?: ProjectPhase[];
   id: string;
   ownerId: string;
   name: string;
@@ -271,6 +279,7 @@ export const EVENT_TYPE_LABELS: Record<EventType, string> = {
   party: "حفلة",
   birthday: "عيد ميلاد",
   occasion: "مناسبة عامة",
+  project: "مشروع",
 };
 
 export const EVENT_TYPE_ICONS: Record<EventType, string> = {
@@ -278,6 +287,7 @@ export const EVENT_TYPE_ICONS: Record<EventType, string> = {
   party: "🎉",
   birthday: "🎂",
   occasion: "📅",
+  project: "▦",
 };
 
 export const SUPPORTED_CURRENCIES: CurrencyCode[] = [

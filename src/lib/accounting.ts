@@ -142,14 +142,15 @@ export function unallocatedBudget(bundle: EventBundle): number {
 }
 
 export function computeCategoryBreakdown(bundle: EventBundle): CategoryBreakdown[] {
-  return CATEGORY_KEYS.map((key: CategoryKey) => {
+  const keys = new Set([...bundle.categories.map((category) => category.key), ...bundle.items.map((item) => item.categoryKey)]);
+  return [...keys].map((key) => {
     const catItems = bundle.items.filter((i) => i.categoryKey === key);
     const cat = bundle.categories.find((c) => c.key === key);
     const planned = sum(catItems.map(itemPlannedBase));
     const actual = sum(catItems.map((i) => itemActualBase(i) ?? 0));
     return {
       key,
-      name: cat?.name || CATEGORY_LABELS[key],
+      name: cat?.name || CATEGORY_LABELS[key] || "مصروفات عامة",
       allocated: round2(cat?.allocatedAmount ?? 0),
       planned,
       actual,

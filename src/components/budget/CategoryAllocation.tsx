@@ -23,11 +23,11 @@ export function CategoryAllocation({ bundle, onChange }: { bundle: EventBundle; 
     <Card className="p-4">
       <SectionTitle
         hint={`الميزانية الكلية ${formatMoney(totals.plannedBase, cur)} قبل الاحتياطي`}
-        action={
+        action={bundle.event.type === "trip" && (
           <Button size="sm" variant="secondary" onClick={autoAllocate} disabled={totals.plannedBase <= 0}>
             توزيع مقترح
           </Button>
-        }
+        )}
       >
         تقسيم الميزانية على التصنيفات
       </SectionTitle>
@@ -39,7 +39,7 @@ export function CategoryAllocation({ bundle, onChange }: { bundle: EventBundle; 
             <div key={c.id} className="grid grid-cols-[1fr_8rem] items-center gap-3">
               <div>
                 <p className="text-sm font-semibold">
-                  {CATEGORY_ICONS[c.key]} {c.name}
+                  {CATEGORY_ICONS[c.key] ?? "▦"} {c.name}
                 </p>
                 <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-sand-100">
                   <div className={cx("h-full rounded-full", b.planned > c.allocatedAmount && c.allocatedAmount > 0 ? "bg-over-600" : "bg-teal-600")} style={{ width: `${used}%` }} />

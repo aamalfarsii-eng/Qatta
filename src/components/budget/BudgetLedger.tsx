@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import type { CategoryKey, EventBundle, ExpenseItem, ItemStatus } from "@/types/budget";
-import { CATEGORY_ICONS, CATEGORY_KEYS, CATEGORY_LABELS, STATUS_LABELS } from "@/types/budget";
+import { CATEGORY_ICONS, STATUS_LABELS } from "@/types/budget";
 import { computeCategoryBreakdown, computeItemSplits, itemActualBase, itemPlannedBase, toggleExclusion } from "@/lib/accounting";
 import { formatDate, formatMoney } from "@/lib/format";
 import { AmountInput, Badge, Button, Card, EmptyState, cx } from "../ui";
@@ -31,23 +31,23 @@ export function BudgetLedger({
   if (items.length === 0) {
     return (
       <EmptyState icon="🧾" title="لا توجد بنود بعد">
-        {readOnly ? "لم يُضف أي مصروف حتى الآن." : "أضف التذاكر والفنادق والفعاليات، أو استخدم الاستيراد الذكي ومساعد التخطيط."}
+        {readOnly ? "لم يُضف أي مصروف حتى الآن." : "أضف بندًا مخططًا أو سجّل مصروفًا فعليًا."}
       </EmptyState>
     );
   }
 
   return (
     <div className="space-y-4">
-      {CATEGORY_KEYS.map((key) => {
+      {breakdown.map((b) => {
+        const { key } = b;
         const catItems = items.filter((i) => i.categoryKey === key);
         if (catItems.length === 0) return null;
-        const b = breakdown.find((x) => x.key === key)!;
         const allocOver = event.budgetMode === "top_down" && b.allocated > 0 && b.planned > b.allocated;
         return (
           <Card key={key} className="overflow-hidden">
             <div className="flex items-center justify-between gap-2 border-b border-sand-100 bg-sand-50 px-4 py-2.5">
               <p className="font-bold">
-                <span className="me-1.5">{CATEGORY_ICONS[key]}</span>
+                <span className="me-1.5">{CATEGORY_ICONS[key] ?? "▦"}</span>
                 {b.name}
               </p>
               <div className="text-left text-xs">
@@ -75,7 +75,7 @@ export function BudgetLedger({
             </ul>
             {!readOnly && onAddItem && (
               <button onClick={() => onAddItem(key)} className="w-full border-t border-sand-100 py-2 text-xs font-semibold text-teal-700 hover:bg-teal-50">
-                + بند في {CATEGORY_LABELS[key]}
+                + بند في {b.name}
               </button>
             )}
           </Card>
@@ -108,6 +108,7 @@ function LedgerRow({
   const plannedBase = itemPlannedBase(item);
   const actualBase = itemActualBase(item);
   const itemVar = actualBase == null ? null : actualBase - plannedBase;
+  const phase = bundle.event.phases?.find((entry) => entry.id === item.phaseId);
   const payer = participants.find((p) => p.id === item.paidByParticipantId);
   const excludedCount = item.excludedParticipantIds.filter((id) => participants.some((p) => p.id === id)).length;
   const today = new Date().toISOString().slice(0, 10);
@@ -121,6 +122,7 @@ function LedgerRow({
           <p className="truncate text-sm font-semibold">{item.title}</p>
           <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-ink-500">
             {item.vendor && <span>{item.vendor}</span>}
+            {phase && <span>· {phase.title}</span>}
             {payer && <span>· دفعها {payer.displayName}</span>}
             {item.dueDate && <span className={overdue ? "font-bold text-over-600" : ""}>· استحقاق {formatDate(item.dueDate)}</span>}
             {excludedCount > 0 && <span>· مستبعد {excludedCount}</span>}
@@ -131,6 +133,10 @@ function LedgerRow({
           disabled={readOnly}
           onClick={() => {
             const next = NEXT_STATUS[item.status];
+            if (next === "paid" && item.actualAmount == null && onEdit) {
+              onEdit({ ...item, status: next, actualAmount: item.plannedAmount });
+              return;
+            }
             update({ status: next, ...(next === "paid" && item.actualAmount == null ? { actualAmount: item.plannedAmount } : {}) });
           }}
           title={readOnly ? undefined : "اضغط لتغيير الحالة"}
@@ -151,7 +157,7 @@ function LedgerRow({
         </div>
         <div>
           <p className="mb-0.5 text-[10px] font-semibold text-ink-500">الفعلي ({item.currency})</p>
-          {readOnly ? (
+          {readOnly || onEdit ? (
             <p className="num text-sm font-bold">{item.actualAmount == null ? "—" : formatMoney(item.actualAmount, item.currency)}</p>
           ) : (
             <AmountInput
@@ -163,6 +169,7 @@ function LedgerRow({
               className="h-9"
             />
           )}
+          {!readOnly && onEdit && <button type="button" className="text-xs font-semibold text-teal-700 underline underline-offset-4" onClick={() => onEdit(item)}>تعديل المبلغ والدافع</button>}
           {itemVar != null && Math.abs(itemVar) > 0.004 && (
             <p className={cx("num mt-0.5 text-[10px] font-semibold", itemVar > 0 ? "text-over-600" : "text-save-600")}>
               {itemVar > 0 ? "▲ +" : "▼ "}

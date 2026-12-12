@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   computeBalances,
+  computeCategoryBreakdown,
   computeItemSplits,
   computeMilestones,
   computeTotals,
@@ -200,4 +201,30 @@ test("planner scenarios are ordered by spend and sum exactly", () => {
   for (const sc of s) assert.equal(Math.round(sc.lines.reduce((a, l) => a + l.amount, 0) * 100), Math.round(sc.total * 100));
   const skipped = generateScenarios({ availableBudget: 10000, days: 5, totalWeight: 4, skipCategories: ["transport"] });
   assert.ok(skipped.every((x) => x.lines.every((l) => l.categoryKey !== "transport")));
+});
+
+test("project reports custom expense groups and a budget remaining in its base currency", () => {
+  const bundle = createEventBundle(owner, {
+    name: "متجر منزلي",
+    type: "project",
+    budgetMode: "top_down",
+    totalBudget: 5000,
+    contingencyPercent: 0,
+  });
+  const key = "custom-stock" as const;
+  bundle.categories.push({ id: "stock", eventId: bundle.event.id, key, name: "البضاعة", allocatedAmount: 3000 });
+  bundle.items.push(createItem(bundle.event, {
+    title: "دفعة المورد",
+    categoryKey: key,
+    currency: "USD",
+    exchangeRate: 3.75,
+    plannedAmount: 800,
+    actualAmount: 600,
+    paidByParticipantId: bundle.participants[0].id,
+  }));
+  const group = computeCategoryBreakdown(bundle).find((category) => category.key === key);
+  assert.equal(group?.name, "البضاعة");
+  assert.equal(group?.planned, 3000);
+  assert.equal(group?.actual, 2250);
+  assert.equal(computeTotals(bundle).remainingBudget, 2750);
 });

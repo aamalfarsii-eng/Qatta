@@ -18,7 +18,7 @@ export function generateMetadata(): Metadata {
     metadataBase,
     openGraph: { locale: "ar_SA", type: "website", siteName: "حسبة" },
     robots: { index: false, follow: false },
-    icons: { icon: "/icon-192.png?v=3", apple: "/apple-icon.png?v=3" },
+    icons: { icon: "/icon-192.png?v=4", apple: "/apple-icon.png?v=4" },
     appleWebApp: { capable: true, title: "حسبة", statusBarStyle: "black-translucent" },
   };
 }
@@ -27,7 +27,7 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: "#43247a",
+  themeColor: "#112e52",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
