@@ -116,3 +116,60 @@ export function WaveRule({ className }: ArtProps) {
     </svg>
   );
 }
+
+/** الخزينة: صندوق غوص قديم مفتوح، فيه لآلئ وموجة تلمع فوقه */
+export function ArtPearlChest({ className }: ArtProps) {
+  return (
+    <svg viewBox="0 0 200 120" className={className} aria-hidden>
+      <path d="M24 100 C64 94 136 94 176 100" stroke={MID} strokeOpacity=".3" strokeWidth="2" fill="none" strokeLinecap="round" />
+      <path d="M58 62 C58 44 142 44 142 62Z" fill={DEEP} opacity=".85" transform="rotate(-14 58 62)" />
+      <rect x="58" y="62" width="84" height="34" rx="5" fill={DEEP} />
+      <path d="M58 74 H142" stroke={CORAL} strokeWidth="2.4" />
+      <rect x="94" y="70" width="12" height="12" rx="3" fill={CORAL} />
+      <circle cx="80" cy="60" r="7" fill={FOAM} />
+      <circle cx="94" cy="56" r="6" fill={FOAM} />
+      <circle cx="108" cy="59" r="7.5" fill={FOAM} />
+      <circle cx="121" cy="61" r="5.5" fill={FOAM} />
+      <circle cx="78" cy="58" r="2" fill="#fff" opacity=".9" />
+      <circle cx="106" cy="57" r="2.2" fill="#fff" opacity=".9" />
+      <path d="M150 34 l3 -8 l3 8 l8 3 l-8 3 l-3 8 l-3 -8 l-8 -3Z" fill={CORAL} opacity=".8" />
+      <path d="M44 44 l2 -5 l2 5 l5 2 l-5 2 l-2 5 l-2 -5 l-5 -2Z" fill={MID} opacity=".5" />
+    </svg>
+  );
+}
+
+/** الشهور: أطوار القمر فوق البحر، هلال يكبر حتى يكتمل */
+export function ArtMoonTides({ className }: ArtProps) {
+  const phases = [0.25, 0.5, 0.75, 1];
+  return (
+    <svg viewBox="0 0 200 120" className={className} aria-hidden>
+      {phases.map((p, i) => {
+        const cx = 40 + i * 40;
+        const cy = 40 - (i === 3 ? 4 : 0);
+        return (
+          <g key={i}>
+            <circle cx={cx} cy={cy} r="12" fill={i === 3 ? CORAL : LIGHT} />
+            {p < 1 && <circle cx={cx - 24 * p + 6} cy={cy} r="12" fill="var(--color-sand-50)" />}
+          </g>
+        );
+      })}
+      <path d="M10 82 C46 74 80 90 116 82 S176 74 192 80" stroke={MID} strokeOpacity=".45" strokeWidth="2.4" fill="none" strokeLinecap="round" />
+      <path d="M26 98 C58 92 92 104 128 97 S172 92 186 96" stroke={MID} strokeOpacity=".25" strokeWidth="2" fill="none" strokeLinecap="round" />
+      <g className="art-bob"><Dhow x={150} y={84} s={0.45} /></g>
+    </svg>
+  );
+}
+
+/** العائلة: ثلاث سفن تبحر معاً بأشرعة بألوان مختلفة */
+export function ArtFleet({ className }: ArtProps) {
+  return (
+    <svg viewBox="0 0 200 120" className={className} aria-hidden>
+      <circle cx="40" cy="34" r="12" fill={CORAL} opacity=".8" />
+      <path d="M8 92 C48 86 88 98 128 91 S176 86 194 90" stroke={MID} strokeOpacity=".35" strokeWidth="2" fill="none" strokeLinecap="round" />
+      <g className="art-bob"><Dhow x={66} y={90} s={0.62} sail={LIGHT} /></g>
+      <Dhow x={112} y={92} s={0.9} />
+      <g className="art-bob"><Dhow x={158} y={88} s={0.5} sail={CORAL} /></g>
+      <path d="M30 104 q10 -4 20 0 M120 106 q10 -4 20 0" stroke={MID} strokeOpacity=".35" strokeWidth="1.6" fill="none" strokeLinecap="round" />
+    </svg>
+  );
+}

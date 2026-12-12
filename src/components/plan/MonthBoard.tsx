@@ -1,0 +1,700 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import type { LineKind, MoneyLine } from "@/types/plan";
+import { LINE_KIND_LABELS } from "@/types/plan";
+import {
+  buildClose,
+  closePreview,
+  closeTransfersOf,
+  futureCopies,
+  isClosed,
+  makeTransfer,
+  monthOf,
+  monthTotals,
+  newLine,
+  reopen,
+  savingStatus,
+  startMonth,
+} from "@/lib/plan";
+import { participantSummary } from "@/lib/accounting";
+import { formatMonth, monthView } from "@/lib/monthly";
+import { ArtMoonTides, ArtShell, WaveRule } from "../art/SeaArt";
+import { AmountInput, Badge, Button, Card, EmptyState, Field, Segmented, Select, Sheet, TextInput, cx } from "../ui";
+import type { PlanCtx } from "./PlanHome";
+
+const KIND_HINTS: Record<LineKind, string> = {
+  income: "رواتب وأي دخل متوقع هذا الشهر",
+  fixed: "تتكرر كل شهر بنفس المبلغ تقريباً",
+  variable: "سقف شهري تراقب صرفك منه",
+};
+const KIND_ART: Record<LineKind, string> = { income: "🌊", fixed: "⚓", variable: "🐚" };
+
+interface QattaSuggestion {
+  eventId: string;
+  name: string;
+  amount: number;
+}
+
+export function MonthBoard({ ctx, lastKnown }: { ctx: PlanCtx; lastKnown: string }) {
+  const { plan, monthKey: key, money } = ctx;
+  const closed = isClosed(plan, key);
+  const t = monthTotals(plan, key);
+  const lines = plan.lines.filter((l) => l.monthKey === key);
+  const [editing, setEditing] = useState<{ line: MoneyLine; isNew: boolean } | null>(null);
+  const [paying, setPaying] = useState<MoneyLine | null>(null);
+  const [saving, setSaving] = useState<"emergency" | "investment" | null>(null);
+  const [closing, setClosing] = useState(false);
+  const [qatta, setQatta] = useState<QattaSuggestion[]>([]);
+
+  const canEditLine = (l: MoneyLine) => ctx.canEdit && !closed && (ctx.manager || l.ownerId === ctx.meId);
+  const hasEarlier = plan.lines.some((l) => l.monthKey < key && l.recurring);
+  const needsStart = lines.length === 0 && hasEarlier && !closed;
+
+  // حصتي من القطة الشهرية لهذا الشهر: تُقترح كمصروف ثابت
+  const monthlyEvents = useMemo(() => ctx.events.filter((e) => e.type === "monthly"), [ctx.events]);
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      const out: QattaSuggestion[] = [];
+      for (const e of monthlyEvents) {
+        try {
+          const b = await ctx.storage.getBundle(e.id);
+          if (!b) continue;
+          const view = monthView(b, key);
+          const me = view.participants.find((p) => p.profileId === ctx.profile.id);
+          if (!me) continue;
+          const s = participantSummary(view, me.id);
+          const amount = Math.max(s?.plannedShare ?? 0, s?.actualShare ?? 0);
+          if (amount > 0) out.push({ eventId: e.id, name: e.name, amount: Math.round(amount * 100) / 100 });
+        } catch {
+          // حدث لا نقدر نقرأه: نتجاهله بهدوء
+        }
+      }
+      if (alive) setQatta(out);
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [monthlyEvents, key, ctx.storage, ctx.profile.id]);
+  const qattaToAdd = qatta.filter((q) => !lines.some((l) => l.seriesId === q.eventId));
+
+  const addLine = (kind: LineKind) =>
+    setEditing({ isNew: true, line: newLine(plan, ctx.meId, { kind, monthKey: key, title: "", planned: 0 }) });
+
+  return (
+    <div className="space-y-4">
+      {needsStart && (
+        <Card className="overflow-hidden">
+          <div className="flex items-center gap-4 p-4">
+            <ArtMoonTides className="w-24 shrink-0" />
+            <div className="min-w-0">
+              <p className="font-display text-lg font-bold text-teal-900">{formatMonth(key)} لسا ما بدأ</p>
+              <p className="text-xs text-ink-500">ننسخ لك الدخل والمصاريف المتكررة من {formatMonth(lastKnown < key ? lastKnown : key)}، والمبالغ الفعلية تبدأ فاضية.</p>
+            </div>
+          </div>
+          {ctx.canEdit && (
+            <div className="px-4 pb-4">
+              <Button
+                className="w-full"
+                onClick={async () => {
+                  const s = startMonth(plan, key);
+                  if (await ctx.saveMonth(s.month)) await ctx.saveLines(s.lines, `بدأ ${formatMonth(key)}`);
+                }}
+              >
+                ابدأ الشهر
+              </Button>
+            </div>
+          )}
+        </Card>
+      )}
+
+      {!needsStart && lines.length === 0 && t.prevCarry === 0 && (
+        <Card>
+          <EmptyState art={<ArtShell />} title="شهر فاضي">
+            أضف الدخل المتوقع ثم المصاريف. الثابت منها يتكرر الشهور الجاية تلقائياً.
+          </EmptyState>
+        </Card>
+      )}
+
+      {qattaToAdd.length > 0 && ctx.canEdit && !closed && (
+        <Card className="space-y-2 p-4">
+          <p className="text-xs font-semibold text-teal-700">من القطة الشهرية</p>
+          {qattaToAdd.map((q) => (
+            <div key={q.eventId} className="flex items-center justify-between gap-3">
+              <p className="min-w-0 text-sm">
+                حصتك في «{q.name}» هذا الشهر <b className="num">{money(q.amount)}</b>
+              </p>
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={() =>
+                  ctx.saveLines(
+                    [{ ...newLine(plan, ctx.meId, { kind: "fixed", monthKey: key, title: `حصتي في ${q.name}`, planned: q.amount, note: "من القطة الشهرية" }), seriesId: q.eventId }],
+                    "أُضيفت للمصاريف الثابتة",
+                  )
+                }
+              >
+                أضفها
+              </Button>
+            </div>
+          ))}
+        </Card>
+      )}
+
+      {(["income", "fixed", "variable"] as const).map((kind) => (
+        <KindCard
+          key={kind}
+          ctx={ctx}
+          kind={kind}
+          lines={lines.filter((l) => l.kind === kind)}
+          hidden={plan.hidden.find((h) => h.monthKey === key && h.kind === kind) ?? null}
+          canAdd={ctx.canEdit && !closed}
+          canEditLine={canEditLine}
+          onAdd={() => addLine(kind)}
+          onOpen={(l) => setEditing({ line: l, isNew: false })}
+          onPay={setPaying}
+        />
+      ))}
+
+      <SavingCard ctx={ctx} closed={closed} onSave={setSaving} />
+
+      <WaveRule className="mx-auto block h-4 w-40 opacity-60" />
+
+      {closed ? (
+        <ClosedCard ctx={ctx} />
+      ) : (
+        ctx.manager && (
+          <Card className="p-4">
+            <p className="font-display text-lg font-bold text-teal-900">إقفال {formatMonth(key)}</p>
+            <p className="mt-1 text-xs text-ink-500">
+              {t.remaining >= 0 ? (
+                <>
+                  يبقى <b className="num text-save-600">{money(t.remaining)}</b>. نقترح تحويله للخزينة، وتقدر ترحّل جزءاً منه للشهر الجاي.
+                </>
+              ) : (
+                <>
+                  فيه عجز <b className="num text-over-600">{money(-t.remaining)}</b>. تسدّه من الخزينة أو يترحّل على الشهر الجاي.
+                </>
+              )}
+            </p>
+            <Button className="mt-3 w-full" variant="secondary" onClick={() => setClosing(true)}>
+              أقفل الشهر
+            </Button>
+          </Card>
+        )
+      )}
+
+      <Sheet open={!!editing} onClose={() => setEditing(null)} title={editing?.isNew ? `إضافة: ${LINE_KIND_LABELS[editing.line.kind]}` : "تعديل السطر"}>
+        {editing && <LineForm key={editing.line.id} ctx={ctx} line={editing.line} isNew={editing.isNew} onDone={() => setEditing(null)} />}
+      </Sheet>
+      <Sheet open={!!paying} onClose={() => setPaying(null)} title={paying?.kind === "income" ? "وصل الدخل" : paying?.kind === "variable" ? "سجّل صرف" : "تم الدفع"}>
+        {paying && <PayForm key={paying.id} ctx={ctx} line={paying} onDone={() => setPaying(null)} />}
+      </Sheet>
+      <Sheet open={!!saving} onClose={() => setSaving(null)} title={saving === "emergency" ? "دفعة الطوارئ" : "دفعة الاستثمار"}>
+        {saving && <SavingForm ctx={ctx} kind={saving} onDone={() => setSaving(null)} />}
+      </Sheet>
+      <Sheet open={closing} onClose={() => setClosing(false)} title={`إقفال ${formatMonth(key)}`}>
+        {closing && <CloseForm ctx={ctx} onDone={() => setClosing(false)} />}
+      </Sheet>
+    </div>
+  );
+}
+
+// ------------------------------------------------------------
+
+function KindCard({
+  ctx,
+  kind,
+  lines,
+  hidden,
+  canAdd,
+  canEditLine,
+  onAdd,
+  onOpen,
+  onPay,
+}: {
+  ctx: PlanCtx;
+  kind: LineKind;
+  lines: MoneyLine[];
+  hidden: { planned: number; actual: number } | null;
+  canAdd: boolean;
+  canEditLine: (l: MoneyLine) => boolean;
+  onAdd: () => void;
+  onOpen: (l: MoneyLine) => void;
+  onPay: (l: MoneyLine) => void;
+}) {
+  const { money } = ctx;
+  if (lines.length === 0 && !hidden && !canAdd) return null;
+  const planned = lines.reduce((a, l) => a + l.planned, 0) + (hidden?.planned ?? 0);
+  const actual = lines.reduce((a, l) => a + (l.actual ?? 0), 0) + (hidden?.actual ?? 0);
+  const family = ctx.plan.members.length > 1;
+  const over = kind !== "income" && actual > planned && planned > 0;
+  return (
+    <Card className="overflow-hidden">
+      <div className="flex items-center justify-between gap-3 px-4 pt-4">
+        <div className="flex items-center gap-2.5">
+          <span aria-hidden className="grid size-9 place-items-center rounded-2xl bg-teal-50 text-lg">
+            {KIND_ART[kind]}
+          </span>
+          <div>
+            <h3 className="font-display text-lg font-bold leading-tight text-teal-900">{LINE_KIND_LABELS[kind]}</h3>
+            <p className="text-[11px] text-ink-500">{KIND_HINTS[kind]}</p>
+          </div>
+        </div>
+        <div className="text-left">
+          <p className={cx("num text-base font-bold", over ? "text-over-600" : "text-ink-900")}>{money(actual)}</p>
+          <p className="text-[11px] text-ink-500">
+            من <span className="num">{money(planned)}</span>
+          </p>
+        </div>
+      </div>
+      <ul className="mt-3 divide-y divide-teal-900/[0.06]">
+        {lines.map((l) => {
+          const editable = canEditLine(l);
+          const lineOver = l.kind === "variable" && (l.actual ?? 0) > l.planned && l.planned > 0;
+          const pct = l.kind === "variable" && l.planned > 0 ? Math.min(100, ((l.actual ?? 0) / l.planned) * 100) : 0;
+          return (
+            <li key={l.id} className="flex items-center gap-3 px-4 py-3">
+              <button type="button" className="min-w-0 flex-1 text-right" onClick={() => editable && onOpen(l)} disabled={!editable}>
+                <p className="truncate text-sm font-semibold text-ink-900">
+                  {l.isPrivate && <span title="خاص" aria-label="خاص">🔒 </span>}
+                  {l.title}
+                </p>
+                <p className="text-[11px] text-ink-500">
+                  {[family ? ctx.nameOf(l.ownerId) : null, l.day ? `يوم ${l.day}` : null, l.recurring && l.kind !== "variable" ? "يتكرر" : null, l.note].filter(Boolean).join(" · ") || (l.kind === "variable" ? `السقف ${money(l.planned)}` : "")}
+                </p>
+                {l.kind === "variable" && l.planned > 0 && (
+                  <span className="mt-1.5 block h-1 overflow-hidden rounded-full bg-teal-900/[0.07]">
+                    <span className={cx("bar-fill block h-full rounded-full", lineOver ? "bg-over-600" : "bg-teal-700")} style={{ width: `${pct}%` }} />
+                  </span>
+                )}
+              </button>
+              <div className="shrink-0 text-left">
+                {l.actual != null ? (
+                  <>
+                    <p className={cx("num text-sm font-bold", lineOver ? "text-over-600" : "text-ink-900")}>{money(l.actual)}</p>
+                    {l.kind !== "variable" && l.actual !== l.planned && <p className="num text-[10px] text-ink-500">المخطط {money(l.planned)}</p>}
+                  </>
+                ) : (
+                  <p className="num text-sm text-ink-500">{money(l.planned)}</p>
+                )}
+                {editable && (l.actual == null || l.kind === "variable") && (
+                  <button type="button" onClick={() => onPay(l)} className="press mt-1 rounded-full bg-save-50 px-2.5 py-0.5 text-[11px] font-bold text-save-600">
+                    {l.kind === "income" ? "✓ وصل" : l.kind === "variable" ? "+ صرف" : "✓ تم الدفع"}
+                  </button>
+                )}
+              </div>
+            </li>
+          );
+        })}
+        {hidden && (hidden.planned > 0 || hidden.actual > 0) && (
+          <li className="flex items-center justify-between px-4 py-3 text-sm text-ink-500">
+            <span>🔒 أسطر خاصة لأفراد آخرين</span>
+            <span className="num">{money(hidden.actual || hidden.planned)}</span>
+          </li>
+        )}
+      </ul>
+      {canAdd && (
+        <button type="button" onClick={onAdd} className="press w-full border-t border-teal-900/[0.06] py-3 text-sm font-semibold text-teal-700 hover:bg-teal-50/60">
+          + إضافة {kind === "income" ? "دخل" : kind === "fixed" ? "مصروف ثابت" : "مصروف متغير"}
+        </button>
+      )}
+    </Card>
+  );
+}
+
+// ------------------------------------------------------------
+
+function LineForm({ ctx, line, isNew, onDone }: { ctx: PlanCtx; line: MoneyLine; isNew: boolean; onDone: () => void }) {
+  const { plan } = ctx;
+  const [d, setD] = useState<MoneyLine>(line);
+  const [scope, setScope] = useState<"this" | "future">("future");
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const copies = isNew ? [] : futureCopies(plan, line);
+  const mine = d.ownerId === ctx.meId;
+  const set = (patch: Partial<MoneyLine>) => setD((x) => ({ ...x, ...patch }));
+  const changedPlan = d.planned !== line.planned || d.title !== line.title || d.day !== line.day;
+
+  const save = async () => {
+    const title = d.title.trim();
+    if (!title) return ctx.notify("اكتب اسم السطر");
+    const next: MoneyLine = { ...d, title, isPrivate: mine ? d.isPrivate : false, updatedAt: new Date().toISOString() };
+    const extra =
+      copies.length && scope === "future" && changedPlan
+        ? copies.map((c) => ({ ...c, title, planned: next.planned, day: next.day, isPrivate: next.isPrivate, ownerId: next.ownerId, updatedAt: next.updatedAt }))
+        : [];
+    if (await ctx.saveLines([next, ...extra], isNew ? "أُضيف" : "حُفظ")) onDone();
+  };
+
+  const remove = async () => {
+    const ids = [line.id, ...(scope === "future" ? copies.map((c) => c.id) : [])];
+    if (await ctx.removeLines(ids, "حُذف")) onDone();
+  };
+
+  return (
+    <div className="space-y-4">
+      {isNew && (
+        <Segmented
+          value={d.kind}
+          onChange={(kind) => set({ kind, recurring: kind !== "variable" })}
+          options={[
+            { value: "income", label: "دخل" },
+            { value: "fixed", label: "ثابت" },
+            { value: "variable", label: "متغير" },
+          ]}
+        />
+      )}
+      <Field label="الاسم">
+        <TextInput autoFocus={isNew} value={d.title} onChange={(e) => set({ title: e.target.value })} placeholder={d.kind === "income" ? "الراتب" : d.kind === "fixed" ? "الإيجار" : "المقاضي"} />
+      </Field>
+      <div className="grid grid-cols-2 gap-2">
+        <Field label={d.kind === "income" ? "المتوقع" : d.kind === "variable" ? "السقف الشهري" : "المخطط"}>
+          <AmountInput value={d.planned} onCommit={(v) => set({ planned: v ?? 0 })} ariaLabel="المبلغ المخطط" className="h-12 text-lg" />
+        </Field>
+        <Field label={d.kind === "income" ? "اللي وصل فعلاً" : "المدفوع فعلاً"} hint="فاضي = لسا">
+          <AmountInput value={d.actual} onCommit={(v) => set({ actual: v })} nullable ariaLabel="المبلغ الفعلي" className="h-12 text-lg" />
+        </Field>
+      </div>
+      <div className="grid grid-cols-2 gap-2">
+        {ctx.manager && plan.members.length > 1 ? (
+          <Field label={d.kind === "income" ? "دخل مين؟" : "مين يدفعه؟"}>
+            <Select value={d.ownerId} onChange={(e) => set({ ownerId: e.target.value })}>
+              {plan.members.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.displayName}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        ) : (
+          <span />
+        )}
+        <Field label="يوم الشهر" hint="اختياري">
+          <AmountInput value={d.day} onCommit={(v) => set({ day: v == null ? null : Math.min(31, Math.max(1, Math.round(v))) })} nullable ariaLabel="يوم الشهر" />
+        </Field>
+      </div>
+      <div className="space-y-2 rounded-2xl bg-sand-100/70 p-3">
+        <Toggle checked={d.recurring} onChange={(recurring) => set({ recurring })} label="يتكرر كل شهر" hint="يُنسخ تلقائياً لما تبدأ الشهر الجاي" />
+        {mine && plan.members.length > 1 && (
+          <Toggle checked={d.isPrivate} onChange={(isPrivate) => set({ isPrivate })} label="خاص فيني" hint="يدخل مبلغه في مجموع البيت بدون اسم أو تفاصيل" />
+        )}
+      </div>
+      <Field label="ملاحظة" hint="اختياري">
+        <TextInput value={d.note ?? ""} onChange={(e) => set({ note: e.target.value || null })} />
+      </Field>
+      {copies.length > 0 && (changedPlan || confirmDelete) && (
+        <Field label="التعديل يشمل" group>
+          <Segmented
+            value={scope}
+            onChange={setScope}
+            options={[
+              { value: "this", label: "هذا الشهر فقط" },
+              { value: "future", label: `هذا الشهر وما بعده (${copies.length + 1})` },
+            ]}
+          />
+        </Field>
+      )}
+      <Button size="lg" className="w-full" onClick={save}>
+        {isNew ? "إضافة" : "حفظ"}
+      </Button>
+      {!isNew &&
+        (confirmDelete ? (
+          <div className="flex gap-2">
+            <Button variant="danger" className="flex-1" onClick={remove}>
+              تأكيد الحذف
+            </Button>
+            <Button variant="ghost" onClick={() => setConfirmDelete(false)}>
+              تراجع
+            </Button>
+          </div>
+        ) : (
+          <button type="button" className="w-full text-center text-xs font-semibold text-ink-500 hover:text-over-600" onClick={() => setConfirmDelete(true)}>
+            حذف السطر
+          </button>
+        ))}
+    </div>
+  );
+}
+
+export function Toggle({ checked, onChange, label, hint }: { checked: boolean; onChange: (v: boolean) => void; label: string; hint?: string }) {
+  return (
+    <label className="flex cursor-pointer items-center justify-between gap-3">
+      <span>
+        <span className="block text-sm font-semibold text-ink-900">{label}</span>
+        {hint && <span className="block text-[11px] text-ink-500">{hint}</span>}
+      </span>
+      <input type="checkbox" className="peer sr-only" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+      <span aria-hidden className={cx("relative h-6 w-11 shrink-0 rounded-full transition", checked ? "bg-teal-700" : "bg-sand-300")}>
+        <span className={cx("absolute top-0.5 size-5 rounded-full bg-white shadow transition-all", checked ? "right-[22px]" : "right-0.5")} />
+      </span>
+    </label>
+  );
+}
+
+// ------------------------------------------------------------
+
+/** «وصل» و«تم الدفع» و«صرف»: المبلغ نفسه جاهز ويتعدّل */
+function PayForm({ ctx, line, onDone }: { ctx: PlanCtx; line: MoneyLine; onDone: () => void }) {
+  const variable = line.kind === "variable";
+  const [amount, setAmount] = useState<number | null>(variable ? null : line.actual ?? line.planned);
+  const [total, setTotal] = useState<number | null>(line.actual);
+  const stamp = new Date().toISOString();
+  const left = line.planned - (line.actual ?? 0);
+
+  if (variable) {
+    return (
+      <div className="space-y-4">
+        <p className="font-semibold">{line.title}</p>
+        <Field label="صرفت الحين" hint={line.planned > 0 ? `باقي من السقف ${ctx.money(left)}` : undefined}>
+          <AmountInput value={amount} onCommit={setAmount} nullable ariaLabel="مبلغ الصرف" className="h-12 text-lg" />
+        </Field>
+        <Button
+          size="lg"
+          className="w-full"
+          disabled={!amount || amount <= 0}
+          onClick={async () => {
+            if (await ctx.saveLines([{ ...line, actual: Math.round(((line.actual ?? 0) + (amount ?? 0)) * 100) / 100, updatedAt: stamp }], "سُجّل")) onDone();
+          }}
+        >
+          أضف للمصروف
+        </Button>
+        <div className="rounded-2xl bg-sand-100/70 p-3">
+          <Field label="أو عدّل المجموع كاملاً">
+            <div className="flex gap-2">
+              <AmountInput value={total} onCommit={setTotal} nullable ariaLabel="مجموع المصروف" />
+              <Button
+                variant="secondary"
+                onClick={async () => {
+                  if (await ctx.saveLines([{ ...line, actual: total, updatedAt: stamp }], "حُفظ")) onDone();
+                }}
+              >
+                حفظ
+              </Button>
+            </div>
+          </Field>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-4">
+      <p className="font-semibold">{line.title}</p>
+      <Field label={line.kind === "income" ? "المبلغ اللي وصل" : "المبلغ المدفوع"} hint={amount !== line.planned ? `المخطط ${ctx.money(line.planned)}` : "نفس المخطط. عدّله إذا اختلف."}>
+        <AmountInput value={amount} onCommit={setAmount} nullable ariaLabel="المبلغ" className="h-12 text-lg" />
+      </Field>
+      <Button
+        size="lg"
+        className="w-full"
+        disabled={amount == null || amount < 0}
+        onClick={async () => {
+          if (await ctx.saveLines([{ ...line, actual: amount, updatedAt: stamp }], line.kind === "income" ? "سُجّل الوصول" : "سُجّل الدفع")) onDone();
+        }}
+      >
+        {line.kind === "income" ? "✓ وصل" : "✓ تم الدفع"}
+      </Button>
+    </div>
+  );
+}
+
+// ------------------------------------------------------------
+
+function SavingCard({ ctx, closed, onSave }: { ctx: PlanCtx; closed: boolean; onSave: (k: "emergency" | "investment") => void }) {
+  const { plan, monthKey: key, money } = ctx;
+  const rows = (["emergency", "investment"] as const).map((k) => ({ k, s: savingStatus(plan, key, k) })).filter((r) => r.s.pocket && (r.s.suggested > 0 || r.s.done > 0));
+  if (!rows.length) return null;
+  return (
+    <Card className="p-4">
+      <div className="flex items-center gap-2.5">
+        <span aria-hidden className="grid size-9 place-items-center rounded-2xl bg-saffron-100 text-lg">
+          🪙
+        </span>
+        <div>
+          <h3 className="font-display text-lg font-bold leading-tight text-teal-900">الادخار</h3>
+          <p className="text-[11px] text-ink-500">نقترح المبلغ حسب نسبك، وأنت تقرر كم تحوّل</p>
+        </div>
+      </div>
+      <div className="mt-3 space-y-3">
+        {rows.map(({ k, s }) => {
+          const left = Math.max(0, Math.round((s.suggested - s.done) * 100) / 100);
+          const pct = s.suggested > 0 ? Math.min(100, (s.done / s.suggested) * 100) : 100;
+          return (
+            <div key={k}>
+              <div className="flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold">{s.pocket!.name}</p>
+                  <p className="text-[11px] text-ink-500">
+                    حوّلت <span className="num">{money(s.done)}</span> من <span className="num">{money(s.suggested)}</span>
+                    {s.rule.mode === "percent" ? ` (${s.rule.value}٪)` : ""}
+                  </p>
+                </div>
+                {ctx.canEdit && !closed && left > 0 ? (
+                  <Button size="sm" variant="secondary" onClick={() => onSave(k)}>
+                    حوّل {money(left)}
+                  </Button>
+                ) : (
+                  s.done > 0 && <Badge tone="save">تم</Badge>
+                )}
+              </div>
+              <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-teal-900/[0.07]">
+                <div className="bar-fill h-full rounded-full bg-saffron-500" style={{ width: `${pct}%` }} />
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </Card>
+  );
+}
+
+function SavingForm({ ctx, kind, onDone }: { ctx: PlanCtx; kind: "emergency" | "investment"; onDone: () => void }) {
+  const s = savingStatus(ctx.plan, ctx.monthKey, kind);
+  const suggested = Math.max(0, Math.round((s.suggested - s.done) * 100) / 100);
+  const [amount, setAmount] = useState<number | null>(suggested);
+  if (!s.pocket) return null;
+  return (
+    <div className="space-y-4">
+      <p className="text-sm text-ink-700">
+        من متبقي {formatMonth(ctx.monthKey)} إلى جيب <b>{s.pocket.name}</b>.
+      </p>
+      <Field label="المبلغ" hint={amount !== suggested ? `المقترح ${ctx.money(suggested)}. نحفظ المقترح واللي اخترته.` : "هذا المقترح حسب نسبتك. عدّله إذا تبي."}>
+        <AmountInput value={amount} onCommit={setAmount} nullable ariaLabel="مبلغ الادخار" className="h-12 text-lg" />
+      </Field>
+      <Button
+        size="lg"
+        className="w-full"
+        disabled={!amount || amount <= 0}
+        onClick={async () => {
+          const tr = makeTransfer(ctx.plan, ctx.profile.id, {
+            fromKind: "month",
+            fromRef: ctx.monthKey,
+            toKind: "pocket",
+            toRef: s.pocket!.id,
+            amount: amount ?? 0,
+            suggested,
+            reason: "saving",
+            monthKey: ctx.monthKey,
+          });
+          if (await ctx.saveTransfers([tr], "تم التحويل")) onDone();
+        }}
+      >
+        ✓ تم التحويل
+      </Button>
+    </div>
+  );
+}
+
+// ------------------------------------------------------------
+
+function CloseForm({ ctx, onDone }: { ctx: PlanCtx; onDone: () => void }) {
+  const { plan, monthKey: key, money } = ctx;
+  const base = closePreview(plan, key, {});
+  const [amount, setAmount] = useState<number | null>(base.suggestedTreasury);
+  const positive = base.remaining >= 0;
+  const p = closePreview(plan, key, positive ? { toTreasury: amount ?? 0 } : { fromTreasury: amount ?? 0 });
+  const pendingLines = plan.lines.filter((l) => l.monthKey === key && l.actual == null && l.kind !== "variable");
+  const [busy, setBusy] = useState(false);
+
+  return (
+    <div className="space-y-4">
+      <div className="rounded-2xl bg-teal-50 p-4 text-center">
+        <p className="text-xs text-teal-700">{positive ? "المتبقي" : "العجز"}</p>
+        <p className={cx("num font-display text-3xl font-bold", positive ? "text-teal-900" : "text-over-600")}>{money(Math.abs(base.remaining))}</p>
+      </div>
+      {pendingLines.length > 0 && (
+        <p className="rounded-xl bg-saffron-100 px-3 py-2 text-xs text-saffron-800">
+          {pendingLines.length === 1 ? "فيه سطر" : `فيه ${pendingLines.length} أسطر`} ما سجلت مبلغه الفعلي ({pendingLines.slice(0, 3).map((l) => l.title).join("، ")}). الإقفال يحسبه صفر.
+        </p>
+      )}
+      {base.treasury ? (
+        <Field
+          label={positive ? "للخزينة" : "اسحب من الخزينة"}
+          hint={
+            positive
+              ? `المقترح كل المتبقي ${money(base.suggestedTreasury)}. الباقي يترحّل للشهر الجاي.`
+              : `رصيد الخزينة ${money(base.treasuryBalance)}. المقترح ${money(base.suggestedTreasury)}، والباقي عجز يترحّل.`
+          }
+        >
+          <AmountInput value={amount} onCommit={(v) => setAmount(v ?? 0)} ariaLabel="مبلغ الخزينة" className="h-12 text-lg" />
+        </Field>
+      ) : (
+        <p className="text-xs text-ink-500">ما فيه خزينة، فالمتبقي كله يترحّل.</p>
+      )}
+      <dl className="space-y-1.5 rounded-2xl bg-sand-100/70 p-3 text-sm">
+        <div className="flex justify-between">
+          <dt>{positive ? "يروح للخزينة" : "يُسحب من الخزينة"}</dt>
+          <dd className="num font-bold">{money(p.amount)}</dd>
+        </div>
+        <div className="flex justify-between">
+          <dt>{p.carry >= 0 ? "يترحّل فائضاً للشهر الجاي" : "يترحّل عجزاً على الشهر الجاي"}</dt>
+          <dd className={cx("num font-bold", p.carry < 0 && "text-over-600")}>{money(Math.abs(p.carry))}</dd>
+        </div>
+      </dl>
+      <Button
+        size="lg"
+        className="w-full"
+        disabled={busy}
+        onClick={async () => {
+          setBusy(true);
+          const { transfers, month } = buildClose(plan, key, positive ? { toTreasury: amount ?? 0 } : { fromTreasury: amount ?? 0 }, ctx.profile.id);
+          const ok = (await ctx.saveTransfers(transfers)) && (await ctx.saveMonth(month, `أُقفل ${formatMonth(key)}`));
+          setBusy(false);
+          if (ok) onDone();
+        }}
+      >
+        أقفل الشهر
+      </Button>
+      {plan.members.length > 1 && <p className="text-center text-[11px] text-ink-500">يوصل تنبيه لأفراد البيت أن الشهر أُقفل.</p>}
+    </div>
+  );
+}
+
+function ClosedCard({ ctx }: { ctx: PlanCtx }) {
+  const { plan, monthKey: key, money } = ctx;
+  const m = monthOf(plan, key);
+  const ts = closeTransfersOf(plan, key);
+  const [confirm, setConfirm] = useState(false);
+  const label = (r: string, note: string | null) => (r === "close" ? "للخزينة" : r === "withdraw" ? "من الخزينة لسد العجز" : note === "عجز مرحّل" ? "عجز مرحّل للشهر الجاي" : "مرحّل للشهر الجاي");
+  return (
+    <Card className="p-4">
+      <div className="flex items-center justify-between">
+        <p className="font-display text-lg font-bold text-teal-900">الشهر مقفل</p>
+        <Badge tone="teal">{m.closedAt ? new Intl.DateTimeFormat("ar-SA-u-ca-gregory-nu-latn", { day: "numeric", month: "short" }).format(new Date(m.closedAt)) : "مقفل"}</Badge>
+      </div>
+      <ul className="mt-2 space-y-1 text-sm">
+        {ts.map((x) => (
+          <li key={x.id} className="flex justify-between gap-3">
+            <span className="text-ink-700">
+              {label(x.reason, x.note)}
+              {x.suggested != null && x.suggested !== x.amount && <span className="text-[11px] text-ink-500"> (المقترح {money(x.suggested)})</span>}
+            </span>
+            <span className="num font-bold">{money(x.amount)}</span>
+          </li>
+        ))}
+        {ts.length === 0 && <li className="text-ink-500">ما فيه متبقي ولا عجز.</li>}
+      </ul>
+      {ctx.manager &&
+        (confirm ? (
+          <div className="mt-3 flex gap-2">
+            <Button
+              variant="secondary"
+              className="flex-1"
+              onClick={async () => {
+                if (await ctx.saveMonth(reopen(plan, key, ctx.profile.id))) await ctx.removeTransfers(ts.map((x) => x.id), "رجع الشهر مفتوحاً");
+              }}
+            >
+              أعد فتحه وألغِ تحويلات الإقفال
+            </Button>
+            <Button variant="ghost" onClick={() => setConfirm(false)}>
+              تراجع
+            </Button>
+          </div>
+        ) : (
+          <button className="mt-3 text-xs font-semibold text-teal-700 underline underline-offset-4" onClick={() => setConfirm(true)}>
+            إعادة فتح الشهر
+          </button>
+        ))}
+    </Card>
+  );
+}
