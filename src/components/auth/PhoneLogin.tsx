@@ -1,6 +1,6 @@
 "use client";
 
-import Image from "next/image";
+import { BrandSignature } from "@/components/brand/BrandMark";
 import { useEffect, useState } from "react";
 import type { Profile } from "@/types/budget";
 import { COUNTRY_OPTIONS, DEFAULT_COUNTRY_CODE, formatPhoneDisplay, guessCountryCode, isValidPhone, normalizePhone, phoneProblem } from "@/lib/phone";
@@ -67,10 +67,10 @@ export function PhoneLogin({ storage, onSignedIn }: { storage: StorageAdapter; o
       </button>
       <div className="stagger safe-top relative mx-auto w-full max-w-md flex-1 px-6 pt-20 sm:pt-24">
         <h1 className="space-y-5 leading-tight">
-          <Image src="/hisaab-signature.png" unoptimized width={224} height={75} alt="حِسبة" className="h-auto w-44 sm:w-56" priority />
-          <span className="block font-sans text-lg font-medium text-violet-100">خطّط للميزانية وقسّم المصاريف</span>
+          <BrandSignature width={224} className="h-auto w-44 sm:w-56" priority />
+          <span className="block font-sans text-lg font-medium text-teal-100">خطّط للميزانية وقسّم المصاريف</span>
         </h1>
-        <ul className="mt-6 space-y-2 text-sm text-violet-100/90">
+        <ul className="mt-6 space-y-2 text-sm text-teal-100/90">
           <li>• قارن المخطط بالفعلي لحظة بلحظة، بأي عملة</li>
           <li>• قسّم المصاريف بالحصص واستبعد من لم يشارك</li>
           <li>• أقل عدد تحويلات لتصفية الحساب، ورابط يفتح لأي أحد بدون تطبيق</li>

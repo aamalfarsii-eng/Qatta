@@ -14,12 +14,12 @@ export function VarianceBar({ totals, currency, contingencyPercent, className, s
   const state = over ? "over" : near ? "near" : "healthy";
 
   return (
-    <div data-budget={state} className={cx(sticky && "sticky top-0 z-30", "glass-dark overflow-hidden text-white", className)}>
+    <div data-budget={state} className={cx(sticky && "sticky top-0 z-30", "glass-dark budget-summary overflow-hidden text-white", className)}>
       {/* توهج حالة الميزانية: فيروزي مطمئن، زعفراني قرب الحد، أحمر عند التجاوز */}
       <div aria-hidden className="pointer-events-none absolute -bottom-14 left-1/2 h-24 w-[80%] -translate-x-1/2 rounded-full bg-[radial-gradient(closest-side,color-mix(in_srgb,var(--glow)_45%,transparent),transparent)] blur-2xl transition-[background] duration-700" />
       <div className="relative mx-auto grid max-w-5xl grid-cols-2 gap-x-4 gap-y-2 px-4 py-3 sm:grid-cols-4">
-        <Stat label={`المخطط + احتياطي ${contingencyPercent}%`} value={formatMoney(totals.plannedWithContingency, currency)} sub={totals.contingencyAmount > 0 ? `احتياطي ${formatMoney(totals.contingencyAmount, currency)}` : undefined} />
-        <Stat label="الفعلي" value={formatMoney(totals.actualTotal, currency)} sub={`المتبقي ${formatMoney(totals.remainingBudget, currency)}`} />
+        <Stat label={contingencyPercent ? `المخطط + احتياطي ${contingencyPercent}%` : "المخطط"} value={formatMoney(totals.plannedWithContingency, currency)} sub={totals.contingencyAmount > 0 ? `احتياطي ${formatMoney(totals.contingencyAmount, currency)}` : undefined} />
+        <Stat label="المدفوع" value={formatMoney(totals.actualTotal, currency)} />
         <div>
           <p className="text-[11px] text-teal-100">الفرق عن الخطة</p>
           <p className={cx("num text-lg font-black leading-tight", over ? "text-[#ff9b85]" : saved ? "text-[#8fe3b5]" : "text-white")}>
@@ -35,7 +35,7 @@ export function VarianceBar({ totals, currency, contingencyPercent, className, s
             )}
           </p>
         </div>
-        <Stat label="متوسط نصيب الحصة" value={formatMoney(totals.perShareActual, currency)} sub={`مخطط ${formatMoney(totals.perSharePlanned, currency)} · ${totals.totalWeight} حصة`} />
+        <Stat label="المتبقي" value={formatMoney(totals.remainingBudget, currency)} sub={`لكل حصة ${formatMoney(totals.perShareActual, currency)} مدفوع`} />
       </div>
       <div className="relative h-1 bg-black/25">
         <div

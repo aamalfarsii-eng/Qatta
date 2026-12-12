@@ -1,5 +1,6 @@
 "use client";
 
+import { BrandSignature } from "@/components/brand/BrandMark";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { EventBundle, ExpenseItem } from "@/types/budget";
 import { EVENT_TYPE_ICONS, EVENT_TYPE_LABELS } from "@/types/budget";
@@ -114,6 +115,7 @@ export function SharedEventView({ token }: { token: string }) {
   return (
     <div className="min-h-dvh pb-24">
       <header className="safe-top bar-bg px-4 pb-3 pt-4 text-white">
+        <div className="mx-auto mb-3 max-w-3xl"><BrandSignature width={70} /></div>
         <div className="mx-auto flex max-w-3xl items-center justify-between gap-3">
           <div className="min-w-0">
             <h1 className="truncate text-xl font-bold">
@@ -248,6 +250,8 @@ export function SharedEventView({ token }: { token: string }) {
             key={editing.draft.id ?? "new"}
             event={event}
             participants={participants}
+            canAssignPhase={false}
+            categories={bundle.event.type !== "trip" ? bundle.categories : undefined}
             initial={editing.draft}
             onSave={(item) => {
               saveItem(item);

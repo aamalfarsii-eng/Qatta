@@ -352,6 +352,7 @@ const str = (v: unknown): string | null => (v == null ? null : String(v));
 function rowToEvent(r: Row): BudgetEvent {
   return {
     id: String(r.id),
+    phases: Array.isArray(r.project_phases) ? r.project_phases as BudgetEvent["phases"] : undefined,
     ownerId: String(r.owner_id),
     name: String(r.name),
     type: r.type as BudgetEvent["type"],
@@ -370,6 +371,7 @@ function rowToEvent(r: Row): BudgetEvent {
 
 const eventToRow = (e: BudgetEvent): Row => ({
   id: e.id,
+  ...(e.type === "project" ? { project_phases: e.phases ?? [] } : {}),
   owner_id: e.ownerId,
   name: e.name,
   type: e.type,
@@ -431,6 +433,7 @@ function rowToItem(r: Row, excluded: string[]): ExpenseItem {
     currency: String(r.currency),
     exchangeRate: num(r.exchange_rate, 1),
     plannedAmount: num(r.planned_amount),
+    phaseId: "project_phase_id" in r ? str(r.project_phase_id) : undefined,
     actualAmount: r.actual_amount == null ? null : num(r.actual_amount),
     paidByParticipantId: str(r.paid_by_participant_id),
     dueDate: str(r.due_date),
@@ -451,6 +454,7 @@ const itemToRow = (i: ExpenseItem): Row => ({
   currency: i.currency,
   exchange_rate: i.exchangeRate,
   planned_amount: i.plannedAmount,
+  ...(i.phaseId !== undefined ? { project_phase_id: i.phaseId } : {}),
   actual_amount: i.actualAmount,
   paid_by_participant_id: i.paidByParticipantId,
   due_date: i.dueDate,
@@ -681,6 +685,7 @@ class SupabaseAdapter implements StorageAdapter {
     if (categories.length) fail((await this.sb.from("budget_categories").upsert(categories.map(categoryToRow))).error, "تعذّر حفظ التصنيفات");
     if (items.length) fail((await this.sb.from("expense_items").upsert(items.map(itemToRow))).error, "تعذّر حفظ البنود");
     await this.deleteMissing("expense_items", event.id, items.map((i) => i.id));
+    if (event.type === "project") await this.deleteMissing("budget_categories", event.id, categories.map((c) => c.id));
 
     // 3) الاستبعادات (expense_splits)
     fail((await this.sb.from("expense_splits").delete().eq("event_id", event.id)).error, "تعذّر تحديث الحصص");
