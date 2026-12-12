@@ -18,7 +18,7 @@ export function generateMetadata(): Metadata {
     metadataBase,
     openGraph: { locale: "ar_SA", type: "website", siteName: "حسبة" },
     robots: { index: false, follow: false },
-    icons: { icon: "/icon-192.png?v=4", apple: "/apple-icon.png?v=4" },
+    icons: { icon: "/icon-192.png?v=5", apple: "/apple-icon.png?v=5" },
     appleWebApp: { capable: true, title: "حسبة", statusBarStyle: "black-translucent" },
   };
 }

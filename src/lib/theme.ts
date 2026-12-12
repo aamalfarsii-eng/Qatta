@@ -12,15 +12,18 @@ export type ThemeId = (typeof THEMES)[number]["id"];
 
 export const THEME_KEY = "qatta:theme";
 
+/** الثيم الافتراضي لمن لم يختر ثيماً (يطابق :root في globals.css) */
+export const DEFAULT_THEME: ThemeId = "sea";
+
 /** يُنفّذ في <head> قبل الرسم حتى لا يومض الثيم الافتراضي */
 export const THEME_BOOT = `(function(){try{var t=localStorage.getItem("${THEME_KEY}");var m=${JSON.stringify(
   Object.fromEntries(THEMES.map((t) => [t.id, t.meta])),
 )};if(t&&m[t]){document.documentElement.dataset.theme=t;var x=document.querySelector('meta[name="theme-color"]');if(x)x.setAttribute("content",m[t]);}}catch(e){}})();`;
 
 export function currentTheme(): ThemeId {
-  if (typeof document === "undefined") return "oasis";
+  if (typeof document === "undefined") return DEFAULT_THEME;
   const t = document.documentElement.dataset.theme;
-  return (THEMES.some((x) => x.id === t) ? t : "oasis") as ThemeId;
+  return (THEMES.some((x) => x.id === t) ? t : DEFAULT_THEME) as ThemeId;
 }
 
 type VTDocument = Document & { startViewTransition?: (cb: () => void) => { ready: Promise<void> } };
