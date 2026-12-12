@@ -162,3 +162,9 @@ test("changing a share from a month keeps earlier months as they were", () => {
   assert.equal(back.participants[1].weightHistory, null);
   assert.equal(back.participants[1].weight, 1);
 });
+
+test("new shared fund defaults to bills and electricity", () => {
+  const b = createEventBundle(owner, { name: "الاستراحة", type: "monthly" });
+  assert.equal(b.categories[0].key, "supplies");
+  assert.equal(b.categories[0].name, "فواتير وكهرباء");
+});

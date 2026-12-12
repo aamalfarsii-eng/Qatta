@@ -70,11 +70,11 @@ export function createEventBundle(owner: Profile, input: NewEventInput): EventBu
   return { event, participants: [ownerParticipant], categories, items: [], settlements: [] };
 }
 
-/** تصنيفات القطة الشهرية: الإيجار أولاً لأنه الأكثر تكراراً */
-const MONTHLY_KEYS: CategoryKey[] = ["lodging", "supplies", "activities", "food", "transport"];
+/** تصنيفات الصندوق المشترك: الفواتير والكهرباء أولاً، فهي التصنيف الافتراضي لأي مصروف جديد */
+const MONTHLY_KEYS: CategoryKey[] = ["supplies", "lodging", "activities", "food", "transport"];
 const MONTHLY_LABELS: Record<string, string> = {
+  supplies: "فواتير وكهرباء",
   lodging: "الإيجار والسكن",
-  supplies: "فواتير وخدمات",
   activities: "اشتراكات وترفيه",
   food: "مقاضي وضيافة",
   transport: "مواصلات وأخرى",
