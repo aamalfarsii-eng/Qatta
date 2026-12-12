@@ -235,6 +235,7 @@ export function SharedEventView({ token }: { token: string }) {
             onUpdateItem={canEdit ? saveItem : undefined}
             onEditItem={canEdit ? (item) => setEditing({ draft: item, isNew: false }) : undefined}
             onAddItem={canEdit ? (k) => setEditing({ draft: { categoryKey: k, paidByParticipantId: meValid }, isNew: true }) : undefined}
+            meParticipantId={meValid}
           />
         ) : (
           <SettlementView bundle={bundle} readOnly highlightParticipantId={meValid} />

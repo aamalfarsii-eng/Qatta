@@ -6,7 +6,7 @@ import { CATEGORY_ICONS, STATUS_LABELS } from "@/types/budget";
 import { computeCategoryBreakdown, computeItemSplits, itemActualBase, itemPlannedBase, toggleExclusion } from "@/lib/accounting";
 import { formatDate, formatMoney } from "@/lib/format";
 import { ArtShell } from "../art/SeaArt";
-import { AmountInput, Badge, Button, Card, EmptyState, cx } from "../ui";
+import { AmountInput, Badge, Button, Card, EmptyState, Field, Select, Sheet, cx } from "../ui";
 
 const NEXT_STATUS: Record<ItemStatus, ItemStatus> = { planned: "booked", booked: "paid", paid: "planned" };
 const STATUS_TONE: Record<ItemStatus, "neutral" | "saffron" | "save"> = { planned: "neutral", booked: "saffron", paid: "save" };
@@ -17,17 +17,22 @@ export function BudgetLedger({
   onUpdateItem,
   onEditItem,
   onAddItem,
+  meParticipantId,
 }: {
   bundle: EventBundle;
   readOnly?: boolean;
   onUpdateItem?: (item: ExpenseItem) => void;
   onEditItem?: (item: ExpenseItem) => void;
   onAddItem?: (categoryKey: CategoryKey) => void;
+  /** مشارك المستخدم الحالي: الدافع الافتراضي في «تم الدفع» */
+  meParticipantId?: string | null;
 }) {
   const { event, items } = bundle;
   const cur = event.baseCurrency;
   const breakdown = computeCategoryBreakdown(bundle);
   const [expanded, setExpanded] = useState<string | null>(null);
+  // «تم الدفع» و«تعديل المبلغ والدافع»: نفس الورقة في كل البنود وكل الأحداث
+  const [paying, setPaying] = useState<ExpenseItem | null>(null);
 
   if (items.length === 0) {
     return (
@@ -71,6 +76,7 @@ export function BudgetLedger({
                   onToggleExpand={() => setExpanded(expanded === item.id ? null : item.id)}
                   onUpdate={onUpdateItem}
                   onEdit={onEditItem}
+                  onPay={onUpdateItem ? setPaying : undefined}
                 />
               ))}
             </ul>
@@ -82,6 +88,95 @@ export function BudgetLedger({
           </Card>
         );
       })}
+
+      <Sheet open={!!paying} onClose={() => setPaying(null)} title={paying?.actualAmount != null ? "تعديل المبلغ والدافع" : "تم الدفع"}>
+        {paying && onUpdateItem && (
+          <PayForm
+            key={paying.id}
+            item={paying}
+            bundle={bundle}
+            meParticipantId={meParticipantId}
+            onSave={(next) => {
+              onUpdateItem(next);
+              setPaying(null);
+            }}
+          />
+        )}
+      </Sheet>
+    </div>
+  );
+}
+
+/** ورقة الدفع: المبلغ نفسه جاهز (الفعلي أو المخطط)، ويُعدّل هو والدافع، فيتحدث في كل مكان */
+function PayForm({
+  item,
+  bundle,
+  meParticipantId,
+  onSave,
+}: {
+  item: ExpenseItem;
+  bundle: EventBundle;
+  meParticipantId?: string | null;
+  onSave: (item: ExpenseItem) => void;
+}) {
+  const participants = bundle.participants;
+  const wasPaid = item.actualAmount != null;
+  const [amount, setAmount] = useState<number | null>(item.actualAmount ?? item.plannedAmount);
+  const defaultPayer =
+    item.paidByParticipantId ??
+    (meParticipantId && participants.some((p) => p.id === meParticipantId) ? meParticipantId : participants.length === 1 ? participants[0].id : "");
+  const [payer, setPayer] = useState<string>(defaultPayer ?? "");
+  const stamp = () => new Date().toISOString();
+  const valid = amount != null && amount > 0 && (participants.length === 0 || !!payer);
+
+  return (
+    <div className="space-y-4">
+      <p className="font-semibold">{item.title}</p>
+      <Field
+        label={`المبلغ المدفوع (${item.currency})`}
+        hint={item.plannedAmount > 0 && amount !== item.plannedAmount ? `المخطط ${formatMoney(item.plannedAmount, item.currency)}، والفرق يظهر في الميزانية.` : "نفس المبلغ المخطط. عدّله إذا اختلف."}
+      >
+        <AmountInput value={amount} onCommit={setAmount} nullable ariaLabel="المبلغ المدفوع" className="h-12 text-lg" />
+      </Field>
+      {participants.length > 0 && (
+        <Field label="مين دفع؟" hint="المبلغ والدافع يتحدثان في القطة والأرصدة عند الكل.">
+          <Select value={payer} onChange={(e) => setPayer(e.target.value)} aria-label="مين دفع">
+            <option value="">اختر</option>
+            {participants.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.displayName}
+              </option>
+            ))}
+          </Select>
+        </Field>
+      )}
+      <Button
+        size="lg"
+        className="w-full"
+        disabled={!valid}
+        onClick={() =>
+          onSave({
+            ...item,
+            actualAmount: amount,
+            status: "paid",
+            paidByParticipantId: payer || null,
+            // بند بلا خطة: المدفوع يصير هو المخطط حتى لا يظهر فرق وهمي
+            plannedAmount: item.plannedAmount > 0 ? item.plannedAmount : amount ?? 0,
+            updatedAt: stamp(),
+          })
+        }
+      >
+        {wasPaid ? "حفظ التعديل" : "✓ تم الدفع"}
+      </Button>
+      {wasPaid && (
+        <button
+          type="button"
+          className="w-full text-center text-xs font-semibold text-ink-500 hover:text-over-600"
+          onClick={() => onSave({ ...item, actualAmount: null, status: "planned", paidByParticipantId: null, updatedAt: stamp() })}
+        >
+          إلغاء الدفع (يرجع البند مخططاً)
+        </button>
+      )}
     </div>
   );
 }
@@ -94,6 +189,7 @@ function LedgerRow({
   onToggleExpand,
   onUpdate,
   onEdit,
+  onPay,
 }: {
   bundle: EventBundle;
   item: ExpenseItem;
@@ -102,6 +198,7 @@ function LedgerRow({
   onToggleExpand: () => void;
   onUpdate?: (item: ExpenseItem) => void;
   onEdit?: (item: ExpenseItem) => void;
+  onPay?: (item: ExpenseItem) => void;
 }) {
   const { event, participants } = bundle;
   const cur = event.baseCurrency;
@@ -134,8 +231,8 @@ function LedgerRow({
           disabled={readOnly}
           onClick={() => {
             const next = NEXT_STATUS[item.status];
-            if (next === "paid" && item.actualAmount == null && onEdit) {
-              onEdit({ ...item, status: next, actualAmount: item.plannedAmount });
+            if (next === "paid" && item.actualAmount == null && onPay) {
+              onPay(item);
               return;
             }
             update({ status: next, ...(next === "paid" && item.actualAmount == null ? { actualAmount: item.plannedAmount } : {}) });
@@ -158,7 +255,7 @@ function LedgerRow({
         </div>
         <div>
           <p className="mb-0.5 text-[10px] font-semibold text-ink-500">الفعلي ({item.currency})</p>
-          {readOnly || onEdit ? (
+          {readOnly || onPay ? (
             <p className="num text-sm font-bold">{item.actualAmount == null ? "—" : formatMoney(item.actualAmount, item.currency)}</p>
           ) : (
             <AmountInput
@@ -170,7 +267,16 @@ function LedgerRow({
               className="h-9"
             />
           )}
-          {!readOnly && onEdit && <button type="button" className="text-xs font-semibold text-teal-700 underline underline-offset-4" onClick={() => onEdit(item)}>تعديل المبلغ والدافع</button>}
+          {!readOnly && onPay &&
+            (item.actualAmount == null ? (
+              <button type="button" className="press mt-1 rounded-full bg-save-50 px-3 py-1 text-xs font-bold text-save-600 shadow-[inset_0_0_0_1px_rgb(35_132_90/0.18)]" onClick={() => onPay(item)}>
+                ✓ تم الدفع
+              </button>
+            ) : (
+              <button type="button" className="mt-1 text-xs font-semibold text-teal-700 underline underline-offset-4" onClick={() => onPay(item)}>
+                تعديل المبلغ والدافع
+              </button>
+            ))}
           {itemVar != null && Math.abs(itemVar) > 0.004 && (
             <p className={cx("num mt-0.5 text-[10px] font-semibold", itemVar > 0 ? "text-over-600" : "text-save-600")}>
               {itemVar > 0 ? "▲ +" : "▼ "}

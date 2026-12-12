@@ -169,6 +169,7 @@ export function EventWorkspace({
               onUpdateItem={upsertItem}
               onEditItem={(item) => setEditing({ draft: item, isNew: false })}
               onAddItem={locked ? undefined : (k) => openNew(k)}
+              meParticipantId={me?.id ?? null}
             />
             {project && <ProjectTools bundle={bundle} onChange={onChange} />}
           </>
