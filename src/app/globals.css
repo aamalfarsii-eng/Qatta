@@ -362,6 +362,11 @@ body::before {
 .event-head .head-accent { color: #f0a08e; }
 .event-head .head-title { font-family: "Reem Kufi Variable", var(--font-display); font-weight: 600; letter-spacing: 0; }
 .event-head .num { font-family: "Reem Kufi Variable", var(--font-num); }
+/* ما انتهى أو انقفل أو انْدفع يهدأ للرمادي، والفعّال يبقى واضح. يرجع لونه عند المرور أو التعديل */
+.is-done { filter: grayscale(1); opacity: 0.58; transition: opacity 0.2s ease, filter 0.2s ease; }
+.is-done:hover, .is-done:focus-within { opacity: 0.85; }
+@media (prefers-reduced-motion: reduce) { .is-done { transition: none; } }
+
 /* يمنع شعرة فاتحة بين الرأس والملخص على بعض الشاشات */
 header.event-head + * { margin-top: -1px; }
 .head-fill { background: #c9ccd1; }

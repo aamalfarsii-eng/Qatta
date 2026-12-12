@@ -53,7 +53,7 @@ export function YearView({ ctx }: { ctx: PlanCtx }) {
           </div>
           <ul className="space-y-3">
             {y.rows.map((r) => (
-              <li key={r.key}>
+              <li key={r.key} className={r.closed ? "is-done" : undefined}>
                 <button className="w-full text-right" onClick={() => {
                     ctx.setMonthKey(r.key);
                     ctx.setTab("month");
