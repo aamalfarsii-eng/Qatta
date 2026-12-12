@@ -58,7 +58,7 @@ export function PhoneLogin({ storage, onSignedIn }: { storage: StorageAdapter; o
   };
 
   return (
-    <div className="relative min-h-dvh overflow-hidden hisaab-login-bg px-4 pb-6 text-white">
+    <div className="relative flex min-h-dvh flex-col overflow-hidden hisaab-login-bg text-white">
       <button
         type="button"
         onClick={() => setTheming(true)}
@@ -66,12 +66,12 @@ export function PhoneLogin({ storage, onSignedIn }: { storage: StorageAdapter; o
       >
         المظهر
       </button>
-      <div className="stagger safe-top relative mx-auto w-full max-w-md px-4 pt-16 sm:pt-18">
-        <h1 className="space-y-3">
+      <div className="stagger safe-top relative mx-auto flex w-full max-w-md flex-1 flex-col px-6 pt-20 sm:pt-24">
+        <h1 className="space-y-4">
           <BrandSignature width={224} className="h-auto w-44 sm:w-56" priority />
-          <span className="block font-sans text-base font-semibold leading-relaxed text-white sm:text-lg">خطّط للميزانية، وقسّم المصاريف بالعدل.</span>
+          <span className="title-md block font-medium text-white">خطّط للميزانية، وقسّم المصاريف بالعدل.</span>
         </h1>
-        <ul className="lede mt-3 space-y-1 text-teal-100">
+        <ul className="lede mt-5 space-y-1.5 text-teal-100">
           {["المخطط مقابل الفعلي لحظة بلحظة، بأي عملة.", "مصروف البيت وصناديقك المشتركة، شهراً بشهر.", "أقل عدد تحويلات للتصفية، ورابط يفتح لأي أحد."].map((line) => (
             <li key={line} className="flex items-center gap-2.5">
               <WaveRule className="h-2 w-5 shrink-0 text-saffron-500" />
@@ -79,97 +79,95 @@ export function PhoneLogin({ storage, onSignedIn }: { storage: StorageAdapter; o
             </li>
           ))}
         </ul>
+        <SeaHorizon className="-mx-6 mt-auto block h-24 w-[calc(100%+3rem)] opacity-90" />
       </div>
 
-      <div className="relative mx-auto mt-2 w-full max-w-md">
-        <SeaHorizon compact className="block h-20 w-full sm:h-24" />
-        <div className="safe-bottom relative -mt-px rounded-b-3xl bg-surface px-5 pb-6 pt-2 text-ink-900 sm:px-6">
-          <form
-            className="space-y-3.5"
-            onSubmit={(e) => {
-              e.preventDefault();
-              void submit();
+      <div className="glass dock-in safe-bottom relative mx-auto w-full max-w-md rounded-t-[32px] !bg-surface/90 px-6 pb-6 pt-7 text-ink-900">
+        <form
+          className="space-y-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void submit();
+          }}
+        >
+          <Segmented
+            value={mode}
+            onChange={(m) => {
+              setMode(m);
+              setError(null);
             }}
-          >
-            <Segmented
-              value={mode}
-              onChange={(m) => {
-                setMode(m);
-                setError(null);
-              }}
-              options={[
-                { value: "signup", label: "حساب جديد" },
-                { value: "signin", label: "دخول" },
-              ]}
-              className="grid w-full grid-cols-2"
-            />
-            {mode === "signup" && (
-              <Field label="اسمك">
-                <TextInput value={name} onChange={(e) => setName(e.target.value)} placeholder="مثال: محمد" autoComplete="name" />
-              </Field>
-            )}
-            <Field group label="رقم الجوال" hint={normalized && valid ? <>✓ <bdi dir="ltr">{formatPhoneDisplay(normalized)}</bdi></> : phone.trim() && problem ? problem : "اختر الدولة ثم اكتب رقمك"}>
-              <div className="flex gap-2" dir="ltr">
-                <Select value={country} onChange={(e) => setCountry(e.target.value)} className="shrink-0" style={{ width: "8.25rem", flex: "0 0 8.25rem" }} aria-label="رمز الدولة">
-                  {COUNTRY_OPTIONS.map((c) => (
-                    <option key={c.code} value={c.code}>
-                      {c.flag} +{c.code}
-                    </option>
-                  ))}
-                </Select>
-                <TextInput
-                  value={phone}
-                  onChange={(e) => onPhone(e.target.value)}
-                  inputMode="tel"
-                  autoComplete="tel"
-                  name="username"
-                  placeholder={country === "966" ? "05x xxx xxxx" : "رقم الجوال"}
-                  aria-label="رقم الجوال"
-                  type="tel"
-                  className="min-w-0 flex-1 text-left text-base tracking-wide"
-                />
-              </div>
+            options={[
+              { value: "signup", label: "حساب جديد" },
+              { value: "signin", label: "دخول" },
+            ]}
+            className="grid w-full grid-cols-2"
+          />
+          {mode === "signup" && (
+            <Field label="اسمك">
+              <TextInput value={name} onChange={(e) => setName(e.target.value)} placeholder="مثال: محمد" autoComplete="name" />
             </Field>
-            <Field group label="الرمز السري" hint={mode === "signup" ? `${MIN_PASSWORD_LENGTH} خانات أو أكثر — احفظه، تحتاجه كل مرة تدخل` : undefined}>
-              <div className="relative">
-                <TextInput
-                  value={password}
-                  onChange={(e) => {
-                    setPassword(e.target.value);
-                    setError(null);
-                  }}
-                  type={showPassword ? "text" : "password"}
-                  name="password"
-                  autoComplete={mode === "signup" ? "new-password" : "current-password"}
-                  aria-label="الرمز السري"
-                  dir="ltr"
-                  className="pe-3 ps-16 text-left text-base tracking-wide"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword((v) => !v)}
-                  className="press absolute inset-y-1 left-1 rounded-[10px] px-3 text-xs font-semibold text-teal-700 hover:bg-teal-50"
-                  aria-pressed={showPassword}
-                >
-                  {showPassword ? "إخفاء" : "إظهار"}
-                </button>
-              </div>
-            </Field>
-            {error && (
-              <p role="alert" className="text-sm font-semibold text-over-600">
-                {error}
-              </p>
-            )}
-            <Button type="submit" size="lg" className="w-full" disabled={busy}>
-              {busy ? "لحظة…" : mode === "signup" ? "إنشاء الحساب" : "دخول"}
-            </Button>
-            {storage.mode === "local" && (
-              <p className="text-center text-xs leading-relaxed text-ink-500">
-                حسابك وبياناتك محفوظة على هذا الجهاز. لتدخل من جهاز ثاني نحتاج تفعيل المزامنة السحابية.
-              </p>
-            )}
-          </form>
-        </div>
+          )}
+          <Field group label="رقم الجوال" hint={normalized && valid ? <>✓ <bdi dir="ltr">{formatPhoneDisplay(normalized)}</bdi></> : phone.trim() && problem ? problem : "اختر الدولة ثم اكتب رقمك"}>
+            <div className="flex gap-2" dir="ltr">
+              <Select value={country} onChange={(e) => setCountry(e.target.value)} className="shrink-0" style={{ width: "8.25rem", flex: "0 0 8.25rem" }} aria-label="رمز الدولة">
+                {COUNTRY_OPTIONS.map((c) => (
+                  <option key={c.code} value={c.code}>
+                    {c.flag} +{c.code}
+                  </option>
+                ))}
+              </Select>
+              <TextInput
+                value={phone}
+                onChange={(e) => onPhone(e.target.value)}
+                inputMode="tel"
+                autoComplete="tel"
+                name="username"
+                placeholder={country === "966" ? "05x xxx xxxx" : "رقم الجوال"}
+                aria-label="رقم الجوال"
+                type="tel"
+                className="min-w-0 flex-1 text-left text-base tracking-wide"
+              />
+            </div>
+          </Field>
+          <Field group label="الرمز السري" hint={mode === "signup" ? `${MIN_PASSWORD_LENGTH} خانات أو أكثر — احفظه، تحتاجه كل مرة تدخل` : undefined}>
+            <div className="relative">
+              <TextInput
+                value={password}
+                onChange={(e) => {
+                  setPassword(e.target.value);
+                  setError(null);
+                }}
+                type={showPassword ? "text" : "password"}
+                name="password"
+                autoComplete={mode === "signup" ? "new-password" : "current-password"}
+                aria-label="الرمز السري"
+                dir="ltr"
+                className="pe-3 ps-16 text-left text-base tracking-wide"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((v) => !v)}
+                className="press absolute inset-y-1 left-1 rounded-[10px] px-3 text-xs font-semibold text-teal-700 hover:bg-teal-50"
+                aria-pressed={showPassword}
+              >
+                {showPassword ? "إخفاء" : "إظهار"}
+              </button>
+            </div>
+          </Field>
+          {error && (
+            <p role="alert" className="text-sm font-semibold text-over-600">
+              {error}
+            </p>
+          )}
+          <Button type="submit" size="lg" className="w-full" disabled={busy}>
+            {busy ? "لحظة…" : mode === "signup" ? "إنشاء الحساب" : "دخول"}
+          </Button>
+          {storage.mode === "local" && (
+            <p className="text-center text-xs leading-relaxed text-ink-500">
+              حسابك وبياناتك محفوظة على هذا الجهاز. لتدخل من جهاز ثاني نحتاج تفعيل المزامنة السحابية.
+            </p>
+          )}
+        </form>
       </div>
       <Sheet open={theming} onClose={() => setTheming(false)} title="المظهر">
         <ThemePicker />
