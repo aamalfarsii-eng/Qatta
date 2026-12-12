@@ -25,12 +25,15 @@ import { ProjectTools } from "./ProjectTools";
 import { ProjectBoard } from "../projects/ProjectBoard";
 import { myRole, seesAll } from "@/lib/project";
 import { EventSettings } from "./EventSettings";
+import { EventTalk } from "../talk/EventTalk";
+import { ChatThread } from "../talk/ChatThread";
 
-type Tab = "work" | "budget" | "people" | "qatta" | "import" | "planner" | "share";
+type Tab = "work" | "budget" | "talk" | "people" | "qatta" | "import" | "planner" | "share";
 
 const TABS: { key: Tab; label: string; icon: string }[] = [
   { key: "work", label: "المراحل", icon: "◎" },
   { key: "budget", label: "الميزانية", icon: "🧾" },
+  { key: "talk", label: "المحادثة", icon: "💬" },
   { key: "people", label: "المشاركون", icon: "👥" },
   { key: "qatta", label: "القطة", icon: "🔁" },
   { key: "import", label: "استيراد", icon: "✨" },
@@ -61,6 +64,7 @@ export function EventWorkspace({
   const [tab, setTab] = useState<Tab>(full.event.type === "project" ? "work" : "budget");
   const [editing, setEditing] = useState<{ draft: ItemDraft; isNew: boolean } | null>(null);
   const [startingMonth, setStartingMonth] = useState(false);
+  const [commenting, setCommenting] = useState<ExpenseItem | null>(null);
   const { event } = full;
   const project = event.type === "project";
   const monthly = isMonthly(full);
@@ -71,7 +75,7 @@ export function EventWorkspace({
     (entry) =>
       (entry.key !== "planner" || event.type === "trip") &&
       (entry.key !== "work" || project) &&
-      (!limited || entry.key === "work") &&
+      (!limited || entry.key === "work" || entry.key === "talk") &&
       (role !== "viewer" || (entry.key !== "import" && entry.key !== "share")),
   );
 
@@ -180,10 +184,12 @@ export function EventWorkspace({
               onEditItem={(item) => setEditing({ draft: item, isNew: false })}
               onAddItem={locked ? undefined : (k) => openNew(k)}
               meParticipantId={me?.id ?? null}
+              onComment={storage.mode === "cloud" ? setCommenting : undefined}
             />
             {project && <ProjectTools bundle={bundle} onChange={onChange} />}
           </>
         )}
+        {tab === "talk" && <EventTalk bundle={full} profile={profile} cloud={storage.mode === "cloud"} />}
         {tab === "people" && <ParticipantsManager bundle={full} profile={profile} storage={storage} onChange={onFullChange} notify={notify} monthKey={monthKey} locked={locked} />}
         {tab === "qatta" && <SettlementView bundle={bundle} readOnly={locked} onChange={onChange} highlightParticipantId={me?.id} />}
         {tab === "import" && <SmartImport event={event} onUse={(draft) => openNew(project ? bundle.categories[0]?.key : draft.categoryKey ?? "supplies", project ? { ...draft, categoryKey: undefined } : draft)} />}
@@ -238,6 +244,12 @@ export function EventWorkspace({
             تم
           </Button>
         </div>
+      </Sheet>
+
+      <Sheet open={!!commenting} onClose={() => setCommenting(null)} title={commenting ? `تعليقات: ${commenting.title}` : "تعليقات"}>
+        {commenting && (
+          <ChatThread compact eventId={event.id} itemId={commenting.id} profile={profile} participants={full.participants} canPin={false} isOwner={event.ownerId === profile.id} />
+        )}
       </Sheet>
 
       <Sheet open={startingMonth} onClose={() => setStartingMonth(false)} title="ابدأ الشهر الجديد">

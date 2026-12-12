@@ -18,6 +18,7 @@ export function BudgetLedger({
   onEditItem,
   onAddItem,
   meParticipantId,
+  onComment,
 }: {
   bundle: EventBundle;
   readOnly?: boolean;
@@ -26,6 +27,8 @@ export function BudgetLedger({
   onAddItem?: (categoryKey: CategoryKey) => void;
   /** مشارك المستخدم الحالي: الدافع الافتراضي في «تم الدفع» */
   meParticipantId?: string | null;
+  /** فتح تعليقات البند (داخل الحساب فقط، لا في صفحة المشاركة) */
+  onComment?: (item: ExpenseItem) => void;
 }) {
   const { event, items } = bundle;
   const cur = event.baseCurrency;
@@ -77,6 +80,7 @@ export function BudgetLedger({
                   onUpdate={onUpdateItem}
                   onEdit={onEditItem}
                   onPay={onUpdateItem ? setPaying : undefined}
+                  onComment={onComment}
                 />
               ))}
             </ul>
@@ -190,6 +194,7 @@ function LedgerRow({
   onUpdate,
   onEdit,
   onPay,
+  onComment,
 }: {
   bundle: EventBundle;
   item: ExpenseItem;
@@ -199,6 +204,7 @@ function LedgerRow({
   onUpdate?: (item: ExpenseItem) => void;
   onEdit?: (item: ExpenseItem) => void;
   onPay?: (item: ExpenseItem) => void;
+  onComment?: (item: ExpenseItem) => void;
 }) {
   const { event, participants } = bundle;
   const cur = event.baseCurrency;
@@ -321,11 +327,18 @@ function LedgerRow({
             })}
           </div>
           {item.notes && <p className="mt-2 text-xs text-ink-500">📝 {item.notes}</p>}
-          {!readOnly && onEdit && (
-            <Button size="sm" variant="secondary" className="mt-3" onClick={() => onEdit(item)}>
-              تعديل كامل البند
-            </Button>
-          )}
+          <div className="mt-3 flex flex-wrap gap-2">
+            {!readOnly && onEdit && (
+              <Button size="sm" variant="secondary" onClick={() => onEdit(item)}>
+                تعديل كامل البند
+              </Button>
+            )}
+            {onComment && (
+              <Button size="sm" variant="ghost" onClick={() => onComment(item)}>
+                💬 تعليقات
+              </Button>
+            )}
+          </div>
         </div>
       )}
     </li>

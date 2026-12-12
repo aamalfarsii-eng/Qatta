@@ -1,0 +1,217 @@
+// التواصل: المحادثة، التعليقات على البنود، الاقتراحات، «اقترح علينا»، والإشعارات.
+// يعمل مع الحساب السحابي فقط، لأن الكلام يحتاج أكثر من شخص.
+
+import { getSupabase } from "./supabase";
+
+export interface ChatMessage {
+  id: string;
+  eventId: string;
+  itemId: string | null;
+  authorId: string;
+  authorName: string;
+  body: string;
+  mentions: string[];
+  pinned: boolean;
+  createdAt: string;
+  editedAt: string | null;
+}
+
+export type SuggestionStatus = "new" | "reviewing" | "approved" | "rejected";
+export interface Suggestion {
+  id: string;
+  eventId: string;
+  authorId: string;
+  authorName: string;
+  title: string;
+  body: string | null;
+  status: SuggestionStatus;
+  reply: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type FeedbackStatus = "new" | "reviewing" | "done";
+export interface Feedback {
+  id: string;
+  userId: string;
+  userName: string;
+  body: string;
+  status: FeedbackStatus;
+  adminReply: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type NotificationKind = "mention" | "announcement" | "comment" | "suggestion" | "suggestion_status" | "feedback_status";
+export interface AppNotification {
+  id: string;
+  kind: NotificationKind;
+  title: string;
+  body: string | null;
+  eventId: string | null;
+  itemId: string | null;
+  readAt: string | null;
+  createdAt: string;
+}
+
+export const SUGGESTION_STATUS: Record<SuggestionStatus, string> = { new: "جديد", reviewing: "قيد الدراسة", approved: "معتمد", rejected: "مرفوض" };
+export const FEEDBACK_STATUS: Record<FeedbackStatus, string> = { new: "جديد", reviewing: "قيد الدراسة", done: "نُفّذ" };
+
+export { parseMentions, splitMentions, unreadCount, latestPinned, timeAgo, upsertMessage } from "./talkCore";
+
+// ------------------------------------------------------------
+// السحابة
+// ------------------------------------------------------------
+
+type Row = Record<string, unknown>;
+const s = (v: unknown) => (v == null ? null : String(v));
+
+export const toMessage = (r: Row): ChatMessage => ({
+  id: String(r.id),
+  eventId: String(r.event_id),
+  itemId: s(r.item_id),
+  authorId: String(r.author_id),
+  authorName: String(r.author_name ?? ""),
+  body: String(r.body ?? ""),
+  mentions: (r.mentions as string[] | null) ?? [],
+  pinned: !!r.pinned,
+  createdAt: String(r.created_at),
+  editedAt: s(r.edited_at),
+});
+const toSuggestion = (r: Row): Suggestion => ({
+  id: String(r.id),
+  eventId: String(r.event_id),
+  authorId: String(r.author_id),
+  authorName: String(r.author_name ?? ""),
+  title: String(r.title ?? ""),
+  body: s(r.body),
+  status: r.status as SuggestionStatus,
+  reply: s(r.reply),
+  createdAt: String(r.created_at),
+  updatedAt: String(r.updated_at),
+});
+const toFeedback = (r: Row): Feedback => ({
+  id: String(r.id),
+  userId: String(r.user_id),
+  userName: String(r.user_name ?? ""),
+  body: String(r.body ?? ""),
+  status: r.status as FeedbackStatus,
+  adminReply: s(r.admin_reply),
+  createdAt: String(r.created_at),
+  updatedAt: String(r.updated_at),
+});
+export const toNotification = (r: Row): AppNotification => ({
+  id: String(r.id),
+  kind: r.kind as NotificationKind,
+  title: String(r.title ?? ""),
+  body: s(r.body),
+  eventId: s(r.event_id),
+  itemId: s(r.item_id),
+  readAt: s(r.read_at),
+  createdAt: String(r.created_at),
+});
+
+function db() {
+  const c = getSupabase();
+  if (!c) throw new Error("التواصل يحتاج تسجيل الدخول بحساب");
+  return c;
+}
+function check<T>(res: { data: T | null; error: { message: string } | null }): T {
+  if (res.error) throw new Error(res.error.message);
+  return res.data as T;
+}
+
+export const talkAvailable = (): boolean => !!getSupabase();
+
+// الرسائل -----------------------------------------------------
+export async function listMessages(eventId: string, itemId: string | null = null): Promise<ChatMessage[]> {
+  let q = db().from("event_messages").select("*").eq("event_id", eventId).order("created_at", { ascending: true }).limit(300);
+  q = itemId ? q.eq("item_id", itemId) : q.is("item_id", null);
+  return (check(await q) as Row[]).map(toMessage);
+}
+export async function sendMessage(input: { eventId: string; itemId?: string | null; body: string; mentions: string[]; pinned?: boolean }): Promise<ChatMessage> {
+  const row = { event_id: input.eventId, item_id: input.itemId ?? null, body: input.body.trim(), mentions: input.mentions, pinned: !!input.pinned };
+  return toMessage(check(await db().from("event_messages").insert(row).select().single()) as Row);
+}
+export async function setPinned(id: string, pinned: boolean): Promise<void> {
+  check(await db().from("event_messages").update({ pinned }).eq("id", id));
+}
+export async function deleteMessage(id: string): Promise<void> {
+  check(await db().from("event_messages").delete().eq("id", id));
+}
+/** عدد التعليقات لكل بند في الحدث */
+export async function commentCounts(eventId: string): Promise<Record<string, number>> {
+  const rows = check(await db().from("event_messages").select("item_id").eq("event_id", eventId).not("item_id", "is", null)) as Row[];
+  const out: Record<string, number> = {};
+  for (const r of rows) out[String(r.item_id)] = (out[String(r.item_id)] ?? 0) + 1;
+  return out;
+}
+/** متابعة فورية: رسائل جديدة أو معدّلة أو محذوفة في الحدث */
+export function subscribeMessages(eventId: string, on: (change: { type: "upsert"; message: ChatMessage } | { type: "delete"; id: string }) => void): () => void {
+  const c = getSupabase();
+  if (!c) return () => {};
+  const ch = c
+    .channel(`talk-${eventId}-${Math.random().toString(36).slice(2, 8)}`)
+    .on("postgres_changes", { event: "*", schema: "public", table: "event_messages", filter: `event_id=eq.${eventId}` }, (p) => {
+      if (p.eventType === "DELETE") on({ type: "delete", id: String((p.old as Row).id) });
+      else on({ type: "upsert", message: toMessage(p.new as Row) });
+    })
+    .subscribe();
+  return () => {
+    c.removeChannel(ch);
+  };
+}
+
+// الاقتراحات ---------------------------------------------------
+export async function canAnnounce(eventId: string): Promise<boolean> {
+  const res = await db().rpc("can_announce", { e: eventId });
+  return !res.error && res.data === true;
+}
+export async function listSuggestions(eventId: string): Promise<Suggestion[]> {
+  return (check(await db().from("event_suggestions").select("*").eq("event_id", eventId).order("created_at", { ascending: false })) as Row[]).map(toSuggestion);
+}
+export async function sendSuggestion(eventId: string, title: string, body: string): Promise<Suggestion> {
+  const row = { event_id: eventId, title: title.trim(), body: body.trim() || null };
+  return toSuggestion(check(await db().from("event_suggestions").insert(row).select().single()) as Row);
+}
+export async function answerSuggestion(id: string, status: SuggestionStatus, reply: string): Promise<void> {
+  check(await db().from("event_suggestions").update({ status, reply: reply.trim() || null }).eq("id", id));
+}
+export async function deleteSuggestion(id: string): Promise<void> {
+  check(await db().from("event_suggestions").delete().eq("id", id));
+}
+
+// «اقترح علينا» -------------------------------------------------
+export async function sendFeedback(body: string): Promise<void> {
+  const { data } = await db().auth.getUser();
+  check(await db().from("app_feedback").insert({ body: body.trim(), user_id: data.user?.id }));
+}
+/** للمستخدم: اقتراحاته. للأدمن: كل الاقتراحات (السياسات تقرر) */
+export async function listFeedback(): Promise<Feedback[]> {
+  return (check(await db().from("app_feedback").select("*").order("created_at", { ascending: false }).limit(200)) as Row[]).map(toFeedback);
+}
+export async function answerFeedback(id: string, status: FeedbackStatus, reply: string): Promise<void> {
+  check(await db().from("app_feedback").update({ status, admin_reply: reply.trim() || null }).eq("id", id));
+}
+
+// الإشعارات ----------------------------------------------------
+export async function listNotifications(): Promise<AppNotification[]> {
+  return (check(await db().from("notifications").select("*").order("created_at", { ascending: false }).limit(50)) as Row[]).map(toNotification);
+}
+export async function markAllRead(): Promise<void> {
+  check(await db().from("notifications").update({ read_at: new Date().toISOString() }).is("read_at", null));
+}
+export async function markRead(id: string): Promise<void> {
+  check(await db().from("notifications").update({ read_at: new Date().toISOString() }).eq("id", id));
+}
+export function subscribeNotifications(userId: string, on: (n: AppNotification) => void): () => void {
+  const c = getSupabase();
+  if (!c) return () => {};
+  const ch = c
+    .channel(`notes-${userId}-${Math.random().toString(36).slice(2, 8)}`)
+    .on("postgres_changes", { event: "INSERT", schema: "public", table: "notifications", filter: `user_id=eq.${userId}` }, (p) => on(toNotification(p.new as Row)))
+    .subscribe();
+  return () => {
+    c.removeChannel(ch);
+  };
+}

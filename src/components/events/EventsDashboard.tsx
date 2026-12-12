@@ -11,6 +11,8 @@ import { formatDate, formatMoney } from "@/lib/format";
 import { formatPhoneDisplay } from "@/lib/phone";
 import { ArtCalmBoat, ArtTwoBoats, SeaHorizon } from "../art/SeaArt";
 import { Badge, Button, Card, Dock, EmptyState, Field, Sheet, TextInput, cx } from "../ui";
+import { NotificationsBell } from "../talk/NotificationsBell";
+import { FeedbackForm } from "../talk/FeedbackForm";
 
 export type DashboardSection = "events" | "projects" | "home";
 
@@ -86,12 +88,15 @@ export function EventsDashboard({
       <header className="safe-top relative overflow-hidden hero-bg pt-6 text-white">
         <div className="relative flex items-center justify-between gap-3 px-5">
           <BrandSignature width={92} className="shrink-0" />
+          <div className="flex items-center gap-2">
+          {mode === "cloud" && <NotificationsBell userId={profile.id} onOpenEvent={onOpen} />}
           <button
             onClick={() => setAccount("menu")}
             className="press shrink-0 rounded-full bg-white/10 px-4 py-2 text-xs font-semibold shadow-[inset_0_1px_0_rgb(255_255_255/0.18)] hover:bg-white/20"
           >
             حسابي
           </button>
+          </div>
         </div>
         <div className="relative px-5 pt-8">
           <p className="text-sm text-teal-100">أهلاً {profile.displayName}</p>
@@ -255,6 +260,7 @@ export function EventsDashboard({
           <AccountMenu
             profile={profile}
             isAdmin={isAdmin}
+            canFeedback={mode === "cloud"}
             onPick={setAccount}
             onSignOut={() => {
               setAccount(null);
@@ -263,6 +269,7 @@ export function EventsDashboard({
           />
         )}
         {account === "theme" && <ThemePicker />}
+        {account === "feedback" && <FeedbackForm />}
         {account === "password" && (
           <ChangePasswordForm
             onSubmit={onChangePassword}
@@ -353,10 +360,10 @@ function NewEventForm({ onSubmit, kind }: { kind: NewKind; onSubmit: (input: New
   );
 }
 
-type AccountView = "menu" | "theme" | "password" | "name";
-const ACCOUNT_TITLES: Record<AccountView, string> = { menu: "حسابي", theme: "المظهر", password: "تغيير الرمز السري", name: "تعديل الاسم" };
+type AccountView = "menu" | "theme" | "password" | "name" | "feedback";
+const ACCOUNT_TITLES: Record<AccountView, string> = { menu: "حسابي", theme: "المظهر", password: "تغيير الرمز السري", name: "تعديل الاسم", feedback: "اقترح علينا" };
 
-function AccountMenu({ profile, isAdmin, onPick, onSignOut }: { profile: Profile; isAdmin: boolean; onPick: (v: AccountView) => void; onSignOut: () => void }) {
+function AccountMenu({ profile, isAdmin, canFeedback, onPick, onSignOut }: { profile: Profile; isAdmin: boolean; canFeedback: boolean; onPick: (v: AccountView) => void; onSignOut: () => void }) {
   const row = "press flex w-full items-center gap-3 px-4 py-3.5 text-right text-sm font-semibold hover:bg-surface/60";
   return (
     <div className="space-y-4">
@@ -382,6 +389,12 @@ function AccountMenu({ profile, isAdmin, onPick, onSignOut }: { profile: Profile
           <span aria-hidden>🔑</span>
           <span className="flex-1">الرمز السري</span>
         </button>
+        {canFeedback && (
+          <button className={row} onClick={() => onPick("feedback")}>
+            <span aria-hidden>💡</span>
+            <span className="flex-1">اقترح علينا</span>
+          </button>
+        )}
         {isAdmin && (
           <a className={row} href="/admin">
             <span aria-hidden>🛡️</span>

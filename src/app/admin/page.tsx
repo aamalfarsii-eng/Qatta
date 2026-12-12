@@ -9,6 +9,7 @@ import { formatDate } from "@/lib/format";
 import { formatPhoneDisplay } from "@/lib/phone";
 import { getStorage } from "@/lib/storage";
 import { ArtLighthouse } from "@/components/art/SeaArt";
+import { AdminFeedback } from "@/components/talk/AdminFeedback";
 import { Button, Card, EmptyState, Field, Sheet, TextInput, copyText } from "@/components/ui";
 
 type State = { kind: "loading" } | { kind: "denied"; reason: string } | { kind: "ready"; data: AdminOverview };
@@ -66,6 +67,8 @@ export default function AdminPage() {
               <Stat label="المشاركون" value={state.data.totals.participants} />
               <Stat label="البنود" value={state.data.totals.items} />
             </div>
+
+            <AdminFeedback />
 
             <Card className="overflow-hidden">
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-sand-100 px-4 py-3">

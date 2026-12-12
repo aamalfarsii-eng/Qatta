@@ -1,0 +1,100 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { listNotifications, markAllRead, markRead, subscribeNotifications, timeAgo, unreadCount, type AppNotification } from "@/lib/talk";
+import { Button, Sheet, cx } from "../ui";
+
+const ICON: Record<AppNotification["kind"], string> = {
+  mention: "@",
+  announcement: "📌",
+  comment: "💬",
+  suggestion: "💡",
+  suggestion_status: "💡",
+  feedback_status: "✉️",
+};
+
+/** جرس الإشعارات داخل التطبيق: الإشارات والإعلانات والاقتراحات وردود الأدمن */
+export function NotificationsBell({ userId, onOpenEvent }: { userId: string; onOpenEvent: (id: string) => void }) {
+  const [list, setList] = useState<AppNotification[]>([]);
+  const [open, setOpen] = useState(false);
+  const unread = unreadCount(list);
+
+  useEffect(() => {
+    let alive = true;
+    listNotifications()
+      .then((l) => alive && setList(l))
+      .catch(() => {});
+    const off = subscribeNotifications(userId, (n) => setList((l) => (l.some((x) => x.id === n.id) ? l : [n, ...l])));
+    return () => {
+      alive = false;
+      off();
+    };
+  }, [userId]);
+
+  const readAll = () => {
+    const now = new Date().toISOString();
+    setList((l) => l.map((n) => (n.readAt ? n : { ...n, readAt: now })));
+    markAllRead().catch(() => {});
+  };
+
+  return (
+    <>
+      <button
+        onClick={() => setOpen(true)}
+        className="press relative grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white/10 shadow-[inset_0_1px_0_rgb(255_255_255/0.18)] hover:bg-white/20"
+        aria-label={unread ? `الإشعارات، ${unread} جديد` : "الإشعارات"}
+      >
+        <BellIcon />
+        {unread > 0 && <span className="bell-dot num absolute -end-1 -top-1 rounded-full bg-saffron-500 px-1 text-center text-white">{unread > 9 ? "9+" : unread}</span>}
+      </button>
+      <Sheet open={open} onClose={() => setOpen(false)} title="الإشعارات">
+        <div className="space-y-3">
+          {!list.length && <p className="py-8 text-center text-sm text-ink-500">ما فيه إشعارات. لما أحد يشير لك أو يرد على اقتراحك، يوصلك هنا.</p>}
+          {unread > 0 && (
+            <Button size="sm" variant="ghost" onClick={readAll}>
+              تعليم الكل كمقروء
+            </Button>
+          )}
+          <ul className="divide-y divide-sand-100">
+            {list.map((n) => (
+              <li key={n.id}>
+                <button
+                  className={cx("flex w-full items-start gap-3 py-3 text-right", n.readAt && "opacity-60")}
+                  onClick={() => {
+                    if (!n.readAt) {
+                      setList((l) => l.map((x) => (x.id === n.id ? { ...x, readAt: new Date().toISOString() } : x)));
+                      markRead(n.id).catch(() => {});
+                    }
+                    if (n.eventId) {
+                      setOpen(false);
+                      onOpenEvent(n.eventId);
+                    }
+                  }}
+                >
+                  <span aria-hidden className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-teal-50 text-sm text-teal-700">
+                    {ICON[n.kind]}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-sm text-ink-900">{n.title}</span>
+                    {n.body && <span className="mt-0.5 block truncate text-xs text-ink-500">{n.body}</span>}
+                    <span className="mt-0.5 block text-[10px] text-ink-500">{timeAgo(n.createdAt)}</span>
+                  </span>
+                  {!n.readAt && <span aria-hidden className="mt-2 h-2 w-2 shrink-0 rounded-full bg-saffron-500" />}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </Sheet>
+    </>
+  );
+}
+
+function BellIcon() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d="M6 9.5a6 6 0 1 1 12 0c0 4.2 1.6 5.8 2.2 6.4a.6.6 0 0 1-.4 1H4.2a.6.6 0 0 1-.4-1C4.4 15.3 6 13.7 6 9.5Z" />
+      <path d="M10 20a2.2 2.2 0 0 0 4 0" />
+    </svg>
+  );
+}
