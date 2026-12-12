@@ -1,0 +1,69 @@
+// دوال التواصل الصرفة (بلا شبكة) — مختبرة في tests/talk.test.ts
+
+export interface MentionTarget { id: string; displayName: string }
+// ------------------------------------------------------------
+// دوال صرفة (مختبرة)
+// ------------------------------------------------------------
+
+/** المشاركون المذكورون بـ @الاسم في النص (يطابق أطول اسم أولاً، ومرة واحدة لكل مشارك) */
+export function parseMentions(body: string, participants: MentionTarget[]): string[] {
+  const found = new Set<string>();
+  const sorted = [...participants].filter((p) => p.displayName.trim()).sort((a, b) => b.displayName.length - a.displayName.length);
+  let rest = body;
+  for (const p of sorted) {
+    const tag = "@" + p.displayName.trim();
+    if (rest.includes(tag)) {
+      found.add(p.id);
+      rest = rest.split(tag).join(" ");
+    }
+  }
+  return [...found];
+}
+
+/** يقسم النص إلى أجزاء عادية وأجزاء إشارة، للعرض */
+export function splitMentions(body: string, names: string[]): { text: string; mention: boolean }[] {
+  const tags = names.filter((n) => n.trim()).map((n) => "@" + n.trim()).sort((a, b) => b.length - a.length);
+  const out: { text: string; mention: boolean }[] = [];
+  let buf = "";
+  let i = 0;
+  while (i < body.length) {
+    const tag = body[i] === "@" ? tags.find((t) => body.startsWith(t, i)) : undefined;
+    if (tag) {
+      if (buf) out.push({ text: buf, mention: false });
+      out.push({ text: tag, mention: true });
+      buf = "";
+      i += tag.length;
+    } else {
+      buf += body[i];
+      i += 1;
+    }
+  }
+  if (buf) out.push({ text: buf, mention: false });
+  return out;
+}
+
+export const unreadCount = (list: { readAt: string | null }[]): number => list.filter((n) => !n.readAt).length;
+
+/** آخر إعلان مثبت */
+export function latestPinned<T extends { pinned: boolean; createdAt: string }>(list: T[]): T | null {
+  return list.filter((m) => m.pinned).sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0] ?? null;
+}
+
+/** وقت نسبي قصير: الآن، قبل ٥ د، قبل ٣ س، أمس، أو التاريخ */
+export function timeAgo(iso: string, now: Date = new Date()): string {
+  const d = new Date(iso);
+  const mins = Math.floor((now.getTime() - d.getTime()) / 60000);
+  if (mins < 1) return "الآن";
+  if (mins < 60) return `قبل ${mins} د`;
+  const hours = Math.floor(mins / 60);
+  if (hours < 24) return `قبل ${hours} س`;
+  if (hours < 48) return "أمس";
+  return d.toLocaleDateString("ar", { day: "numeric", month: "short" });
+}
+
+/** إدراج رسالة جديدة أو محدّثة في القائمة بترتيب الوقت، بلا تكرار */
+export function upsertMessage<T extends { id: string; createdAt: string }>(list: T[], m: T): T[] {
+  const next = list.some((x) => x.id === m.id) ? list.map((x) => (x.id === m.id ? m : x)) : [...list, m];
+  return next.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+}
+

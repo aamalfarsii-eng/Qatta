@@ -1,0 +1,195 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import type { Participant, Profile } from "@/types/budget";
+import { deleteMessage, latestPinned, listMessages, parseMentions, sendMessage, setPinned, splitMentions, subscribeMessages, timeAgo, upsertMessage, type ChatMessage } from "@/lib/talk";
+import { Button, cx } from "../ui";
+
+/** محادثة: عامة للحدث (itemId فارغ) أو تعليقات على بند */
+export function ChatThread({
+  eventId,
+  itemId = null,
+  profile,
+  participants,
+  canPin,
+  isOwner,
+  compact = false,
+}: {
+  eventId: string;
+  itemId?: string | null;
+  profile: Profile;
+  participants: Participant[];
+  canPin: boolean;
+  isOwner: boolean;
+  compact?: boolean;
+}) {
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [text, setText] = useState("");
+  const [asAnnouncement, setAsAnnouncement] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [picking, setPicking] = useState(false);
+  const endRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+  const names = participants.map((p) => p.displayName);
+
+  useEffect(() => {
+    let alive = true;
+    listMessages(eventId, itemId)
+      .then((list) => alive && setMessages(list))
+      .catch((e) => alive && setError(e instanceof Error ? e.message : "تعذّر التحميل"))
+      .finally(() => alive && setLoading(false));
+    const off = subscribeMessages(eventId, (change) => {
+      if (change.type === "delete") setMessages((list) => list.filter((m) => m.id !== change.id));
+      else if ((change.message.itemId ?? null) === itemId) setMessages((list) => upsertMessage(list, change.message));
+    });
+    return () => {
+      alive = false;
+      off();
+    };
+  }, [eventId, itemId]);
+
+  useEffect(() => {
+    endRef.current?.scrollIntoView({ block: "end" });
+  }, [messages.length]);
+
+  const pinned = itemId ? null : latestPinned(messages);
+
+  const send = async () => {
+    const body = text.trim();
+    if (!body || busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const m = await sendMessage({ eventId, itemId, body, mentions: parseMentions(body, participants), pinned: asAnnouncement && canPin && !itemId });
+      setMessages((list) => upsertMessage(list, m));
+      setText("");
+      setAsAnnouncement(false);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "ما انرسلت");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const mention = (name: string) => {
+    const tag = `@${name} `;
+    setText((t) => (t && !t.endsWith(" ") ? `${t} ${tag}` : t + tag));
+    setPicking(false);
+    inputRef.current?.focus();
+  };
+
+  return (
+    <div className="space-y-3">
+      {pinned && (
+        <div className="announce rounded-[18px] px-4 py-3">
+          <div className="flex items-center gap-2 text-2xs text-ink-500">
+            <span aria-hidden>📌</span>
+            <span>إعلان من {pinned.authorName}</span>
+            <span className="ms-auto">{timeAgo(pinned.createdAt)}</span>
+          </div>
+          <p className="mt-1 whitespace-pre-wrap text-sm text-ink-900">{pinned.body}</p>
+          {canPin && (
+            <button className="mt-1 text-2xs text-teal-700 hover:underline" onClick={() => setPinned(pinned.id, false).catch(() => setError("تعذّر إلغاء التثبيت"))}>
+              إلغاء التثبيت
+            </button>
+          )}
+        </div>
+      )}
+
+      <div className={cx("space-y-2 overflow-y-auto", compact ? "max-h-[45dvh]" : "max-h-[60dvh] min-h-[30dvh]")}>
+        {loading && <p className="py-6 text-center text-xs text-ink-500">لحظة…</p>}
+        {!loading && !messages.length && (
+          <p className="py-8 text-center text-sm text-ink-500">{itemId ? "ما فيه تعليقات على هذا البند بعد." : "ابدأ الكلام مع المشاركين. اكتب @ واسم الشخص عشان يوصله تنبيه."}</p>
+        )}
+        {messages.map((m) => {
+          const mine = m.authorId === profile.id;
+          return (
+            <div key={m.id} className={cx("flex", mine ? "justify-start" : "justify-end")}>
+              <div className={cx("bubble max-w-[85%] rounded-[18px] px-3.5 py-2", mine ? "bubble-mine rounded-es-md" : "bubble-other rounded-ee-md")}>
+                {!mine && <p className="text-2xs text-teal-700">{m.authorName || "مشارك"}</p>}
+                <p className="whitespace-pre-wrap text-sm leading-relaxed">
+                  {splitMentions(m.body, names).map((part, i) => (part.mention ? <span key={i} className="text-teal-700">{part.text}</span> : <span key={i}>{part.text}</span>))}
+                </p>
+                <div className="mt-0.5 flex items-center gap-2 text-[10px] text-ink-500">
+                  {m.pinned && <span aria-label="مثبت">📌</span>}
+                  <span>{timeAgo(m.createdAt)}</span>
+                  {m.editedAt && <span>معدّلة</span>}
+                  {canPin && !itemId && !m.pinned && (
+                    <button className="hover:text-teal-700" onClick={() => setPinned(m.id, true).catch(() => setError("تعذّر التثبيت"))}>
+                      تثبيت
+                    </button>
+                  )}
+                  {(mine || isOwner) && (
+                    <button
+                      className="hover:text-over-600"
+                      onClick={() => {
+                        if (!confirm("حذف الرسالة؟")) return;
+                        deleteMessage(m.id)
+                          .then(() => setMessages((list) => list.filter((x) => x.id !== m.id)))
+                          .catch(() => setError("تعذّر الحذف"));
+                      }}
+                    >
+                      حذف
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+          );
+        })}
+        <div ref={endRef} />
+      </div>
+
+      {error && (
+        <p role="alert" className="text-xs text-over-600">
+          {error}
+        </p>
+      )}
+
+      <div className="composer rounded-[20px] p-2">
+        {picking && (
+          <div className="flex flex-wrap gap-1.5 px-1 pb-2">
+            {participants
+              .filter((p) => p.displayName.trim())
+              .map((p) => (
+                <button key={p.id} onClick={() => mention(p.displayName.trim())} className="rounded-full bg-sand-100 px-2.5 py-1 text-xs hover:bg-teal-50">
+                  @{p.displayName}
+                </button>
+              ))}
+          </div>
+        )}
+        <textarea
+          ref={inputRef}
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+              e.preventDefault();
+              send();
+            }
+          }}
+          rows={2}
+          maxLength={2000}
+          placeholder={itemId ? "اكتب تعليقك على البند…" : asAnnouncement ? "نص الإعلان يوصل لكل المشاركين…" : "اكتب رسالتك…"}
+          className="block w-full resize-none bg-transparent px-2 py-1.5 text-sm outline-none placeholder:text-ink-500"
+        />
+        <div className="flex items-center gap-2 px-1">
+          <button onClick={() => setPicking((v) => !v)} className="press rounded-full px-2.5 py-1 text-sm text-teal-700 hover:bg-teal-50" aria-label="إشارة لمشارك">
+            @
+          </button>
+          {canPin && !itemId && (
+            <label className="flex items-center gap-1.5 text-xs text-ink-700">
+              <input type="checkbox" checked={asAnnouncement} onChange={(e) => setAsAnnouncement(e.target.checked)} className="accent-teal-700" />
+              إعلان مثبت
+            </label>
+          )}
+          <Button size="sm" className="ms-auto" disabled={!text.trim() || busy} onClick={send}>
+            {busy ? "…" : "إرسال"}
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+}
