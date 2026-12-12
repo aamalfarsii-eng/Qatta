@@ -1,8 +1,13 @@
 import type { Metadata, Viewport } from "next";
 import "@fontsource-variable/readex-pro";
 import "@fontsource-variable/reem-kufi";
+import { Aref_Ruqaa, Marhey } from "next/font/google";
 import "./globals.css";
 import { THEME_BOOT } from "@/lib/theme";
+
+// خط يدوي: العناوين برقعة (خط اليد اليومي)، والنص بخط يدوي مقروء. الأرقام تبقى بـ Readex Pro للوضوح
+const ruqaa = Aref_Ruqaa({ subsets: ["arabic"], weight: ["400", "700"], display: "swap", variable: "--font-ruqaa" });
+const hand = Marhey({ subsets: ["arabic"], display: "swap", variable: "--font-hand" });
 
 const metadataBase = new URL(process.env.NEXT_PUBLIC_SITE_URL || "https://qatta.allinlingo.com");
 
@@ -32,7 +37,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="ar" dir="rtl" suppressHydrationWarning>
+    <html lang="ar" dir="rtl" suppressHydrationWarning className={`${ruqaa.variable} ${hand.variable}`}>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_BOOT }} />
       </head>
