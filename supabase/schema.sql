@@ -921,3 +921,9 @@ alter function public.touch_updated_at() set search_path = public;
 revoke execute on function public.search_profiles(text) from public, anon;
 grant execute on function public.search_profiles(text) to authenticated;
 revoke execute on function public.link_participants_to_profile() from public, anon, authenticated;
+
+-- القطة الشهرية: تغيير حصة الشخص يسري من شهر معيّن، والشهور السابقة تبقى بحصتها.
+-- عمود جديد فقط: [{ "from": "YYYY-MM", "weight": 2 }, ...]. فارغ = نفس الحصة لكل الشهور.
+alter table public.event_participants
+  add column if not exists weight_history jsonb
+  check (weight_history is null or jsonb_typeof(weight_history) = 'array');

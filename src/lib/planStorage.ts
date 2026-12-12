@@ -48,7 +48,23 @@ export function normalizeSettings(raw: unknown): HouseholdSettings {
     emergency: rule(r.emergency, DEFAULT_SETTINGS.emergency),
     investment: rule(r.investment, DEFAULT_SETTINGS.investment),
     setupDone: !!r.setupDone,
+    closedYears: closedYearsOf((r as { closedYears?: unknown }).closedYears),
   };
+}
+
+function closedYearsOf(raw: unknown): HouseholdSettings["closedYears"] {
+  if (!raw || typeof raw !== "object") return {};
+  const out: NonNullable<HouseholdSettings["closedYears"]> = {};
+  for (const [year, v] of Object.entries(raw as Record<string, unknown>)) {
+    if (!/^\d{4}$/.test(year) || !v || typeof v !== "object") continue;
+    const o = v as { at?: unknown; by?: unknown; transferIds?: unknown };
+    out[year] = {
+      at: String(o.at ?? ""),
+      by: String(o.by ?? ""),
+      transferIds: Array.isArray(o.transferIds) ? o.transferIds.map(String) : [],
+    };
+  }
+  return out;
 }
 
 // ------------------------------------------------------------

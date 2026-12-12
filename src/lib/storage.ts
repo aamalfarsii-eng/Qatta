@@ -16,6 +16,7 @@ import type {
   Participant,
   Profile,
   Settlement,
+  WeightStep,
 } from "../types/budget.ts";
 import { computeTotals } from "./accounting.ts";
 import { latestMonthKey, monthView } from "./monthly.ts";
@@ -403,6 +404,7 @@ const rowToParticipant = (r: Row): Participant => ({
   phoneMasked: str(r.phone_masked),
   ...(r.active_from ? { activeFrom: String(r.active_from) } : {}),
   ...(r.active_to ? { activeTo: String(r.active_to) } : {}),
+  ...(Array.isArray(r.weight_history) && r.weight_history.length ? { weightHistory: r.weight_history as WeightStep[] } : {}),
 });
 
 const participantToRow = (p: Participant): Row => ({
@@ -414,6 +416,7 @@ const participantToRow = (p: Participant): Row => ({
   weight: p.weight,
   ...(p.activeFrom !== undefined ? { active_from: p.activeFrom } : {}),
   ...(p.activeTo !== undefined ? { active_to: p.activeTo } : {}),
+  ...(p.weightHistory !== undefined ? { weight_history: p.weightHistory?.length ? p.weightHistory : null } : {}),
 });
 
 const rowToCategory = (r: Row): BudgetCategory => ({

@@ -44,7 +44,7 @@ npm run build
 ### إعداد Supabase
 1. أنشئ مشروعاً ونفّذ `supabase/schema.sql` في SQL Editor.
    **قاعدة موجودة من قبل:** نفّذ ملفات `supabase/migrations/` بالترتيب بدل schema.sql:
-   `202612110001_projects.sql` ثم `202612120001_monthly_qatta.sql` (أعمدة القطة الشهرية) ثم `202612130001_monthly_plan.sql` (ميزانية البيت) ثم `202612130002_tidy_advisors.sql`.
+   `202612110001_projects.sql` ثم `202612120001_monthly_qatta.sql` (أعمدة القطة الشهرية) ثم `202612130001_monthly_plan.sql` (ميزانية البيت) ثم `202612130002_tidy_advisors.sql` ثم `202612130003_participant_weight_history.sql` (الحصة من شهر معيّن).
    القطة الشهرية لا تُحفظ في الوضع السحابي قبل تنفيذ الملف الثاني، وميزانية البيت تحتاج الملف الثالث، وباقي الأحداث تعمل بدونهما.
 2. **الدخول برقم الجوال ورمز سري (مجاني، بدون SMS):** Authentication ← Sign In / Providers ← **Email**: مفعّل، و **Confirm email: مطفأ**.
    التطبيق يحوّل رقم الجوال إلى إيميل داخلي `qatta+966…@allinlingo.com` لا يُرسل له شيء، والرمز السري يحفظه Supabase مشفّراً.

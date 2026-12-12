@@ -37,6 +37,15 @@ export interface HouseholdSettings {
   investment: SavingRule;
   /** اكتمل إعداد أول مرة */
   setupDone: boolean;
+  /** السنوات المقفلة: مفتاحها السنة "2026" */
+  closedYears?: Record<string, YearClose>;
+}
+
+/** إقفال سنة: متى ومن، وتحويلات التوزيع اللي سواها الإقفال حتى تنلغى لو انفتحت السنة */
+export interface YearClose {
+  at: string;
+  by: string;
+  transferIds: string[];
 }
 
 export interface Household {
