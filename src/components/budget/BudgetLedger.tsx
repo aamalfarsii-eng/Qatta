@@ -57,7 +57,7 @@ export function BudgetLedger({
                 {b.name}
               </p>
               <div className="text-left text-xs">
-                <span className="num font-bold">{formatMoney(b.actual, cur)}</span>
+                <span className={cx("num font-bold", b.actual > 0.004 && (b.actual > b.planned + 0.004 ? "n-down" : "n-up"))}>{formatMoney(b.actual, cur)}</span>
                 <span className="text-ink-500"> / </span>
                 <span className="num text-ink-500">{formatMoney(b.planned, cur)}</span>
                 {event.budgetMode === "top_down" && b.allocated > 0 && (
@@ -256,7 +256,7 @@ function LedgerRow({
         <div>
           <p className="mb-0.5 text-2xs font-semibold text-ink-500">الفعلي ({item.currency})</p>
           {readOnly || onPay ? (
-            <p className="num text-sm font-bold">{item.actualAmount == null ? "—" : formatMoney(item.actualAmount, item.currency)}</p>
+            <p className={cx("num text-sm font-bold", itemVar != null && (itemVar > 0.004 ? "n-down" : "n-up"))}>{item.actualAmount == null ? "—" : formatMoney(item.actualAmount, item.currency)}</p>
           ) : (
             <AmountInput
               ariaLabel="التكلفة الفعلية"

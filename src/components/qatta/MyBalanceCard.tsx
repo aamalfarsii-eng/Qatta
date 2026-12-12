@@ -45,12 +45,12 @@ export function MyBalanceCard({ bundle, meId, onOpenSettlement }: { bundle: Even
         <ul className="mt-3 space-y-1 border-t border-sand-100 pt-3 text-sm">
           {out.map((t) => (
             <li key={t.toParticipantId}>
-              حوّل لـ<b>{name(t.toParticipantId)}</b> <span className="num font-bold">{formatMoney(t.amount, cur)}</span>
+              حوّل لـ<b>{name(t.toParticipantId)}</b> <span className="num n-down font-bold">{formatMoney(t.amount, cur)}</span>
             </li>
           ))}
           {inn.map((t) => (
             <li key={t.fromParticipantId}>
-              <b>{name(t.fromParticipantId)}</b> يحوّل لك <span className="num font-bold">{formatMoney(t.amount, cur)}</span>
+              <b>{name(t.fromParticipantId)}</b> يحوّل لك <span className="num n-up font-bold">{formatMoney(t.amount, cur)}</span>
             </li>
           ))}
         </ul>

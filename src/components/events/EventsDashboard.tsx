@@ -189,7 +189,7 @@ export function EventsDashboard({
                 </div>
               </div>
               <div className="mt-4 flex items-baseline justify-between gap-2">
-                <b className="num text-lg font-bold text-ink-900">{formatMoney(e.actualTotal, e.baseCurrency)}</b>
+                <b className={cx("num text-lg font-bold", e.actualTotal <= 0.004 ? "text-ink-900" : over ? "n-down" : "n-up")}>{formatMoney(e.actualTotal, e.baseCurrency)}</b>
                 <span className="text-xs text-ink-500">
                   من <span className="num">{formatMoney(e.plannedTotal, e.baseCurrency)}</span>
                 </span>

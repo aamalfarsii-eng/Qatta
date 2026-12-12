@@ -18,7 +18,7 @@ export function VarianceBar({ totals, currency, contingencyPercent, className, s
       {/* ثلاثة أرقام فقط بلا هللات، والتفاصيل (الاحتياطي ونصيب الحصة) في تبويباتها */}
       <div className="mx-auto grid max-w-5xl grid-cols-3 gap-x-4 px-5 pb-4 pt-3 sm:grid-cols-4">
         <Stat label="المخطط" value={totals.plannedWithContingency} currency={currency} />
-        <Stat label="المدفوع" value={totals.actualTotal} currency={currency} />
+        <Stat label="المدفوع" value={totals.actualTotal} currency={currency} tone={totals.actualTotal <= 0.004 ? undefined : over ? "over" : "up"} />
         <div className="hidden min-w-0 sm:block">
           <p className="head-muted truncate text-xs">الفرق عن الخطة</p>
           <p className={cx("num truncate text-xl font-semibold leading-snug", over && "head-accent")}>
@@ -27,7 +27,7 @@ export function VarianceBar({ totals, currency, contingencyPercent, className, s
             {(over || saved) && totals.variancePercent != null && <span className="head-muted ms-1 text-xs">{formatNumber(Math.abs(totals.variancePercent), 0)}%</span>}
           </p>
         </div>
-        <Stat label="المتبقي" value={totals.remainingBudget} currency={currency} tone={totals.remainingBudget < -0.004 ? "over" : undefined} />
+        <Stat label="المتبقي" value={totals.remainingBudget} currency={currency} tone={totals.remainingBudget < -0.004 ? "over" : totals.remainingBudget > 0.004 ? "up" : undefined} />
       </div>
       {/* شريط التقدم داخل الكتلة، رفيع وبحواف دائرية، لا يمتد للأطراف فلا يبدو خطاً فاصلاً */}
       <div className="mx-auto max-w-5xl px-5 pb-4">
@@ -39,11 +39,11 @@ export function VarianceBar({ totals, currency, contingencyPercent, className, s
   );
 }
 
-function Stat({ label, value, currency, tone }: { label: string; value: number; currency: string; tone?: "over" }) {
+function Stat({ label, value, currency, tone }: { label: string; value: number; currency: string; tone?: "over" | "up" }) {
   return (
     <div className="min-w-0" title={formatMoney(value, currency)}>
       <p className="head-muted truncate text-xs">{label}</p>
-      <p className={cx("num truncate text-xl font-semibold leading-snug", tone === "over" && "head-accent")}>
+      <p className={cx("num truncate text-xl font-semibold leading-snug", tone === "over" && "head-accent", tone === "up" && "head-up")}>
         {formatNumber(Math.round(value), 0)}
         <span className="head-muted ms-1 text-2xs">{currencySymbol(currency)}</span>
       </p>
