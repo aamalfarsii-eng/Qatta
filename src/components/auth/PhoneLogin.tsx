@@ -1,7 +1,6 @@
 "use client";
 
 import Image from "next/image";
-import { BrandMark } from "@/components/brand/BrandMark";
 import { useEffect, useState } from "react";
 import type { Profile } from "@/types/budget";
 import { COUNTRY_OPTIONS, DEFAULT_COUNTRY_CODE, formatPhoneDisplay, guessCountryCode, isValidPhone, normalizePhone, phoneProblem } from "@/lib/phone";
@@ -58,8 +57,7 @@ export function PhoneLogin({ storage, onSignedIn }: { storage: StorageAdapter; o
   };
 
   return (
-    <div className="relative flex min-h-dvh flex-col overflow-hidden hero-bg text-white">
-      <div aria-hidden className="pointer-events-none absolute -left-24 top-1/3 h-72 w-72 rounded-full blob opacity-30 blur-3xl" />
+    <div className="relative flex min-h-dvh flex-col overflow-hidden hisaab-login-bg text-white">
       <button
         type="button"
         onClick={() => setTheming(true)}
@@ -67,18 +65,17 @@ export function PhoneLogin({ storage, onSignedIn }: { storage: StorageAdapter; o
       >
         المظهر
       </button>
-      <div className="stagger safe-top relative mx-auto w-full max-w-md flex-1 px-6 pt-14">
-        <BrandMark size={64} className="mb-2 inline-block rounded-2xl" />
-        <h1 className="font-display mt-4 text-4xl font-bold leading-tight">
-          <Image src="/hisaab-wordmark-cream.png" unoptimized width={192} height={66} alt="حِسبة" priority />
-          <span className="mt-1 block font-sans text-lg font-medium text-teal-100">ميزانية السفرات والمناسبات… والقطة بدون إحراج</span>
+      <div className="stagger safe-top relative mx-auto w-full max-w-md flex-1 px-6 pt-20 sm:pt-24">
+        <h1 className="space-y-5 leading-tight">
+          <Image src="/hisaab-signature.png" unoptimized width={224} height={75} alt="حِسبة" className="h-auto w-44 sm:w-56" priority />
+          <span className="block font-sans text-lg font-medium text-violet-100">خطّط للميزانية وقسّم المصاريف</span>
         </h1>
-        <ul className="mt-6 space-y-2 text-sm text-teal-100">
+        <ul className="mt-6 space-y-2 text-sm text-violet-100/90">
           <li>• قارن المخطط بالفعلي لحظة بلحظة، بأي عملة</li>
           <li>• قسّم المصاريف بالحصص واستبعد من لم يشارك</li>
           <li>• أقل عدد تحويلات لتصفية الحساب، ورابط يفتح لأي أحد بدون تطبيق</li>
         </ul>
-        <div aria-hidden className="sadu mt-7 mb-6" />
+        <div aria-hidden className="mt-7 mb-6 h-px bg-white/15" />
       </div>
 
       <div className="glass dock-in safe-bottom relative mx-auto w-full max-w-md rounded-t-[32px] !bg-surface/90 px-6 pb-6 pt-7 text-ink-900">
