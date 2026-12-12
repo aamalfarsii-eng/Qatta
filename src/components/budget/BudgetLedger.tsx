@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import type { CategoryKey, EventBundle, ExpenseItem, ItemStatus } from "@/types/budget";
 import { CATEGORY_ICONS, STATUS_LABELS } from "@/types/budget";
 import { computeCategoryBreakdown, computeItemSplits, itemActualBase, itemPlannedBase, toggleExclusion } from "@/lib/accounting";
@@ -221,7 +221,7 @@ function LedgerRow({
           <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-ink-500">
             {item.vendor && <span>{item.vendor}</span>}
             {phase && <span>· {phase.title}</span>}
-            {payer && <span>· دفعها {payer.displayName}</span>}
+            {payer && item.actualAmount == null && <span>· دفعها {payer.displayName}</span>}
             {item.dueDate && <span className={overdue ? "font-medium text-over-600" : ""}>· استحقاق {formatDate(item.dueDate)}</span>}
             {excludedCount > 0 && <span>· مستبعد {excludedCount}</span>}
             {foreign && <span className="num">· 1 {item.currency} = {item.exchangeRate} {cur}</span>}
@@ -243,29 +243,50 @@ function LedgerRow({
         </button>
       </div>
 
-      <div className="mt-2 grid grid-cols-2 gap-3">
-        <div>
-          <p className="mb-0.5 text-2xs text-ink-500">المخطط ({item.currency})</p>
-          {readOnly ? (
-            <p className="num text-sm">{formatMoney(item.plannedAmount, item.currency)}</p>
+      {readOnly || onPay ? (
+        <div className="mt-2.5 flex items-stretch gap-3">
+          <div className="flex shrink-0 flex-col justify-center text-right">
+            <p className="text-2xs text-ink-500">المخطط</p>
+            <p className="num text-sm text-ink-700">{formatMoney(item.plannedAmount, item.currency)}</p>
+            {foreign && <p className="num text-2xs text-ink-500">≈ {formatMoney(plannedBase, cur)}</p>}
+          </div>
+          {item.actualAmount == null ? (
+            readOnly ? (
+              <div className="flex flex-1 items-center rounded-2xl border border-dashed border-sand-200 px-3 py-2 text-xs text-ink-500">لم يُدفع بعد</div>
+            ) : (
+              <button
+                type="button"
+                className="press flex flex-1 items-center justify-center gap-1.5 rounded-2xl border border-dashed border-save-600/30 bg-save-50 px-3 py-2 text-sm font-medium text-save-600"
+                onClick={() => onPay?.(item)}
+              >
+                ✓ تم الدفع
+              </button>
+            )
           ) : (
-            <AmountInput ariaLabel="التكلفة المخططة" value={item.plannedAmount} onCommit={(v) => update({ plannedAmount: v ?? 0 })} className="h-9" />
-          )}
-          {foreign && <p className="num mt-0.5 text-2xs text-ink-500">≈ {formatMoney(plannedBase, cur)}</p>}
-        </div>
-        <div>
-          <p className="mb-0.5 text-2xs text-ink-500">الفعلي ({item.currency})</p>
-          {readOnly || onPay ? (
-            <p className="flex flex-wrap items-baseline gap-x-2">
-              <span className={cx("num text-sm font-medium", itemVar != null && (itemVar > 0.004 ? "n-down" : "n-up"))}>{item.actualAmount == null ? "—" : formatMoney(item.actualAmount, item.currency)}</span>
+            <PaidBox
+              as={readOnly ? "div" : "button"}
+              onClick={readOnly ? undefined : () => onPay?.(item)}
+              label={payer ? `دفعها ${payer.displayName}` : "المدفوع"}
+            >
+              <span className={cx("num text-sm font-medium", itemVar != null && (itemVar > 0.004 ? "n-down" : "n-up"))}>{formatMoney(item.actualAmount, item.currency)}</span>
               {itemVar != null && Math.abs(itemVar) > 0.004 && (
                 <span className={cx("num text-2xs", itemVar > 0 ? "n-down" : "n-up")}>
                   {itemVar > 0 ? "▲ +" : "▼ "}
                   {formatMoney(itemVar, cur)}
                 </span>
               )}
-            </p>
-          ) : (
+            </PaidBox>
+          )}
+        </div>
+      ) : (
+        <div className="mt-2 grid grid-cols-2 gap-3">
+          <div>
+            <p className="mb-0.5 text-2xs text-ink-500">المخطط ({item.currency})</p>
+            <AmountInput ariaLabel="التكلفة المخططة" value={item.plannedAmount} onCommit={(v) => update({ plannedAmount: v ?? 0 })} className="h-9" />
+            {foreign && <p className="num mt-0.5 text-2xs text-ink-500">≈ {formatMoney(plannedBase, cur)}</p>}
+          </div>
+          <div>
+            <p className="mb-0.5 text-2xs text-ink-500">الفعلي ({item.currency})</p>
             <AmountInput
               ariaLabel="التكلفة الفعلية"
               value={item.actualAmount}
@@ -274,19 +295,9 @@ function LedgerRow({
               onCommit={(v) => update({ actualAmount: v, ...(v != null && item.status === "planned" ? { status: v >= item.plannedAmount ? ("paid" as const) : ("booked" as const) } : {}) })}
               className="h-9"
             />
-          )}
-          {!readOnly && onPay &&
-            (item.actualAmount == null ? (
-              <button type="button" className="press mt-1.5 rounded-full bg-save-50 px-3 py-1 text-xs font-medium text-save-600 shadow-[inset_0_0_0_1px_rgb(35_132_90/0.18)]" onClick={() => onPay(item)}>
-                ✓ تم الدفع
-              </button>
-            ) : (
-              <button type="button" className="mt-1 text-2xs text-teal-700" onClick={() => onPay(item)}>
-                تعديل المبلغ والدافع
-              </button>
-            ))}
+          </div>
         </div>
-      </div>
+      )}
 
       {expanded && (
         <div className="mt-3 rounded-xl bg-sand-50 p-3">
@@ -318,5 +329,29 @@ function LedgerRow({
         </div>
       )}
     </li>
+  );
+}
+
+function PaidBox({ as, onClick, label, children }: { as: "div" | "button"; onClick?: () => void; label: string; children: ReactNode }) {
+  const inner = (
+    <>
+      <span className="min-w-0 text-right">
+        <span className="block truncate text-2xs text-ink-500">{label}</span>
+        <span className="flex flex-wrap items-baseline gap-x-2">{children}</span>
+      </span>
+      {as === "button" && (
+        <span aria-hidden className="shrink-0 text-xs text-ink-500">
+          ✎
+        </span>
+      )}
+    </>
+  );
+  const cls = "flex min-w-0 flex-1 items-center justify-between gap-2 rounded-2xl border border-sand-200 bg-sand-50 px-3 py-2";
+  return as === "button" ? (
+    <button type="button" className={cx("press", cls)} onClick={onClick} aria-label={`تعديل المبلغ المدفوع والدافع، ${label}`}>
+      {inner}
+    </button>
+  ) : (
+    <div className={cls}>{inner}</div>
   );
 }
