@@ -127,6 +127,8 @@ export interface QattaMonth {
 
 export interface BudgetEvent {
   phases?: ProjectPhase[];
+  /** الأرشيف: وقت الأرشفة (null أو غير موجود = ظاهر) */
+  archivedAt?: string | null;
   /** القطة الشهرية: الشهور بترتيبها */
   months?: QattaMonth[];
   id: string;
@@ -187,6 +189,7 @@ export interface EventSummary {
   actualTotal: number;
   updatedAt: string;
   isOwner: boolean;
+  archivedAt: string | null;
 }
 
 // ---------- مخرجات المحرك المحاسبي ----------
