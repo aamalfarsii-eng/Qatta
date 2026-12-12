@@ -240,12 +240,12 @@ function KindCard({
           </span>
           <div>
             <h3 className="font-display text-lg font-bold leading-tight text-teal-900">{LINE_KIND_LABELS[kind]}</h3>
-            <p className="text-[11px] text-ink-500">{KIND_HINTS[kind]}</p>
+            <p className="text-xs text-ink-500">{KIND_HINTS[kind]}</p>
           </div>
         </div>
         <div className="text-left">
           <p className={cx("num text-base font-bold", over ? "text-over-600" : "text-ink-900")}>{money(actual)}</p>
-          <p className="text-[11px] text-ink-500">
+          <p className="text-xs text-ink-500">
             من <span className="num">{money(planned)}</span>
           </p>
         </div>
@@ -262,7 +262,7 @@ function KindCard({
                   {l.isPrivate && <span title="خاص" aria-label="خاص">🔒 </span>}
                   {l.title}
                 </p>
-                <p className="text-[11px] text-ink-500">
+                <p className="text-xs text-ink-500">
                   {[family ? ctx.nameOf(l.ownerId) : null, l.day ? `يوم ${l.day}` : null, l.recurring && l.kind !== "variable" ? "يتكرر" : null, l.note].filter(Boolean).join(" · ") || (l.kind === "variable" ? `السقف ${money(l.planned)}` : "")}
                 </p>
                 {l.kind === "variable" && l.planned > 0 && (
@@ -275,13 +275,13 @@ function KindCard({
                 {l.actual != null ? (
                   <>
                     <p className={cx("num text-sm font-bold", lineOver ? "text-over-600" : "text-ink-900")}>{money(l.actual)}</p>
-                    {l.kind !== "variable" && l.actual !== l.planned && <p className="num text-[10px] text-ink-500">المخطط {money(l.planned)}</p>}
+                    {l.kind !== "variable" && l.actual !== l.planned && <p className="num text-2xs text-ink-500">المخطط {money(l.planned)}</p>}
                   </>
                 ) : (
                   <p className="num text-sm text-ink-500">{money(l.planned)}</p>
                 )}
                 {editable && (l.actual == null || l.kind === "variable") && (
-                  <button type="button" onClick={() => onPay(l)} className="press mt-1 rounded-full bg-save-50 px-2.5 py-0.5 text-[11px] font-bold text-save-600">
+                  <button type="button" onClick={() => onPay(l)} className="press mt-1 rounded-full bg-save-50 px-2.5 py-0.5 text-xs font-bold text-save-600">
                     {l.kind === "income" ? "✓ وصل" : l.kind === "variable" ? "+ صرف" : "✓ تم الدفع"}
                   </button>
                 )}
@@ -423,7 +423,7 @@ export function Toggle({ checked, onChange, label, hint }: { checked: boolean; o
     <label className="flex cursor-pointer items-center justify-between gap-3">
       <span>
         <span className="block text-sm font-semibold text-ink-900">{label}</span>
-        {hint && <span className="block text-[11px] text-ink-500">{hint}</span>}
+        {hint && <span className="block text-xs text-ink-500">{hint}</span>}
       </span>
       <input type="checkbox" className="peer sr-only" checked={checked} onChange={(e) => onChange(e.target.checked)} />
       <span aria-hidden className={cx("relative h-6 w-11 shrink-0 rounded-full transition", checked ? "bg-teal-700" : "bg-sand-300")}>
@@ -513,7 +513,7 @@ function SavingCard({ ctx, closed, onSave }: { ctx: PlanCtx; closed: boolean; on
         </span>
         <div>
           <h3 className="font-display text-lg font-bold leading-tight text-teal-900">الادخار</h3>
-          <p className="text-[11px] text-ink-500">نقترح المبلغ حسب نسبك، وأنت تقرر كم تحوّل</p>
+          <p className="text-xs text-ink-500">نقترح المبلغ حسب نسبك، وأنت تقرر كم تحوّل</p>
         </div>
       </div>
       <div className="mt-3 space-y-3">
@@ -525,7 +525,7 @@ function SavingCard({ ctx, closed, onSave }: { ctx: PlanCtx; closed: boolean; on
               <div className="flex items-center justify-between gap-3">
                 <div className="min-w-0">
                   <p className="text-sm font-semibold">{s.pocket!.name}</p>
-                  <p className="text-[11px] text-ink-500">
+                  <p className="text-xs text-ink-500">
                     حوّلت <span className="num">{money(s.done)}</span> من <span className="num">{money(s.suggested)}</span>
                     {s.rule.mode === "percent" ? ` (${s.rule.value}٪)` : ""}
                   </p>
@@ -646,7 +646,7 @@ function CloseForm({ ctx, onDone }: { ctx: PlanCtx; onDone: () => void }) {
       >
         أقفل الشهر
       </Button>
-      {plan.members.length > 1 && <p className="text-center text-[11px] text-ink-500">يوصل تنبيه لأفراد البيت أن الشهر أُقفل.</p>}
+      {plan.members.length > 1 && <p className="text-center text-xs text-ink-500">يوصل تنبيه لأفراد البيت أن الشهر أُقفل.</p>}
     </div>
   );
 }
@@ -668,7 +668,7 @@ function ClosedCard({ ctx }: { ctx: PlanCtx }) {
           <li key={x.id} className="flex justify-between gap-3">
             <span className="text-ink-700">
               {label(x.reason, x.note)}
-              {x.suggested != null && x.suggested !== x.amount && <span className="text-[11px] text-ink-500"> (المقترح {money(x.suggested)})</span>}
+              {x.suggested != null && x.suggested !== x.amount && <span className="text-xs text-ink-500"> (المقترح {money(x.suggested)})</span>}
             </span>
             <span className="num font-bold">{money(x.amount)}</span>
           </li>

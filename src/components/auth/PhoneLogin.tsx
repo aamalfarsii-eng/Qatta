@@ -163,7 +163,7 @@ export function PhoneLogin({ storage, onSignedIn }: { storage: StorageAdapter; o
             {busy ? "لحظة…" : mode === "signup" ? "إنشاء الحساب" : "دخول"}
           </Button>
           {storage.mode === "local" && (
-            <p className="text-center text-[11px] leading-relaxed text-ink-500">
+            <p className="text-center text-xs leading-relaxed text-ink-500">
               حسابك وبياناتك محفوظة على هذا الجهاز. لتدخل من جهاز ثاني نحتاج تفعيل المزامنة السحابية.
             </p>
           )}

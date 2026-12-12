@@ -52,7 +52,7 @@ export function FamilyView({ ctx }: { ctx: PlanCtx }) {
                     {m.displayName}
                     {m.id === ctx.meId && <span className="text-ink-500"> (أنت)</span>}
                   </p>
-                  <p className="text-[11px] text-ink-500">
+                  <p className="text-xs text-ink-500">
                     {m.phoneNormalized ? <span className="num">{formatPhoneDisplay(m.phoneNormalized)}</span> : "بدون رقم"}
                     {!linked && m.phoneNormalized && ctx.mode === "cloud" ? " · بانتظار تسجيله في حسبة" : ""}
                   </p>
@@ -75,13 +75,13 @@ export function FamilyView({ ctx }: { ctx: PlanCtx }) {
       </Card>
 
       {ctx.mode === "local" && (
-        <p className="text-center text-[11px] text-ink-500">الوضع المحلي: الأفراد للتنظيم فقط. المشاركة الفعلية تحتاج الحساب السحابي.</p>
+        <p className="text-center text-xs text-ink-500">الوضع المحلي: الأفراد للتنظيم فقط. المشاركة الفعلية تحتاج الحساب السحابي.</p>
       )}
 
       {!alone && shares.length > 0 && (
         <Card className="p-4">
           <p className="font-display text-lg font-bold text-teal-900">نصيب كل فرد في {formatMonth(ctx.monthKey)}</p>
-          <p className="text-[11px] text-ink-500">الأسطر الخاصة تدخل في المجموع بدون اسم.</p>
+          <p className="text-xs text-ink-500">الأسطر الخاصة تدخل في المجموع بدون اسم.</p>
           <ul className="mt-3 space-y-2">
             {shares.map((s) => {
               const max = Math.max(...shares.map((x) => Math.max(x.income, x.spent)), 1);
@@ -89,7 +89,7 @@ export function FamilyView({ ctx }: { ctx: PlanCtx }) {
                 <li key={s.ownerId}>
                   <div className="flex justify-between text-sm">
                     <span className="font-semibold">{ctx.nameOf(s.ownerId)}</span>
-                    <span className="text-[11px] text-ink-500">
+                    <span className="text-xs text-ink-500">
                       دخل <span className="num">{money(s.income)}</span> · صرف <span className="num">{money(s.spent)}</span>
                     </span>
                   </div>
@@ -115,7 +115,7 @@ export function FamilyView({ ctx }: { ctx: PlanCtx }) {
                   <p>
                     <b>{a.actorName || "أحد الأفراد"}</b> {a.summary}
                   </p>
-                  <p className="text-[11px] text-ink-500">
+                  <p className="text-xs text-ink-500">
                     {new Intl.DateTimeFormat("ar-SA-u-ca-gregory-nu-latn", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).format(new Date(a.at))}
                   </p>
                 </div>
@@ -165,7 +165,7 @@ function MemberForm({ ctx, member, onDone }: { ctx: PlanCtx; member: HouseholdMe
           onChange={setRole}
           options={(["manager", "member", "viewer"] as const).map((r) => ({ value: r, label: ROLE_LABELS[r] }))}
         />
-        <p className="mt-1.5 text-[11px] text-ink-500">{ROLE_HINTS[role]}</p>
+        <p className="mt-1.5 text-xs text-ink-500">{ROLE_HINTS[role]}</p>
       </Field>
       <Button
         size="lg"
@@ -188,7 +188,7 @@ function MemberForm({ ctx, member, onDone }: { ctx: PlanCtx; member: HouseholdMe
       </Button>
       {member &&
         (hasLines ? (
-          <p className="text-center text-[11px] text-ink-500">له أسطر في الخطة، فلا يُزال. تقدر تخليه مشاهداً.</p>
+          <p className="text-center text-xs text-ink-500">له أسطر في الخطة، فلا يُزال. تقدر تخليه مشاهداً.</p>
         ) : confirm ? (
           <Button variant="danger" className="w-full" onClick={async () => {
             if (await ctx.removeMember(member.id, "أُزيل من البيت")) onDone();

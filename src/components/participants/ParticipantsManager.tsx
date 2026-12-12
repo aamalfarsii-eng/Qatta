@@ -172,7 +172,7 @@ export function ParticipantsManager({
             >
               <span>
                 <span className="block text-sm font-semibold">{r.displayName}</span>
-                <span className="num block text-[11px] text-ink-500">{formatPhoneDisplay(r.phoneNormalized)}</span>
+                <span className="num block text-xs text-ink-500">{formatPhoneDisplay(r.phoneNormalized)}</span>
               </span>
               {r.profileId ? <Badge tone="teal">مسجّل</Badge> : <Badge>جهة سابقة</Badge>}
             </button>
@@ -221,12 +221,12 @@ export function ParticipantsManager({
                     {isOwner && <Badge tone="saffron">المنظّم</Badge>}
                     {!p.profileId && p.phoneNormalized && <Badge>بانتظار التسجيل</Badge>}
                   </p>
-                  <p className="num text-[11px] text-ink-500">
+                  <p className="num text-xs text-ink-500">
                     {p.phoneNormalized ? formatPhoneDisplay(p.phoneNormalized) : "ضيف بالاسم"}
                     {bal && bal.paid > 0 && ` · دفع ${formatMoney(bal.paid, event.baseCurrency)}`}
                   </p>
                   {changedHere(p) && monthKey && (
-                    <p className="text-[11px] text-teal-700">
+                    <p className="text-xs text-teal-700">
                       كانت {weightIn(bundle.participants.find((x) => x.id === p.id)!, prevMonthKey(monthKey))} قبل {formatMonth(monthKey)}
                     </p>
                   )}
@@ -259,7 +259,7 @@ export function ParticipantsManager({
             );
           })}
         </ul>
-        <p className="border-t border-sand-100 px-4 py-2 text-[11px] text-ink-500">الحصة: 1 للفرد، 2 أو 3 للعائلة. الحصة 0 تعني عدم المشاركة في التكاليف.
+        <p className="border-t border-sand-100 px-4 py-2 text-xs text-ink-500">الحصة: 1 للفرد، 2 أو 3 للعائلة. الحصة 0 تعني عدم المشاركة في التكاليف.
           {monthKey && ` تغيير الحصة يسري من ${formatMonth(monthKey)} وما بعده، والشهور السابقة تبقى كما هي.`}</p>
       </Card>
     </div>

@@ -44,7 +44,7 @@ export function MonthBar({
             )}
           >
             <span className="block text-sm font-bold">{formatMonth(m.key)}</span>
-            <span className={cx("block text-[11px]", active ? "opacity-80" : m.status === "closed" ? "text-ink-500" : label === "مُسوّى" ? "text-save-600" : "text-saffron-800")}>
+            <span className={cx("block text-xs", active ? "opacity-80" : m.status === "closed" ? "text-ink-500" : label === "مُسوّى" ? "text-save-600" : "text-saffron-800")}>
               {m.status === "closed" ? "🔒 " : ""}
               {label}
             </span>

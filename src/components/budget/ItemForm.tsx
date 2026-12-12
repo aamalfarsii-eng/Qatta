@@ -142,7 +142,7 @@ export function ItemForm({
         <label className="flex cursor-pointer items-center gap-2 text-sm font-semibold text-ink-700">
           <input type="checkbox" checked={recurring} onChange={(e) => setRecurring(e.target.checked)} className="h-5 w-5 accent-teal-700" />
           يتكرر كل شهر
-          <span className="text-[11px] font-normal text-ink-500">يُقترح عند بدء الشهر الجديد</span>
+          <span className="text-xs font-normal text-ink-500">يُقترح عند بدء الشهر الجديد</span>
         </label>
       )}
 
@@ -185,7 +185,7 @@ export function ItemForm({
                   type="button"
                   onClick={() => setCategoryKey(k)}
                   className={cx(
-                    "rounded-xl border px-1 py-2 text-center text-[10px] font-semibold leading-tight transition",
+                    "rounded-xl border px-1 py-2 text-center text-2xs font-semibold leading-tight transition",
                     categoryKey === k ? "border-teal-600 bg-teal-50 text-teal-900" : "border-sand-200 text-ink-700",
                   )}
                 >

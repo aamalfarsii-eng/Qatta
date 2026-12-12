@@ -42,12 +42,12 @@ export function ThemePicker() {
             <div className="flex items-start justify-between gap-2 px-1.5 pb-1.5 pt-2.5">
               <div className="min-w-0">
                 <p className="font-bold text-ink-900">{t.name}</p>
-                <p className="text-[11px] leading-snug text-ink-500">{t.mood}</p>
+                <p className="text-xs leading-snug text-ink-500">{t.mood}</p>
               </div>
               <span
                 aria-hidden
                 className={cx(
-                  "mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full text-[10px] font-bold transition",
+                  "mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full text-2xs font-bold transition",
                   on ? "btn-primary" : "border border-sand-300 text-transparent",
                 )}
               >

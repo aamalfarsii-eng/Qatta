@@ -90,7 +90,7 @@ export function EventWorkspace({
       <header className="safe-top bar-bg px-4 pt-3 text-white">
         <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 pb-3">
           <BrandSignature width={70} />
-          <span role="status" className={cx("text-[11px] font-semibold", syncState === "error" ? "text-[#ff9b85]" : "text-teal-100")}>
+          <span role="status" className={cx("text-xs font-semibold", syncState === "error" ? "text-[#ff9b85]" : "text-teal-100")}>
             {syncState === "saving" ? "جارٍ الحفظ…" : syncState === "saved" ? "محفوظ" : syncState === "error" ? "لم يُحفظ" : ""}
           </span>
         </div>

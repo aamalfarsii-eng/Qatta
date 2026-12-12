@@ -175,7 +175,7 @@ export function PlanHome({
             <Button size="lg" className="w-full" onClick={() => setSetupOpen(true)}>
               ابدأ خطة البيت
             </Button>
-            <p className="mt-3 text-center text-[11px] text-ink-500">ثلاثة أسئلة سريعة، وتقدر تعدّل كل شيء بعدها.</p>
+            <p className="mt-3 text-center text-xs text-ink-500">ثلاثة أسئلة سريعة، وتقدر تعدّل كل شيء بعدها.</p>
           </div>
         </Card>
         <Sheet open={setupOpen} onClose={() => setSetupOpen(false)} title="خطة البيت">
@@ -264,7 +264,7 @@ export function PlanHome({
           </button>
           <div className="text-center">
             <p className="font-display text-2xl font-bold leading-tight">{formatMonth(monthKey)}</p>
-            <p className="mt-0.5 text-[11px] text-white/70">{closed ? "شهر مقفل" : monthKey === monthKeyOf() ? "الشهر الحالي" : "شهر مفتوح"}</p>
+            <p className="mt-0.5 text-xs text-white/70">{closed ? "شهر مقفل" : monthKey === monthKeyOf() ? "الشهر الحالي" : "شهر مفتوح"}</p>
           </div>
           <button aria-label="الشهر التالي" className="press grid size-9 place-items-center rounded-full bg-white/10 text-lg hover:bg-white/20" onClick={() => setMonthKey(addMonths(monthKey, 1))}>
             ‹
@@ -284,14 +284,14 @@ export function PlanHome({
             ["المصروف", t.spent, "حتى الآن"],
           ].map(([label, v, hint]) => (
             <div key={label as string} className="rounded-2xl bg-white/[0.08] px-2 py-2.5 shadow-[inset_0_1px_0_rgb(255_255_255/0.12)]">
-              <dt className="text-[11px] text-white/70">{label}</dt>
+              <dt className="text-xs text-white/70">{label}</dt>
               <dd className="num mt-0.5 text-sm font-bold">{money(v as number)}</dd>
-              <dd className="text-[10px] text-white/55">{hint}</dd>
+              <dd className="text-2xs text-white/55">{hint}</dd>
             </div>
           ))}
         </dl>
         {t.prevCarry !== 0 && (
-          <p className="relative mt-3 text-center text-[11px] text-white/75">
+          <p className="relative mt-3 text-center text-xs text-white/75">
             {t.prevCarry > 0 ? "فيه فائض مرحّل من الشهر اللي قبل: " : "فيه عجز مرحّل من الشهر اللي قبل: "}
             <span className="num font-bold">{money(Math.abs(t.prevCarry))}</span>
           </p>

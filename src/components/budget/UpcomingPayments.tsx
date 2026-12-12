@@ -50,7 +50,7 @@ export function UpcomingPayments({ bundle, onOpenItem }: { bundle: EventBundle; 
         </div>
         {startsLater && plan.months > 1 && monthly > 0 && (
           <div className="rounded-[14px] bg-teal-50 px-3 py-1.5 text-left">
-            <p className="text-[10px] text-ink-500">وفّر شهرياً لمدة {plan.months} أشهر</p>
+            <p className="text-2xs text-ink-500">وفّر شهرياً لمدة {plan.months} أشهر</p>
             <p className="num text-sm font-bold text-teal-800">{formatMoney(monthly, cur)}</p>
           </div>
         )}

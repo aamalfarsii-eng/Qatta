@@ -186,7 +186,7 @@ export function SettingsForm({ household, money, onSubmit }: { household: Househ
         <p className="text-xs font-semibold text-ink-700">الادخار من كل دخل</p>
         <RuleField label="الطوارئ" rule={emergency} onChange={setEmergency} currency={household.currency} />
         <RuleField label="الاستثمار" rule={investment} onChange={setInvestment} currency={household.currency} />
-        <p className="text-[11px] text-ink-500">التطبيق يقترح المبلغ كل شهر حسب هذي النسب، وأنت تعدّله وقت التحويل. مثال: 10٪ من {money(10000)} = {money(1000)}.</p>
+        <p className="text-xs text-ink-500">التطبيق يقترح المبلغ كل شهر حسب هذي النسب، وأنت تعدّله وقت التحويل. مثال: 10٪ من {money(10000)} = {money(1000)}.</p>
       </div>
       <Button size="lg" className="w-full" onClick={() => onSubmit({ ...household, name: name.trim() || household.name, settings: { ...household.settings, emergency, investment } })}>
         حفظ

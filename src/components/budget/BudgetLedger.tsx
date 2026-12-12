@@ -218,7 +218,7 @@ function LedgerRow({
       <div className="flex items-start justify-between gap-2">
         <button className="min-w-0 flex-1 text-right" onClick={onToggleExpand} aria-expanded={expanded}>
           <p className="truncate text-sm font-semibold">{item.title}</p>
-          <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-ink-500">
+          <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-ink-500">
             {item.vendor && <span>{item.vendor}</span>}
             {phase && <span>· {phase.title}</span>}
             {payer && <span>· دفعها {payer.displayName}</span>}
@@ -245,16 +245,16 @@ function LedgerRow({
 
       <div className="mt-2 grid grid-cols-2 gap-2">
         <div>
-          <p className="mb-0.5 text-[10px] font-semibold text-ink-500">المخطط ({item.currency})</p>
+          <p className="mb-0.5 text-2xs font-semibold text-ink-500">المخطط ({item.currency})</p>
           {readOnly ? (
             <p className="num text-sm">{formatMoney(item.plannedAmount, item.currency)}</p>
           ) : (
             <AmountInput ariaLabel="التكلفة المخططة" value={item.plannedAmount} onCommit={(v) => update({ plannedAmount: v ?? 0 })} className="h-9" />
           )}
-          {foreign && <p className="num mt-0.5 text-[10px] text-ink-500">≈ {formatMoney(plannedBase, cur)}</p>}
+          {foreign && <p className="num mt-0.5 text-2xs text-ink-500">≈ {formatMoney(plannedBase, cur)}</p>}
         </div>
         <div>
-          <p className="mb-0.5 text-[10px] font-semibold text-ink-500">الفعلي ({item.currency})</p>
+          <p className="mb-0.5 text-2xs font-semibold text-ink-500">الفعلي ({item.currency})</p>
           {readOnly || onPay ? (
             <p className="num text-sm font-bold">{item.actualAmount == null ? "—" : formatMoney(item.actualAmount, item.currency)}</p>
           ) : (
@@ -278,7 +278,7 @@ function LedgerRow({
               </button>
             ))}
           {itemVar != null && Math.abs(itemVar) > 0.004 && (
-            <p className={cx("num mt-0.5 text-[10px] font-semibold", itemVar > 0 ? "text-over-600" : "text-save-600")}>
+            <p className={cx("num mt-0.5 text-2xs font-semibold", itemVar > 0 ? "text-over-600" : "text-save-600")}>
               {itemVar > 0 ? "▲ +" : "▼ "}
               {formatMoney(itemVar, cur)}
             </p>
@@ -288,7 +288,7 @@ function LedgerRow({
 
       {expanded && (
         <div className="mt-3 rounded-xl bg-sand-50 p-3">
-          <p className="mb-2 text-[11px] font-semibold text-ink-700">التوزيع على المشاركين {readOnly ? "" : "— اضغط للاستبعاد أو الإشراك"}</p>
+          <p className="mb-2 text-xs font-semibold text-ink-700">التوزيع على المشاركين {readOnly ? "" : "— اضغط للاستبعاد أو الإشراك"}</p>
           <div className="flex flex-wrap gap-1.5">
             {computeItemSplits(item, participants, item.actualAmount != null ? "actual" : "planned").map((s) => {
               const p = participants.find((x) => x.id === s.participantId)!;
@@ -298,7 +298,7 @@ function LedgerRow({
                   disabled={readOnly}
                   onClick={() => onUpdate?.(toggleExclusion(item, s.participantId))}
                   className={cx(
-                    "rounded-full border px-2.5 py-1 text-[11px] font-semibold transition",
+                    "rounded-full border px-2.5 py-1 text-xs font-semibold transition",
                     s.included ? "border-teal-600 bg-surface text-teal-900" : "border-sand-200 bg-sand-100 text-ink-500 line-through",
                   )}
                 >
@@ -307,7 +307,7 @@ function LedgerRow({
               );
             })}
           </div>
-          {item.notes && <p className="mt-2 text-[11px] text-ink-500">📝 {item.notes}</p>}
+          {item.notes && <p className="mt-2 text-xs text-ink-500">📝 {item.notes}</p>}
           {!readOnly && onEdit && (
             <Button size="sm" variant="secondary" className="mt-3" onClick={() => onEdit(item)}>
               تعديل كامل البند

@@ -202,7 +202,7 @@ export function EventsDashboard({
           </button>
         )}
         {mode === "local" && (
-          <p className="pt-2 text-center text-[11px] text-ink-500">الوضع المحلي: البيانات محفوظة على هذا الجهاز فقط.</p>
+          <p className="pt-2 text-center text-xs text-ink-500">الوضع المحلي: البيانات محفوظة على هذا الجهاز فقط.</p>
         )}
       </main>
 
