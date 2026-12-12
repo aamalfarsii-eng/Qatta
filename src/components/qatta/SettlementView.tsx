@@ -23,6 +23,7 @@ export function SettlementView({
   const transfers = computeTransfers(bundle);
   const name = (id: string) => participants.find((p) => p.id === id)?.displayName ?? "—";
   const qattaItems = bundle.items.filter(isQattaItem);
+  const hasCarry = balances.some((b) => Math.abs(b.carried) > 0.004);
   const unassigned = bundle.items.filter((i) => i.actualAmount != null && i.actualAmount !== 0 && !i.paidByParticipantId);
 
   const markDone = (t: Transfer) => {
@@ -81,6 +82,7 @@ export function SettlementView({
             <thead className="bg-sand-50 text-[11px] text-ink-500">
               <tr>
                 <th className="px-3 py-2 text-right font-semibold">المشارك</th>
+                {hasCarry && <th className="px-1.5 py-2 text-left font-semibold">رصيد سابق</th>}
                 <th className="px-1.5 py-2 text-left font-semibold">دفع</th>
                 <th className="px-1.5 py-2 text-left font-semibold">عليه</th>
                 <th className="px-3 py-2 text-left font-semibold">الصافي ({currencySymbol(cur)})</th>
@@ -90,6 +92,14 @@ export function SettlementView({
               {balances.map((b) => (
                 <tr key={b.participantId} className={cx(highlightParticipantId === b.participantId && "bg-saffron-100/50")}>
                   <td className="px-3 py-2.5 font-semibold">{b.displayName}</td>
+                  {hasCarry && (
+                    <td className={cx("whitespace-nowrap px-1.5 py-2.5 text-left", b.carried > 0.004 ? "text-save-600" : b.carried < -0.004 ? "text-over-600" : "text-ink-500")}>
+                      <span className="num">
+                        {b.carried > 0.004 ? "+" : ""}
+                        {formatNumber(b.carried)}
+                      </span>
+                    </td>
+                  )}
                   <td className="whitespace-nowrap px-1.5 py-2.5 text-left">
                     <span className="num">{formatNumber(b.paid)}</span>
                   </td>
@@ -107,7 +117,7 @@ export function SettlementView({
             </tbody>
           </table>
         </div>
-        <p className="border-t border-sand-100 px-4 py-2 text-[11px] text-ink-500">الصافي = المدفوع − المستحق (بالحصص بعد الاستبعاد) ± التحويلات المنفذة. الموجب له، والسالب عليه.</p>
+        <p className="border-t border-sand-100 px-4 py-2 text-[11px] text-ink-500">الصافي = {hasCarry ? "الرصيد السابق + " : ""}المدفوع − المستحق (بالحصص بعد الاستبعاد) ± التحويلات المنفذة. الموجب له، والسالب عليه.</p>
       </Card>
 
       {bundle.settlements.length > 0 && (

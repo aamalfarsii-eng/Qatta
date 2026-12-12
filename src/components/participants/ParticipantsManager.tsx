@@ -5,6 +5,7 @@ import type { EventBundle, Participant, Profile } from "@/types/budget";
 import { computeBalances } from "@/lib/accounting";
 import { createParticipant } from "@/lib/factory";
 import { formatMoney } from "@/lib/format";
+import { activeParticipants, formatMonth, monthlyBalances, prevMonthKey, removeFromMonth } from "@/lib/monthly";
 import { DEFAULT_COUNTRY_CODE, formatPhoneDisplay, isValidPhone, looksLikePhone, normalizePhone } from "@/lib/phone";
 import type { ContactResult, StorageAdapter } from "@/lib/storage";
 import { Badge, Button, Card, SectionTitle, TextInput, cx } from "../ui";
@@ -15,24 +16,33 @@ export function ParticipantsManager({
   storage,
   onChange,
   notify,
+  monthKey,
+  locked = false,
 }: {
   bundle: EventBundle;
   profile: Profile;
   storage: StorageAdapter;
   onChange: (b: EventBundle) => void;
   notify: (msg: string) => void;
+  /** في القطة الشهرية: الشهر المعروض. الإضافة والإخراج تسري منه وما بعده فقط */
+  monthKey?: string;
+  /** الشهر مقفل: عرض فقط */
+  locked?: boolean;
 }) {
-  const { event, participants } = bundle;
+  const { event } = bundle;
+  const participants = monthKey ? activeParticipants(bundle, monthKey) : bundle.participants;
   const [query, setQuery] = useState("");
   const [guestName, setGuestName] = useState("");
   const [results, setResults] = useState<ContactResult[]>([]);
   const [searching, setSearching] = useState(false);
-  const balances = computeBalances(bundle);
+  const balances = monthKey ? monthlyBalances(bundle, monthKey) : computeBalances(bundle);
 
   const isPhone = looksLikePhone(query);
   const phone = isPhone ? normalizePhone(query, DEFAULT_COUNTRY_CODE) : null;
   const phoneValid = isValidPhone(phone);
-  const alreadyIn = (ph: string | null) => !!ph && participants.some((p) => p.phoneNormalized === ph);
+  // في القطة الشهرية: من خرج في شهر سابق لا يُعد موجوداً، ومن سيبدأ لاحقاً يُعد موجوداً
+  const alreadyIn = (ph: string | null) =>
+    !!ph && bundle.participants.some((p) => p.phoneNormalized === ph && (!monthKey || !p.activeTo || p.activeTo >= monthKey));
 
   useEffect(() => {
     const q = query.trim();
@@ -59,34 +69,62 @@ export function ParticipantsManager({
   }, [query, storage, profile, notify]);
 
   const add = (p: Participant) => {
-    onChange({ ...bundle, participants: [...participants, p] });
+    onChange({ ...bundle, participants: [...bundle.participants, p] });
     setQuery("");
     setGuestName("");
     setResults([]);
     notify(`أُضيف ${p.displayName}`);
   };
 
+  /**
+   * شخص خرج من القطة الشهرية ويعود: إن خرج في الشهر السابق مباشرة يُكمل بنفس سجله.
+   * إن كانت بينهما شهور غاب فيها لا نعيده (حتى لا يُحسب عليه ما فاته)، ويُضاف بالاسم.
+   */
+  const rejoin = (ph: string | null): boolean => {
+    if (!monthKey || !ph) return false;
+    const old = bundle.participants.find((p) => p.phoneNormalized === ph && p.activeTo && p.activeTo < monthKey);
+    if (!old) return false;
+    if (old.activeTo !== prevMonthKey(monthKey)) {
+      notify(`${old.displayName} كان في القطة حتى ${formatMonth(old.activeTo!)}. أضفه بالاسم فقط ليبدأ من هذا الشهر`);
+      return true;
+    }
+    onChange({ ...bundle, participants: bundle.participants.map((p) => (p.id === old.id ? { ...p, activeTo: null } : p)) });
+    setQuery("");
+    setGuestName("");
+    setResults([]);
+    notify(`عاد ${old.displayName} إلى القطة من ${formatMonth(monthKey)}`);
+    return true;
+  };
+
   const addContact = (c: ContactResult) => {
     if (alreadyIn(c.phoneNormalized)) return notify("هذا الرقم مضاف مسبقاً");
-    add(createParticipant(event.id, { displayName: c.displayName, phoneNormalized: c.phoneNormalized, profileId: c.profileId }));
+    if (rejoin(c.phoneNormalized)) return;
+    add(createParticipant(event.id, { displayName: c.displayName, phoneNormalized: c.phoneNormalized, profileId: c.profileId, activeFrom: monthKey }));
   };
 
   const addByPhone = () => {
     if (!phone || !phoneValid) return notify("رقم الجوال غير صحيح");
     if (alreadyIn(phone)) return notify("هذا الرقم مضاف مسبقاً");
-    add(createParticipant(event.id, { displayName: guestName.trim() || formatPhoneDisplay(phone), phoneNormalized: phone }));
+    if (rejoin(phone)) return;
+    add(createParticipant(event.id, { displayName: guestName.trim() || formatPhoneDisplay(phone), phoneNormalized: phone, activeFrom: monthKey }));
   };
 
   const addByName = () => {
     const name = query.trim();
     if (!name) return;
-    add(createParticipant(event.id, { displayName: name }));
+    add(createParticipant(event.id, { displayName: name, activeFrom: monthKey }));
   };
 
   const updateParticipant = (id: string, patch: Partial<Participant>) =>
-    onChange({ ...bundle, participants: participants.map((p) => (p.id === id ? { ...p, ...patch } : p)) });
+    onChange({ ...bundle, participants: bundle.participants.map((p) => (p.id === id ? { ...p, ...patch } : p)) });
 
   const remove = (p: Participant) => {
+    if (monthKey) {
+      if (!confirm(`إخراج ${p.displayName} من ${formatMonth(monthKey)} وما بعده؟ حسابات الشهور السابقة تبقى كما هي.`)) return;
+      onChange(removeFromMonth(bundle, p.id, monthKey));
+      notify(`خرج ${p.displayName} من القطة`);
+      return;
+    }
     const bal = balances.find((b) => b.participantId === p.id);
     if (bal && (bal.paid > 0 || bundle.settlements.some((s) => s.fromParticipantId === p.id || s.toParticipantId === p.id))) {
       if (!confirm(`${p.displayName} لديه مدفوعات أو تحويلات مسجلة. حذفه سيلغي ربطها بالبنود. متابعة؟`)) return;
@@ -107,8 +145,9 @@ export function ParticipantsManager({
 
   return (
     <div className="space-y-4">
-      <Card className="p-4">
-        <SectionTitle hint="ابحث برقم الجوال أو الاسم — ستظهر الرحلة تلقائياً في حسابه عند تسجيله بنفس الرقم">إضافة مشارك</SectionTitle>
+      {locked && <p className="rounded-xl bg-sand-100 px-3 py-2 text-xs text-ink-700">هذا الشهر مقفل. أعد فتحه لتعديل المشاركين.</p>}
+      {!locked && <Card className="p-4">
+        <SectionTitle hint={monthKey ? `يدخل القطة من ${formatMonth(monthKey)} وما بعده` : "ابحث برقم الجوال أو الاسم — ستظهر الرحلة تلقائياً في حسابه عند تسجيله بنفس الرقم"}>إضافة مشارك</SectionTitle>
         <TextInput value={query} onChange={(e) => setQuery(e.target.value)} placeholder="05xxxxxxxx أو اسم الشخص" />
         <div className="mt-2 space-y-1.5">
           {searching && <p className="text-xs text-ink-500">جارٍ البحث…</p>}
@@ -146,7 +185,7 @@ export function ParticipantsManager({
             </Button>
           )}
         </div>
-      </Card>
+      </Card>}
 
       <Card>
         <div className="flex items-center justify-between border-b border-sand-100 px-4 py-3">
@@ -179,23 +218,24 @@ export function ParticipantsManager({
                   <button
                     className="grid h-8 w-8 place-items-center rounded-lg bg-sand-100 font-bold disabled:opacity-40"
                     onClick={() => updateParticipant(p.id, { weight: Math.max(0, Math.round((p.weight - 0.5) * 2) / 2) })}
-                    disabled={p.weight <= 0}
+                    disabled={locked || p.weight <= 0}
                     aria-label="إنقاص الحصة"
                   >
                     −
                   </button>
                   <span className={cx("num w-9 text-center text-sm font-bold", p.weight === 0 && "text-ink-500")}>{p.weight}</span>
                   <button
-                    className="grid h-8 w-8 place-items-center rounded-lg bg-sand-100 font-bold"
+                    className="grid h-8 w-8 place-items-center rounded-lg bg-sand-100 font-bold disabled:opacity-40"
                     onClick={() => updateParticipant(p.id, { weight: Math.round((p.weight + 0.5) * 2) / 2 })}
+                    disabled={locked}
                     aria-label="زيادة الحصة"
                   >
                     +
                   </button>
                 </div>
-                {!isOwner && (
-                  <button onClick={() => remove(p)} className="text-xs text-over-600 hover:underline" aria-label={`حذف ${p.displayName}`}>
-                    حذف
+                {!isOwner && !locked && (
+                  <button onClick={() => remove(p)} className="text-xs text-over-600 hover:underline" aria-label={`${monthKey ? "إخراج" : "حذف"} ${p.displayName}`}>
+                    {monthKey ? "إخراج" : "حذف"}
                   </button>
                 )}
               </li>

@@ -9,6 +9,7 @@ import { formatDate, formatMoney } from "@/lib/format";
 import { decodeBundle } from "@/lib/shareCodec";
 import { findParticipantByPhone, getStorage } from "@/lib/storage";
 import { buildWhatsAppSummary } from "@/lib/whatsapp";
+import { activeParticipants, formatMonth, isMonthly, latestMonthKey, monthView } from "@/lib/monthly";
 import { BudgetLedger } from "../budget/BudgetLedger";
 import { ItemForm, type ItemDraft } from "../budget/ItemForm";
 import { VarianceBar } from "../budget/VarianceBar";
@@ -19,7 +20,7 @@ type Source = "storage" | "link";
 
 export function SharedEventView({ token }: { token: string }) {
   const storage = useMemo(() => getStorage(), []);
-  const [bundle, setBundle] = useState<EventBundle | null>(null);
+  const [loaded, setBundle] = useState<EventBundle | null>(null);
   const [source, setSource] = useState<Source>("storage");
   const [state, setState] = useState<"loading" | "ready" | "missing">("loading");
   const [me, setMe] = useState<string | null>(null);
@@ -67,7 +68,7 @@ export function SharedEventView({ token }: { token: string }) {
   if (state === "loading") {
     return <div className="grid min-h-dvh place-items-center text-sm text-ink-500">جارٍ التحميل…</div>;
   }
-  if (state === "missing" || !bundle) {
+  if (state === "missing" || !loaded) {
     return (
       <div className="mx-auto max-w-md px-4 py-20">
         <EmptyState icon="🔗" title="الرابط غير صالح أو انتهت صلاحيته">اطلب من منظّم الحدث إرسال رابط جديد.</EmptyState>
@@ -75,6 +76,9 @@ export function SharedEventView({ token }: { token: string }) {
     );
   }
 
+  // القطة الشهرية: الرابط يعرض آخر شهر، والمصروف الجديد يُسجّل عليه
+  const monthKey = isMonthly(loaded) ? latestMonthKey(loaded) : undefined;
+  const bundle = monthKey ? monthView(loaded, monthKey) : loaded;
   const { event, participants } = bundle;
   const cur = event.baseCurrency;
   const totals = computeTotals(bundle);
@@ -124,7 +128,8 @@ export function SharedEventView({ token }: { token: string }) {
             <p className="text-[11px] text-teal-100">
               {EVENT_TYPE_LABELS[event.type]}
               {event.startDate && ` · ${formatDate(event.startDate)}`}
-              {event.endDate && ` ← ${formatDate(event.endDate)}`} · {participants.length} مشارك
+              {event.endDate && ` ← ${formatDate(event.endDate)}`}
+              {monthKey && ` · ${formatMonth(monthKey)}`} · {participants.length} مشارك
             </p>
           </div>
           <Badge tone={canEdit ? "saffron" : "neutral"}>{canEdit ? "يمكنك الإضافة والتعديل" : "للقراءة فقط"}</Badge>
@@ -249,8 +254,10 @@ export function SharedEventView({ token }: { token: string }) {
           <ItemForm
             key={editing.draft.id ?? "new"}
             event={event}
-            participants={participants}
+            participants={monthKey ? activeParticipants(loaded, monthKey) : participants}
             canAssignPhase={false}
+            meParticipantId={meValid}
+            monthKey={monthKey}
             categories={bundle.event.type !== "trip" ? bundle.categories : undefined}
             initial={editing.draft}
             onSave={(item) => {

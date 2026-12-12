@@ -4,8 +4,12 @@ import type { EventBundle } from "../types/budget.ts";
 import { CATEGORY_ICONS, EVENT_TYPE_ICONS, EVENT_TYPE_LABELS } from "../types/budget.ts";
 import { computeBalances, computeCategoryBreakdown, computeTotals, computeTransfers, participantSummary } from "./accounting.ts";
 import { formatDate, formatMoney, formatNumber } from "./format.ts";
+import { formatMonth, isMonthly, latestMonthKey, monthView } from "./monthly.ts";
 
-export function buildWhatsAppSummary(bundle: EventBundle, opts: { shareUrl?: string; participantId?: string } = {}): string {
+export function buildWhatsAppSummary(full: EventBundle, opts: { shareUrl?: string; participantId?: string } = {}): string {
+  // القطة الشهرية: الملخص لآخر شهر مع الرصيد المنقول (إلا إذا وصلنا عرض شهر جاهز)
+  const monthKey = isMonthly(full) ? latestMonthKey(full) : null;
+  const bundle = monthKey && !full.carry ? monthView(full, monthKey) : full;
   const { event, participants } = bundle;
   const cur = event.baseCurrency;
   const t = computeTotals(bundle);
@@ -13,6 +17,7 @@ export function buildWhatsAppSummary(bundle: EventBundle, opts: { shareUrl?: str
   const lines: string[] = [];
 
   lines.push(`${EVENT_TYPE_ICONS[event.type]} *${event.name}* (${EVENT_TYPE_LABELS[event.type]})`);
+  if (monthKey) lines.push(`🗓️ ${formatMonth(monthKey)}`);
   if (event.startDate) lines.push(`📅 ${formatDate(event.startDate)}${event.endDate ? " ← " + formatDate(event.endDate) : ""}`);
   lines.push(`👥 ${participants.length} مشارك · ${t.totalWeight} حصة`);
   lines.push("");

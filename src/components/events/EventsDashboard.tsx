@@ -3,13 +3,13 @@
 import { BrandSignature } from "@/components/brand/BrandMark";
 import { useState } from "react";
 import type { EventSummary, EventType, Profile } from "@/types/budget";
-import { EVENT_TYPE_ICONS, EVENT_TYPE_LABELS, SUPPORTED_CURRENCIES } from "@/types/budget";
+import { EVENT_TYPE_ICONS, EVENT_TYPE_LABELS } from "@/types/budget";
 import type { NewEventInput } from "@/lib/factory";
 import { ChangePasswordForm } from "../auth/ChangePassword";
 import { ThemePicker } from "../theme/ThemePicker";
 import { formatDate, formatMoney } from "@/lib/format";
 import { formatPhoneDisplay } from "@/lib/phone";
-import { AmountInput, Badge, Button, Card, Dock, EmptyState, Field, Segmented, Select, Sheet, TextInput, cx } from "../ui";
+import { Badge, Button, Card, Dock, EmptyState, Field, Sheet, TextInput, cx } from "../ui";
 
 export function EventsDashboard({
   profile,
@@ -167,91 +167,52 @@ export function EventsDashboard({
   );
 }
 
+/** حدث جديد: الاسم والنوع فقط. التواريخ والعملة والميزانية لاحقاً من «تعديل الخطة» والإعدادات */
 function NewEventForm({ onSubmit, project }: { project: boolean; onSubmit: (input: NewEventInput) => void }) {
   const [name, setName] = useState("");
   const [type, setType] = useState<EventType>(project ? "project" : "trip");
-  const [currency, setCurrency] = useState("SAR");
-  const [start, setStart] = useState("");
-  const [end, setEnd] = useState("");
-  const [mode, setMode] = useState<"top_down" | "bottom_up">("bottom_up");
-  const [total, setTotal] = useState<number | null>(null);
-  const [contingency, setContingency] = useState<number | null>(project ? 0 : 10);
+  const create = () => name.trim() && onSubmit({ name, type });
 
   return (
-    <div className="space-y-4">
-      {!project && <div className="grid grid-cols-4 gap-2">
-        {(Object.keys(EVENT_TYPE_LABELS) as EventType[]).filter((t) => t !== "project").map((t) => (
-          <button
-            key={t}
-            onClick={() => setType(t)}
-            className={cx(
-              "press rounded-[14px] border p-2 text-center text-xs font-semibold",
-              type === t ? "border-teal-600/60 bg-teal-50/90 text-teal-900 shadow-[0_6px_16px_-8px_rgb(29_128_119/0.6)]" : "border-sand-200/80 bg-surface/50 text-ink-700",
-            )}
-          >
-            <span className="block text-xl">{EVENT_TYPE_ICONS[t]}</span>
-            {EVENT_TYPE_LABELS[t]}
-          </button>
-        ))}
-      </div>}
-      <Field label={project ? "اسم المشروع" : "اسم الحدث"}>
-        <TextInput value={name} onChange={(e) => setName(e.target.value)} placeholder={project ? "مثال: متجر منزلي" : "مثال: سفرة سويسرا الصيفية"} autoFocus />
-      </Field>
-      <div className="grid grid-cols-2 gap-3">
-        <Field label="تاريخ البداية">
-          <TextInput type="date" value={start} onChange={(e) => setStart(e.target.value)} />
-        </Field>
-        <Field label="تاريخ النهاية">
-          <TextInput type="date" value={end} min={start || undefined} onChange={(e) => setEnd(e.target.value)} />
-        </Field>
-      </div>
-      <Field group label="نمط الميزانية">
-        <Segmented
-          value={mode}
-          onChange={setMode}
-          options={[
-            { value: "bottom_up", label: "تجميع من البنود" },
-            { value: "top_down", label: "ميزانية كلية أولاً" },
-          ]}
+    <form
+      className="space-y-4"
+      onSubmit={(e) => {
+        e.preventDefault();
+        create();
+      }}
+    >
+      {!project && (
+        <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
+          {(Object.keys(EVENT_TYPE_LABELS) as EventType[])
+            .filter((t) => t !== "project")
+            .map((t) => (
+              <button
+                key={t}
+                type="button"
+                onClick={() => setType(t)}
+                className={cx(
+                  "press rounded-[14px] border p-2 text-center text-xs font-semibold",
+                  type === t ? "border-teal-600/60 bg-teal-50/90 text-teal-900 shadow-[0_6px_16px_-8px_rgb(29_128_119/0.6)]" : "border-sand-200/80 bg-surface/50 text-ink-700",
+                )}
+              >
+                <span className="block text-xl">{EVENT_TYPE_ICONS[t]}</span>
+                {EVENT_TYPE_LABELS[t]}
+              </button>
+            ))}
+        </div>
+      )}
+      <Field label={project ? "اسم المشروع" : "اسم الحدث"} hint={type === "monthly" ? "مثال: قطة البيت. كل شهر له بنوده وتسويته" : "التواريخ والعملة والميزانية تقدر تضبطها بعدين"}>
+        <TextInput
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          placeholder={project ? "مثال: متجر منزلي" : type === "monthly" ? "مثال: قطة الشقة" : "مثال: سفرة سويسرا الصيفية"}
+          autoFocus
         />
       </Field>
-      <div className="grid grid-cols-2 gap-3">
-        {mode === "top_down" && (
-          <Field label="الميزانية الكلية">
-            <AmountInput value={total} onCommit={setTotal} nullable placeholder="15,000" />
-          </Field>
-        )}
-        <Field label="العملة الأساسية">
-          <Select value={currency} onChange={(e) => setCurrency(e.target.value)}>
-            {SUPPORTED_CURRENCIES.map((c) => (
-              <option key={c}>{c}</option>
-            ))}
-          </Select>
-        </Field>
-        <Field label="احتياطي الطوارئ %">
-          <AmountInput value={contingency} onCommit={setContingency} nullable placeholder="10" />
-        </Field>
-      </div>
-      <Button
-        size="lg"
-        className="w-full"
-        disabled={!name.trim()}
-        onClick={() =>
-          onSubmit({
-            name,
-            type,
-            baseCurrency: currency,
-            startDate: start || null,
-            endDate: end || null,
-            budgetMode: mode,
-            totalBudget: total ?? 0,
-            contingencyPercent: contingency ?? 0,
-          })
-        }
-      >
+      <Button type="submit" size="lg" className="h-14 w-full text-lg" disabled={!name.trim()}>
         إنشاء
       </Button>
-    </div>
+    </form>
   );
 }
 

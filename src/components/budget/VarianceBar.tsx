@@ -17,10 +17,11 @@ export function VarianceBar({ totals, currency, contingencyPercent, className, s
     <div data-budget={state} className={cx(sticky && "sticky top-0 z-30", "glass-dark budget-summary overflow-hidden text-white", className)}>
       {/* توهج حالة الميزانية: فيروزي مطمئن، زعفراني قرب الحد، أحمر عند التجاوز */}
       <div aria-hidden className="pointer-events-none absolute -bottom-14 left-1/2 h-24 w-[80%] -translate-x-1/2 rounded-full bg-[radial-gradient(closest-side,color-mix(in_srgb,var(--glow)_45%,transparent),transparent)] blur-2xl transition-[background] duration-700" />
-      <div className="relative mx-auto grid max-w-5xl grid-cols-2 gap-x-4 gap-y-2 px-4 py-3 sm:grid-cols-4">
-        <Stat label={contingencyPercent ? `المخطط + احتياطي ${contingencyPercent}%` : "المخطط"} value={formatMoney(totals.plannedWithContingency, currency)} sub={totals.contingencyAmount > 0 ? `احتياطي ${formatMoney(totals.contingencyAmount, currency)}` : undefined} />
+      <div className="relative mx-auto grid max-w-5xl grid-cols-3 gap-x-3 gap-y-2 px-4 py-2 sm:grid-cols-4 sm:gap-x-4 sm:py-3">
+        <Stat label={contingencyPercent ? `المخطط +${contingencyPercent}%` : "المخطط"} value={formatMoney(totals.plannedWithContingency, currency)} sub={totals.contingencyAmount > 0 ? `احتياطي ${formatMoney(totals.contingencyAmount, currency)}` : undefined} />
         <Stat label="المدفوع" value={formatMoney(totals.actualTotal, currency)} />
-        <div>
+        {/* في الجوال نكتفي بثلاثة أرقام حتى يبقى الشريط الثابت قصيراً */}
+        <div className="hidden sm:block">
           <p className="text-[11px] text-teal-100">الفرق عن الخطة</p>
           <p className={cx("num text-lg font-black leading-tight", over ? "text-[#ff9b85]" : saved ? "text-[#8fe3b5]" : "text-white")}>
             {formatMoney(Math.abs(totals.variance), currency)}
@@ -51,8 +52,8 @@ function Stat({ label, value, sub }: { label: string; value: string; sub?: strin
   return (
     <div className="min-w-0">
       <p className="truncate text-[11px] text-teal-100">{label}</p>
-      <p className="num text-lg font-black leading-tight">{value}</p>
-      {sub && <p className="num truncate text-[11px] text-teal-100/80">{sub}</p>}
+      <p className="num truncate text-base font-black leading-tight sm:text-lg">{value}</p>
+      {sub && <p className="num hidden truncate text-[11px] text-teal-100/80 sm:block">{sub}</p>}
     </div>
   );
 }
