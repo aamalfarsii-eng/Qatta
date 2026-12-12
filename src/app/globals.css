@@ -362,6 +362,8 @@ body::before {
 .event-head .head-accent { color: #f0a08e; }
 .event-head .head-title { font-family: "Reem Kufi Variable", var(--font-display); font-weight: 600; letter-spacing: 0; }
 .event-head .num { font-family: "Reem Kufi Variable", var(--font-num); }
+/* يمنع شعرة فاتحة بين الرأس والملخص على بعض الشاشات */
+header.event-head + * { margin-top: -1px; }
 .head-fill { background: #c9ccd1; }
 .head-fill-near { background: #d6b46a; }
 .head-fill-over { background: #e0806b; }
