@@ -927,3 +927,6 @@ revoke execute on function public.link_participants_to_profile() from public, an
 alter table public.event_participants
   add column if not exists weight_history jsonb
   check (weight_history is null or jsonb_typeof(weight_history) = 'array');
+
+-- الأرشيف (202612130004)
+alter table public.events add column if not exists archived_at timestamptz;

@@ -166,6 +166,26 @@ export default function Home() {
     }
   };
 
+  // الأرشيف والحذف من الصفحة الرئيسية
+  const archiveEvent = async (id: string, archived: boolean) => {
+    try {
+      await storage.setArchived(id, archived);
+      setEvents((xs) => xs.map((e) => (e.id === id ? { ...e, archivedAt: archived ? new Date().toISOString() : null } : e)));
+      notify(archived ? "انتقل للأرشيف" : "رجع من الأرشيف");
+    } catch (e) {
+      notify(e instanceof Error ? e.message : "تعذّر التعديل");
+    }
+  };
+  const deleteFromList = async (id: string) => {
+    try {
+      await storage.deleteEvent(id);
+      setEvents((xs) => xs.filter((e) => e.id !== id));
+      notify("حُذف نهائياً");
+    } catch (e) {
+      notify(e instanceof Error ? e.message : "تعذّر الحذف");
+    }
+  };
+
   const signOut = async () => {
     await flush();
     await storage.signOut();
@@ -210,6 +230,8 @@ export default function Home() {
           loading={loadingEvents}
           mode={storage.mode}
           onOpen={openEvent}
+          onArchive={archiveEvent}
+          onDeleteEvent={deleteFromList}
           onCreate={createEvent}
           onSignOut={signOut}
           isAdmin={isAdmin}

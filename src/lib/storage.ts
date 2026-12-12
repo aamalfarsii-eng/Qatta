@@ -83,6 +83,8 @@ export interface StorageAdapter {
   getBundle(eventId: string): Promise<EventBundle | null>;
   saveBundle(bundle: EventBundle): Promise<void>;
   deleteEvent(eventId: string): Promise<void>;
+  /** أرشفة حدث أو إرجاعه (للمالك) */
+  setArchived(eventId: string, archived: boolean): Promise<void>;
   searchContacts(query: string, profile: Profile): Promise<ContactResult[]>;
   /** صفحة المشاركة: يعيد نسخة عامة (بدون أرقام جوالات صريحة) */
   getSharedBundle(token: string): Promise<EventBundle | null>;
@@ -105,6 +107,7 @@ export function summarize(bundle: EventBundle, profile: Profile | null): EventSu
     actualTotal: t.actualTotal,
     updatedAt: bundle.event.updatedAt,
     isOwner: !!profile && bundle.event.ownerId === profile.id,
+    archivedAt: bundle.event.archivedAt ?? null,
   };
 }
 
@@ -290,6 +293,14 @@ class LocalAdapter implements StorageAdapter {
     this.write(db);
   }
 
+  async setArchived(eventId: string, archived: boolean): Promise<void> {
+    const db = this.read();
+    const b = db.bundles[eventId];
+    if (!b) throw new Error("الحدث غير موجود");
+    b.event = { ...b.event, archivedAt: archived ? nowIso() : null };
+    this.write(db);
+  }
+
   async searchContacts(query: string, profile: Profile): Promise<ContactResult[]> {
     const db = this.read();
     const q = query.trim();
@@ -357,6 +368,7 @@ function rowToEvent(r: Row): BudgetEvent {
   return {
     id: String(r.id),
     phases: Array.isArray(r.project_phases) ? r.project_phases as BudgetEvent["phases"] : undefined,
+    archivedAt: str(r.archived_at),
     months: Array.isArray(r.qatta_months) && r.qatta_months.length ? (r.qatta_months as BudgetEvent["months"]) : undefined,
     ownerId: String(r.owner_id),
     name: String(r.name),
@@ -724,6 +736,10 @@ class SupabaseAdapter implements StorageAdapter {
 
   async deleteEvent(eventId: string): Promise<void> {
     fail((await this.sb.from("events").delete().eq("id", eventId)).error, "تعذّر حذف الحدث");
+  }
+
+  async setArchived(eventId: string, archived: boolean): Promise<void> {
+    fail((await this.sb.from("events").update({ archived_at: archived ? nowIso() : null }).eq("id", eventId)).error, archived ? "تعذّر نقل الحدث للأرشيف" : "تعذّر إرجاع الحدث");
   }
 
   async searchContacts(query: string, profile: Profile): Promise<ContactResult[]> {

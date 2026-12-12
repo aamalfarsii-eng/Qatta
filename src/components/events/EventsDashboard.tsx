@@ -22,6 +22,8 @@ export function EventsDashboard({
   loading,
   mode,
   onOpen,
+  onArchive,
+  onDeleteEvent,
   onCreate,
   onSignOut,
   isAdmin = false,
@@ -39,6 +41,10 @@ export function EventsDashboard({
   loading: boolean;
   mode: "cloud" | "local";
   onOpen: (id: string) => void;
+  /** أرشفة أو إرجاع (للمالك) */
+  onArchive?: (id: string, archived: boolean) => void;
+  /** حذف نهائي من القائمة (للمالك) */
+  onDeleteEvent?: (id: string) => void;
   onCreate: (input: NewEventInput) => void;
   onSignOut: () => void;
   isAdmin?: boolean;
@@ -65,6 +71,10 @@ export function EventsDashboard({
     listKind === "project" ? event.type === "project" : listKind === "monthly" ? event.type === "monthly" : event.type !== "project" && event.type !== "monthly",
   );
   const showList = !isHome || shared;
+  const [showArchive, setShowArchive] = useState(false);
+  const [actionsFor, setActionsFor] = useState<EventSummary | null>(null);
+  const archivedCount = visibleEvents.filter((e) => e.archivedAt).length;
+  const listed = visibleEvents.filter((e) => (showArchive ? !!e.archivedAt : !e.archivedAt));
   const [creating, setCreating] = useState(false);
   const [account, setAccount] = useState<AccountView | null>(null);
 
@@ -128,13 +138,19 @@ export function EventsDashboard({
         )}
         {isHome && !shared && home}
         {showList && loading && <Card className="p-6 text-center text-sm text-ink-500">جارٍ التحميل…</Card>}
-        {showList && !loading && visibleEvents.length === 0 && (
+        {showList && showArchive && (
+          <div className="flex items-center justify-between gap-2 rounded-2xl bg-sand-100 px-4 py-3">
+            <p className="text-sm font-bold text-ink-700">🗄️ الأرشيف: {archivedCount}</p>
+            <Button size="sm" variant="ghost" onClick={() => setShowArchive(false)}>رجوع للقائمة</Button>
+          </div>
+        )}
+        {showList && !loading && listed.length === 0 && !showArchive && (
           <EmptyState art={shared ? <ArtTwoBoats /> : <ArtCalmBoat />} title={EMPTY[listKind].title}>
             {EMPTY[listKind].body}
           </EmptyState>
         )}
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {showList && visibleEvents.map((e) => {
+        {showList && listed.map((e) => {
           const over = e.actualTotal > e.plannedTotal && e.plannedTotal > 0;
           const pct = e.plannedTotal > 0 ? Math.min(100, (e.actualTotal / e.plannedTotal) * 100) : 0;
           return (
@@ -149,7 +165,23 @@ export function EventsDashboard({
                     {e.participantCount} مشارك{e.startDate ? `، ${formatDate(e.startDate)}` : ""}
                   </p>
                 </div>
-                {!e.isOwner && <Badge tone="saffron">مُضاف إليه</Badge>}
+                <div className="flex shrink-0 items-center gap-1">
+                  {!e.isOwner && <Badge tone="saffron">مُضاف إليه</Badge>}
+                  {e.isOwner && (onArchive || onDeleteEvent) && (
+                    <button
+                      type="button"
+                      aria-label={`خيارات ${e.name}`}
+                      onClick={(ev) => {
+                        ev.stopPropagation();
+                        setActionsFor(e);
+                      }}
+                      onKeyDown={(ev) => ev.stopPropagation()}
+                      className="press grid h-8 w-8 place-items-center rounded-full text-lg leading-none text-ink-500 hover:bg-sand-100"
+                    >
+                      ⋯
+                    </button>
+                  )}
+                </div>
               </div>
               <div className="mt-4 flex items-baseline justify-between gap-2">
                 <b className="num text-lg font-bold text-ink-900">{formatMoney(e.actualTotal, e.baseCurrency)}</b>
@@ -164,12 +196,54 @@ export function EventsDashboard({
           );
         })}
         </div>
+        {showList && !showArchive && archivedCount > 0 && (
+          <button type="button" onClick={() => setShowArchive(true)} className="press mx-auto block rounded-full px-4 py-2 text-sm font-semibold text-teal-700 hover:bg-sand-100">
+            🗄️ الأرشيف ({archivedCount})
+          </button>
+        )}
         {mode === "local" && (
           <p className="pt-2 text-center text-[11px] text-ink-500">الوضع المحلي: البيانات محفوظة على هذا الجهاز فقط.</p>
         )}
       </main>
 
       {showList && <Dock label={NEW_LABEL[listKind]} onClick={() => setCreating(true)} />}
+
+      <Sheet open={!!actionsFor} onClose={() => setActionsFor(null)} title={actionsFor?.name ?? ""}>
+        {actionsFor && (
+          <div className="space-y-3">
+            {onArchive && (
+              <Button
+                size="lg"
+                variant="secondary"
+                className="w-full"
+                onClick={() => {
+                  onArchive(actionsFor.id, !actionsFor.archivedAt);
+                  setActionsFor(null);
+                }}
+              >
+                {actionsFor.archivedAt ? "↩︎ إرجاع من الأرشيف" : "🗄️ نقل للأرشيف"}
+              </Button>
+            )}
+            <p className="text-xs text-ink-500">
+              {actionsFor.archivedAt ? "يرجع للقائمة كما كان." : "يختفي من القائمة عندك وعند المشاركين، وتقدر ترجعه من «الأرشيف» متى ما بغيت. ما يُحذف شيء."}
+            </p>
+            {onDeleteEvent && (
+              <Button
+                size="lg"
+                variant="danger"
+                className="w-full"
+                onClick={() => {
+                  if (!confirm(`حذف «${actionsFor.name}» نهائياً؟ تُحذف كل بنوده ومشاركيه وتسوياته، وما يمكن إرجاعه.`)) return;
+                  onDeleteEvent(actionsFor.id);
+                  setActionsFor(null);
+                }}
+              >
+                حذف نهائي
+              </Button>
+            )}
+          </div>
+        )}
+      </Sheet>
 
       <Sheet open={!!account} onClose={() => setAccount(null)} title={ACCOUNT_TITLES[account ?? "menu"]}>
         {account === "menu" && (
