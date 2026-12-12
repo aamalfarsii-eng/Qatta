@@ -296,3 +296,7 @@ body::before {
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   .glass { background: rgb(var(--surface-rgb) / 0.96); }
 }
+
+.hisaab-login-bg {
+  background: radial-gradient(ellipse at 80% 0%, #492b78, #241439 60%, #190e29);
+}
