@@ -3,6 +3,7 @@
 // مكونات واجهة أساسية مشتركة
 
 import { useEffect, useId, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { formatMoney, parseAmountInput } from "@/lib/format";
 
 export function cx(...xs: (string | false | null | undefined)[]): string {
@@ -166,16 +167,22 @@ export function Sheet({ open, onClose, title, children }: { open: boolean; onClo
     if (!open) return;
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      document.body.style.overflow = prev;
+    };
   }, [open, onClose]);
-  if (!open) return null;
-  return (
-    <div className="veil fixed inset-0 z-50 flex items-end justify-center bg-teal-950/35 sm:items-center" onClick={onClose}>
+  if (!open || typeof document === "undefined") return null;
+  // تُعرض فوق الصفحة كلها (خارج أي حاوية متحركة) وفي وسط الشاشة الظاهرة، أينما كان المستخدم في الصفحة
+  return createPortal(
+    <div className="veil fixed inset-0 z-50 flex items-center justify-center bg-teal-950/35 p-4" onClick={onClose}>
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby={id}
-        className="glass animate-sheet safe-bottom max-h-[92dvh] w-full overflow-y-auto rounded-t-[28px] !bg-surface/90 p-5 sm:max-w-lg sm:rounded-[28px]"
+        className="glass animate-sheet max-h-[85dvh] w-full max-w-lg overflow-y-auto overscroll-contain rounded-[28px] !bg-surface/95 p-5 shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="mb-4 flex items-center justify-between">
@@ -186,7 +193,8 @@ export function Sheet({ open, onClose, title, children }: { open: boolean; onClo
         </div>
         {children}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 
