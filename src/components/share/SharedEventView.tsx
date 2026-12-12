@@ -14,6 +14,7 @@ import { BudgetLedger } from "../budget/BudgetLedger";
 import { ItemForm, type ItemDraft } from "../budget/ItemForm";
 import { VarianceBar } from "../budget/VarianceBar";
 import { SettlementView } from "../qatta/SettlementView";
+import { ArtLighthouse } from "../art/SeaArt";
 import { Badge, Button, Card, Dock, EmptyState, Segmented, Select, Sheet, TextInput, copyText, cx, useToast } from "../ui";
 
 type Source = "storage" | "link";
@@ -71,7 +72,7 @@ export function SharedEventView({ token }: { token: string }) {
   if (state === "missing" || !loaded) {
     return (
       <div className="mx-auto max-w-md px-4 py-20">
-        <EmptyState icon="🔗" title="الرابط غير صالح أو انتهت صلاحيته">اطلب من منظّم الحدث إرسال رابط جديد.</EmptyState>
+        <EmptyState art={<ArtLighthouse />} title="الرابط غير صالح أو انتهت صلاحيته">اطلب من منظّم الحدث إرسال رابط جديد.</EmptyState>
       </div>
     );
   }

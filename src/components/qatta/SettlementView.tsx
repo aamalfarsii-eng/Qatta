@@ -4,6 +4,7 @@ import type { EventBundle, Settlement, Transfer } from "@/types/budget";
 import { computeBalances, computeTransfers, isQattaItem } from "@/lib/accounting";
 import { currencySymbol, formatDate, formatMoney, formatNumber } from "@/lib/format";
 import { nowIso, uuid } from "@/lib/ids";
+import { ArtAnchor, ArtShell, ArtTwoBoats } from "../art/SeaArt";
 import { Button, Card, EmptyState, SectionTitle, cx } from "../ui";
 
 export function SettlementView({
@@ -33,7 +34,7 @@ export function SettlementView({
   const undo = (id: string) => onChange?.({ ...bundle, settlements: bundle.settlements.filter((s) => s.id !== id) });
 
   if (participants.length < 2) {
-    return <EmptyState icon="👥" title="أضف مشاركين أولاً">القطة تحتاج مشاركَين على الأقل.</EmptyState>;
+    return <EmptyState art={<ArtTwoBoats />} title="أضف مشاركين أولاً">القطة تحتاج مشاركَين على الأقل.</EmptyState>;
   }
 
   return (
@@ -41,7 +42,7 @@ export function SettlementView({
       <div>
         <SectionTitle hint="أقل عدد ممكن من التحويلات لتصفية كل الحسابات">التحويلات المطلوبة</SectionTitle>
         {transfers.length === 0 ? (
-          <EmptyState icon={qattaItems.length ? "✅" : "🪙"} title={qattaItems.length ? "الحسابات مصفّاة" : "لا توجد مدفوعات بعد"}>
+          <EmptyState art={qattaItems.length ? <ArtAnchor /> : <ArtShell />} title={qattaItems.length ? "الحسابات مصفّاة" : "لا توجد مدفوعات بعد"}>
             {qattaItems.length ? "لا أحد مدين لأحد." : "سجّل المبلغ الفعلي ومن دفعه في أي بند ليظهر هنا."}
           </EmptyState>
         ) : (

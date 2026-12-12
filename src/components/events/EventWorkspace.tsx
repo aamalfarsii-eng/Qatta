@@ -99,14 +99,12 @@ export function EventWorkspace({
             →
           </button>
           <div className="min-w-0 flex-1">
-            <h1 className="truncate text-lg font-bold">
-              {EVENT_TYPE_ICONS[event.type]} {event.name}
-            </h1>
-            <p className="truncate text-[11px] text-teal-100">
-              {EVENT_TYPE_LABELS[event.type]}
-              {event.startDate && ` · ${formatDate(event.startDate)}`}
-              {event.endDate && ` ← ${formatDate(event.endDate)}`}
-              {monthly && monthKey && ` · ${formatMonth(monthKey)}`} · {memberCount} مشارك
+            <h1 className="truncate font-display text-2xl font-bold leading-tight">{event.name}</h1>
+            <p className="truncate text-xs text-teal-100">
+              {EVENT_TYPE_ICONS[event.type]} {EVENT_TYPE_LABELS[event.type]}
+              {monthly && monthKey && `، ${formatMonth(monthKey)}`}
+              {event.startDate && `، ${formatDate(event.startDate)}`}
+              {event.endDate && ` إلى ${formatDate(event.endDate)}`}، {memberCount} مشارك
             </p>
           </div>
           <Button variant="secondary" size="sm" onClick={() => setBudgetSettings(true)}>تعديل الخطة</Button>

@@ -334,3 +334,13 @@ body::before {
 .hisaab-login-bg {
   background: radial-gradient(ellipse at 80% 0%, var(--hero-1), var(--hero-2) 56%, var(--hero-3));
 }
+
+/* رسومات البحر: تمايل هادئ للقارب فقط، ويتوقف لمن يفضّل تقليل الحركة */
+@keyframes art-bob { 0%, 100% { transform: translateY(0) rotate(0deg); } 50% { transform: translateY(-2.5px) rotate(-1.2deg); } }
+.art-bob { transform-box: fill-box; transform-origin: 50% 100%; animation: art-bob 6.5s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .art-bob { animation: none !important; } }
+
+/* سلّم الخط: العناوين الكوفية كبيرة ومتقاربة السطور، والنص الشارح أهدأ */
+.title-xl { font-family: var(--font-display); font-weight: 700; font-size: clamp(2.25rem, 7vw, 3rem); line-height: 1.08; letter-spacing: 0; }
+.title-md { font-family: var(--font-display); font-weight: 700; font-size: 1.375rem; line-height: 1.25; }
+.lede { font-size: 0.9375rem; line-height: 1.75; }
