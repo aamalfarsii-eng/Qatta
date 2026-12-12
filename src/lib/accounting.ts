@@ -275,7 +275,28 @@ export function simplifyDebts(balances: { participantId: string; net: number }[]
 }
 
 export function computeTransfers(bundle: EventBundle): Transfer[] {
-  return simplifyDebts(computeBalances(bundle));
+  const balances = computeBalances(bundle);
+  if (bundle.event.type === "monthly") {
+    const organizer = organizerOf(bundle);
+    if (organizer) return collectToOrganizer(balances, organizer.id);
+  }
+  return simplifyDebts(balances);
+}
+
+/** منشئ الصندوق: المشارك المرتبط بمالك الحدث، وإلا أول مشارك */
+export function organizerOf(bundle: EventBundle): Participant | undefined {
+  return bundle.participants.find((p) => p.profileId && p.profileId === bundle.event.ownerId) ?? bundle.participants[0];
+}
+
+/**
+ * الصندوق المشترك: كل من عليه مبلغ يحوّله لمنشئ الصندوق،
+ * ومن دفع أكثر من حصته يبقى الزائد رصيداً له ينتقل للشهر التالي، ولا أحد يحوّل له.
+ */
+export function collectToOrganizer(balances: { participantId: string; net: number }[], organizerId: string): Transfer[] {
+  return balances
+    .filter((b) => b.participantId !== organizerId && toCents(b.net) < 0)
+    .map((b) => ({ fromParticipantId: b.participantId, toParticipantId: organizerId, amount: fromCents(-toCents(b.net)) }))
+    .sort((a, b) => b.amount - a.amount);
 }
 
 // ---------- ملخص مشارك واحد (لصفحة المشاركة) ----------

@@ -168,3 +168,19 @@ test("new shared fund defaults to bills and electricity", () => {
   assert.equal(b.categories[0].key, "supplies");
   assert.equal(b.categories[0].name, "فواتير وكهرباء");
 });
+
+test("shared fund: everyone pays the organizer, extra stays as credit", () => {
+  const b = createEventBundle(owner, { name: "جيران", type: "monthly" });
+  b.event.months = [{ key: "2027-01", status: "open", closedAt: null, closedBy: null }];
+  const [a] = b.participants;
+  const others = ["بي", "رب", "ااا", "رؤرب"].map((n) => createParticipant(b.event.id, { displayName: n }));
+  b.participants.push(...others);
+  b.items.push(createItem(b.event, { title: "كهربا", categoryKey: "supplies", plannedAmount: 1500, actualAmount: 1500, paidByParticipantId: a.id, monthKey: "2027-01" }));
+  // «ااا» حوّل أكثر من حصته
+  b.settlements.push({ id: "s1", eventId: b.event.id, fromParticipantId: others[2].id, toParticipantId: a.id, amount: 7000, completedAt: "", monthKey: "2027-01" });
+  const view = monthView(b, "2027-01", JAN);
+  const t = computeTransfers(view);
+  assert.ok(t.every((x) => x.toParticipantId === a.id));
+  assert.deepEqual(t.map((x) => x.amount), [300, 300, 300]);
+  assert.ok(!t.some((x) => x.fromParticipantId === others[2].id));
+});

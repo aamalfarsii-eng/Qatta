@@ -1,7 +1,7 @@
 "use client";
 
 import type { EventBundle, Settlement, Transfer } from "@/types/budget";
-import { computeBalances, computeTransfers, isQattaItem } from "@/lib/accounting";
+import { computeBalances, computeTransfers, isQattaItem, organizerOf } from "@/lib/accounting";
 import { currencySymbol, formatDate, formatMoney, formatNumber } from "@/lib/format";
 import { nowIso, uuid } from "@/lib/ids";
 import { ArtAnchor, ArtShell, ArtTwoBoats } from "../art/SeaArt";
@@ -26,6 +26,9 @@ export function SettlementView({
   const name = (id: string) => participants.find((p) => p.id === id)?.displayName ?? "—";
   const qattaItems = bundle.items.filter(isQattaItem);
   const hasCarry = balances.some((b) => Math.abs(b.carried) > 0.004);
+  // الصندوق المشترك: كل التحويلات لمنشئ الصندوق، والزيادة تبقى رصيداً لصاحبها
+  const fund = event.type === "monthly" ? organizerOf(bundle) : undefined;
+  const credits = fund ? balances.filter((b) => b.participantId !== fund.id && b.net > 0.004) : [];
   const unassigned = bundle.items.filter((i) => i.actualAmount != null && i.actualAmount !== 0 && !i.paidByParticipantId);
 
   // «تم التحويل» يفتح المبلغ نفسه جاهزاً، ويمكن تعديله قبل الحفظ (تحويل جزئي مثلاً)
@@ -49,7 +52,7 @@ export function SettlementView({
   return (
     <div className="space-y-4">
       <div>
-        <SectionTitle hint="أقل عدد ممكن من التحويلات لتصفية كل الحسابات">التحويلات المطلوبة</SectionTitle>
+        <SectionTitle hint={fund ? `كل التحويلات تروح لـ${fund.displayName}، ومن دفع زيادة تبقى له رصيداً` : "أقل عدد ممكن من التحويلات لتصفية كل الحسابات"}>التحويلات المطلوبة</SectionTitle>
         {transfers.length === 0 ? (
           <EmptyState art={qattaItems.length ? <ArtAnchor /> : <ArtShell />} title={qattaItems.length ? "الحسابات مصفّاة" : "لا توجد مدفوعات بعد"}>
             {qattaItems.length ? "لا أحد مدين لأحد." : "سجّل المبلغ الفعلي ومن دفعه في أي بند ليظهر هنا."}
@@ -76,6 +79,17 @@ export function SettlementView({
                 </Card>
               );
             })}
+          </div>
+        )}
+        {credits.length > 0 && (
+          <div className="mt-2 rounded-xl bg-save-50 px-3 py-2 text-xs text-save-600">
+            <span className="font-semibold">رصيد لهم ينتقل للشهر الجاي: </span>
+            {credits.map((c, i) => (
+              <span key={c.participantId}>
+                {i > 0 && "، "}
+                {c.displayName} <span className="num font-bold">+{formatMoney(c.net, cur)}</span>
+              </span>
+            ))}
           </div>
         )}
         {unassigned.length > 0 && (
