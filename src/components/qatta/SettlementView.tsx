@@ -5,7 +5,8 @@ import { computeBalances, computeTransfers, isQattaItem } from "@/lib/accounting
 import { currencySymbol, formatDate, formatMoney, formatNumber } from "@/lib/format";
 import { nowIso, uuid } from "@/lib/ids";
 import { ArtAnchor, ArtShell, ArtTwoBoats } from "../art/SeaArt";
-import { Button, Card, EmptyState, SectionTitle, cx } from "../ui";
+import { useState } from "react";
+import { AmountInput, Button, Card, EmptyState, Field, SectionTitle, Sheet, cx } from "../ui";
 
 export function SettlementView({
   bundle,
@@ -27,11 +28,19 @@ export function SettlementView({
   const hasCarry = balances.some((b) => Math.abs(b.carried) > 0.004);
   const unassigned = bundle.items.filter((i) => i.actualAmount != null && i.actualAmount !== 0 && !i.paidByParticipantId);
 
-  const markDone = (t: Transfer) => {
-    const s: Settlement = { id: uuid(), eventId: event.id, fromParticipantId: t.fromParticipantId, toParticipantId: t.toParticipantId, amount: t.amount, completedAt: nowIso() };
+  // «تم التحويل» يفتح المبلغ نفسه جاهزاً، ويمكن تعديله قبل الحفظ (تحويل جزئي مثلاً)
+  const [confirming, setConfirming] = useState<{ t: Transfer; amount: number } | null>(null);
+  const [editing, setEditing] = useState<{ id: string; amount: number } | null>(null);
+  const markDone = (t: Transfer, amount: number) => {
+    if (!(amount > 0)) return;
+    const s: Settlement = { id: uuid(), eventId: event.id, fromParticipantId: t.fromParticipantId, toParticipantId: t.toParticipantId, amount, completedAt: nowIso() };
     onChange?.({ ...bundle, settlements: [...bundle.settlements, s] });
   };
   const undo = (id: string) => onChange?.({ ...bundle, settlements: bundle.settlements.filter((s) => s.id !== id) });
+  const editAmount = (id: string, amount: number) => {
+    if (!(amount > 0)) return undo(id);
+    onChange?.({ ...bundle, settlements: bundle.settlements.map((s) => (s.id === id ? { ...s, amount } : s)) });
+  };
 
   if (participants.length < 2) {
     return <EmptyState art={<ArtTwoBoats />} title="أضف مشاركين أولاً">القطة تحتاج مشاركَين على الأقل.</EmptyState>;
@@ -60,7 +69,7 @@ export function SettlementView({
                     <p className="num text-lg font-black text-teal-800">{formatMoney(t.amount, cur)}</p>
                   </div>
                   {!readOnly && (
-                    <Button size="sm" variant="secondary" onClick={() => markDone(t)}>
+                    <Button size="sm" variant="secondary" onClick={() => setConfirming({ t, amount: t.amount })}>
                       ✓ تم التحويل
                     </Button>
                   )}
@@ -132,15 +141,63 @@ export function SettlementView({
                   <span className="block text-[11px] text-ink-500">{formatDate(s.completedAt)}</span>
                 </span>
                 {!readOnly && (
-                  <button onClick={() => undo(s.id)} className="text-xs text-ink-500 hover:text-over-600">
-                    تراجع
-                  </button>
+                  <span className="flex shrink-0 gap-3">
+                    <button onClick={() => setEditing({ id: s.id, amount: s.amount })} className="text-xs font-semibold text-teal-700 hover:underline">
+                      تعديل المبلغ
+                    </button>
+                    <button onClick={() => undo(s.id)} className="text-xs text-ink-500 hover:text-over-600">
+                      تراجع
+                    </button>
+                  </span>
                 )}
               </li>
             ))}
           </ul>
         </Card>
       )}
+      <Sheet open={!!confirming} onClose={() => setConfirming(null)} title="تم التحويل">
+        {confirming && (
+          <div className="space-y-4">
+            <p className="text-sm">
+              <b>{name(confirming.t.fromParticipantId)}</b> <span className="text-ink-500">حوّل إلى</span> <b>{name(confirming.t.toParticipantId)}</b>
+            </p>
+            <Field label="المبلغ المحوّل" hint={`المطلوب ${formatMoney(confirming.t.amount, cur)}. إذا حوّل جزءاً، اكتب ما حوّله والباقي يبقى مطلوباً.`}>
+              <AmountInput value={confirming.amount} onCommit={(v) => setConfirming((c) => (c ? { ...c, amount: v ?? 0 } : c))} ariaLabel="المبلغ المحوّل" className="h-12 text-lg" />
+            </Field>
+            <Button
+              size="lg"
+              className="w-full"
+              disabled={!(confirming.amount > 0)}
+              onClick={() => {
+                markDone(confirming.t, confirming.amount);
+                setConfirming(null);
+              }}
+            >
+              حفظ التحويل
+            </Button>
+          </div>
+        )}
+      </Sheet>
+
+      <Sheet open={!!editing} onClose={() => setEditing(null)} title="تعديل مبلغ التحويل">
+        {editing && (
+          <div className="space-y-4">
+            <Field label="المبلغ" hint="يتحدث الصافي والتحويلات المطلوبة عند الكل مباشرة.">
+              <AmountInput value={editing.amount} onCommit={(v) => setEditing((e) => (e ? { ...e, amount: v ?? 0 } : e))} ariaLabel="مبلغ التحويل" className="h-12 text-lg" />
+            </Field>
+            <Button
+              size="lg"
+              className="w-full"
+              onClick={() => {
+                editAmount(editing.id, editing.amount);
+                setEditing(null);
+              }}
+            >
+              {editing.amount > 0 ? "حفظ" : "حذف التحويل"}
+            </Button>
+          </div>
+        )}
+      </Sheet>
     </div>
   );
 }

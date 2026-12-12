@@ -1,7 +1,7 @@
 "use client";
 
 import { BrandSignature } from "@/components/brand/BrandMark";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import type { EventSummary, EventType, Profile } from "@/types/budget";
 import { EVENT_TYPE_ICONS, EVENT_TYPE_LABELS } from "@/types/budget";
 import type { NewEventInput } from "@/lib/factory";
@@ -11,6 +11,8 @@ import { formatDate, formatMoney } from "@/lib/format";
 import { formatPhoneDisplay } from "@/lib/phone";
 import { ArtCalmBoat, SeaHorizon } from "../art/SeaArt";
 import { Badge, Button, Card, Dock, EmptyState, Field, Sheet, TextInput, cx } from "../ui";
+
+export type DashboardSection = "events" | "projects" | "home";
 
 export function EventsDashboard({
   profile,
@@ -26,10 +28,13 @@ export function EventsDashboard({
   onChangePassword,
   onPasswordChanged,
   onRename,
+  home,
 }: {
   profile: Profile;
-  section: "events" | "projects";
-  onSectionChange: (section: "events" | "projects") => void;
+  section: DashboardSection;
+  onSectionChange: (section: DashboardSection) => void;
+  /** ميزانية البيت (تُعرض في قسمها) */
+  home?: ReactNode;
   events: EventSummary[];
   loading: boolean;
   mode: "cloud" | "local";
@@ -42,6 +47,7 @@ export function EventsDashboard({
   onRename: (name: string) => Promise<void>;
 }) {
   const projects = section === "projects";
+  const isHome = section === "home";
   const visibleEvents = events.filter((event) => (event.type === "project") === projects);
   const [creating, setCreating] = useState(false);
   const [account, setAccount] = useState<AccountView | null>(null);
@@ -60,17 +66,21 @@ export function EventsDashboard({
         </div>
         <div className="relative px-5 pt-8">
           <p className="text-sm text-teal-100">أهلاً {profile.displayName}</p>
-          <h1 className="title-xl mt-1">{projects ? "مشاريعك" : "أحداثك"}</h1>
+          <h1 className="title-xl mt-1">{isHome ? "ميزانية البيت" : projects ? "مشاريعك" : "أحداثك"}</h1>
           <p className="lede mt-2 max-w-[30ch] text-teal-100">
-            {projects ? "كل مشروع بمراحله وبنوده، والمصروف منه أول بأول." : "سفرة أو حفلة أو قطة شهرية: خطّط، وسجّل المدفوع، وقسّم بالعدل."}
+            {isHome
+              ? "دخلك ومصاريفك وادخارك شهراً بشهر، والمتبقي يتجمع في الخزينة."
+              : projects
+                ? "كل مشروع بمراحله وبنوده، والمصروف منه أول بأول."
+                : "سفرة أو حفلة أو قطة شهرية: خطّط، وسجّل المدفوع، وقسّم بالعدل."}
           </p>
         </div>
         <SeaHorizon className="relative -mb-px mt-2 block h-24 w-full sm:h-32" />
       </header>
 
       <main className="space-y-5 px-4 pb-32 pt-1">
-        <nav aria-label="أقسام حسبة" className="flex gap-6 px-1">
-          {([["events", "الأحداث", !projects], ["projects", "المشاريع", projects]] as const).map(([key, label, on]) => (
+        <nav aria-label="أقسام حسبة" className="flex gap-5 overflow-x-auto px-1">
+          {([["events", "الأحداث", section === "events"], ["projects", "المشاريع", projects], ["home", "ميزانية البيت", isHome]] as const).map(([key, label, on]) => (
             <button
               key={key}
               aria-pressed={on}
@@ -82,14 +92,15 @@ export function EventsDashboard({
             </button>
           ))}
         </nav>
-        {loading && <Card className="p-6 text-center text-sm text-ink-500">جارٍ التحميل…</Card>}
-        {!loading && visibleEvents.length === 0 && (
+        {isHome && home}
+        {!isHome && loading && <Card className="p-6 text-center text-sm text-ink-500">جارٍ التحميل…</Card>}
+        {!isHome && !loading && visibleEvents.length === 0 && (
           <EmptyState art={<ArtCalmBoat />} title={projects ? "لا توجد مشاريع بعد" : "لا توجد أحداث بعد"}>
             {projects ? "أنشئ مشروعًا وسجّل بنوده ومصاريفه." : "ابدأ بإنشاء سفرة أو حفلة، وأضف أصحابك برقم الجوال."}
           </EmptyState>
         )}
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {visibleEvents.map((e) => {
+        {!isHome && visibleEvents.map((e) => {
           const over = e.actualTotal > e.plannedTotal && e.plannedTotal > 0;
           const pct = e.plannedTotal > 0 ? Math.min(100, (e.actualTotal / e.plannedTotal) * 100) : 0;
           return (
@@ -124,7 +135,7 @@ export function EventsDashboard({
         )}
       </main>
 
-      <Dock label={projects ? "مشروع جديد" : "حدث جديد"} onClick={() => setCreating(true)} />
+      {!isHome && <Dock label={projects ? "مشروع جديد" : "حدث جديد"} onClick={() => setCreating(true)} />}
 
       <Sheet open={!!account} onClose={() => setAccount(null)} title={ACCOUNT_TITLES[account ?? "menu"]}>
         {account === "menu" && (

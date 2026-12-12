@@ -44,8 +44,8 @@ npm run build
 ### إعداد Supabase
 1. أنشئ مشروعاً ونفّذ `supabase/schema.sql` في SQL Editor.
    **قاعدة موجودة من قبل:** نفّذ ملفات `supabase/migrations/` بالترتيب بدل schema.sql:
-   `202612110001_projects.sql` ثم `202612120001_monthly_qatta.sql` (أعمدة القطة الشهرية).
-   القطة الشهرية لا تُحفظ في الوضع السحابي قبل تنفيذ الملف الثاني، وباقي الأحداث تعمل بدونه.
+   `202612110001_projects.sql` ثم `202612120001_monthly_qatta.sql` (أعمدة القطة الشهرية) ثم `202612130001_monthly_plan.sql` (ميزانية البيت) ثم `202612130002_tidy_advisors.sql`.
+   القطة الشهرية لا تُحفظ في الوضع السحابي قبل تنفيذ الملف الثاني، وميزانية البيت تحتاج الملف الثالث، وباقي الأحداث تعمل بدونهما.
 2. **الدخول برقم الجوال ورمز سري (مجاني، بدون SMS):** Authentication ← Sign In / Providers ← **Email**: مفعّل، و **Confirm email: مطفأ**.
    التطبيق يحوّل رقم الجوال إلى إيميل داخلي `qatta+966…@allinlingo.com` لا يُرسل له شيء، والرمز السري يحفظه Supabase مشفّراً.
    قاعدة البيانات تمنع أي حساب من ادعاء رقم غير رقمه (`auth_phone()` في السياسات).
@@ -83,6 +83,7 @@ npx cap sync
 
 ```
 supabase/schema.sql                 جداول + RLS + RPC (search_profiles, get_shared_event, shared_upsert_item, shared_delete_item)
+                                    + ميزانية البيت: households, household_members, money_months, money_lines, pockets, money_transfers, money_activity
 src/types/budget.ts                 أنواع البيانات
 src/lib/phone.ts                    تطبيع والتحقق من أرقام الجوال (E.164)
 src/lib/accounting.ts               العملات، الإجماليات، الفرق عن الخطة، الحصص، الاستبعاد، المدفوعات القادمة، تقليل التحويلات

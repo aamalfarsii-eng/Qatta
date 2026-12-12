@@ -7,7 +7,8 @@ import { BrandMark } from "@/components/brand/BrandMark";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { EventBundle, EventSummary, Profile } from "@/types/budget";
 import { PhoneLogin } from "@/components/auth/PhoneLogin";
-import { EventsDashboard } from "@/components/events/EventsDashboard";
+import { EventsDashboard, type DashboardSection } from "@/components/events/EventsDashboard";
+import { PlanHome } from "@/components/plan/PlanHome";
 import { EventWorkspace } from "@/components/events/EventWorkspace";
 import { useToast } from "@/components/ui";
 import { createEventBundle, touch, type NewEventInput } from "@/lib/factory";
@@ -17,7 +18,11 @@ type SyncState = "idle" | "saving" | "saved" | "error";
 
 export default function Home() {
   const storage = useMemo(() => getStorage(), []);
-  const [dashboardSection, setDashboardSection] = useState<"events" | "projects">("events");
+  const [dashboardSection, setDashboardSection] = useState<DashboardSection>(() => {
+    if (typeof window === "undefined") return "events";
+    const s = window.localStorage.getItem("qatta-section");
+    return s === "projects" || s === "home" ? s : "events";
+  });
   const [booting, setBooting] = useState(true);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [events, setEvents] = useState<EventSummary[]>([]);
@@ -196,7 +201,11 @@ export default function Home() {
         <EventsDashboard
           profile={profile}
           section={dashboardSection}
-          onSectionChange={setDashboardSection}
+          onSectionChange={(s) => {
+            setDashboardSection(s);
+            window.localStorage.setItem("qatta-section", s);
+          }}
+          home={<PlanHome profile={profile} events={events} storage={storage} notify={notify} />}
           events={events}
           loading={loadingEvents}
           mode={storage.mode}

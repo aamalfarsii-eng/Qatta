@@ -1,0 +1,148 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import type { Household, PlanBundle, Pocket } from "../src/types/plan.ts";
+import { DEFAULT_SETTINGS } from "../src/types/plan.ts";
+import {
+  buildClose,
+  closePreview,
+  closeTransfersOf,
+  futureCopies,
+  makeTransfer,
+  monthTotals,
+  newLine,
+  pocketBalance,
+  roleOf,
+  savingStatus,
+  startMonth,
+  yearSummary,
+} from "../src/lib/plan.ts";
+
+const ME = "u-me";
+
+function pocket(id: string, kind: Pocket["kind"], ownerId: string | null = null): Pocket {
+  return { id, householdId: "h1", kind, name: id, goal: null, ownerId, createdAt: "2026-01-01T00:00:00Z" };
+}
+
+function plan(): PlanBundle {
+  const household: Household = { id: "h1", name: "بيتنا", ownerId: ME, currency: "SAR", settings: { ...DEFAULT_SETTINGS }, createdAt: "2026-01-01T00:00:00Z" };
+  return {
+    household,
+    members: [{ id: "m1", householdId: "h1", profileId: ME, displayName: "أحمد", phoneNormalized: "+966500000001", role: "manager", createdAt: "" }],
+    months: [],
+    lines: [],
+    pockets: [pocket("tre", "treasury"), pocket("emg", "emergency"), pocket("inv", "investment"), pocket("mine", "custom", ME)],
+    transfers: [],
+    hidden: [],
+    activity: [],
+  };
+}
+
+function withLines(p: PlanBundle, key: string) {
+  p.lines.push(
+    newLine(p, ME, { kind: "income", monthKey: key, title: "راتب", planned: 10000, actual: 10000 }),
+    newLine(p, ME, { kind: "fixed", monthKey: key, title: "إيجار", planned: 3000, actual: 3000 }),
+    newLine(p, ME, { kind: "variable", monthKey: key, title: "مقاضي", planned: 2000, actual: 1500.5 }),
+  );
+  return p;
+}
+
+test("حسابات الشهر: الدخل ناقص المصروف والمخطط ناقص الادخار", () => {
+  const p = withLines(plan(), "2026-03");
+  const t = monthTotals(p, "2026-03");
+  assert.equal(t.spent, 4500.5);
+  assert.equal(t.remaining, 5499.5);
+  // ادخار 10% طوارئ + 5% استثمار من 10000
+  assert.equal(t.savingPlanned, 1500);
+  assert.equal(t.plannedRemaining, 10000 - 3000 - 2000 - 1500);
+});
+
+test("الأسطر الخاصة لغيرك تدخل في المجاميع بلا تفاصيل", () => {
+  const p = withLines(plan(), "2026-03");
+  p.hidden.push({ monthKey: "2026-03", kind: "variable", planned: 500, actual: 400 });
+  const t = monthTotals(p, "2026-03");
+  assert.equal(t.variable.actual, 1900.5);
+  assert.equal(t.remaining, 5099.5);
+});
+
+test("دفعة الادخار تنقص المتبقي وتزيد رصيد الجيب", () => {
+  const p = withLines(plan(), "2026-03");
+  p.transfers.push(makeTransfer(p, ME, { fromKind: "month", fromRef: "2026-03", toKind: "pocket", toRef: "emg", amount: 1000, suggested: 1000, reason: "saving", monthKey: "2026-03" }));
+  assert.equal(pocketBalance(p, "emg"), 1000);
+  assert.equal(monthTotals(p, "2026-03").remaining, 4499.5);
+  const s = savingStatus(p, "2026-03", "emergency");
+  assert.equal(s.suggested, 1000);
+  assert.equal(s.done, 1000);
+});
+
+test("إقفال شهر بفائض: جزء للخزينة والباقي يُرحّل ويُحفظ المقترح والمختار", () => {
+  const p = withLines(plan(), "2026-03");
+  const pre = closePreview(p, "2026-03", {});
+  assert.equal(pre.suggestedTreasury, 5499.5);
+  const { transfers, month } = buildClose(p, "2026-03", { toTreasury: 4000 }, ME);
+  assert.equal(month.status, "closed");
+  p.transfers.push(...transfers);
+  p.months.push(month);
+  const toTre = transfers.find((t) => t.reason === "close")!;
+  assert.equal(toTre.amount, 4000);
+  assert.equal(toTre.suggested, 5499.5);
+  assert.equal(pocketBalance(p, "tre"), 4000);
+  assert.equal(monthTotals(p, "2026-03").remaining, 0);
+  const april = monthTotals(p, "2026-04");
+  assert.equal(april.prevCarry, 1499.5);
+  assert.equal(april.remaining, 1499.5);
+});
+
+test("إقفال شهر بعجز: سحب من الخزينة بقدر رصيدها والباقي عجز على الشهر القادم", () => {
+  const p = plan();
+  p.transfers.push(makeTransfer(p, ME, { fromKind: "external", fromRef: null, toKind: "pocket", toRef: "tre", amount: 300, reason: "deposit" }));
+  p.lines.push(newLine(p, ME, { kind: "income", monthKey: "2026-05", title: "راتب", planned: 1000, actual: 1000 }));
+  p.lines.push(newLine(p, ME, { kind: "fixed", monthKey: "2026-05", title: "إيجار", planned: 1500, actual: 1500 }));
+  const pre = closePreview(p, "2026-05", {});
+  assert.equal(pre.remaining, -500);
+  assert.equal(pre.suggestedTreasury, 300);
+  assert.equal(pre.carry, -200);
+  const { transfers, month } = buildClose(p, "2026-05", {}, ME);
+  p.transfers.push(...transfers);
+  p.months.push(month);
+  assert.equal(pocketBalance(p, "tre"), 0);
+  assert.equal(monthTotals(p, "2026-05").remaining, 0);
+  assert.equal(monthTotals(p, "2026-06").prevCarry, -200);
+  assert.equal(monthTotals(p, "2026-06").remaining, -200);
+  assert.equal(closeTransfersOf(p, "2026-05").length, 2);
+});
+
+test("بدء شهر جديد ينسخ المتكرر فقط بمبلغ فعلي فارغ", () => {
+  const p = withLines(plan(), "2026-03");
+  const { lines } = startMonth(p, "2026-04");
+  assert.deepEqual(lines.map((l) => l.title).sort(), ["إيجار", "راتب"]);
+  assert.ok(lines.every((l) => l.actual === null && l.monthKey === "2026-04"));
+  p.lines.push(...lines);
+  // تكرار البدء لا يكرر الأسطر
+  assert.equal(startMonth(p, "2026-04").lines.length, 0);
+  const rent = p.lines.find((l) => l.title === "إيجار" && l.monthKey === "2026-03")!;
+  assert.equal(futureCopies(p, rent).length, 1);
+});
+
+test("الجيب الشخصي يجعل التحويل خاصاً بصاحبه", () => {
+  const p = plan();
+  const t = makeTransfer(p, ME, { fromKind: "external", fromRef: null, toKind: "pocket", toRef: "mine", amount: 50, reason: "deposit" });
+  assert.equal(t.privateTo, ME);
+  const t2 = makeTransfer(p, ME, { fromKind: "external", fromRef: null, toKind: "pocket", toRef: "tre", amount: 50, reason: "deposit" });
+  assert.equal(t2.privateTo, null);
+});
+
+test("المالك مدير دائماً", () => {
+  const p = plan();
+  p.members = [];
+  assert.equal(roleOf(p, { id: ME, phoneNormalized: "", displayName: "", createdAt: "" }), "manager");
+  assert.equal(roleOf(p, { id: "x", phoneNormalized: "", displayName: "", createdAt: "" }), null);
+});
+
+test("ملخص السنة", () => {
+  const p = withLines(plan(), "2026-03");
+  withLines(p, "2026-04");
+  const y = yearSummary(p, 2026);
+  assert.equal(y.rows.length, 2);
+  assert.equal(y.income, 20000);
+  assert.equal(y.spent, 9001);
+});
