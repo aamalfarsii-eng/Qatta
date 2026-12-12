@@ -73,8 +73,38 @@ export function isActiveIn(p: Participant, key: string): boolean {
   return (!p.activeFrom || p.activeFrom <= key) && (!p.activeTo || key <= p.activeTo);
 }
 
+/** حصة المشارك في شهر معيّن: آخر تغيير سرى قبل الشهر أو فيه، وإلا الحصة الحالية */
+export function weightIn(p: Participant, key: string): number {
+  const steps = (p.weightHistory ?? []).filter((s) => isMonthKey(s.from) && s.from <= key);
+  if (!steps.length) return p.weight;
+  return steps.reduce((a, b) => (b.from > a.from ? b : a)).weight;
+}
+
+/**
+ * تغيير الحصة من شهر معيّن وما بعده، والشهور السابقة تبقى بحصتها القديمة.
+ * أول تغيير يحفظ الحصة القديمة كبداية، والتغييرات اللاحقة للشهر نفسه تُلغى لأن الجديد يسري عليها.
+ */
+export function setWeightFrom(bundle: EventBundle, participantId: string, key: string, weight: number): EventBundle {
+  return {
+    ...bundle,
+    participants: bundle.participants.map((p) => {
+      if (p.id !== participantId) return p;
+      const base = p.weightHistory?.length ? p.weightHistory : [{ from: "0000-01", weight: p.weight }];
+      const kept = base.filter((s) => s.from < key);
+      const history = [...kept, { from: key, weight }]
+        .sort((a, b) => a.from.localeCompare(b.from))
+        // خطوة لا تغيّر شيئاً عن اللي قبلها ما لها داعي
+        .filter((s, i, arr) => i === 0 || s.weight !== arr[i - 1].weight);
+      return { ...p, weight, weightHistory: history.length > 1 ? history : null };
+    }),
+  };
+}
+
 export function activeParticipants(bundle: EventBundle, key: string): Participant[] {
-  return bundle.participants.filter((p) => isActiveIn(p, key));
+  return bundle.participants.filter((p) => isActiveIn(p, key)).map((p) => {
+    const w = weightIn(p, key);
+    return w === p.weight ? p : { ...p, weight: w };
+  });
 }
 
 // ---------- عرض شهر واحد ----------

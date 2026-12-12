@@ -1,9 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { pocketBalance, yearSummary } from "@/lib/plan";
+import { buildYearClose, isYearClosed, pocketBalance, pocketOfKind, reopenYear, yearClosePreview, yearSummary } from "@/lib/plan";
 import { formatMonth } from "@/lib/monthly";
-import { Badge, Card, cx } from "../ui";
+import { ArtMoonTides } from "../art/SeaArt";
+import { AmountInput, Badge, Button, Card, Field, cx } from "../ui";
 import type { PlanCtx } from "./PlanHome";
 
 export function YearView({ ctx }: { ctx: PlanCtx }) {
@@ -74,6 +75,8 @@ export function YearView({ ctx }: { ctx: PlanCtx }) {
         </Card>
       )}
 
+      {y.rows.length > 0 && <YearCloseCard key={year} ctx={ctx} year={year} />}
+
       <Card className="flex items-center justify-between p-4">
         <div>
           <p className="text-xs text-ink-500">مجموع جيوبك الآن</p>
@@ -84,5 +87,134 @@ export function YearView({ ctx }: { ctx: PlanCtx }) {
         </button>
       </Card>
     </div>
+  );
+}
+
+function YearCloseCard({ ctx, year }: { ctx: PlanCtx; year: number }) {
+  const { plan, money } = ctx;
+  const closed = isYearClosed(plan, year);
+  const pre = yearClosePreview(plan, year);
+  const [toE, setToE] = useState(pre.toEmergency);
+  const [toI, setToI] = useState(pre.toInvestment);
+  const [confirm, setConfirm] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const rec = plan.household.settings.closedYears?.[String(year)];
+  const moved = plan.transfers.filter((t) => rec?.transferIds.includes(t.id));
+  const pocketName = (id: string | null) => plan.pockets.find((p) => p.id === id)?.name ?? "جيب";
+  const hasE = !!pocketOfKind(plan, "emergency");
+  const hasI = !!pocketOfKind(plan, "investment");
+  const over = toE + toI > pre.treasuryBalance;
+
+  if (closed) {
+    return (
+      <Card className="relative overflow-hidden p-4">
+        <ArtMoonTides className="pointer-events-none absolute -bottom-2 -left-3 w-32 opacity-80" />
+        <div className="relative">
+          <p className="font-display text-lg font-bold text-teal-900">سنة {year} مقفلة</p>
+          <p className="mt-0.5 text-xs text-ink-500">
+            {rec?.at ? `أُقفلت في ${new Intl.DateTimeFormat("ar-SA-u-ca-gregory-nu-latn", { day: "numeric", month: "long", year: "numeric" }).format(new Date(rec.at))}. ` : ""}
+            شهورها ما تنفتح إلا لو فتحت السنة.
+          </p>
+          <ul className="mt-2 space-y-1 text-sm">
+            {moved.map((t) => (
+              <li key={t.id} className="flex justify-between gap-3">
+                <span className="text-ink-700">من الخزينة إلى {pocketName(t.toRef)}</span>
+                <span className="num font-bold">{money(t.amount)}</span>
+              </li>
+            ))}
+            {moved.length === 0 && <li className="text-ink-500">ما انتقل شيء من الخزينة.</li>}
+          </ul>
+          {ctx.manager &&
+            (confirm ? (
+              <div className="mt-3 flex gap-2">
+                <Button
+                  variant="secondary"
+                  className="flex-1"
+                  disabled={busy}
+                  onClick={async () => {
+                    setBusy(true);
+                    const back = reopenYear(plan, year);
+                    if (await ctx.saveHousehold(back.household)) {
+                      if (back.transferIds.length) await ctx.removeTransfers(back.transferIds, `رجعت سنة ${year} مفتوحة`);
+                      else ctx.notify(`رجعت سنة ${year} مفتوحة`);
+                    }
+                    setBusy(false);
+                    setConfirm(false);
+                  }}
+                >
+                  افتح السنة وألغِ التوزيع
+                </Button>
+                <Button variant="ghost" onClick={() => setConfirm(false)}>
+                  تراجع
+                </Button>
+              </div>
+            ) : (
+              <button className="mt-3 text-xs font-semibold text-teal-700 underline underline-offset-4" onClick={() => setConfirm(true)}>
+                إعادة فتح السنة
+              </button>
+            ))}
+        </div>
+      </Card>
+    );
+  }
+
+  if (!ctx.manager) return null;
+
+  return (
+    <Card className="p-4">
+      <p className="font-display text-lg font-bold text-teal-900">إقفال سنة {year}</p>
+      {pre.openMonths.length > 0 ? (
+        <>
+          <p className="mt-1 text-sm text-ink-700">اقفل هذي الشهور أول، وبعدها تقدر تقفل السنة:</p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {pre.openMonths.map((k) => (
+              <button
+                key={k}
+                className="press rounded-full bg-sand-100 px-3 py-1.5 text-xs font-semibold text-ink-900"
+                onClick={() => {
+                  ctx.setMonthKey(k);
+                  ctx.setTab("month");
+                }}
+              >
+                {formatMonth(k)}
+              </button>
+            ))}
+          </div>
+        </>
+      ) : (
+        <>
+          <p className="mt-1 text-sm text-ink-700">
+            دخل الخزينة هذي السنة <b className="num">{money(Math.max(0, pre.treasuryGrowth))}</b>، ورصيدها الآن <b className="num">{money(pre.treasuryBalance)}</b>.
+            وزّع منها اللي تبي، والباقي يبقى في الخزينة.
+          </p>
+          <div className="mt-3 grid grid-cols-2 gap-3">
+            {hasE && (
+              <Field label="للطوارئ" hint={pre.toEmergency > 0 ? `المقترح ${money(pre.toEmergency)} يكمّل الهدف` : "الهدف مكتمل أو ما له هدف"}>
+                <AmountInput value={toE} onCommit={(v) => setToE(v ?? 0)} ariaLabel="المبلغ للطوارئ" />
+              </Field>
+            )}
+            {hasI && (
+              <Field label="للاستثمار" hint={`المقترح ${money(pre.toInvestment)}`}>
+                <AmountInput value={toI} onCommit={(v) => setToI(v ?? 0)} ariaLabel="المبلغ للاستثمار" />
+              </Field>
+            )}
+          </div>
+          {over && <p className="mt-2 text-xs text-over-600">المجموع أكبر من رصيد الخزينة، بننقل بقدر الرصيد بس.</p>}
+          <Button
+            className="mt-3 w-full"
+            disabled={busy}
+            onClick={async () => {
+              setBusy(true);
+              const { household, transfers } = buildYearClose(plan, year, { toEmergency: toE, toInvestment: toI }, ctx.profile.id);
+              const ok = transfers.length ? await ctx.saveTransfers(transfers) : true;
+              if (ok) await ctx.saveHousehold(household, `انقفلت سنة ${year}`);
+              setBusy(false);
+            }}
+          >
+            إقفال السنة
+          </Button>
+        </>
+      )}
+    </Card>
   );
 }

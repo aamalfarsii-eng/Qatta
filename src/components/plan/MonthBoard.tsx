@@ -16,6 +16,7 @@ import {
   reopen,
   savingStatus,
   startMonth,
+  isYearClosed,
 } from "@/lib/plan";
 import { participantSummary } from "@/lib/accounting";
 import { formatMonth, monthView } from "@/lib/monthly";
@@ -674,7 +675,10 @@ function ClosedCard({ ctx }: { ctx: PlanCtx }) {
         ))}
         {ts.length === 0 && <li className="text-ink-500">ما فيه متبقي ولا عجز.</li>}
       </ul>
-      {ctx.manager &&
+      {ctx.manager && isYearClosed(plan, key.slice(0, 4)) && (
+        <p className="mt-3 text-xs text-ink-500">سنة {key.slice(0, 4)} مقفلة. افتحها من تبويب السنة لو تبي تعدّل هذا الشهر.</p>
+      )}
+      {ctx.manager && !isYearClosed(plan, key.slice(0, 4)) &&
         (confirm ? (
           <div className="mt-3 flex gap-2">
             <Button

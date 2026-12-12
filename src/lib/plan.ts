@@ -5,6 +5,7 @@
 // ============================================================
 
 import type {
+  Household,
   HouseholdMember,
   LineKind,
   MemberRole,
@@ -435,6 +436,104 @@ export function yearSummary(plan: PlanBundle, year: number): { rows: YearRow[]; 
   }
   const tot = (f: (r: YearRow) => number) => fromCents(sumC(rows.map(f)));
   return { rows, income: tot((r) => r.income), spent: tot((r) => r.spent), saved: tot((r) => r.saved) };
+}
+
+// ---------- إقفال السنة ----------
+
+export function isYearClosed(plan: Pick<PlanBundle, "household">, year: number | string): boolean {
+  return !!plan.household.settings.closedYears?.[String(year)];
+}
+
+export interface YearClosePreview {
+  /** شهور مسجلة في السنة وما انقفلت بعد */
+  openMonths: string[];
+  /** آخر شهر مسجل في السنة: عليه تُسجل تحويلات التوزيع */
+  lastKey: string | null;
+  /** صافي ما دخل الخزينة خلال السنة (إقفالات الشهور ناقص السحوبات منها) */
+  treasuryGrowth: number;
+  treasuryBalance: number;
+  /** المقترح: يكمّل نقص هدف الطوارئ أول، والباقي للاستثمار */
+  toEmergency: number;
+  toInvestment: number;
+}
+
+const inYear = (t: MoneyTransfer, year: number) =>
+  (isMonthKey(t.monthKey) ? t.monthKey : t.createdAt.slice(0, 7)).startsWith(`${year}-`);
+
+export function yearClosePreview(plan: PlanBundle, year: number): YearClosePreview {
+  const { rows } = yearSummary(plan, year);
+  const treasury = pocketOfKind(plan, "treasury");
+  const emergency = pocketOfKind(plan, "emergency");
+  const investment = pocketOfKind(plan, "investment");
+  let growth = 0;
+  if (treasury) {
+    for (const t of doneTransfers(plan)) {
+      if (!inYear(t, year)) continue;
+      if (t.toKind === "pocket" && t.toRef === treasury.id) growth += toCents(t.amount);
+      if (t.fromKind === "pocket" && t.fromRef === treasury.id) growth -= toCents(t.amount);
+    }
+  }
+  const balance = treasury ? toCents(pocketBalance(plan, treasury.id)) : 0;
+  const pool = Math.max(0, Math.min(growth, balance));
+  const gap = emergency?.goal ? Math.max(0, toCents(emergency.goal) - toCents(pocketBalance(plan, emergency.id))) : 0;
+  const toE = emergency ? Math.min(pool, gap) : 0;
+  const toI = investment ? pool - toE : 0;
+  return {
+    openMonths: rows.filter((r) => !r.closed).map((r) => r.key),
+    lastKey: rows.length ? rows[rows.length - 1].key : null,
+    treasuryGrowth: fromCents(growth),
+    treasuryBalance: fromCents(balance),
+    toEmergency: fromCents(toE),
+    toInvestment: fromCents(toI),
+  };
+}
+
+/** يقفل السنة: ينقل المبالغ المختارة من الخزينة ويسجّل الإقفال في إعدادات البيت */
+export function buildYearClose(
+  plan: PlanBundle,
+  year: number,
+  amounts: { toEmergency: number; toInvestment: number },
+  actorId: string,
+): { household: Household; transfers: MoneyTransfer[] } {
+  const p = yearClosePreview(plan, year);
+  const treasury = pocketOfKind(plan, "treasury");
+  const transfers: MoneyTransfer[] = [];
+  const room = { c: treasury ? toCents(pocketBalance(plan, treasury.id)) : 0 };
+  const move = (kind: "emergency" | "investment", amount: number, suggested: number) => {
+    const to = pocketOfKind(plan, kind);
+    const c = Math.min(Math.max(0, toCents(amount)), room.c);
+    if (!treasury || !to || c <= 0) return;
+    room.c -= c;
+    transfers.push(
+      makeTransfer(plan, actorId, {
+        fromKind: "pocket",
+        fromRef: treasury.id,
+        toKind: "pocket",
+        toRef: to.id,
+        amount: fromCents(c),
+        suggested,
+        reason: "move",
+        note: `إقفال سنة ${year}`,
+        monthKey: p.lastKey,
+      }),
+    );
+  };
+  move("emergency", amounts.toEmergency, p.toEmergency);
+  move("investment", amounts.toInvestment, p.toInvestment);
+  const closedYears = {
+    ...(plan.household.settings.closedYears ?? {}),
+    [String(year)]: { at: nowIso(), by: actorId, transferIds: transfers.map((t) => t.id) },
+  };
+  return { household: { ...plan.household, settings: { ...plan.household.settings, closedYears } }, transfers };
+}
+
+/** يفتح السنة من جديد ويرجّع تحويلات التوزيع اللي سواها الإقفال */
+export function reopenYear(plan: PlanBundle, year: number): { household: Household; transferIds: string[] } {
+  const closedYears = { ...(plan.household.settings.closedYears ?? {}) };
+  const rec = closedYears[String(year)];
+  delete closedYears[String(year)];
+  const ids = (rec?.transferIds ?? []).filter((id) => plan.transfers.some((t) => t.id === id));
+  return { household: { ...plan.household, settings: { ...plan.household.settings, closedYears } }, transferIds: ids };
 }
 
 /** اقتراح هدف الطوارئ: دخل 3 أشهر حسب آخر شهر */

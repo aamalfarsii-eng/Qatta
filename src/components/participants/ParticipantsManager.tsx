@@ -5,7 +5,7 @@ import type { EventBundle, Participant, Profile } from "@/types/budget";
 import { computeBalances } from "@/lib/accounting";
 import { createParticipant } from "@/lib/factory";
 import { formatMoney } from "@/lib/format";
-import { activeParticipants, formatMonth, monthlyBalances, prevMonthKey, removeFromMonth } from "@/lib/monthly";
+import { activeParticipants, formatMonth, monthlyBalances, prevMonthKey, removeFromMonth, setWeightFrom, weightIn } from "@/lib/monthly";
 import { DEFAULT_COUNTRY_CODE, formatPhoneDisplay, isValidPhone, looksLikePhone, normalizePhone } from "@/lib/phone";
 import type { ContactResult, StorageAdapter } from "@/lib/storage";
 import { Badge, Button, Card, SectionTitle, TextInput, cx } from "../ui";
@@ -118,6 +118,18 @@ export function ParticipantsManager({
   const updateParticipant = (id: string, patch: Partial<Participant>) =>
     onChange({ ...bundle, participants: bundle.participants.map((p) => (p.id === id ? { ...p, ...patch } : p)) });
 
+  // في القطة الشهرية تتغير الحصة من الشهر المفتوح وما بعده، والشهور السابقة تبقى بحصتها
+  const changeWeight = (p: Participant, weight: number) => {
+    if (!monthKey) return updateParticipant(p.id, { weight });
+    onChange(setWeightFrom(bundle, p.id, monthKey, weight));
+    notify(`حصة ${p.displayName} صارت ${weight} من ${formatMonth(monthKey)} وما بعده`);
+  };
+  const changedHere = (p: Participant) => {
+    if (!monthKey) return false;
+    const full = bundle.participants.find((x) => x.id === p.id);
+    return !!full?.weightHistory?.some((s) => s.from === monthKey) && weightIn(full, prevMonthKey(monthKey)) !== p.weight;
+  };
+
   const remove = (p: Participant) => {
     if (monthKey) {
       if (!confirm(`إخراج ${p.displayName} من ${formatMonth(monthKey)} وما بعده؟ حسابات الشهور السابقة تبقى كما هي.`)) return;
@@ -213,11 +225,16 @@ export function ParticipantsManager({
                     {p.phoneNormalized ? formatPhoneDisplay(p.phoneNormalized) : "ضيف بالاسم"}
                     {bal && bal.paid > 0 && ` · دفع ${formatMoney(bal.paid, event.baseCurrency)}`}
                   </p>
+                  {changedHere(p) && monthKey && (
+                    <p className="text-[11px] text-teal-700">
+                      كانت {weightIn(bundle.participants.find((x) => x.id === p.id)!, prevMonthKey(monthKey))} قبل {formatMonth(monthKey)}
+                    </p>
+                  )}
                 </div>
                 <div className="flex items-center gap-1" aria-label="الحصص">
                   <button
                     className="grid h-8 w-8 place-items-center rounded-lg bg-sand-100 font-bold disabled:opacity-40"
-                    onClick={() => updateParticipant(p.id, { weight: Math.max(0, Math.round((p.weight - 0.5) * 2) / 2) })}
+                    onClick={() => changeWeight(p, Math.max(0, Math.round((p.weight - 0.5) * 2) / 2))}
                     disabled={locked || p.weight <= 0}
                     aria-label="إنقاص الحصة"
                   >
@@ -226,7 +243,7 @@ export function ParticipantsManager({
                   <span className={cx("num w-9 text-center text-sm font-bold", p.weight === 0 && "text-ink-500")}>{p.weight}</span>
                   <button
                     className="grid h-8 w-8 place-items-center rounded-lg bg-sand-100 font-bold disabled:opacity-40"
-                    onClick={() => updateParticipant(p.id, { weight: Math.round((p.weight + 0.5) * 2) / 2 })}
+                    onClick={() => changeWeight(p, Math.round((p.weight + 0.5) * 2) / 2)}
                     disabled={locked}
                     aria-label="زيادة الحصة"
                   >
@@ -242,7 +259,8 @@ export function ParticipantsManager({
             );
           })}
         </ul>
-        <p className="border-t border-sand-100 px-4 py-2 text-[11px] text-ink-500">الحصة: 1 للفرد، 2 أو 3 للعائلة. الحصة 0 تعني عدم المشاركة في التكاليف.</p>
+        <p className="border-t border-sand-100 px-4 py-2 text-[11px] text-ink-500">الحصة: 1 للفرد، 2 أو 3 للعائلة. الحصة 0 تعني عدم المشاركة في التكاليف.
+          {monthKey && ` تغيير الحصة يسري من ${formatMonth(monthKey)} وما بعده، والشهور السابقة تبقى كما هي.`}</p>
       </Card>
     </div>
   );

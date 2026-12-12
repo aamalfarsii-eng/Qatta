@@ -13,7 +13,9 @@ import {
   recurringSuggestions,
   removeFromMonth,
   reopenMonth,
+  setWeightFrom,
   startNextMonth,
+  weightIn,
 } from "../src/lib/monthly.ts";
 import type { EventBundle, Profile } from "../src/types/budget.ts";
 
@@ -130,4 +132,33 @@ test("closing and reopening records who and when", () => {
   assert.equal(m.status, "open");
   assert.equal(m.reopenedBy, "خالد");
   assert.ok(m.reopenedAt);
+});
+
+test("changing a share from a month keeps earlier months as they were", () => {
+  const b = rest();
+  const { bundle: two } = startNextMonth(b, recurringSuggestions(b, JAN), JAN);
+  const khalid = two.participants[1];
+  const janBefore = computeBalances(monthView(two, "2027-01", JAN)).find((x) => x.participantId === khalid.id)?.owed;
+
+  two.items = two.items.map((i) => (i.monthKey === "2027-02" ? { ...i, actualAmount: i.plannedAmount, status: "paid" as const, paidByParticipantId: two.participants[0].id } : i));
+  const changed = setWeightFrom(two, khalid.id, "2027-02", 2);
+  const k = changed.participants[1];
+  assert.equal(weightIn(k, "2027-01"), 1);
+  assert.equal(weightIn(k, "2027-02"), 2);
+  assert.equal(weightIn(k, "2027-05"), 2);
+  assert.equal(k.weight, 2);
+
+  // يناير ما تغيّر
+  const janAfter = computeBalances(monthView(changed, "2027-01", JAN)).find((x) => x.participantId === khalid.id)?.owed;
+  assert.equal(janAfter, janBefore);
+  // فبراير بحصتين من أربع: إيجار 3000 + كهرباء 300
+  const feb = computeBalances(monthView(changed, "2027-02", JAN)).find((x) => x.participantId === khalid.id);
+  assert.equal(feb?.owed, 1650);
+  assert.equal(activeParticipants(changed, "2027-02")[1].weight, 2);
+  assert.equal(activeParticipants(changed, "2027-01")[1].weight, 1);
+
+  // الرجوع لنفس الحصة يمسح السجل
+  const back = setWeightFrom(changed, khalid.id, "2027-02", 1);
+  assert.equal(back.participants[1].weightHistory, null);
+  assert.equal(back.participants[1].weight, 1);
 });

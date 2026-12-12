@@ -6,14 +6,18 @@ import {
   buildClose,
   closePreview,
   closeTransfersOf,
+  buildYearClose,
   futureCopies,
+  isYearClosed,
   makeTransfer,
   monthTotals,
   newLine,
   pocketBalance,
+  reopenYear,
   roleOf,
   savingStatus,
   startMonth,
+  yearClosePreview,
   yearSummary,
 } from "../src/lib/plan.ts";
 
@@ -145,4 +149,47 @@ test("ملخص السنة", () => {
   assert.equal(y.rows.length, 2);
   assert.equal(y.income, 20000);
   assert.equal(y.spent, 9001);
+});
+
+test("إقفال السنة: يطلب إقفال الشهور، ويكمّل الطوارئ أول والباقي للاستثمار، ويرجع لو انفتحت", () => {
+  const p = withLines(plan(), "2026-11");
+  withLines(p, "2026-12");
+  p.pockets = p.pockets.map((x) => (x.id === "emg" ? { ...x, goal: 3000 } : x));
+  assert.deepEqual(yearClosePreview(p, 2026).openMonths, ["2026-11", "2026-12"]);
+
+  for (const key of ["2026-11", "2026-12"]) {
+    const { transfers, month } = buildClose(p, key, { toTreasury: 2000 }, ME);
+    p.transfers.push(...transfers);
+    p.months.push(month);
+  }
+  const pre = yearClosePreview(p, 2026);
+  assert.deepEqual(pre.openMonths, []);
+  assert.equal(pre.treasuryGrowth, 4000);
+  assert.equal(pre.toEmergency, 3000);
+  assert.equal(pre.toInvestment, 1000);
+
+  // المستخدم يختار أقل من المقترح للاستثمار
+  const { household, transfers } = buildYearClose(p, 2026, { toEmergency: 3000, toInvestment: 500 }, ME);
+  p.household = household;
+  p.transfers.push(...transfers);
+  assert.ok(isYearClosed(p, 2026));
+  assert.equal(pocketBalance(p, "emg"), 3000);
+  assert.equal(pocketBalance(p, "inv"), 500);
+  assert.equal(pocketBalance(p, "tre"), 500);
+
+  const back = reopenYear(p, 2026);
+  assert.equal(back.transferIds.length, 2);
+  p.household = back.household;
+  p.transfers = p.transfers.filter((t) => !back.transferIds.includes(t.id));
+  assert.ok(!isYearClosed(p, 2026));
+  assert.equal(pocketBalance(p, "tre"), 4000);
+});
+
+test("إقفال السنة لا ينقل أكثر من رصيد الخزينة", () => {
+  const p = withLines(plan(), "2026-12");
+  const { transfers, month } = buildClose(p, "2026-12", { toTreasury: 1000 }, ME);
+  p.transfers.push(...transfers);
+  p.months.push(month);
+  const { transfers: moves } = buildYearClose(p, 2026, { toEmergency: 800, toInvestment: 900 }, ME);
+  assert.deepEqual(moves.map((t) => t.amount), [800, 200]);
 });

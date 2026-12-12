@@ -36,6 +36,14 @@ export interface Participant {
   activeFrom?: string | null;
   /** القطة الشهرية: آخر شهر يشارك فيه (YYYY-MM). فارغ = مستمر */
   activeTo?: string | null;
+  /** القطة الشهرية: تغييرات الحصة بالشهور. كل خطوة تسري من شهرها وما بعده، وما قبلها يبقى كما هو */
+  weightHistory?: WeightStep[] | null;
+}
+
+/** حصة تسري من شهر معيّن (YYYY-MM) */
+export interface WeightStep {
+  from: string;
+  weight: number;
 }
 
 /** تخصيص الميزانية لكل تصنيف (يستخدم في نمط الميزانية الكلية) */
