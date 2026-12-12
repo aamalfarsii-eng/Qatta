@@ -119,14 +119,14 @@ export function SharedEventView({ token }: { token: string }) {
 
   return (
     <div className="min-h-dvh pb-24">
-      <header className="safe-top hero-flat px-4 pb-1 pt-4 text-white">
+      <header className="safe-top event-head px-5 pb-1 pt-7">
         <div className="mx-auto mb-3 max-w-3xl"><BrandSignature width={70} /></div>
         <div className="mx-auto flex max-w-3xl items-center justify-between gap-3">
           <div className="min-w-0">
-            <h1 className="truncate font-display text-xl font-bold">
+            <h1 className="head-title truncate text-2xl">
               {EVENT_TYPE_ICONS[event.type]} {event.name}
             </h1>
-            <p className="text-xs text-teal-100">
+            <p className="head-muted text-xs">
               {EVENT_TYPE_LABELS[event.type]}
               {event.startDate && ` · ${formatDate(event.startDate)}`}
               {event.endDate && ` ← ${formatDate(event.endDate)}`}
@@ -137,7 +137,7 @@ export function SharedEventView({ token }: { token: string }) {
         </div>
       </header>
 
-      <VarianceBar totals={totals} currency={cur} contingencyPercent={event.contingencyPercent} />
+      <VarianceBar totals={totals} currency={cur} contingencyPercent={event.contingencyPercent} className="rounded-b-[24px] shadow-[0_14px_30px_-22px_rgb(0_0_0/0.6)]" />
 
       <main className="stagger mx-auto max-w-3xl space-y-4 px-4 pb-32 pt-4">
         {/* اختر اسمك أو رقم جوالك */}
