@@ -1,7 +1,7 @@
 "use client";
 
 import type { BudgetTotals } from "@/types/budget";
-import { formatMoney, formatNumber } from "@/lib/format";
+import { currencySymbol, formatMoney, formatNumber } from "@/lib/format";
 import { cx } from "../ui";
 
 /** شريط الملخص الثابت: المخطط (شامل الاحتياطي) مقابل الفعلي، الانحراف، ونصيب الفرد */
@@ -17,26 +17,19 @@ export function VarianceBar({ totals, currency, contingencyPercent, className, s
     <div data-budget={state} className={cx(sticky && "sticky top-0 z-30", "glass-dark budget-summary overflow-hidden text-white", className)}>
       {/* توهج حالة الميزانية: فيروزي مطمئن، زعفراني قرب الحد، أحمر عند التجاوز */}
       <div aria-hidden className="pointer-events-none absolute -bottom-14 left-1/2 h-24 w-[80%] -translate-x-1/2 rounded-full bg-[radial-gradient(closest-side,color-mix(in_srgb,var(--glow)_45%,transparent),transparent)] blur-2xl transition-[background] duration-700" />
-      <div className="relative mx-auto grid max-w-5xl grid-cols-3 gap-x-3 gap-y-2 px-4 py-2 sm:grid-cols-4 sm:gap-x-4 sm:py-3">
-        <Stat label={contingencyPercent ? `المخطط +${contingencyPercent}%` : "المخطط"} value={formatMoney(totals.plannedWithContingency, currency)} sub={totals.contingencyAmount > 0 ? `احتياطي ${formatMoney(totals.contingencyAmount, currency)}` : undefined} />
-        <Stat label="المدفوع" value={formatMoney(totals.actualTotal, currency)} />
-        {/* في الجوال نكتفي بثلاثة أرقام حتى يبقى الشريط الثابت قصيراً */}
-        <div className="hidden sm:block">
-          <p className="text-xs text-teal-100">الفرق عن الخطة</p>
-          <p className={cx("num text-lg font-black leading-tight", over ? "text-[#ff9b85]" : saved ? "text-[#8fe3b5]" : "text-white")}>
-            {formatMoney(Math.abs(totals.variance), currency)}
-          </p>
-          <p className={cx("text-xs font-semibold", over ? "text-[#ff9b85]" : saved ? "text-[#8fe3b5]" : "text-teal-100")}>
-            {over ? "▲ أكثر من الخطة" : saved ? "▼ أقل من الخطة" : "على الخطة تماماً"}
-            {(over || saved) && totals.variancePercent != null && (
-              <>
-                {" بـ "}
-                <span className="num">{formatNumber(Math.abs(totals.variancePercent), 1)}%</span>
-              </>
-            )}
+      {/* ثلاثة أرقام فقط بلا هللات، والتفاصيل (الاحتياطي ونصيب الحصة) في تبويباتها */}
+      <div className="relative mx-auto grid max-w-5xl grid-cols-3 gap-x-4 px-5 pb-3 pt-1 sm:grid-cols-4 sm:pt-2">
+        <Stat label={contingencyPercent ? `المخطط مع الاحتياطي` : "المخطط"} value={totals.plannedWithContingency} currency={currency} />
+        <Stat label="المدفوع" value={totals.actualTotal} currency={currency} />
+        <div className="hidden min-w-0 sm:block">
+          <p className="truncate text-xs text-teal-100/80">الفرق عن الخطة</p>
+          <p className={cx("num truncate text-lg font-black leading-snug", over ? "text-[#ff9b85]" : saved ? "text-[#8fe3b5]" : "text-white")}>
+            {over ? "▲ " : saved ? "▼ " : ""}
+            {formatNumber(Math.round(Math.abs(totals.variance)), 0)}
+            {(over || saved) && totals.variancePercent != null && <span className="ms-1 text-xs font-semibold">{formatNumber(Math.abs(totals.variancePercent), 0)}%</span>}
           </p>
         </div>
-        <Stat label="المتبقي" value={formatMoney(totals.remainingBudget, currency)} sub={`لكل حصة ${formatMoney(totals.perShareActual, currency)} مدفوع`} />
+        <Stat label="المتبقي" value={totals.remainingBudget} currency={currency} tone={totals.remainingBudget < -0.004 ? "over" : undefined} />
       </div>
       <div className="relative h-1 bg-black/25">
         <div
@@ -48,12 +41,14 @@ export function VarianceBar({ totals, currency, contingencyPercent, className, s
   );
 }
 
-function Stat({ label, value, sub }: { label: string; value: string; sub?: string }) {
+function Stat({ label, value, currency, tone }: { label: string; value: number; currency: string; tone?: "over" }) {
   return (
-    <div className="min-w-0">
-      <p className="truncate text-xs text-teal-100">{label}</p>
-      <p className="num truncate text-base font-black leading-tight sm:text-lg">{value}</p>
-      {sub && <p className="num hidden truncate text-xs text-teal-100/80 sm:block">{sub}</p>}
+    <div className="min-w-0" title={formatMoney(value, currency)}>
+      <p className="truncate text-xs text-teal-100/80">{label}</p>
+      <p className={cx("num truncate text-lg font-black leading-snug", tone === "over" && "text-[#ff9b85]")}>
+        {formatNumber(Math.round(value), 0)}
+        <span className="ms-1 text-2xs font-semibold text-teal-100/80">{currencySymbol(currency)}</span>
+      </p>
     </div>
   );
 }

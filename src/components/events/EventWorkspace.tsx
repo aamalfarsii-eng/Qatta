@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { BrandSignature } from "@/components/brand/BrandMark";
 import type { CategoryKey, EventBundle, ExpenseItem, Profile } from "@/types/budget";
 import { EVENT_TYPE_ICONS, EVENT_TYPE_LABELS } from "@/types/budget";
 import { computeTotals } from "@/lib/accounting";
@@ -99,27 +98,27 @@ export function EventWorkspace({
 
   return (
     <div className="min-h-dvh pb-24">
-      <header className="safe-top bar-bg px-4 pt-3 text-white">
-        <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 pb-3">
-          <BrandSignature width={70} />
-          <span role="status" className={cx("text-xs font-semibold", syncState === "error" ? "text-[#ff9b85]" : "text-teal-100")}>
-            {syncState === "saving" ? "جارٍ الحفظ…" : syncState === "saved" ? "محفوظ" : syncState === "error" ? "لم يُحفظ" : ""}
-          </span>
-        </div>
-        <div className="mx-auto flex max-w-5xl items-center gap-3 pb-3">
-          <button onClick={onBack} className="press grid h-9 w-9 place-items-center rounded-full bg-white/10 shadow-[inset_0_1px_0_rgb(255_255_255/0.18)] hover:bg-white/20" aria-label="رجوع">
+      <header className="safe-top hero-flat px-4 pt-3 text-white">
+        <div className="mx-auto flex max-w-5xl items-center gap-3 pb-1">
+          <button onClick={onBack} className="press grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white/10 hover:bg-white/20" aria-label="رجوع">
             →
           </button>
           <div className="min-w-0 flex-1">
-            <h1 className="truncate font-display text-2xl font-bold leading-tight">{event.name}</h1>
-            <p className="truncate text-xs text-teal-100">
+            <h1 className="truncate font-display text-2xl font-bold">{event.name}</h1>
+            <p className="truncate text-xs text-teal-100/80">
               {EVENT_TYPE_ICONS[event.type]} {EVENT_TYPE_LABELS[event.type]}
               {monthly && monthKey && `، ${formatMonth(monthKey)}`}
               {event.startDate && `، ${formatDate(event.startDate)}`}
               {event.endDate && ` إلى ${formatDate(event.endDate)}`}، {memberCount} مشارك
+              {syncState === "saving" && "، جارٍ الحفظ…"}
+              {syncState === "error" && <span className="text-[#ff9b85]">، لم يُحفظ</span>}
             </p>
           </div>
-          {!limited && role !== "viewer" && <Button variant="secondary" size="sm" onClick={() => setBudgetSettings(true)}>تعديل الخطة</Button>}
+          {!limited && role !== "viewer" && (
+            <button onClick={() => setBudgetSettings(true)} className="press shrink-0 rounded-full bg-white/10 px-3 py-2 text-xs font-semibold hover:bg-white/20">
+              تعديل الخطة
+            </button>
+          )}
         </div>
       </header>
 

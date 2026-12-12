@@ -119,11 +119,11 @@ export function SharedEventView({ token }: { token: string }) {
 
   return (
     <div className="min-h-dvh pb-24">
-      <header className="safe-top bar-bg px-4 pb-3 pt-4 text-white">
+      <header className="safe-top hero-flat px-4 pb-1 pt-4 text-white">
         <div className="mx-auto mb-3 max-w-3xl"><BrandSignature width={70} /></div>
         <div className="mx-auto flex max-w-3xl items-center justify-between gap-3">
           <div className="min-w-0">
-            <h1 className="truncate text-xl font-bold">
+            <h1 className="truncate font-display text-xl font-bold">
               {EVENT_TYPE_ICONS[event.type]} {event.name}
             </h1>
             <p className="text-xs text-teal-100">
