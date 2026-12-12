@@ -1,5 +1,6 @@
 "use client";
 
+import { BrandMark } from "@/components/brand/BrandMark";
 import { useState } from "react";
 import type { EventSummary, EventType, Profile } from "@/types/budget";
 import { EVENT_TYPE_ICONS, EVENT_TYPE_LABELS, SUPPORTED_CURRENCIES } from "@/types/budget";
@@ -44,7 +45,7 @@ export function EventsDashboard({
         <div aria-hidden className="pointer-events-none absolute -bottom-28 -left-20 h-64 w-64 rounded-full blob opacity-35 blur-3xl" />
         <div className="relative flex items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-3">
-            <div className="fab-core font-display grid h-10 w-10 shrink-0 place-items-center rounded-[14px] text-xl font-bold">ح</div>
+            <BrandMark className="shrink-0 rounded-xl ring-1 ring-white/20" />
             <div className="min-w-0">
               <p className="text-xs text-teal-100">أهلاً</p>
               <p className="truncate font-bold">{profile.displayName}</p>
