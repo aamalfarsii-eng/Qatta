@@ -52,12 +52,12 @@ export function BudgetLedger({
         return (
           <Card key={key} className="overflow-hidden">
             <div className="flex items-center justify-between gap-2 border-b border-sand-100 bg-sand-50 px-4 py-2.5">
-              <p className="font-bold">
+              <p className="font-semibold">
                 <span className="me-1.5">{CATEGORY_ICONS[key] ?? "▦"}</span>
                 {b.name}
               </p>
               <div className="text-left text-xs">
-                <span className={cx("num font-bold", b.actual > 0.004 && (b.actual > b.planned + 0.004 ? "n-down" : "n-up"))}>{formatMoney(b.actual, cur)}</span>
+                <span className={cx("num font-medium", b.actual > 0.004 && (b.actual > b.planned + 0.004 ? "n-down" : "n-up"))}>{formatMoney(b.actual, cur)}</span>
                 <span className="text-ink-500"> / </span>
                 <span className="num text-ink-500">{formatMoney(b.planned, cur)}</span>
                 {event.budgetMode === "top_down" && b.allocated > 0 && (
@@ -217,12 +217,12 @@ function LedgerRow({
     <li className={cx("px-4 py-3", item.status === "paid" && !expanded && "is-done")}>
       <div className="flex items-start justify-between gap-2">
         <button className="min-w-0 flex-1 text-right" onClick={onToggleExpand} aria-expanded={expanded}>
-          <p className="truncate text-sm font-semibold">{item.title}</p>
+          <p className="truncate text-sm font-medium">{item.title}</p>
           <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-ink-500">
             {item.vendor && <span>{item.vendor}</span>}
             {phase && <span>· {phase.title}</span>}
             {payer && <span>· دفعها {payer.displayName}</span>}
-            {item.dueDate && <span className={overdue ? "font-bold text-over-600" : ""}>· استحقاق {formatDate(item.dueDate)}</span>}
+            {item.dueDate && <span className={overdue ? "font-medium text-over-600" : ""}>· استحقاق {formatDate(item.dueDate)}</span>}
             {excludedCount > 0 && <span>· مستبعد {excludedCount}</span>}
             {foreign && <span className="num">· 1 {item.currency} = {item.exchangeRate} {cur}</span>}
           </p>
@@ -243,9 +243,9 @@ function LedgerRow({
         </button>
       </div>
 
-      <div className="mt-2 grid grid-cols-2 gap-2">
+      <div className="mt-2 grid grid-cols-2 gap-3">
         <div>
-          <p className="mb-0.5 text-2xs font-semibold text-ink-500">المخطط ({item.currency})</p>
+          <p className="mb-0.5 text-2xs text-ink-500">المخطط ({item.currency})</p>
           {readOnly ? (
             <p className="num text-sm">{formatMoney(item.plannedAmount, item.currency)}</p>
           ) : (
@@ -254,9 +254,17 @@ function LedgerRow({
           {foreign && <p className="num mt-0.5 text-2xs text-ink-500">≈ {formatMoney(plannedBase, cur)}</p>}
         </div>
         <div>
-          <p className="mb-0.5 text-2xs font-semibold text-ink-500">الفعلي ({item.currency})</p>
+          <p className="mb-0.5 text-2xs text-ink-500">الفعلي ({item.currency})</p>
           {readOnly || onPay ? (
-            <p className={cx("num text-sm font-bold", itemVar != null && (itemVar > 0.004 ? "n-down" : "n-up"))}>{item.actualAmount == null ? "—" : formatMoney(item.actualAmount, item.currency)}</p>
+            <p className="flex flex-wrap items-baseline gap-x-2">
+              <span className={cx("num text-sm font-medium", itemVar != null && (itemVar > 0.004 ? "n-down" : "n-up"))}>{item.actualAmount == null ? "—" : formatMoney(item.actualAmount, item.currency)}</span>
+              {itemVar != null && Math.abs(itemVar) > 0.004 && (
+                <span className={cx("num text-2xs", itemVar > 0 ? "n-down" : "n-up")}>
+                  {itemVar > 0 ? "▲ +" : "▼ "}
+                  {formatMoney(itemVar, cur)}
+                </span>
+              )}
+            </p>
           ) : (
             <AmountInput
               ariaLabel="التكلفة الفعلية"
@@ -269,20 +277,14 @@ function LedgerRow({
           )}
           {!readOnly && onPay &&
             (item.actualAmount == null ? (
-              <button type="button" className="press mt-1 rounded-full bg-save-50 px-3 py-1 text-xs font-bold text-save-600 shadow-[inset_0_0_0_1px_rgb(35_132_90/0.18)]" onClick={() => onPay(item)}>
+              <button type="button" className="press mt-1.5 rounded-full bg-save-50 px-3 py-1 text-xs font-medium text-save-600 shadow-[inset_0_0_0_1px_rgb(35_132_90/0.18)]" onClick={() => onPay(item)}>
                 ✓ تم الدفع
               </button>
             ) : (
-              <button type="button" className="mt-1 text-xs font-semibold text-teal-700 underline underline-offset-4" onClick={() => onPay(item)}>
+              <button type="button" className="mt-1 text-2xs text-teal-700" onClick={() => onPay(item)}>
                 تعديل المبلغ والدافع
               </button>
             ))}
-          {itemVar != null && Math.abs(itemVar) > 0.004 && (
-            <p className={cx("num mt-0.5 text-2xs font-semibold", itemVar > 0 ? "text-over-600" : "text-save-600")}>
-              {itemVar > 0 ? "▲ +" : "▼ "}
-              {formatMoney(itemVar, cur)}
-            </p>
-          )}
         </div>
       </div>
 

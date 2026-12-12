@@ -1,6 +1,11 @@
 @import "tailwindcss";
 
 @theme {
+  /* أوزان أخف: العريض صار متوسط، عشان ما يبان كل شي ثقيل */
+  --font-weight-medium: 450;
+  --font-weight-semibold: 500;
+  --font-weight-bold: 600;
+  --font-weight-extrabold: 650;
   --color-sand-50: #fbf8f3;
   --color-sand-100: #f5efe4;
   --color-sand-200: #e9dfcd;
@@ -163,6 +168,7 @@ html, body {
   overscroll-behavior-y: none;
   color: var(--color-ink-900);
   font-family: var(--font-sans);
+  font-weight: 350;
   line-height: 1.65;
   -webkit-tap-highlight-color: transparent;
 }
