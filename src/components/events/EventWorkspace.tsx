@@ -23,11 +23,14 @@ import { SharePanel } from "../share/SharePanel";
 import { AmountInput, Button, Dock, Field, Segmented, Sheet, cx } from "../ui";
 import { computeTransfers } from "@/lib/accounting";
 import { ProjectTools } from "./ProjectTools";
+import { ProjectBoard } from "../projects/ProjectBoard";
+import { myRole, seesAll } from "@/lib/project";
 import { EventSettings } from "./EventSettings";
 
-type Tab = "budget" | "people" | "qatta" | "import" | "planner" | "share";
+type Tab = "work" | "budget" | "people" | "qatta" | "import" | "planner" | "share";
 
 const TABS: { key: Tab; label: string; icon: string }[] = [
+  { key: "work", label: "المراحل", icon: "◎" },
   { key: "budget", label: "الميزانية", icon: "🧾" },
   { key: "people", label: "المشاركون", icon: "👥" },
   { key: "qatta", label: "القطة", icon: "🔁" },
@@ -56,13 +59,22 @@ export function EventWorkspace({
   notify: (msg: string) => void;
 }) {
   const [budgetSettings, setBudgetSettings] = useState(false);
-  const [tab, setTab] = useState<Tab>("budget");
+  const [tab, setTab] = useState<Tab>(full.event.type === "project" ? "work" : "budget");
   const [editing, setEditing] = useState<{ draft: ItemDraft; isNew: boolean } | null>(null);
   const [startingMonth, setStartingMonth] = useState(false);
   const { event } = full;
   const project = event.type === "project";
   const monthly = isMonthly(full);
-  const tabs = TABS.filter((entry) => entry.key !== "planner" || event.type === "trip");
+  // المقاول والعامل يرون مهامهم فقط، والمشاهد لا يرى أدوات التعديل
+  const role = project ? myRole(full, profile) : null;
+  const limited = !!role && !seesAll(role);
+  const tabs = TABS.filter(
+    (entry) =>
+      (entry.key !== "planner" || event.type === "trip") &&
+      (entry.key !== "work" || project) &&
+      (!limited || entry.key === "work") &&
+      (role !== "viewer" || (entry.key !== "import" && entry.key !== "share")),
+  );
 
   // القطة الشهرية: كل شهر يُعرض وحده (بنوده وتسويته ورصيده المنقول) ثم تُدمج تعديلاته في الحدث كاملاً
   const [pickedMonth, setPickedMonth] = useState<string | null>(null);
@@ -107,13 +119,13 @@ export function EventWorkspace({
               {event.endDate && ` إلى ${formatDate(event.endDate)}`}، {memberCount} مشارك
             </p>
           </div>
-          <Button variant="secondary" size="sm" onClick={() => setBudgetSettings(true)}>تعديل الخطة</Button>
+          {!limited && role !== "viewer" && <Button variant="secondary" size="sm" onClick={() => setBudgetSettings(true)}>تعديل الخطة</Button>}
         </div>
       </header>
 
       {/* الشريط ثابت أعلى الشاشة في الجوال والكمبيوتر */}
       <div className="sticky top-0 z-30">
-      <VarianceBar sticky={false} totals={totals} currency={event.baseCurrency} contingencyPercent={event.contingencyPercent} />
+      {!limited && <VarianceBar sticky={false} totals={totals} currency={event.baseCurrency} contingencyPercent={event.contingencyPercent} />}
 
       <nav aria-label="أدوات الميزانية" className="glass workspace-nav rounded-b-[22px]">
         <div className="bloom scrollbar-none mx-auto flex max-w-5xl gap-2 overflow-x-auto px-3 py-2">
@@ -158,6 +170,7 @@ export function EventWorkspace({
             />
           </div>
         )}
+        {tab === "work" && project && <ProjectBoard bundle={full} profile={profile} storage={storage} onChange={onFullChange} notify={notify} />}
         {tab === "budget" && (
           <>
             <MyBalanceCard bundle={bundle} meId={me?.id} onOpenSettlement={() => setTab("qatta")} />
@@ -195,7 +208,7 @@ export function EventWorkspace({
         )}
       </main>
 
-      {(tab === "budget" || tab === "qatta") && !locked && (
+      {(tab === "budget" || tab === "qatta") && !locked && role !== "viewer" && (
         <Dock label={monthly ? "إضافة مصروف للشهر" : "إضافة مصروف"} onClick={() => openNew()} />
       )}
 

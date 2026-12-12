@@ -18,7 +18,9 @@ import type {
   Settlement,
   WeightStep,
 } from "../types/budget.ts";
+import type { MyTask, ProjectRole, ProjectTask } from "../types/project.ts";
 import { computeTotals } from "./accounting.ts";
+import { myTasksFromBundles } from "./project.ts";
 import { latestMonthKey, monthView } from "./monthly.ts";
 import { nowIso, uuid } from "./ids.ts";
 import { looksLikePhone, normalizePhone } from "./phone.ts";
@@ -85,6 +87,11 @@ export interface StorageAdapter {
   deleteEvent(eventId: string): Promise<void>;
   /** أرشفة حدث أو إرجاعه (للمالك) */
   setArchived(eventId: string, archived: boolean): Promise<void>;
+  /** المشاريع: حفظ مهمة واحدة أو حذفها (كل مهمة تُحفظ وحدها حتى لا يمسح أحد تعديل غيره) */
+  saveTask(task: ProjectTask): Promise<void>;
+  deleteTask(eventId: string, taskId: string): Promise<void>;
+  /** مهامي من كل المشاريع */
+  listMyTasks(profile: Profile): Promise<MyTask[]>;
   searchContacts(query: string, profile: Profile): Promise<ContactResult[]>;
   /** صفحة المشاركة: يعيد نسخة عامة (بدون أرقام جوالات صريحة) */
   getSharedBundle(token: string): Promise<EventBundle | null>;
@@ -293,6 +300,28 @@ class LocalAdapter implements StorageAdapter {
     this.write(db);
   }
 
+  async saveTask(task: ProjectTask): Promise<void> {
+    const db = this.read();
+    const b = db.bundles[task.eventId];
+    if (!b) throw new Error("المشروع غير موجود");
+    const tasks = b.tasks ?? [];
+    b.tasks = tasks.some((t) => t.id === task.id) ? tasks.map((t) => (t.id === task.id ? task : t)) : [...tasks, task];
+    this.write(db);
+  }
+
+  async deleteTask(eventId: string, taskId: string): Promise<void> {
+    const db = this.read();
+    const b = db.bundles[eventId];
+    if (!b) return;
+    b.tasks = (b.tasks ?? []).filter((t) => t.id !== taskId);
+    this.write(db);
+  }
+
+  async listMyTasks(profile: Profile): Promise<MyTask[]> {
+    const db = this.read();
+    return myTasksFromBundles(Object.values(db.bundles).filter((b) => !b.event.archivedAt && isMember(b, profile)), profile);
+  }
+
   async setArchived(eventId: string, archived: boolean): Promise<void> {
     const db = this.read();
     const b = db.bundles[eventId];
@@ -417,6 +446,7 @@ const rowToParticipant = (r: Row): Participant => ({
   ...(r.active_from ? { activeFrom: String(r.active_from) } : {}),
   ...(r.active_to ? { activeTo: String(r.active_to) } : {}),
   ...(Array.isArray(r.weight_history) && r.weight_history.length ? { weightHistory: r.weight_history as WeightStep[] } : {}),
+  ...(r.project_role ? { projectRole: r.project_role as ProjectRole } : {}),
 });
 
 const participantToRow = (p: Participant): Row => ({
@@ -429,6 +459,45 @@ const participantToRow = (p: Participant): Row => ({
   ...(p.activeFrom !== undefined ? { active_from: p.activeFrom } : {}),
   ...(p.activeTo !== undefined ? { active_to: p.activeTo } : {}),
   ...(p.weightHistory !== undefined ? { weight_history: p.weightHistory?.length ? p.weightHistory : null } : {}),
+  ...(p.projectRole !== undefined ? { project_role: p.projectRole } : {}),
+});
+
+const rowToTask = (r: Row): ProjectTask => ({
+  id: String(r.id),
+  eventId: String(r.event_id),
+  phaseId: str(r.phase_id),
+  sectionId: str(r.section_id),
+  title: String(r.title),
+  status: (r.status as ProjectTask["status"]) ?? "pending",
+  pauseReason: str(r.pause_reason),
+  assigneeId: str(r.assignee_participant_id),
+  startDate: str(r.start_date),
+  dueDate: str(r.due_date),
+  doneAt: str(r.done_at),
+  approvedBy: str(r.approved_by),
+  checklist: Array.isArray(r.checklist) ? (r.checklist as ProjectTask["checklist"]) : [],
+  notes: str(r.notes),
+  sort: num(r.sort),
+  createdAt: String(r.created_at ?? nowIso()),
+  updatedAt: String(r.updated_at ?? nowIso()),
+});
+
+const taskToRow = (t: ProjectTask): Row => ({
+  id: t.id,
+  event_id: t.eventId,
+  phase_id: t.phaseId,
+  section_id: t.sectionId,
+  title: t.title,
+  status: t.status,
+  pause_reason: t.pauseReason,
+  assignee_participant_id: t.assigneeId,
+  start_date: t.startDate,
+  due_date: t.dueDate,
+  done_at: t.doneAt,
+  approved_by: t.approvedBy,
+  checklist: t.checklist,
+  notes: t.notes,
+  sort: t.sort,
 });
 
 const rowToCategory = (r: Row): BudgetCategory => ({
@@ -529,10 +598,13 @@ function rowsToBundle(r: Row): EventBundle {
     categories: ((r.budget_categories as Row[] | undefined) ?? (r.categories as Row[] | undefined) ?? []).map(rowToCategory),
     items,
     settlements: ((r.settlements as Row[] | undefined) ?? []).map(rowToSettlement),
+    ...(Array.isArray(r.project_tasks)
+      ? { tasks: (r.project_tasks as Row[]).map(rowToTask).sort((a, b) => a.sort - b.sort || a.createdAt.localeCompare(b.createdAt)) }
+      : {}),
   };
 }
 
-const BUNDLE_SELECT = "*, event_participants(*), budget_categories(*), expense_items(*), expense_splits(*), settlements(*)";
+const BUNDLE_SELECT = "*, event_participants(*), budget_categories(*), expense_items(*), expense_splits(*), settlements(*), project_tasks(*)";
 
 function fail(error: { message: string } | null, context: string): void {
   if (!error) return;
@@ -736,6 +808,20 @@ class SupabaseAdapter implements StorageAdapter {
 
   async deleteEvent(eventId: string): Promise<void> {
     fail((await this.sb.from("events").delete().eq("id", eventId)).error, "تعذّر حذف الحدث");
+  }
+
+  async saveTask(task: ProjectTask): Promise<void> {
+    fail((await this.sb.from("project_tasks").upsert(taskToRow(task))).error, "تعذّر حفظ المهمة");
+  }
+
+  async deleteTask(eventId: string, taskId: string): Promise<void> {
+    fail((await this.sb.from("project_tasks").delete().eq("event_id", eventId).eq("id", taskId)).error, "تعذّر حذف المهمة");
+  }
+
+  async listMyTasks(profile: Profile): Promise<MyTask[]> {
+    const { data, error } = await this.sb.from("events").select(BUNDLE_SELECT).eq("type", "project").is("archived_at", null);
+    fail(error, "تعذّر تحميل مهامي");
+    return myTasksFromBundles((data as Row[]).map(rowsToBundle), profile);
   }
 
   async setArchived(eventId: string, archived: boolean): Promise<void> {

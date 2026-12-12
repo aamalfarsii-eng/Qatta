@@ -9,6 +9,7 @@ import type { EventBundle, EventSummary, Profile } from "@/types/budget";
 import { PhoneLogin } from "@/components/auth/PhoneLogin";
 import { EventsDashboard, type DashboardSection } from "@/components/events/EventsDashboard";
 import { PlanHome } from "@/components/plan/PlanHome";
+import { MyTasks } from "@/components/projects/MyTasks";
 import { EventWorkspace } from "@/components/events/EventWorkspace";
 import { useToast } from "@/components/ui";
 import { createEventBundle, touch, type NewEventInput } from "@/lib/factory";
@@ -226,6 +227,7 @@ export default function Home() {
             window.localStorage.setItem("qatta-section", s);
           }}
           home={<PlanHome profile={profile} events={events} storage={storage} notify={notify} />}
+          projectsTop={<MyTasks profile={profile} storage={storage} onOpen={openEvent} reloadKey={events} />}
           events={events}
           loading={loadingEvents}
           mode={storage.mode}
