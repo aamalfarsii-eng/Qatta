@@ -345,6 +345,9 @@ body::before {
   background: var(--hero-2);
   box-shadow: none;
 }
+/* الملخص يكمل رأس الصفحة بلا خط فاصل */
+.budget-summary::before { content: none; }
+.hero-flat { background: var(--hero-2); }
 
 .budget-summary .relative.grid > * {
   padding: 0.35rem 0.5rem;
