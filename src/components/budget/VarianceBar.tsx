@@ -22,11 +22,11 @@ export function VarianceBar({ totals, currency, contingencyPercent, className, s
         <Stat label="المدفوع" value={formatMoney(totals.actualTotal, currency)} />
         {/* في الجوال نكتفي بثلاثة أرقام حتى يبقى الشريط الثابت قصيراً */}
         <div className="hidden sm:block">
-          <p className="text-[11px] text-teal-100">الفرق عن الخطة</p>
+          <p className="text-xs text-teal-100">الفرق عن الخطة</p>
           <p className={cx("num text-lg font-black leading-tight", over ? "text-[#ff9b85]" : saved ? "text-[#8fe3b5]" : "text-white")}>
             {formatMoney(Math.abs(totals.variance), currency)}
           </p>
-          <p className={cx("text-[11px] font-semibold", over ? "text-[#ff9b85]" : saved ? "text-[#8fe3b5]" : "text-teal-100")}>
+          <p className={cx("text-xs font-semibold", over ? "text-[#ff9b85]" : saved ? "text-[#8fe3b5]" : "text-teal-100")}>
             {over ? "▲ أكثر من الخطة" : saved ? "▼ أقل من الخطة" : "على الخطة تماماً"}
             {(over || saved) && totals.variancePercent != null && (
               <>
@@ -51,9 +51,9 @@ export function VarianceBar({ totals, currency, contingencyPercent, className, s
 function Stat({ label, value, sub }: { label: string; value: string; sub?: string }) {
   return (
     <div className="min-w-0">
-      <p className="truncate text-[11px] text-teal-100">{label}</p>
+      <p className="truncate text-xs text-teal-100">{label}</p>
       <p className="num truncate text-base font-black leading-tight sm:text-lg">{value}</p>
-      {sub && <p className="num hidden truncate text-[11px] text-teal-100/80 sm:block">{sub}</p>}
+      {sub && <p className="num hidden truncate text-xs text-teal-100/80 sm:block">{sub}</p>}
     </div>
   );
 }

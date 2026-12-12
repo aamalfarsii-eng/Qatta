@@ -100,7 +100,7 @@ export function SmartImport({ event, onUse }: { event: BudgetEvent; onUse: (draf
           >
             <span className="text-3xl">{file ? "📄" : "⬆️"}</span>
             <span className="mt-2 font-semibold">{file ? file.name : "اختر ملف PDF أو صورة فاتورة"}</span>
-            <span className="text-[11px]">PDF، JPG، PNG، WEBP — حتى 10 ميجابايت</span>
+            <span className="text-xs">PDF، JPG، PNG، WEBP — حتى 10 ميجابايت</span>
           </button>
         )}
         <input
@@ -134,7 +134,7 @@ export function SmartImport({ event, onUse }: { event: BudgetEvent; onUse: (draf
             <Info label="المبلغ" value={result.amount != null ? formatMoney(result.amount, result.currency || event.baseCurrency) : null} />
             <Info label="التصنيف" value={result.categoryKey ? `${CATEGORY_ICONS[result.categoryKey]} ${CATEGORY_LABELS[result.categoryKey]}` : null} />
           </dl>
-          {warning && <p className="mt-3 text-[11px] text-ink-500">ℹ️ {warning}</p>}
+          {warning && <p className="mt-3 text-xs text-ink-500">ℹ️ {warning}</p>}
           <Button variant="accent" className="mt-4 w-full" onClick={use}>
             مراجعة وإضافة كبند
           </Button>
@@ -147,7 +147,7 @@ export function SmartImport({ event, onUse }: { event: BudgetEvent; onUse: (draf
 function Info({ label, value }: { label: string; value: string | null }) {
   return (
     <div className="rounded-xl bg-sand-50 p-2.5">
-      <dt className="text-[11px] text-ink-500">{label}</dt>
+      <dt className="text-xs text-ink-500">{label}</dt>
       <dd className={cx("font-semibold", !value && "text-ink-500")}>{value ?? "لم يُعثر عليه"}</dd>
     </div>
   );

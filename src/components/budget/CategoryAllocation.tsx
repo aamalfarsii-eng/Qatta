@@ -44,7 +44,7 @@ export function CategoryAllocation({ bundle, onChange }: { bundle: EventBundle; 
                 <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-sand-100">
                   <div className={cx("h-full rounded-full", b.planned > c.allocatedAmount && c.allocatedAmount > 0 ? "bg-over-600" : "bg-teal-600")} style={{ width: `${used}%` }} />
                 </div>
-                <p className="num mt-0.5 text-[10px] text-ink-500">مخطط في البنود {formatMoney(b.planned, cur)}</p>
+                <p className="num mt-0.5 text-2xs text-ink-500">مخطط في البنود {formatMoney(b.planned, cur)}</p>
               </div>
               <AmountInput
                 ariaLabel={`المخصص لـ ${c.name}`}

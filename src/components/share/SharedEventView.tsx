@@ -126,7 +126,7 @@ export function SharedEventView({ token }: { token: string }) {
             <h1 className="truncate text-xl font-bold">
               {EVENT_TYPE_ICONS[event.type]} {event.name}
             </h1>
-            <p className="text-[11px] text-teal-100">
+            <p className="text-xs text-teal-100">
               {EVENT_TYPE_LABELS[event.type]}
               {event.startDate && ` · ${formatDate(event.startDate)}`}
               {event.endDate && ` ← ${formatDate(event.endDate)}`}
@@ -241,8 +241,8 @@ export function SharedEventView({ token }: { token: string }) {
           <SettlementView bundle={bundle} readOnly highlightParticipantId={meValid} />
         )}
 
-        {source === "link" && <p className="text-center text-[11px] text-ink-500">نسخة ثابتة من وقت إرسال الرابط.</p>}
-        <p className="pt-4 text-center text-[11px] text-ink-500">
+        {source === "link" && <p className="text-center text-xs text-ink-500">نسخة ثابتة من وقت إرسال الرابط.</p>}
+        <p className="pt-4 text-center text-xs text-ink-500">
           أُنشئ بواسطة <a href="/" className="font-semibold text-teal-700">حسبة</a> — ميزانية السفرات والمناسبات والقطة
         </p>
       </main>
@@ -285,8 +285,8 @@ export function SharedEventView({ token }: { token: string }) {
 function MiniStat({ label, value }: { label: string; value: string }) {
   return (
     <div className="min-w-0 rounded-xl bg-sand-50 px-1 py-2">
-      <p className="text-[10px] text-ink-500">{label}</p>
-      <p className="num whitespace-nowrap text-[13px] font-bold">{value}</p>
+      <p className="text-2xs text-ink-500">{label}</p>
+      <p className="num whitespace-nowrap text-sm font-bold">{value}</p>
     </div>
   );
 }

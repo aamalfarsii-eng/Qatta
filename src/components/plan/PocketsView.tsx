@@ -33,7 +33,7 @@ export function PocketsView({ ctx }: { ctx: PlanCtx }) {
             <div className="min-w-0">
               <p className="text-xs font-semibold text-teal-700">الخزينة</p>
               <p className="num font-display text-3xl font-bold text-teal-900">{money(pocketBalance(plan, treasury.id))}</p>
-              <p className="text-[11px] text-ink-500">متبقي كل شهر يتجمع هنا، ومنها تسد العجز أو تموّل حدث.</p>
+              <p className="text-xs text-ink-500">متبقي كل شهر يتجمع هنا، ومنها تسد العجز أو تموّل حدث.</p>
             </div>
           </div>
           <PocketActions ctx={ctx} pocket={treasury} onMove={setMove} onHistory={() => setOpen(open === treasury.id ? null : treasury.id)} historyOpen={open === treasury.id} />
@@ -66,12 +66,12 @@ export function PocketsView({ ctx }: { ctx: PlanCtx }) {
                   </div>
                   <p className="num text-xl font-bold text-ink-900">{money(bal)}</p>
                   {goal > 0 ? (
-                    <p className="text-[11px] text-ink-500">
+                    <p className="text-xs text-ink-500">
                       {p.goal ? "الهدف" : "هدف مقترح: دخل 3 أشهر"} <span className="num">{money(goal)}</span>
                       {pct >= 100 ? " · وصلت 🎉" : ` · ${Math.round(pct)}٪`}
                     </p>
                   ) : (
-                    <p className="text-[11px] text-ink-500">{POCKET_KIND_LABELS[p.kind]}</p>
+                    <p className="text-xs text-ink-500">{POCKET_KIND_LABELS[p.kind]}</p>
                   )}
                 </div>
                 {(ctx.manager || (p.ownerId && p.ownerId === ctx.meId)) && (
@@ -189,7 +189,7 @@ function History({ ctx, pocket }: { ctx: PlanCtx; pocket: Pocket }) {
           <li key={t.id} className={cx("flex items-start justify-between gap-3 px-4 py-2.5 text-sm", t.status !== "done" && "opacity-60")}>
             <div className="min-w-0">
               <p className="truncate">{d.label}</p>
-              <p className="text-[11px] text-ink-500">
+              <p className="text-xs text-ink-500">
                 {new Intl.DateTimeFormat("ar-SA-u-ca-gregory-nu-latn", { day: "numeric", month: "short", year: "numeric" }).format(new Date(t.createdAt))}
                 {t.note ? ` · ${t.note}` : ""}
                 {t.status === "requested" ? " · بانتظار الموافقة" : t.status === "rejected" ? " · مرفوض" : ""}
@@ -329,7 +329,7 @@ function MoveForm({ ctx, move, onDone }: { ctx: PlanCtx; move: Move; onDone: () 
       <Button size="lg" className="w-full" disabled={!amount || amount <= 0 || tooMuch} onClick={submit}>
         {needsApproval ? "أرسل الطلب" : dir === "out" ? "سحب" : "إيداع"}
       </Button>
-      {needsApproval && <p className="text-center text-[11px] text-ink-500">السحب من الجيوب المشتركة يحتاج موافقة مدير الميزانية.</p>}
+      {needsApproval && <p className="text-center text-xs text-ink-500">السحب من الجيوب المشتركة يحتاج موافقة مدير الميزانية.</p>}
     </div>
   );
 }

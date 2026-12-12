@@ -53,7 +53,7 @@ export function SmartPlanner({ bundle, onApply }: { bundle: EventBundle; onApply
                 key={k}
                 onClick={() => setSkip(off ? skip.filter((x) => x !== k) : [...skip, k])}
                 className={cx(
-                  "rounded-full border px-2.5 py-1 text-[11px] font-semibold",
+                  "rounded-full border px-2.5 py-1 text-xs font-semibold",
                   off ? "border-sand-200 bg-sand-100 text-ink-500 line-through" : "border-teal-600 bg-teal-50 text-teal-900",
                 )}
               >

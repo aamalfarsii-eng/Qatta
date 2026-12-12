@@ -68,7 +68,7 @@ export function Field({ label, hint, children, className, group = false }: { lab
     <>
       <span className="mb-1 block text-xs font-semibold text-ink-700">{label}</span>
       {children}
-      {hint && <span className="mt-1 block text-[11px] text-ink-500">{hint}</span>}
+      {hint && <span className="mt-1 block text-xs text-ink-500">{hint}</span>}
     </>
   );
   return group ? (
@@ -156,7 +156,7 @@ export function Badge({ children, tone = "neutral", className }: { children: Rea
     over: "bg-over-50 text-over-600",
     save: "bg-save-50 text-save-600",
   }[tone];
-  return <span className={cx("inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold", t, className)}>{children}</span>;
+  return <span className={cx("inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold", t, className)}>{children}</span>;
 }
 
 /** نافذة منبثقة من الأسفل على الجوال وفي الوسط على الشاشات الكبيرة */

@@ -33,7 +33,7 @@ export function YearView({ ctx }: { ctx: PlanCtx }) {
           ["للجيوب", y.saved, "text-save-600"],
         ].map(([label, v, cls]) => (
           <Card key={label as string} className="p-3 text-center">
-            <p className="text-[11px] text-ink-500">{label}</p>
+            <p className="text-xs text-ink-500">{label}</p>
             <p className={cx("num mt-0.5 text-sm font-bold", cls as string)}>{money(v as number)}</p>
           </Card>
         ))}
@@ -43,7 +43,7 @@ export function YearView({ ctx }: { ctx: PlanCtx }) {
         <Card className="p-6 text-center text-sm text-ink-500">ما فيه شهور مسجلة في {year}.</Card>
       ) : (
         <Card className="p-4">
-          <div className="mb-3 flex items-center gap-4 text-[11px] text-ink-500">
+          <div className="mb-3 flex items-center gap-4 text-xs text-ink-500">
             <span className="flex items-center gap-1.5">
               <span className="size-2.5 rounded-sm bg-teal-700" /> الدخل
             </span>

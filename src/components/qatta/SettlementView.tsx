@@ -89,7 +89,7 @@ export function SettlementView({
         <div className="border-b border-sand-100 px-4 py-3 font-bold">أرصدة المشاركين</div>
         <div className="overflow-x-auto">
           <table className="w-full text-xs sm:text-sm">
-            <thead className="bg-sand-50 text-[11px] text-ink-500">
+            <thead className="bg-sand-50 text-xs text-ink-500">
               <tr>
                 <th className="px-3 py-2 text-right font-semibold">المشارك</th>
                 {hasCarry && <th className="px-1.5 py-2 text-left font-semibold">رصيد سابق</th>}
@@ -127,7 +127,7 @@ export function SettlementView({
             </tbody>
           </table>
         </div>
-        <p className="border-t border-sand-100 px-4 py-2 text-[11px] text-ink-500">الصافي = {hasCarry ? "الرصيد السابق + " : ""}المدفوع − المستحق (بالحصص بعد الاستبعاد) ± التحويلات المنفذة. الموجب له، والسالب عليه.</p>
+        <p className="border-t border-sand-100 px-4 py-2 text-xs text-ink-500">الصافي = {hasCarry ? "الرصيد السابق + " : ""}المدفوع − المستحق (بالحصص بعد الاستبعاد) ± التحويلات المنفذة. الموجب له، والسالب عليه.</p>
       </Card>
 
       {bundle.settlements.length > 0 && (
@@ -138,7 +138,7 @@ export function SettlementView({
               <li key={s.id} className="flex items-center justify-between gap-2 px-4 py-2.5 text-sm">
                 <span>
                   {name(s.fromParticipantId)} ← {name(s.toParticipantId)} <span className="num font-bold">{formatMoney(s.amount, cur)}</span>
-                  <span className="block text-[11px] text-ink-500">{formatDate(s.completedAt)}</span>
+                  <span className="block text-xs text-ink-500">{formatDate(s.completedAt)}</span>
                 </span>
                 {!readOnly && (
                   <span className="flex shrink-0 gap-3">

@@ -54,7 +54,7 @@ export function SharePanel({
         </Button>
       </div>
       {mode === "local" && (
-        <p className="mt-1.5 text-[11px] text-ink-500">
+        <p className="mt-1.5 text-xs text-ink-500">
           الوضع المحلي: الرابط يحمل نسخة مضغوطة من البيانات (للقراءة فقط على الأجهزة الأخرى). فعّل Supabase لرابط حي يتحدث تلقائياً.
         </p>
       )}
@@ -85,7 +85,7 @@ export function SharePanel({
       </details>
 
       <button
-        className="mt-3 text-[11px] font-semibold text-over-600 hover:underline"
+        className="mt-3 text-xs font-semibold text-over-600 hover:underline"
         onClick={() => {
           if (confirm("إلغاء الرابط الحالي وإنشاء رابط جديد؟ لن يعمل الرابط القديم بعد الآن.")) {
             onChange({ ...bundle, event: { ...event, shareToken: shareToken() } });
