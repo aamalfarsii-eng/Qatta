@@ -24,9 +24,9 @@ function Dhow({ x, y, s = 1, hull = DEEP, sail = FOAM }: { x: number; y: number;
 }
 
 /** المشهد العلوي للوحة الرئيسية: شمس مرجانية تغيب خلف ثلاث طبقات موج، وداو على الأفق */
-export function SeaHorizon({ className }: ArtProps) {
+export function SeaHorizon({ className, compact = false }: ArtProps & { compact?: boolean }) {
   return (
-    <svg viewBox="0 0 400 120" preserveAspectRatio="xMidYMax slice" className={className} aria-hidden>
+    <svg viewBox="0 0 400 120" preserveAspectRatio={compact ? "none" : "xMidYMax slice"} className={className} aria-hidden>
       <circle cx="96" cy="58" r="26" fill={CORAL} opacity=".9" />
       <circle cx="96" cy="58" r="40" fill={CORAL} opacity=".12" />
       <path d="M262 30 q5 -5 10 0 q5 -5 10 0" stroke={FOAM} strokeOpacity=".7" strokeWidth="1.4" fill="none" strokeLinecap="round" />
@@ -34,7 +34,7 @@ export function SeaHorizon({ className }: ArtProps) {
       <path d="M0 70 C40 64 70 74 110 70 S190 62 230 68 S320 74 400 66 V120 H0Z" fill="var(--hero-1)" opacity=".55" />
       <g className="art-bob"><Dhow x={250} y={72} s={0.62} hull="var(--hero-3)" sail={FOAM} /></g>
       <path d="M0 84 C50 78 80 90 130 86 S220 76 270 84 S350 92 400 82 V120 H0Z" fill="var(--hero-2)" opacity=".85" />
-      <path d="M0 104 C46 98 92 110 140 105 S236 96 284 104 S360 112 400 102 V120 H0Z" fill="var(--color-sand-50)" />
+      <path d="M0 104 C46 98 92 110 140 105 S236 96 284 104 S360 112 400 102 V120 H0Z" fill={compact ? "var(--color-surface)" : FOAM} />
       <path d="M150 100 q10 -4 20 0 M300 97 q8 -3 16 0 M40 102 q8 -3 16 0" stroke={FOAM} strokeOpacity=".3" strokeWidth="1.2" fill="none" strokeLinecap="round" />
     </svg>
   );
