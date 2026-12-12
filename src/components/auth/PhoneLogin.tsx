@@ -1,5 +1,7 @@
 "use client";
 
+import Image from "next/image";
+import { BrandMark } from "@/components/brand/BrandMark";
 import { useEffect, useState } from "react";
 import type { Profile } from "@/types/budget";
 import { COUNTRY_OPTIONS, DEFAULT_COUNTRY_CODE, formatPhoneDisplay, guessCountryCode, isValidPhone, normalizePhone, phoneProblem } from "@/lib/phone";
@@ -66,9 +68,9 @@ export function PhoneLogin({ storage, onSignedIn }: { storage: StorageAdapter; o
         المظهر
       </button>
       <div className="stagger safe-top relative mx-auto w-full max-w-md flex-1 px-6 pt-14">
-        <div className="ambient fab-glow mb-2 inline-flex"><div className="fab-core inline-flex h-14 w-14 items-center justify-center rounded-[18px] font-display text-3xl font-bold">ح</div></div>
+        <BrandMark size={64} className="mb-2 inline-block rounded-2xl" />
         <h1 className="font-display mt-4 text-4xl font-bold leading-tight">
-          حسبة
+          <Image src="/hisaab-wordmark-cream.png" unoptimized width={192} height={66} alt="حِسبة" priority />
           <span className="mt-1 block font-sans text-lg font-medium text-teal-100">ميزانية السفرات والمناسبات… والقطة بدون إحراج</span>
         </h1>
         <ul className="mt-6 space-y-2 text-sm text-teal-100">

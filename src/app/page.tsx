@@ -3,6 +3,7 @@
 // التطبيق الرئيسي: تسجيل الدخول برقم الجوال ← لوحة الأحداث ← مساحة عمل الحدث
 // الحفظ تلقائي (مع تأخير بسيط) عبر طبقة التخزين الموحدة (Supabase أو محلي).
 
+import { BrandMark } from "@/components/brand/BrandMark";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { EventBundle, EventSummary, Profile } from "@/types/budget";
 import { PhoneLogin } from "@/components/auth/PhoneLogin";
@@ -170,7 +171,7 @@ export default function Home() {
   if (booting) {
     return (
       <div className="hero-bg grid min-h-dvh place-items-center">
-        <div className="grid h-14 w-14 animate-pulse place-items-center fab-core rounded-2xl font-display text-2xl font-bold">ح</div>
+        <BrandMark size={56} className="animate-pulse rounded-2xl" />
       </div>
     );
   }
