@@ -1,0 +1,879 @@
+"use client";
+
+// لوحة المشروع: دائرة الإنجاز، المراحل كدوائر متصلة، الأقسام والمهام، والفريق بأدواره
+import { useMemo, useState, type ReactNode } from "react";
+import type { EventBundle, Participant, Profile, ProjectPhase } from "@/types/budget";
+import type { ProjectRole, ProjectSection, ProjectTask, WorkStatus } from "@/types/project";
+import type { StorageAdapter } from "@/lib/storage";
+import { computeTotals, itemActualBase, itemPlannedBase } from "@/lib/accounting";
+import { formatDate, formatMoney } from "@/lib/format";
+import { uuid } from "@/lib/ids";
+import {
+  ASSIGNABLE_ROLES,
+  PHASE_STATUSES,
+  PROJECT_TEMPLATES,
+  ROLE_HINTS,
+  ROLE_LABELS,
+  TASK_STATUSES,
+  WORK_STATUS,
+  applyTemplate,
+  canEditTask,
+  canLead,
+  canManage,
+  daysLeft,
+  finishTask,
+  isOverdue,
+  myParticipantIds,
+  myRole,
+  newStep,
+  newTask,
+  nextSort,
+  phaseProgress,
+  projectAlerts,
+  projectProgress,
+  removePhase,
+  roleOf,
+  seesAll,
+  setTaskStatus,
+  sortedPhases,
+  visibleTasks,
+} from "@/lib/project";
+import { ArtLighthouse } from "../art/SeaArt";
+import { Badge, Button, Card, Field, Select, Sheet, TextInput, cx } from "../ui";
+
+const RING: Record<WorkStatus, string> = {
+  pending: "var(--color-ink-300, #b7c0cc)",
+  active: "var(--color-teal-700)",
+  review: "var(--color-saffron-500)",
+  done: "var(--color-save-600)",
+  paused: "var(--color-over-600)",
+};
+
+const TONE: Record<WorkStatus, "neutral" | "teal" | "saffron" | "save" | "over"> = {
+  pending: "neutral",
+  active: "teal",
+  review: "saffron",
+  done: "save",
+  paused: "over",
+};
+
+function Ring({ value, size, stroke, color, children }: { value: number; size: number; stroke: number; color: string; children?: ReactNode }) {
+  const r = (size - stroke) / 2;
+  const c = 2 * Math.PI * r;
+  return (
+    <span className="relative inline-grid shrink-0 place-items-center" style={{ width: size, height: size }}>
+      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="-rotate-90" aria-hidden>
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="currentColor" strokeOpacity={0.09} strokeWidth={stroke} />
+        <circle
+          cx={size / 2}
+          cy={size / 2}
+          r={r}
+          fill="none"
+          stroke={color}
+          strokeWidth={stroke}
+          strokeLinecap="round"
+          strokeDasharray={`${Math.max(0.001, value) * c} ${c}`}
+          className="bar-fill"
+        />
+      </svg>
+      <span className="absolute inset-0 grid place-items-center text-center">{children}</span>
+    </span>
+  );
+}
+
+const pct = (v: number) => `${Math.round(v * 100)}٪`;
+
+export function ProjectBoard({
+  bundle,
+  profile,
+  storage,
+  onChange,
+  notify,
+}: {
+  bundle: EventBundle;
+  profile: Profile;
+  storage: StorageAdapter;
+  onChange: (b: EventBundle) => void;
+  notify: (msg: string) => void;
+}) {
+  const { event } = bundle;
+  const phases = event.phases ?? [];
+  const tasks = bundle.tasks ?? [];
+  const role = myRole(bundle, profile);
+  const manage = canManage(role);
+  const lead = canLead(role);
+  const all = seesAll(role);
+  const mine = myParticipantIds(bundle, profile);
+  const shown = visibleTasks(bundle, profile);
+  const [order, setOrder] = useState<"asc" | "desc">("asc");
+  const [picked, setPicked] = useState<string | null>(null);
+  const [editing, setEditing] = useState<string | null>(null);
+  const [newPhase, setNewPhase] = useState("");
+  const selected = phases.find((p) => p.id === picked) ?? phases.find((p) => p.status === "active") ?? phases[0];
+  const totals = computeTotals(bundle);
+  const progress = projectProgress(phases, tasks);
+  const left = daysLeft(event.endDate);
+  const alerts = useMemo(() => projectAlerts(phases, all ? tasks : shown), [phases, tasks, shown, all]);
+  const editingTask = tasks.find((t) => t.id === editing) ?? null;
+
+  const updatePhases = (next: ProjectPhase[]) => onChange({ ...bundle, event: { ...event, phases: next } });
+  const patchPhase = (id: string, patch: Partial<ProjectPhase>) => updatePhases(phases.map((p) => (p.id === id ? { ...p, ...patch } : p)));
+
+  async function commitTask(task: ProjectTask) {
+    const exists = tasks.some((t) => t.id === task.id);
+    onChange({ ...bundle, tasks: exists ? tasks.map((t) => (t.id === task.id ? task : t)) : [...tasks, task] });
+    try {
+      await storage.saveTask(task);
+    } catch (e) {
+      notify(e instanceof Error ? e.message : "تعذّر حفظ المهمة");
+    }
+  }
+
+  async function dropTask(task: ProjectTask) {
+    onChange({ ...bundle, tasks: tasks.filter((t) => t.id !== task.id) });
+    try {
+      await storage.deleteTask(event.id, task.id);
+    } catch (e) {
+      notify(e instanceof Error ? e.message : "تعذّر حذف المهمة");
+    }
+  }
+
+  function addPhase(title: string) {
+    const name = title.trim();
+    if (!name || phases.some((p) => p.title === name)) return;
+    const phase: ProjectPhase = { id: uuid(), title: name, status: "pending", sections: [] };
+    updatePhases([...phases, phase]);
+    setPicked(phase.id);
+    setNewPhase("");
+  }
+
+  function toggleDone(task: ProjectTask) {
+    const next = task.status === "done" || task.status === "review" ? setTaskStatus(task, "active", role, profile.displayName) : finishTask(task, role, profile.displayName);
+    void commitTask(next);
+    if (next.status === "review") notify("أُرسلت للاعتماد");
+  }
+
+  // ---------- عرض المقاول والعامل: مهامهم فقط ----------
+  if (!all) {
+    return (
+      <div className="space-y-4">
+        <Card className="flex items-center gap-4 p-5">
+          <Ring value={shown.length ? shown.filter((t) => t.status === "done").length / shown.length : 0} size={84} stroke={8} color="var(--color-teal-700)">
+            <b className="num text-lg">{shown.filter((t) => t.status === "done").length}/{shown.length}</b>
+          </Ring>
+          <div>
+            <p className="title-md">مهامي في المشروع</p>
+            <p className="text-sm text-ink-500">دورك: {ROLE_LABELS[role]}. لما تنهي مهمة تروح للمشرف يعتمدها.</p>
+          </div>
+        </Card>
+        {shown.length === 0 ? (
+          <Card className="p-6 text-center text-sm text-ink-500">ما عندك مهام هنا للحين.</Card>
+        ) : (
+          <Card className="divide-y divide-sand-100 p-2">
+            {shown.map((t) => (
+              <TaskRow key={t.id} task={t} bundle={bundle} phaseTitle={phases.find((p) => p.id === t.phaseId)?.title} editable={canEditTask(role, t, mine)} onToggle={() => toggleDone(t)} onOpen={() => setEditing(t.id)} />
+            ))}
+          </Card>
+        )}
+        <TaskSheet task={editingTask} bundle={bundle} role={role} mine={mine} actor={profile.displayName} onClose={() => setEditing(null)} onSave={commitTask} onDelete={dropTask} />
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-4">
+      {/* الدائرة الكبيرة: إنجاز المشروع، والمصروف مقابل الميزانية، والأيام المتبقية */}
+      <Card className="hero-bg overflow-hidden p-5 text-white">
+        <div className="flex items-center gap-5">
+          <Ring value={progress} size={116} stroke={10} color="var(--color-saffron-400, #f4b860)">
+            <span>
+              <b className="num block text-3xl font-bold leading-none">{pct(progress)}</b>
+              <span className="text-xs text-teal-100">الإنجاز</span>
+            </span>
+          </Ring>
+          <div className="min-w-0 flex-1 space-y-2 text-sm">
+            <div>
+              <p className="text-xs text-teal-100">المصروف من الميزانية</p>
+              <p>
+                <b className="num text-lg">{formatMoney(totals.actualTotal, event.baseCurrency)}</b>{" "}
+                <span className="text-teal-100">
+                  من <span className="num">{formatMoney(totals.plannedWithContingency, event.baseCurrency)}</span>
+                </span>
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
+              <span>
+                {left === null ? "بلا تاريخ نهاية" : left >= 0 ? <>باقي <b className="num">{left}</b> يوم</> : <>متأخر <b className="num">{-left}</b> يوم</>}
+              </span>
+              <span>
+                <b className="num">{tasks.filter((t) => t.status === "done").length}</b> من <b className="num">{tasks.length}</b> مهمة
+              </span>
+            </div>
+          </div>
+        </div>
+        {alerts.length > 0 && (
+          <ul className="mt-4 space-y-1.5 rounded-2xl bg-white/10 p-3 text-sm">
+            {alerts.slice(0, 4).map((a, i) => (
+              <li key={i} className="flex items-start gap-2">
+                <span aria-hidden>{a.kind === "overdue" ? "⏰" : a.kind === "review" ? "✋" : "⏸"}</span>
+                {a.taskId ? (
+                  <button className="text-start underline-offset-4 hover:underline" onClick={() => setEditing(a.taskId!)}>
+                    {a.text}
+                  </button>
+                ) : (
+                  <span>{a.text}</span>
+                )}
+              </li>
+            ))}
+            {alerts.length > 4 && <li className="text-teal-100">و{alerts.length - 4} تنبيهات أخرى</li>}
+          </ul>
+        )}
+      </Card>
+
+      {/* القوالب لما يكون المشروع فاضي */}
+      {phases.length === 0 && (
+        <Card className="space-y-4 p-5">
+          <div className="flex items-center gap-4">
+            <div className="w-24 shrink-0">
+              <ArtLighthouse />
+            </div>
+            <div>
+              <p className="title-md">ابدأ من قالب</p>
+              <p className="text-sm text-ink-500">كل قالب يضيف مراحله وأقسامه، وتقدر تعدّل أو تحذف أي شي بعدين.</p>
+            </div>
+          </div>
+          {manage ? (
+            <>
+              <div className="grid gap-2 sm:grid-cols-2">
+                {PROJECT_TEMPLATES.map((t) => (
+                  <button
+                    key={t.id}
+                    onClick={() => {
+                      const next = applyTemplate(event, t);
+                      onChange({ ...bundle, event: next });
+                      setPicked(next.phases?.[0]?.id ?? null);
+                      notify(`أُضيفت مراحل «${t.name}»`);
+                    }}
+                    className="press rounded-2xl border border-sand-200 bg-surface p-3 text-start hover:border-teal-600"
+                  >
+                    <b className="block font-display text-lg">{t.name}</b>
+                    <span className="text-xs text-ink-500">
+                      {t.hint}، {t.phases.length} مراحل
+                    </span>
+                  </button>
+                ))}
+              </div>
+              <PhaseAdder value={newPhase} onChange={setNewPhase} onAdd={addPhase} label="أو أضف أول مرحلة بنفسك" />
+            </>
+          ) : (
+            <p className="text-sm text-ink-500">ما فيه مراحل للحين.</p>
+          )}
+        </Card>
+      )}
+
+      {/* المراحل كدوائر متصلة على خط زمني */}
+      {phases.length > 0 && (
+        <Card className="p-4">
+          <div className="mb-2 flex items-center justify-between gap-2">
+            <h2 className="title-md">المراحل</h2>
+            <button className="press rounded-full px-3 py-1.5 text-xs font-semibold text-teal-700 hover:bg-sand-100" onClick={() => setOrder(order === "asc" ? "desc" : "asc")}>
+              {order === "asc" ? "↓ من أول مرحلة" : "↑ من الأحدث"}
+            </button>
+          </div>
+          <div className="scrollbar-none -mx-4 overflow-x-auto px-4 pb-2">
+            <ol className="relative flex min-w-max items-start gap-1">
+              {sortedPhases(phases, order).map((p, i, list) => {
+                const value = phaseProgress(p, tasks);
+                const active = selected?.id === p.id;
+                return (
+                  <li key={p.id} className="flex items-start">
+                    <button onClick={() => setPicked(p.id)} aria-pressed={active} className={cx("press flex w-[84px] flex-col items-center gap-1.5 rounded-2xl px-1 py-2", active && "bg-teal-50")}>
+                      <Ring value={value} size={60} stroke={6} color={RING[p.status]}>
+                        <b className="num text-sm">{pct(value)}</b>
+                      </Ring>
+                      <span className={cx("line-clamp-2 text-center text-xs leading-tight", active ? "font-bold text-ink-900" : "text-ink-700")}>{p.title}</span>
+                    </button>
+                    {i < list.length - 1 && <span aria-hidden className="mt-[38px] h-0.5 w-4 rounded-full bg-sand-200" />}
+                  </li>
+                );
+              })}
+            </ol>
+          </div>
+          <div className="mt-1 flex flex-wrap gap-3 text-xs text-ink-500">
+            {PHASE_STATUSES.map((s) => (
+              <span key={s} className="flex items-center gap-1">
+                <span className="size-2 rounded-full" style={{ background: RING[s] }} />
+                {WORK_STATUS[s]}
+              </span>
+            ))}
+          </div>
+        </Card>
+      )}
+
+      {selected && (
+        <PhasePanel
+          key={selected.id}
+          phase={selected}
+          bundle={bundle}
+          tasks={tasks}
+          manage={manage}
+          role={role}
+          mine={mine}
+          onPatch={(patch) => patchPhase(selected.id, patch)}
+          onRemove={() => {
+            if (!confirm(`حذف مرحلة «${selected.title}»؟ مهامها ومصاريفها تبقى بدون مرحلة.`)) return;
+            const next = removePhase(bundle, selected.id);
+            onChange(next);
+            for (const t of next.tasks ?? []) if (t.phaseId === null && tasks.find((o) => o.id === t.id)?.phaseId === selected.id) void storage.saveTask(t).catch(() => {});
+            setPicked(null);
+          }}
+          onMoveEarlier={() => {
+            const i = phases.findIndex((p) => p.id === selected.id);
+            if (i <= 0) return;
+            const next = [...phases];
+            [next[i - 1], next[i]] = [next[i], next[i - 1]];
+            updatePhases(next);
+          }}
+          onAddTask={(title, sectionId) => void commitTask(newTask(event.id, { title, phaseId: selected.id, sectionId }, nextSort(tasks)))}
+          onToggle={toggleDone}
+          onOpenTask={(t) => setEditing(t.id)}
+        />
+      )}
+
+      {phases.length > 0 && manage && (
+        <Card className="p-4">
+          <PhaseAdder value={newPhase} onChange={setNewPhase} onAdd={addPhase} label="مرحلة جديدة" />
+        </Card>
+      )}
+
+      {/* مهام بلا مرحلة */}
+      {tasks.some((t) => !t.phaseId || !phases.some((p) => p.id === t.phaseId)) && (
+        <Card className="p-4">
+          <h3 className="mb-2 font-bold">مهام بلا مرحلة</h3>
+          <div className="divide-y divide-sand-100">
+            {tasks
+              .filter((t) => !t.phaseId || !phases.some((p) => p.id === t.phaseId))
+              .map((t) => (
+                <TaskRow key={t.id} task={t} bundle={bundle} editable={canEditTask(role, t, mine)} onToggle={() => toggleDone(t)} onOpen={() => setEditing(t.id)} />
+              ))}
+          </div>
+        </Card>
+      )}
+
+      <TeamCard bundle={bundle} lead={lead} onSetRole={(p, r) => onChange({ ...bundle, participants: bundle.participants.map((x) => (x.id === p.id ? { ...x, projectRole: r } : x)) })} />
+
+      <TaskSheet task={editingTask} bundle={bundle} role={role} mine={mine} actor={profile.displayName} onClose={() => setEditing(null)} onSave={commitTask} onDelete={dropTask} />
+    </div>
+  );
+}
+
+function PhaseAdder({ value, onChange, onAdd, label }: { value: string; onChange: (v: string) => void; onAdd: (v: string) => void; label: string }) {
+  return (
+    <form
+      className="flex gap-2"
+      onSubmit={(e) => {
+        e.preventDefault();
+        onAdd(value);
+      }}
+    >
+      <TextInput className="min-w-0 flex-1" aria-label={label} placeholder={label} value={value} onChange={(e) => onChange(e.target.value)} />
+      <Button type="submit" disabled={!value.trim()}>
+        إضافة
+      </Button>
+    </form>
+  );
+}
+
+function PhasePanel({
+  phase,
+  bundle,
+  tasks,
+  manage,
+  role,
+  mine,
+  onPatch,
+  onRemove,
+  onMoveEarlier,
+  onAddTask,
+  onToggle,
+  onOpenTask,
+}: {
+  phase: ProjectPhase;
+  bundle: EventBundle;
+  tasks: ProjectTask[];
+  manage: boolean;
+  role: ProjectRole;
+  mine: string[];
+  onPatch: (patch: Partial<ProjectPhase>) => void;
+  onRemove: () => void;
+  onMoveEarlier: () => void;
+  onAddTask: (title: string, sectionId: string | null) => void;
+  onToggle: (t: ProjectTask) => void;
+  onOpenTask: (t: ProjectTask) => void;
+}) {
+  const [sectionName, setSectionName] = useState("");
+  const sections = phase.sections ?? [];
+  const own = tasks.filter((t) => t.phaseId === phase.id);
+  const expenses = bundle.items.filter((i) => i.phaseId === phase.id);
+  const planned = expenses.reduce((s, i) => s + itemPlannedBase(i), 0);
+  const actual = expenses.reduce((s, i) => s + (itemActualBase(i) ?? 0), 0);
+  const groups: { section: ProjectSection | null; list: ProjectTask[] }[] = [
+    ...sections.map((s) => ({ section: s, list: own.filter((t) => t.sectionId === s.id) })),
+    { section: null, list: own.filter((t) => !t.sectionId || !sections.some((s) => s.id === t.sectionId)) },
+  ];
+
+  const patchSections = (next: ProjectSection[]) => onPatch({ sections: next });
+
+  return (
+    <Card className="space-y-4 p-4 sm:p-5">
+      <div className="flex items-start gap-3">
+        <Ring value={phaseProgress(phase, tasks)} size={52} stroke={5} color={RING[phase.status]}>
+          <b className="num text-2xs">{pct(phaseProgress(phase, tasks))}</b>
+        </Ring>
+        <div className="min-w-0 flex-1">
+          {manage ? (
+            <TextInput
+              key={phase.title}
+              aria-label="اسم المرحلة"
+              className="font-display text-lg font-bold"
+              defaultValue={phase.title}
+              onBlur={(e) => {
+                const t = e.currentTarget.value.trim();
+                if (!t) e.currentTarget.value = phase.title;
+                else if (t !== phase.title) onPatch({ title: t });
+              }}
+            />
+          ) : (
+            <h3 className="title-md">{phase.title}</h3>
+          )}
+          <p className="mt-1 text-xs text-ink-500">
+            مصاريفها: المخطط <span className="num">{formatMoney(planned, bundle.event.baseCurrency)}</span>، المدفوع <span className="num">{formatMoney(actual, bundle.event.baseCurrency)}</span>
+          </p>
+        </div>
+      </div>
+
+      <div className="grid gap-3 sm:grid-cols-3">
+        <Field label="الحالة">
+          <Select disabled={!manage} value={phase.status} onChange={(e) => onPatch({ status: e.target.value as ProjectPhase["status"], pauseReason: e.target.value === "paused" ? phase.pauseReason ?? "" : null })}>
+            {PHASE_STATUSES.map((s) => (
+              <option key={s} value={s}>
+                {WORK_STATUS[s]}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <Field label="البداية">
+          <TextInput type="date" disabled={!manage} value={phase.startDate ?? ""} onChange={(e) => onPatch({ startDate: e.target.value || null })} />
+        </Field>
+        <Field label="النهاية">
+          <TextInput type="date" disabled={!manage} value={phase.endDate ?? ""} onChange={(e) => onPatch({ endDate: e.target.value || null })} />
+        </Field>
+      </div>
+      {phase.status === "paused" && (
+        <Field label="ليش متوقفة؟" hint="حتى يعرف الفريق وش ينتظر">
+          <TextInput
+            key={`r-${phase.id}`}
+            disabled={!manage}
+            defaultValue={phase.pauseReason ?? ""}
+            placeholder="بانتظار مواد، اعتماد، أو دفعة"
+            onBlur={(e) => e.currentTarget.value !== (phase.pauseReason ?? "") && onPatch({ pauseReason: e.currentTarget.value.trim() || null })}
+          />
+        </Field>
+      )}
+
+      {groups.map(({ section, list }) =>
+        section || list.length || manage ? (
+          <section key={section?.id ?? "none"} className="rounded-2xl bg-sand-50 p-3">
+            <div className="mb-1 flex items-center justify-between gap-2">
+              {section && manage ? (
+                <TextInput
+                  key={section.title}
+                  aria-label="اسم القسم"
+                  className="h-9 max-w-[60%] bg-transparent font-bold"
+                  defaultValue={section.title}
+                  onBlur={(e) => {
+                    const t = e.currentTarget.value.trim();
+                    if (!t) e.currentTarget.value = section.title;
+                    else if (t !== section.title) patchSections(sections.map((s) => (s.id === section.id ? { ...s, title: t } : s)));
+                  }}
+                />
+              ) : (
+                <h4 className="font-bold">{section ? section.title : sections.length ? "عام" : "المهام"}</h4>
+              )}
+              <div className="flex items-center gap-1">
+                <span className="text-xs text-ink-500">
+                  <span className="num">{list.filter((t) => t.status === "done").length}/{list.length}</span>
+                </span>
+                {section && manage && (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    aria-label={`حذف قسم ${section.title}`}
+                    onClick={() => {
+                      if (list.length && !confirm(`حذف قسم «${section.title}»؟ مهامه تنتقل إلى «عام».`)) return;
+                      patchSections(sections.filter((s) => s.id !== section.id));
+                    }}
+                  >
+                    ✕
+                  </Button>
+                )}
+              </div>
+            </div>
+            <div className="divide-y divide-sand-100">
+              {list.map((t) => (
+                <TaskRow key={t.id} task={t} bundle={bundle} editable={canEditTask(role, t, mine)} onToggle={() => onToggle(t)} onOpen={() => onOpenTask(t)} />
+              ))}
+            </div>
+            {manage && <QuickTask onAdd={(title) => onAddTask(title, section?.id ?? null)} />}
+          </section>
+        ) : null,
+      )}
+
+      {manage && (
+        <div className="flex flex-wrap items-center gap-2 border-t border-sand-100 pt-3">
+          <form
+            className="flex min-w-[220px] flex-1 gap-2"
+            onSubmit={(e) => {
+              e.preventDefault();
+              const t = sectionName.trim();
+              if (!t) return;
+              patchSections([...sections, { id: uuid(), title: t }]);
+              setSectionName("");
+            }}
+          >
+            <TextInput className="min-w-0 flex-1" aria-label="قسم جديد" placeholder="قسم جديد (كهرباء، سباكة…)" value={sectionName} onChange={(e) => setSectionName(e.target.value)} />
+            <Button type="submit" variant="secondary" disabled={!sectionName.trim()}>
+              إضافة قسم
+            </Button>
+          </form>
+          <Button size="sm" variant="ghost" onClick={onMoveEarlier}>
+            ↑ قدّمها
+          </Button>
+          <Button size="sm" variant="ghost" onClick={onRemove}>
+            حذف المرحلة
+          </Button>
+        </div>
+      )}
+    </Card>
+  );
+}
+
+function QuickTask({ onAdd }: { onAdd: (title: string) => void }) {
+  const [title, setTitle] = useState("");
+  return (
+    <form
+      className="mt-2 flex gap-2"
+      onSubmit={(e) => {
+        e.preventDefault();
+        const t = title.trim();
+        if (!t) return;
+        onAdd(t);
+        setTitle("");
+      }}
+    >
+      <TextInput className="h-10 min-w-0 flex-1 bg-surface" aria-label="مهمة جديدة" placeholder="+ مهمة جديدة" value={title} onChange={(e) => setTitle(e.target.value)} />
+      {title.trim() && (
+        <Button type="submit" size="sm">
+          إضافة
+        </Button>
+      )}
+    </form>
+  );
+}
+
+function TaskRow({ task, bundle, phaseTitle, editable, onToggle, onOpen }: { task: ProjectTask; bundle: EventBundle; phaseTitle?: string; editable: boolean; onToggle: () => void; onOpen: () => void }) {
+  const who = bundle.participants.find((p) => p.id === task.assigneeId);
+  const late = isOverdue(task);
+  const steps = task.checklist.length;
+  const stepsDone = task.checklist.filter((s) => s.done).length;
+  const done = task.status === "done";
+  return (
+    <div className="flex items-center gap-3 py-2.5">
+      <button
+        type="button"
+        disabled={!editable}
+        onClick={onToggle}
+        aria-label={done ? `إرجاع ${task.title}` : `إنهاء ${task.title}`}
+        className={cx(
+          "press grid size-7 shrink-0 place-items-center rounded-full border-2 text-sm",
+          done ? "border-save-600 bg-save-600 text-white" : task.status === "review" ? "border-saffron-500 text-saffron-800" : "border-sand-300 text-transparent",
+          !editable && "opacity-50",
+        )}
+      >
+        {done ? "✓" : task.status === "review" ? "…" : "✓"}
+      </button>
+      <button type="button" onClick={onOpen} className="min-w-0 flex-1 text-start">
+        <span className={cx("block truncate font-semibold", done && "text-ink-500 line-through decoration-1")}>{task.title}</span>
+        <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-ink-500">
+          {phaseTitle && <span>{phaseTitle}</span>}
+          {who && <span>👤 {who.displayName}</span>}
+          {task.dueDate && <span className={cx(late && "font-bold text-over-600")}>{late ? "تأخرت، " : ""}{formatDate(task.dueDate)}</span>}
+          {steps > 0 && <span className="num">☑ {stepsDone}/{steps}</span>}
+        </span>
+      </button>
+      {(task.status === "review" || task.status === "paused" || task.status === "active") && <Badge tone={TONE[task.status]}>{WORK_STATUS[task.status]}</Badge>}
+    </div>
+  );
+}
+
+function TaskSheet({
+  task,
+  bundle,
+  role,
+  mine,
+  actor,
+  onClose,
+  onSave,
+  onDelete,
+}: {
+  task: ProjectTask | null;
+  bundle: EventBundle;
+  role: ProjectRole;
+  mine: string[];
+  actor: string;
+  onClose: () => void;
+  onSave: (t: ProjectTask) => void | Promise<void>;
+  onDelete: (t: ProjectTask) => void | Promise<void>;
+}) {
+  return (
+    <Sheet open={!!task} onClose={onClose} title={task?.title ?? ""}>
+      {task && <TaskForm key={task.id} task={task} bundle={bundle} role={role} mine={mine} actor={actor} onClose={onClose} onSave={onSave} onDelete={onDelete} />}
+    </Sheet>
+  );
+}
+
+function TaskForm({
+  task,
+  bundle,
+  role,
+  mine,
+  actor,
+  onClose,
+  onSave,
+  onDelete,
+}: {
+  task: ProjectTask;
+  bundle: EventBundle;
+  role: ProjectRole;
+  mine: string[];
+  actor: string;
+  onClose: () => void;
+  onSave: (t: ProjectTask) => void | Promise<void>;
+  onDelete: (t: ProjectTask) => void | Promise<void>;
+}) {
+  const [draft, setDraft] = useState<ProjectTask>(task);
+  const [step, setStep] = useState("");
+  const manage = canManage(role);
+  const editable = canEditTask(role, task, mine);
+  const phases = bundle.event.phases ?? [];
+  const sections = phases.find((p) => p.id === draft.phaseId)?.sections ?? [];
+  const set = (patch: Partial<ProjectTask>) => setDraft((d) => ({ ...d, ...patch }));
+  const statuses = TASK_STATUSES.filter((s) => manage || s !== "done");
+
+  const save = (t: ProjectTask) => {
+    void onSave({ ...t, updatedAt: new Date().toISOString() });
+    onClose();
+  };
+
+  return (
+    <div className="space-y-4">
+      {task.status === "review" && manage && (
+        <div className="flex items-center justify-between gap-3 rounded-2xl bg-saffron-100 p-3">
+          <p className="text-sm text-saffron-800">أنهاها المنفّذ وتنتظر اعتمادك.</p>
+          <Button size="sm" onClick={() => save(finishTask(draft, role, actor))}>
+            اعتماد
+          </Button>
+        </div>
+      )}
+      {task.status === "done" && task.approvedBy && <p className="text-xs text-save-600">اعتمدها {task.approvedBy}</p>}
+      <Field label="المهمة">
+        <TextInput disabled={!manage} value={draft.title} onChange={(e) => set({ title: e.target.value })} />
+      </Field>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Field label="الحالة" hint={!manage ? "لما تنهيها تروح للمشرف يعتمدها" : undefined}>
+          <Select
+            disabled={!editable}
+            value={draft.status === "done" && !manage ? "review" : draft.status}
+            onChange={(e) => setDraft((d) => setTaskStatus(d, e.target.value as WorkStatus, role, actor))}
+          >
+            {statuses.map((s) => (
+              <option key={s} value={s}>
+                {WORK_STATUS[s]}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <Field label="المسؤول">
+          <Select disabled={!manage} value={draft.assigneeId ?? ""} onChange={(e) => set({ assigneeId: e.target.value || null })}>
+            <option value="">بدون</option>
+            {bundle.participants.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.displayName} ({ROLE_LABELS[roleOf(bundle, p)]})
+              </option>
+            ))}
+          </Select>
+        </Field>
+      </div>
+      {draft.status === "paused" && (
+        <Field label="ليش متوقفة؟">
+          <TextInput disabled={!editable} value={draft.pauseReason ?? ""} placeholder="بانتظار مواد، اعتماد، أو دفعة" onChange={(e) => set({ pauseReason: e.target.value || null })} />
+        </Field>
+      )}
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Field label="تبدأ">
+          <TextInput type="date" disabled={!manage} value={draft.startDate ?? ""} onChange={(e) => set({ startDate: e.target.value || null })} />
+        </Field>
+        <Field label="آخر موعد">
+          <TextInput type="date" disabled={!manage} value={draft.dueDate ?? ""} onChange={(e) => set({ dueDate: e.target.value || null })} />
+        </Field>
+      </div>
+      {manage && phases.length > 0 && (
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field label="المرحلة">
+            <Select value={draft.phaseId ?? ""} onChange={(e) => set({ phaseId: e.target.value || null, sectionId: null })}>
+              <option value="">بدون مرحلة</option>
+              {phases.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.title}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          {sections.length > 0 && (
+            <Field label="القسم">
+              <Select value={draft.sectionId ?? ""} onChange={(e) => set({ sectionId: e.target.value || null })}>
+                <option value="">عام</option>
+                {sections.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.title}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+          )}
+        </div>
+      )}
+
+      <div>
+        <p className="mb-1 text-sm font-semibold text-ink-700">قائمة التحقق</p>
+        <ul className="space-y-1">
+          {draft.checklist.map((s) => (
+            <li key={s.id} className="flex items-center gap-2">
+              <input
+                type="checkbox"
+                className="size-5 accent-[var(--color-teal-700)]"
+                disabled={!editable}
+                checked={s.done}
+                onChange={(e) => set({ checklist: draft.checklist.map((x) => (x.id === s.id ? { ...x, done: e.target.checked } : x)) })}
+                aria-label={s.title}
+              />
+              <span className={cx("flex-1 text-sm", s.done && "text-ink-500 line-through")}>{s.title}</span>
+              {manage && (
+                <button className="text-xs text-ink-500" aria-label={`حذف ${s.title}`} onClick={() => set({ checklist: draft.checklist.filter((x) => x.id !== s.id) })}>
+                  ✕
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+        {editable && (
+          <form
+            className="mt-2 flex gap-2"
+            onSubmit={(e) => {
+              e.preventDefault();
+              const t = step.trim();
+              if (!t) return;
+              set({ checklist: [...draft.checklist, newStep(t)] });
+              setStep("");
+            }}
+          >
+            <TextInput className="h-10 min-w-0 flex-1" aria-label="خطوة جديدة" placeholder="+ خطوة" value={step} onChange={(e) => setStep(e.target.value)} />
+            {step.trim() && (
+              <Button size="sm" type="submit" variant="secondary">
+                إضافة
+              </Button>
+            )}
+          </form>
+        )}
+      </div>
+
+      <Field label="ملاحظات وتعليمات">
+        <textarea
+          disabled={!editable}
+          className="min-h-20 w-full rounded-xl border border-sand-200 bg-surface px-3 py-2 text-sm"
+          value={draft.notes ?? ""}
+          onChange={(e) => set({ notes: e.target.value || null })}
+        />
+      </Field>
+
+      <div className="flex gap-2">
+        {editable && (
+          <Button size="lg" className="flex-1" disabled={!draft.title.trim()} onClick={() => save({ ...draft, title: draft.title.trim() })}>
+            حفظ
+          </Button>
+        )}
+        {manage && (
+          <Button
+            size="lg"
+            variant="ghost"
+            onClick={() => {
+              if (!confirm(`حذف «${task.title}»؟`)) return;
+              void onDelete(task);
+              onClose();
+            }}
+          >
+            حذف
+          </Button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function TeamCard({ bundle, lead, onSetRole }: { bundle: EventBundle; lead: boolean; onSetRole: (p: Participant, role: ProjectRole | null) => void }) {
+  const [open, setOpen] = useState(false);
+  const tasks = bundle.tasks ?? [];
+  return (
+    <Card className="p-4">
+      <button className="flex w-full items-center justify-between gap-2" onClick={() => setOpen(!open)} aria-expanded={open}>
+        <h2 className="title-md">الفريق والأدوار</h2>
+        <span className="text-sm text-ink-500">
+          <span className="num">{bundle.participants.length}</span> {open ? "▴" : "▾"}
+        </span>
+      </button>
+      {open && (
+        <div className="mt-3 space-y-2">
+          <p className="text-xs text-ink-500">أضف الأشخاص من تبويب «المشاركون» برقم الجوال، ثم حدّد دور كل واحد هنا.</p>
+          {bundle.participants.map((p) => {
+            const r = roleOf(bundle, p);
+            const open = tasks.filter((t) => t.assigneeId === p.id && t.status !== "done").length;
+            return (
+              <div key={p.id} className="flex items-center gap-3 rounded-2xl bg-sand-50 p-3">
+                <div className="min-w-0 flex-1">
+                  <p className="truncate font-semibold">{p.displayName}</p>
+                  <p className="text-xs text-ink-500">
+                    {ROLE_HINTS[r]}
+                    {open ? `، عنده ${open} مهمة مفتوحة` : ""}
+                  </p>
+                </div>
+                {r === "owner" ? (
+                  <Badge tone="teal">المالك</Badge>
+                ) : lead ? (
+                  <Select className="w-auto" aria-label={`دور ${p.displayName}`} value={p.projectRole ?? "manager"} onChange={(e) => onSetRole(p, e.target.value as ProjectRole)}>
+                    {ASSIGNABLE_ROLES.map((x) => (
+                      <option key={x} value={x}>
+                        {ROLE_LABELS[x]}
+                      </option>
+                    ))}
+                  </Select>
+                ) : (
+                  <Badge>{ROLE_LABELS[r]}</Badge>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </Card>
+  );
+}

@@ -2,6 +2,8 @@
 // أنواع البيانات المحاسبية: الأحداث، المشاركون، البنود، القطة
 // ============================================================
 
+import type { ProjectRole, ProjectSection, ProjectTask } from "./project.ts";
+
 export type CurrencyCode = string; // ISO 4217 مثل SAR, USD, EUR
 
 export type EventType = "trip" | "party" | "birthday" | "occasion" | "project" | "monthly";
@@ -38,6 +40,8 @@ export interface Participant {
   activeTo?: string | null;
   /** القطة الشهرية: تغييرات الحصة بالشهور. كل خطوة تسري من شهرها وما بعده، وما قبلها يبقى كما هو */
   weightHistory?: WeightStep[] | null;
+  /** المشاريع: دور العضو. فارغ = مدير (كما كان قبل الأدوار) */
+  projectRole?: ProjectRole | null;
 }
 
 /** حصة تسري من شهر معيّن (YYYY-MM) */
@@ -111,7 +115,14 @@ export interface Settlement {
 export interface ProjectPhase {
   id: string;
   title: string;
-  status: "pending" | "active" | "done";
+  status: "pending" | "active" | "done" | "paused";
+  /** سبب التوقف عند اختيار «متوقفة» */
+  pauseReason?: string | null;
+  /** أقسام المرحلة (الكهرباء، السباكة…) */
+  sections?: ProjectSection[];
+  startDate?: string | null;
+  endDate?: string | null;
+  notes?: string | null;
 }
 
 /** شهر في القطة الشهرية */
@@ -156,6 +167,8 @@ export interface EventBundle {
   categories: BudgetCategory[];
   items: ExpenseItem[];
   settlements: Settlement[];
+  /** المشاريع: المهام */
+  tasks?: ProjectTask[];
   /**
    * القطة الشهرية (للعرض فقط، لا يُحفظ): الرصيد المنقول من الشهور السابقة لكل مشارك.
    * موجب = له، سالب = عليه.

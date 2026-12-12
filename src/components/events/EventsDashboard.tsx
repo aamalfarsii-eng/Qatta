@@ -31,12 +31,15 @@ export function EventsDashboard({
   onPasswordChanged,
   onRename,
   home,
+  projectsTop,
 }: {
   profile: Profile;
   section: DashboardSection;
   onSectionChange: (section: DashboardSection) => void;
   /** ميزانية البيت (تُعرض في قسمها) */
   home?: ReactNode;
+  /** أعلى قسم المشاريع (مهامي) */
+  projectsTop?: ReactNode;
   events: EventSummary[];
   loading: boolean;
   mode: "cloud" | "local";
@@ -137,6 +140,7 @@ export function EventsDashboard({
           </div>
         )}
         {isHome && !shared && home}
+        {projects && !showArchive && projectsTop}
         {showList && loading && <Card className="p-6 text-center text-sm text-ink-500">جارٍ التحميل…</Card>}
         {showList && showArchive && (
           <div className="flex items-center justify-between gap-2 rounded-2xl bg-sand-100 px-4 py-3">
