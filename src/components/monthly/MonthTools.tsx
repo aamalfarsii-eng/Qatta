@@ -41,6 +41,7 @@ export function MonthBar({
             className={cx(
               "press shrink-0 rounded-2xl border px-3.5 py-2 text-right",
               active ? "border-transparent btn-primary" : "border-sand-200 bg-surface/70 text-ink-900",
+              !active && m.status === "closed" && "is-done",
             )}
           >
             <span className="block text-sm font-bold">{formatMonth(m.key)}</span>

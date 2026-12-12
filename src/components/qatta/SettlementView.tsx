@@ -149,7 +149,7 @@ export function SettlementView({
           <div className="border-b border-sand-100 px-4 py-3 font-bold">تحويلات منفّذة</div>
           <ul className="divide-y divide-sand-100">
             {bundle.settlements.map((s) => (
-              <li key={s.id} className="flex items-center justify-between gap-2 px-4 py-2.5 text-sm">
+              <li key={s.id} className="is-done flex items-center justify-between gap-2 px-4 py-2.5 text-sm">
                 <span>
                   {name(s.fromParticipantId)} ← {name(s.toParticipantId)} <span className="num font-bold">{formatMoney(s.amount, cur)}</span>
                   <span className="block text-xs text-ink-500">{formatDate(s.completedAt)}</span>

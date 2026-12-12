@@ -157,8 +157,9 @@ export function EventsDashboard({
         {showList && listed.map((e) => {
           const over = e.actualTotal > e.plannedTotal && e.plannedTotal > 0;
           const pct = e.plannedTotal > 0 ? Math.min(100, (e.actualTotal / e.plannedTotal) * 100) : 0;
+          const ended = !!e.archivedAt || (e.type !== "monthly" && !!e.endDate && e.endDate < new Date().toISOString().slice(0, 10));
           return (
-            <Card key={e.id} className="press cursor-pointer p-4" onClick={() => onOpen(e.id)} role="button" tabIndex={0} onKeyDown={(ev) => ev.key === "Enter" && onOpen(e.id)}>
+            <Card key={e.id} className={cx("press cursor-pointer p-4", ended && "is-done")} onClick={() => onOpen(e.id)} role="button" tabIndex={0} onKeyDown={(ev) => ev.key === "Enter" && onOpen(e.id)}>
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <p className="text-xs font-semibold text-teal-700">

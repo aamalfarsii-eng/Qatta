@@ -588,7 +588,7 @@ function TaskRow({ task, bundle, phaseTitle, editable, onToggle, onOpen }: { tas
   const stepsDone = task.checklist.filter((s) => s.done).length;
   const done = task.status === "done";
   return (
-    <div className="flex items-center gap-3 py-2.5">
+    <div className={cx("flex items-center gap-3 py-2.5", done && "is-done")}>
       <button
         type="button"
         disabled={!editable}
