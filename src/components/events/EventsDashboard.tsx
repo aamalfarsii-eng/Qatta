@@ -7,10 +7,10 @@ import { EVENT_TYPE_ICONS, EVENT_TYPE_LABELS } from "@/types/budget";
 import type { NewEventInput } from "@/lib/factory";
 import { ChangePasswordForm } from "../auth/ChangePassword";
 import { ThemePicker } from "../theme/ThemePicker";
-import { formatDate, formatMoney } from "@/lib/format";
+import { formatDate, formatMoney, parseAmountInput } from "@/lib/format";
 import { formatPhoneDisplay } from "@/lib/phone";
 import { ArtCalmBoat, ArtTwoBoats, SeaHorizon } from "../art/SeaArt";
-import { Badge, Button, Card, EmptyState, Field, Sheet, TextInput, cx } from "../ui";
+import { Badge, Button, canAutoFocus, Card, EmptyState, Field, Segmented, Sheet, TextInput, cx } from "../ui";
 import { NotificationsBell } from "../talk/NotificationsBell";
 import type { TalkFocus } from "@/lib/talkCore";
 import { FeedbackForm } from "../talk/FeedbackForm";
@@ -333,7 +333,24 @@ function NewEventForm({ onSubmit, kind }: { kind: NewKind; onSubmit: (input: New
   const project = kind === "project";
   const [name, setName] = useState("");
   const [type, setType] = useState<EventType>(kind === "project" ? "project" : kind === "monthly" ? "monthly" : "trip");
-  const create = () => name.trim() && onSubmit({ name, type });
+  const [mode, setMode] = useState<"total" | "items">("total");
+  const [total, setTotal] = useState("");
+  const [rows, setRows] = useState<{ id: number; title: string; amount: string }[]>([{ id: 1, title: "", amount: "" }]);
+  const monthly = type === "monthly";
+  const amountOf = (t: string) => Math.max(0, parseAmountInput(t) ?? 0);
+  const itemsSum = rows.reduce((a, r) => a + amountOf(r.amount), 0);
+
+  const create = () => {
+    if (!name.trim()) return;
+    if (monthly) return onSubmit({ name, type });
+    if (mode === "total") {
+      const t = amountOf(total);
+      return onSubmit({ name, type, ...(t > 0 ? { budgetMode: "top_down" as const, totalBudget: t } : {}) });
+    }
+    const items = rows.filter((r) => r.title.trim() || amountOf(r.amount) > 0).map((r) => ({ title: r.title, plannedAmount: amountOf(r.amount) }));
+    onSubmit({ name, type, items });
+  };
+  const setRow = (id: number, patch: Partial<{ title: string; amount: string }>) => setRows((xs) => xs.map((r) => (r.id === id ? { ...r, ...patch } : r)));
 
   return (
     <form
@@ -344,7 +361,7 @@ function NewEventForm({ onSubmit, kind }: { kind: NewKind; onSubmit: (input: New
       }}
     >
       {kind === "event" && (
-        <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
+        <div className="grid grid-cols-4 gap-2">
           {(Object.keys(EVENT_TYPE_LABELS) as EventType[])
             .filter((t) => t !== "project" && t !== "monthly")
             .map((t) => (
@@ -357,20 +374,91 @@ function NewEventForm({ onSubmit, kind }: { kind: NewKind; onSubmit: (input: New
                   type === t ? "border-teal-600/60 bg-teal-50/90 text-teal-900 shadow-[0_6px_16px_-8px_rgb(29_128_119/0.6)]" : "border-sand-200/80 bg-surface/50 text-ink-700",
                 )}
               >
-                <span className="mx-auto mb-1 block w-fit"><Glyph e={EVENT_TYPE_ICONS[t]} size={24} /></span>
+                <span className="mx-auto mb-1 block w-fit"><Glyph e={EVENT_TYPE_ICONS[t]} size={22} /></span>
                 {EVENT_TYPE_LABELS[t]}
               </button>
             ))}
         </div>
       )}
-      <Field label={project ? "اسم المشروع" : type === "monthly" ? "اسم الصندوق" : "اسم الحدث"} hint={type === "monthly" ? "كل شهر له بنوده وتسويته، وتضيف ربعك برقم الجوال" : "التواريخ والعملة والميزانية تقدر تضبطها بعدين"}>
+      <Field label={project ? "اسم المشروع" : monthly ? "اسم الصندوق" : "اسم الحدث"} hint={monthly ? "كل شهر له بنوده وتسويته، وتضيف ربعك برقم الجوال" : undefined}>
         <TextInput
           value={name}
           onChange={(e) => setName(e.target.value)}
-          placeholder={project ? "مثال: متجر منزلي" : type === "monthly" ? "مثال: الاستراحة" : "مثال: سفرة سويسرا الصيفية"}
-          autoFocus
+          placeholder={project ? "مثال: متجر منزلي" : monthly ? "مثال: الاستراحة" : "مثال: سفرة سويسرا الصيفية"}
+          enterKeyHint="next"
         />
       </Field>
+      {!monthly && (
+        <div className="space-y-3">
+          <div className="flex items-center justify-between gap-3">
+            <span className="text-sm font-semibold text-ink-700">الميزانية</span>
+            <Segmented
+              value={mode}
+              onChange={setMode}
+              options={[
+                { value: "total", label: "مبلغ إجمالي" },
+                { value: "items", label: "بالبنود" },
+              ]}
+            />
+          </div>
+          {mode === "total" ? (
+            <TextInput
+              inputMode="decimal"
+              dir="ltr"
+              value={total}
+              onChange={(e) => setTotal(e.target.value)}
+              placeholder="0"
+              aria-label="المبلغ الإجمالي"
+              className="text-left tabular-nums"
+            />
+          ) : (
+            <div className="space-y-2">
+              {rows.map((r, i) => (
+                <div key={r.id} className="flex items-center gap-2">
+                  <TextInput
+                    value={r.title}
+                    onChange={(e) => setRow(r.id, { title: e.target.value })}
+                    placeholder={i === 0 ? (project ? "مثال: المعدات" : "مثال: الطيران") : "بند"}
+                    aria-label={`اسم البند ${i + 1}`}
+                    className="min-w-0 flex-[3]"
+                  />
+                  <TextInput
+                    inputMode="decimal"
+                    dir="ltr"
+                    value={r.amount}
+                    onChange={(e) => setRow(r.id, { amount: e.target.value })}
+                    placeholder="0"
+                    aria-label={`مبلغ البند ${i + 1}`}
+                    className="min-w-0 flex-[2] text-left tabular-nums"
+                  />
+                  {rows.length > 1 && (
+                    <button
+                      type="button"
+                      onClick={() => setRows((xs) => xs.filter((x) => x.id !== r.id))}
+                      className="press grid h-9 w-9 shrink-0 place-items-center rounded-full text-ink-400 hover:bg-sand-100"
+                      aria-label={`حذف البند ${i + 1}`}
+                    >
+                      <Icon name="close" size={14} />
+                    </button>
+                  )}
+                </div>
+              ))}
+              <div className="flex items-center justify-between">
+                <button
+                  type="button"
+                  onClick={() => setRows((xs) => [...xs, { id: Math.max(0, ...xs.map((x) => x.id)) + 1, title: "", amount: "" }])}
+                  className="press inline-flex items-center gap-1.5 rounded-full px-2 py-1 text-sm font-semibold text-teal-800 hover:bg-teal-50"
+                >
+                  <Icon name="plus" size={14} />
+                  بند ثاني
+                </button>
+                {itemsSum > 0 && <span className="num text-sm text-ink-500">المجموع {formatMoney(itemsSum, "SAR")}</span>}
+              </div>
+            </div>
+          )}
+          <p className="text-xs text-ink-500">تقدر تتركها فاضية وتضبطها بعدين.</p>
+        </div>
+      )}
       <Button type="submit" size="lg" className="h-14 w-full text-lg" disabled={!name.trim()}>
         إنشاء
       </Button>
@@ -450,7 +538,7 @@ function RenameForm({ current, onSubmit, onDone }: { current: string; onSubmit: 
       }}
     >
       <Field label="اسمك كما يظهر للمشاركين">
-        <TextInput value={name} onChange={(e) => setName(e.target.value)} placeholder="مثال: أحمد" autoFocus autoComplete="name" />
+        <TextInput value={name} onChange={(e) => setName(e.target.value)} placeholder="مثال: أحمد" autoFocus={canAutoFocus()} autoComplete="name" />
       </Field>
       {error && (
         <p role="alert" className="text-sm font-semibold text-over-600">

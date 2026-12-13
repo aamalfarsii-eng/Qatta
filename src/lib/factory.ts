@@ -23,6 +23,8 @@ export interface NewEventInput {
   budgetMode?: "top_down" | "bottom_up";
   totalBudget?: number;
   contingencyPercent?: number;
+  /** بنود مبدئية تُضاف مع الإنشاء (الاسم والمبلغ المخطط) */
+  items?: { title: string; plannedAmount: number }[];
 }
 
 export function createEventBundle(owner: Profile, input: NewEventInput): EventBundle {
@@ -38,7 +40,7 @@ export function createEventBundle(owner: Profile, input: NewEventInput): EventBu
     endDate: input.endDate || null,
     budgetMode: input.budgetMode || "bottom_up",
     totalBudget: input.totalBudget || 0,
-    contingencyPercent: input.contingencyPercent ?? (input.type === "monthly" || input.type === "project" ? 0 : 10),
+    contingencyPercent: input.contingencyPercent ?? 0,
     shareToken: shareToken(),
     sharePermission: "read",
     createdAt: ts,
@@ -67,7 +69,18 @@ export function createEventBundle(owner: Profile, input: NewEventInput): EventBu
     weight: 1,
     createdAt: ts,
   };
-  return { event, participants: [ownerParticipant], categories, items: [], settlements: [] };
+  const firstKey = categories[0]?.key ?? "supplies";
+  const items = (input.items ?? [])
+    .filter((it) => it.title.trim() || it.plannedAmount > 0)
+    .map((it) =>
+      createItem(event, {
+        title: it.title.trim() || "بند",
+        categoryKey: firstKey,
+        plannedAmount: Math.max(0, it.plannedAmount || 0),
+        ...(event.months?.[0] ? { monthKey: event.months[0].key } : {}),
+      }),
+    );
+  return { event, participants: [ownerParticipant], categories, items, settlements: [] };
 }
 
 /** تصنيفات الصندوق المشترك: الفواتير والكهرباء أولاً، فهي التصنيف الافتراضي لأي مصروف جديد */

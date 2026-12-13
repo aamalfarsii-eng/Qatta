@@ -21,7 +21,7 @@ import {
 import { participantSummary } from "@/lib/accounting";
 import { formatMonth, monthView } from "@/lib/monthly";
 import { ArtMoonTides, ArtShell, WaveRule } from "../art/SeaArt";
-import { AmountInput, Badge, Button, Card, EmptyState, Field, Segmented, Select, Sheet, TextInput, cx } from "../ui";
+import { AmountInput, Badge, Button, canAutoFocus, Card, EmptyState, Field, Segmented, Select, Sheet, TextInput, cx } from "../ui";
 import type { PlanCtx } from "./PlanHome";
 import { Icon, IconChip } from "../Icon";
 
@@ -346,7 +346,7 @@ function LineForm({ ctx, line, isNew, onDone }: { ctx: PlanCtx; line: MoneyLine;
         />
       )}
       <Field label="الاسم">
-        <TextInput autoFocus={isNew} value={d.title} onChange={(e) => set({ title: e.target.value })} placeholder={d.kind === "income" ? "الراتب" : d.kind === "fixed" ? "الإيجار" : "المقاضي"} />
+        <TextInput autoFocus={isNew && canAutoFocus()} value={d.title} onChange={(e) => set({ title: e.target.value })} placeholder={d.kind === "income" ? "الراتب" : d.kind === "fixed" ? "الإيجار" : "المقاضي"} />
       </Field>
       <div className="grid grid-cols-2 gap-2">
         <Field label={d.kind === "income" ? "المتوقع" : d.kind === "variable" ? "السقف الشهري" : "المخطط"}>

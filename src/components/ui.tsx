@@ -2,7 +2,7 @@
 
 // مكونات واجهة أساسية مشتركة
 
-import { useEffect, useId, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { formatMoney, parseAmountInput } from "@/lib/format";
 import { Icon, IconChip } from "./Icon";
@@ -162,8 +162,35 @@ export function Badge({ children, tone = "neutral", className }: { children: Rea
 }
 
 /** نافذة منبثقة من الأسفل على الجوال وفي الوسط على الشاشات الكبيرة */
+/** المساحة الظاهرة فعلاً من الشاشة (تصغر لما يطلع الكيبورد في الجوال) */
+function useVisibleArea(active: boolean) {
+  const [area, setArea] = useState<{ top: number; height: number } | null>(null);
+  useEffect(() => {
+    if (!active || typeof window === "undefined") return;
+    const vv = window.visualViewport;
+    const read = () => setArea(vv ? { top: vv.offsetTop, height: vv.height } : { top: 0, height: window.innerHeight });
+    read();
+    vv?.addEventListener("resize", read);
+    vv?.addEventListener("scroll", read);
+    window.addEventListener("resize", read);
+    return () => {
+      vv?.removeEventListener("resize", read);
+      vv?.removeEventListener("scroll", read);
+      window.removeEventListener("resize", read);
+    };
+  }, [active]);
+  return area;
+}
+
+/** التركيز التلقائي على الحقل الأول بس في الكمبيوتر، عشان الكيبورد ما يغطي النافذة أول ما تفتح في الجوال */
+export function canAutoFocus(): boolean {
+  return typeof window !== "undefined" && window.matchMedia("(hover: hover) and (pointer: fine)").matches;
+}
+
 export function Sheet({ open, onClose, title, children }: { open: boolean; onClose: () => void; title: string; children: ReactNode }) {
   const id = useId();
+  const area = useVisibleArea(open);
+  const bodyRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -175,24 +202,44 @@ export function Sheet({ open, onClose, title, children }: { open: boolean; onClo
       document.body.style.overflow = prev;
     };
   }, [open, onClose]);
+  // لما يطلع الكيبورد وتصغر المساحة، نخلي الحقل اللي تكتب فيه ظاهر داخل النافذة
+  useEffect(() => {
+    const el = document.activeElement;
+    const body = bodyRef.current;
+    if (!body || !(el instanceof HTMLElement) || !body.contains(el)) return;
+    const t = window.setTimeout(() => el.scrollIntoView({ block: "nearest", behavior: "smooth" }), 60);
+    return () => window.clearTimeout(t);
+  }, [area?.height]);
   if (!open || typeof document === "undefined") return null;
-  // تُعرض فوق الصفحة كلها (خارج أي حاوية متحركة) وفي وسط الشاشة الظاهرة، أينما كان المستخدم في الصفحة
+  // تُعرض فوق الصفحة كلها وفي وسط الجزء الظاهر من الشاشة، فوق الكيبورد إذا كان مفتوح
+  const box = area ? { top: area.top, height: area.height } : { top: 0, bottom: 0 };
+  const maxH = area ? Math.max(220, area.height - 24) : undefined;
   return createPortal(
-    <div className="veil fixed inset-0 z-50 flex items-center justify-center bg-teal-950/35 p-4" onClick={onClose}>
+    <div className="veil fixed inset-x-0 z-50 flex items-center justify-center bg-teal-950/35 px-3 py-3 sm:px-4" style={box} onClick={onClose}>
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby={id}
-        className="glass animate-sheet max-h-[85dvh] w-full max-w-lg overflow-y-auto overscroll-contain rounded-[28px] !bg-surface/95 p-5 shadow-2xl"
+        className="glass animate-sheet flex max-h-[85dvh] w-full max-w-lg flex-col overflow-hidden rounded-[28px] !bg-surface/95 shadow-2xl"
+        style={maxH ? { maxHeight: maxH } : undefined}
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="mb-4 flex items-center justify-between">
+        <div className="flex shrink-0 items-center justify-between px-5 pb-3 pt-5">
           <h3 id={id} className="font-display text-xl font-bold">{title}</h3>
           <button onClick={onClose} className="press grid h-9 w-9 place-items-center rounded-full bg-sand-100/70 text-ink-500 hover:bg-sand-100" aria-label="إغلاق">
             <Icon name="close" size={16} />
           </button>
         </div>
-        {children}
+        <div
+          ref={bodyRef}
+          className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-5 pt-1"
+          onFocus={(e) => {
+            const el = e.target;
+            window.setTimeout(() => el.scrollIntoView({ block: "nearest", behavior: "smooth" }), 320);
+          }}
+        >
+          {children}
+        </div>
       </div>
     </div>,
     document.body,
