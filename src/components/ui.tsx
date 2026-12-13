@@ -187,6 +187,21 @@ export function canAutoFocus(): boolean {
   return typeof window !== "undefined" && window.matchMedia("(hover: hover) and (pointer: fine)").matches;
 }
 
+/**
+ * يحرّك محتوى النافذة بس (مو الصفحة) عشان الحقل يبان كامل ومعه شوي من اللي تحته.
+ * scrollIntoView كان يحرّك الصفحة الخلفية بعد، فيطلع الحقل مقصوص تحت الكيبورد.
+ */
+function revealInside(body: HTMLElement, el: HTMLElement) {
+  const b = body.getBoundingClientRect();
+  const r = el.getBoundingClientRect();
+  // نترك مكان للزر الثابت تحت (لو فيه) ولشوي من الحقل اللي بعده
+  const footer = body.querySelector<HTMLElement>("form > .sticky.bottom-0");
+  const room = (footer?.offsetHeight ?? 0) + 24;
+  const visibleBottom = b.bottom - room;
+  if (r.bottom > visibleBottom) body.scrollBy({ top: r.bottom - visibleBottom, behavior: "smooth" });
+  else if (r.top < b.top + 8) body.scrollBy({ top: r.top - b.top - 8, behavior: "smooth" });
+}
+
 export function Sheet({ open, onClose, title, children }: { open: boolean; onClose: () => void; title: string; children: ReactNode }) {
   const id = useId();
   const area = useVisibleArea(open);
@@ -207,13 +222,15 @@ export function Sheet({ open, onClose, title, children }: { open: boolean; onClo
     const el = document.activeElement;
     const body = bodyRef.current;
     if (!body || !(el instanceof HTMLElement) || !body.contains(el)) return;
-    const t = window.setTimeout(() => el.scrollIntoView({ block: "nearest", behavior: "smooth" }), 60);
+    const t = window.setTimeout(() => revealInside(body, el), 60);
     return () => window.clearTimeout(t);
   }, [area?.height]);
   if (!open || typeof document === "undefined") return null;
   // تُعرض فوق الصفحة كلها وفي وسط الجزء الظاهر من الشاشة، فوق الكيبورد إذا كان مفتوح
   const box = area ? { top: area.top, height: area.height } : { top: 0, bottom: 0 };
   const maxH = area ? Math.max(220, area.height - 24) : undefined;
+  // والكيبورد مفتوح المساحة ضيقة، فنصغّر رأس النافذة
+  const tight = !!area && area.height < 520;
   return createPortal(
     <div className="veil fixed inset-x-0 z-50 flex items-center justify-center bg-teal-950/35 px-3 py-3 sm:px-4" style={box} onClick={onClose}>
       <div
@@ -224,8 +241,8 @@ export function Sheet({ open, onClose, title, children }: { open: boolean; onClo
         style={maxH ? { maxHeight: maxH } : undefined}
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex shrink-0 items-center justify-between px-5 pb-3 pt-5">
-          <h3 id={id} className="font-display text-xl font-bold">{title}</h3>
+        <div className={cx("flex shrink-0 items-center justify-between px-5", tight ? "pb-1 pt-3" : "pb-3 pt-5")}>
+          <h3 id={id} className={cx("font-display font-bold", tight ? "text-lg" : "text-xl")}>{title}</h3>
           <button onClick={onClose} className="press grid h-9 w-9 place-items-center rounded-full bg-sand-100/70 text-ink-500 hover:bg-sand-100" aria-label="إغلاق">
             <Icon name="close" size={16} />
           </button>
@@ -235,7 +252,8 @@ export function Sheet({ open, onClose, title, children }: { open: boolean; onClo
           className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-5 pt-1"
           onFocus={(e) => {
             const el = e.target;
-            window.setTimeout(() => el.scrollIntoView({ block: "nearest", behavior: "smooth" }), 320);
+            const body = bodyRef.current;
+            if (body && el instanceof HTMLElement) window.setTimeout(() => revealInside(body, el), 320);
           }}
         >
           {children}
