@@ -30,6 +30,7 @@ export function staleKeys(keys: string[], opts: { householdIds?: string[] } = {}
     if (PROTECTED_KEYS.has(k)) return false;
     if (k.startsWith(SEEN_PREFIX)) return households ? !households.has(k.slice(SEEN_PREFIX.length)) : false;
     if (SHARE_ME.test(k)) return false; // اختيار "أنا مين" في صفحة المشاركة
+    if (/^qatta-auth/i.test(k)) return false; // جلسة تسجيل الدخول (Supabase storageKey)
     return /^qatta[:\-_]/i.test(k);
   });
 }
