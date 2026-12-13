@@ -1,7 +1,7 @@
 "use client";
 
 import { BrandSignature } from "@/components/brand/BrandMark";
-import { useState, type ReactNode } from "react";
+import { useState, type CSSProperties, type ReactNode } from "react";
 import type { EventSummary, EventType, Profile } from "@/types/budget";
 import { EVENT_TYPE_ICONS, EVENT_TYPE_LABELS } from "@/types/budget";
 import type { NewEventInput } from "@/lib/factory";
@@ -13,6 +13,17 @@ import { ArtCalmBoat, ArtTwoBoats, SeaHorizon } from "../art/SeaArt";
 import { Badge, Button, Card, Dock, EmptyState, Field, Sheet, TextInput, cx } from "../ui";
 import { NotificationsBell } from "../talk/NotificationsBell";
 import { FeedbackForm } from "../talk/FeedbackForm";
+import { Glyph, Icon, IconChip } from "../Icon";
+
+// لون حافة الكرت حسب النوع، مثل كتب AllinLingo
+const SPINE: Record<EventType, string> = {
+  trip: "var(--color-saffron-500)",
+  party: "var(--gold)",
+  birthday: "var(--color-saffron-500)",
+  occasion: "var(--color-teal-700)",
+  project: "var(--color-teal-600)",
+  monthly: "var(--gold)",
+};
 
 export type DashboardSection = "events" | "projects" | "home";
 
@@ -149,7 +160,7 @@ export function EventsDashboard({
         {showList && loading && <Card className="p-6 text-center text-sm text-ink-500">جارٍ التحميل…</Card>}
         {showList && showArchive && (
           <div className="flex items-center justify-between gap-2 rounded-2xl bg-sand-100 px-4 py-3">
-            <p className="text-sm font-bold text-ink-700">🗄️ الأرشيف: {archivedCount}</p>
+            <p className="text-sm font-bold text-ink-700"><Icon name="archive" size={16} /> الأرشيف: {archivedCount}</p>
             <Button size="sm" variant="ghost" onClick={() => setShowArchive(false)}>رجوع للقائمة</Button>
           </div>
         )}
@@ -159,21 +170,22 @@ export function EventsDashboard({
           </EmptyState>
         )}
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {showList && listed.map((e) => {
+        {showList && listed.map((e, i) => {
           const over = e.actualTotal > e.plannedTotal && e.plannedTotal > 0;
           const pct = e.plannedTotal > 0 ? Math.min(100, (e.actualTotal / e.plannedTotal) * 100) : 0;
           const ended = !!e.archivedAt || (e.type !== "monthly" && !!e.endDate && e.endDate < new Date().toISOString().slice(0, 10));
           return (
-            <Card key={e.id} className={cx("press cursor-pointer p-4", ended && "is-done")} onClick={() => onOpen(e.id)} role="button" tabIndex={0} onKeyDown={(ev) => ev.key === "Enter" && onOpen(e.id)}>
+            <Card key={e.id} className={cx("spine lift rise cursor-pointer p-4", ended && "is-done")} style={{ "--spine": SPINE[e.type], "--d": `${Math.min(i, 8) * 60}ms` } as CSSProperties} onClick={() => onOpen(e.id)} role="button" tabIndex={0} onKeyDown={(ev) => ev.key === "Enter" && onOpen(e.id)}>
               <div className="flex items-start justify-between gap-3">
+                <div className="flex min-w-0 items-start gap-3">
+                <IconChip e={EVENT_TYPE_ICONS[e.type]} size={20} />
                 <div className="min-w-0">
-                  <p className="text-xs font-semibold text-teal-700">
-                    {EVENT_TYPE_ICONS[e.type]} {EVENT_TYPE_LABELS[e.type]}
-                  </p>
+                  <p className="text-xs font-semibold text-teal-700">{EVENT_TYPE_LABELS[e.type]}</p>
                   <p className="mt-0.5 truncate font-display text-xl font-bold leading-snug text-ink-900">{e.name}</p>
                   <p className="text-xs text-ink-500">
                     {e.participantCount} مشارك{e.startDate ? `، ${formatDate(e.startDate)}` : ""}
                   </p>
+                </div>
                 </div>
                 <div className="flex shrink-0 items-center gap-1">
                   {!e.isOwner && <Badge tone="saffron">مُضاف إليه</Badge>}
@@ -188,7 +200,7 @@ export function EventsDashboard({
                       onKeyDown={(ev) => ev.stopPropagation()}
                       className="press grid h-8 w-8 place-items-center rounded-full text-lg leading-none text-ink-500 hover:bg-sand-100"
                     >
-                      ⋯
+                      <Icon name="more" size={20} />
                     </button>
                   )}
                 </div>
@@ -208,7 +220,7 @@ export function EventsDashboard({
         </div>
         {showList && !showArchive && archivedCount > 0 && (
           <button type="button" onClick={() => setShowArchive(true)} className="press mx-auto block rounded-full px-4 py-2 text-sm font-semibold text-teal-700 hover:bg-sand-100">
-            🗄️ الأرشيف ({archivedCount})
+            <Icon name="archive" size={16} /> الأرشيف ({archivedCount})
           </button>
         )}
         {mode === "local" && (
@@ -231,7 +243,7 @@ export function EventsDashboard({
                   setActionsFor(null);
                 }}
               >
-                {actionsFor.archivedAt ? "↩︎ إرجاع من الأرشيف" : "🗄️ نقل للأرشيف"}
+                {actionsFor.archivedAt ? <><Icon name="undo" size={18} /> إرجاع من الأرشيف</> : <><Icon name="archive" size={18} /> نقل للأرشيف</>}
               </Button>
             )}
             <p className="text-xs text-ink-500">
@@ -339,7 +351,7 @@ function NewEventForm({ onSubmit, kind }: { kind: NewKind; onSubmit: (input: New
                   type === t ? "border-teal-600/60 bg-teal-50/90 text-teal-900 shadow-[0_6px_16px_-8px_rgb(29_128_119/0.6)]" : "border-sand-200/80 bg-surface/50 text-ink-700",
                 )}
               >
-                <span className="block text-xl">{EVENT_TYPE_ICONS[t]}</span>
+                <span className="mx-auto mb-1 block w-fit"><Glyph e={EVENT_TYPE_ICONS[t]} size={24} /></span>
                 {EVENT_TYPE_LABELS[t]}
               </button>
             ))}
@@ -378,26 +390,26 @@ function AccountMenu({ profile, isAdmin, canFeedback, onPick, onSignOut }: { pro
       </div>
       <Card className="divide-y divide-sand-100 overflow-hidden">
         <button className={row} onClick={() => onPick("name")}>
-          <span aria-hidden>✏️</span>
+          <IconChip name="pen" size={18} className="sm" />
           <span className="flex-1">تعديل الاسم</span>
         </button>
         <button className={row} onClick={() => onPick("theme")}>
-          <span aria-hidden>🎨</span>
+          <IconChip name="palette" size={18} className="sm" />
           <span className="flex-1">المظهر</span>
         </button>
         <button className={row} onClick={() => onPick("password")}>
-          <span aria-hidden>🔑</span>
+          <IconChip name="key" size={18} className="sm" />
           <span className="flex-1">الرمز السري</span>
         </button>
         {canFeedback && (
           <button className={row} onClick={() => onPick("feedback")}>
-            <span aria-hidden>💡</span>
+            <IconChip name="bulb" size={18} className="sm" />
             <span className="flex-1">اقترح علينا</span>
           </button>
         )}
         {isAdmin && (
           <a className={row} href="/admin">
-            <span aria-hidden>🛡️</span>
+            <IconChip name="shield" size={18} className="sm" />
             <span className="flex-1">لوحة الأدمن</span>
           </a>
         )}

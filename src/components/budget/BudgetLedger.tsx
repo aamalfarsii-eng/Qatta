@@ -7,6 +7,7 @@ import { computeCategoryBreakdown, computeItemSplits, itemActualBase, itemPlanne
 import { formatDate, formatMoney } from "@/lib/format";
 import { ArtShell } from "../art/SeaArt";
 import { AmountInput, Badge, Button, Card, EmptyState, Field, Select, Sheet, cx } from "../ui";
+import { Glyph, Icon } from "../Icon";
 
 const NEXT_STATUS: Record<ItemStatus, ItemStatus> = { planned: "booked", booked: "paid", paid: "planned" };
 const STATUS_TONE: Record<ItemStatus, "neutral" | "saffron" | "save"> = { planned: "neutral", booked: "saffron", paid: "save" };
@@ -56,7 +57,7 @@ export function BudgetLedger({
           <Card key={key} className="overflow-hidden">
             <div className="flex items-center justify-between gap-2 border-b border-sand-100 bg-sand-50 px-4 py-2.5">
               <p className="font-semibold">
-                <span className="me-1.5">{CATEGORY_ICONS[key] ?? "▦"}</span>
+                <span className="me-1.5 text-saffron-500"><Glyph e={CATEGORY_ICONS[key] ?? "▦"} size={17} /></span>
                 {b.name}
               </p>
               <div className="text-left text-xs">
@@ -245,7 +246,7 @@ function LedgerRow({
           }}
           title={readOnly ? undefined : "اضغط لتغيير الحالة"}
         >
-          <Badge tone={STATUS_TONE[item.status]}>{STATUS_LABELS[item.status]}</Badge>
+          <Badge key={item.status} tone={STATUS_TONE[item.status]} className="pop-in">{STATUS_LABELS[item.status]}</Badge>
         </button>
       </div>
 
@@ -265,7 +266,7 @@ function LedgerRow({
                 className="press flex flex-1 items-center justify-center gap-1.5 rounded-2xl border border-dashed border-save-600/30 bg-save-50 px-3 py-2 text-sm font-medium text-save-600"
                 onClick={() => onPay?.(item)}
               >
-                ✓ تم الدفع
+                <Icon name="tick" size={16} /> تم الدفع
               </button>
             )
           ) : (
@@ -326,7 +327,7 @@ function LedgerRow({
               );
             })}
           </div>
-          {item.notes && <p className="mt-2 text-xs text-ink-500">📝 {item.notes}</p>}
+          {item.notes && <p className="mt-2 text-xs text-ink-500"><Icon name="note" size={13} /> {item.notes}</p>}
           <div className="mt-3 flex flex-wrap gap-2">
             {!readOnly && onEdit && (
               <Button size="sm" variant="secondary" onClick={() => onEdit(item)}>
@@ -335,7 +336,7 @@ function LedgerRow({
             )}
             {onComment && (
               <Button size="sm" variant="ghost" onClick={() => onComment(item)}>
-                💬 تعليقات
+                <Icon name="chat" size={14} /> تعليقات
               </Button>
             )}
           </div>

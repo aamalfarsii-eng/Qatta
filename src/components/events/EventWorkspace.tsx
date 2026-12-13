@@ -27,20 +27,21 @@ import { ProjectTools } from "./ProjectTools";
 import { ProjectBoard } from "../projects/ProjectBoard";
 import { myRole, seesAll } from "@/lib/project";
 import { EventSettings } from "./EventSettings";
+import { Glyph, Icon, type IconName } from "../Icon";
 import { EventTalk } from "../talk/EventTalk";
 import { ChatThread } from "../talk/ChatThread";
 
 type Tab = "work" | "budget" | "talk" | "people" | "qatta" | "import" | "planner" | "share";
 
-const TABS: { key: Tab; label: string; icon: string }[] = [
-  { key: "work", label: "المراحل", icon: "◎" },
-  { key: "budget", label: "الميزانية", icon: "🧾" },
-  { key: "talk", label: "المحادثة", icon: "💬" },
-  { key: "people", label: "المشاركون", icon: "👥" },
-  { key: "qatta", label: "القطة", icon: "🔁" },
-  { key: "import", label: "استيراد", icon: "✨" },
-  { key: "planner", label: "المساعد", icon: "🧭" },
-  { key: "share", label: "مشاركة وإعدادات", icon: "🔗" },
+const TABS: { key: Tab; label: string; icon: IconName }[] = [
+  { key: "work", label: "المراحل", icon: "steps" },
+  { key: "budget", label: "الميزانية", icon: "receipt" },
+  { key: "talk", label: "المحادثة", icon: "chat" },
+  { key: "people", label: "المشاركون", icon: "users" },
+  { key: "qatta", label: "القطة", icon: "swap" },
+  { key: "import", label: "استيراد", icon: "spark" },
+  { key: "planner", label: "المساعد", icon: "compass" },
+  { key: "share", label: "مشاركة وإعدادات", icon: "link" },
 ];
 
 export function EventWorkspace({
@@ -114,12 +115,12 @@ export function EventWorkspace({
       <header className="safe-top event-head px-5 pt-7">
         <div className="mx-auto flex max-w-5xl items-center gap-3 pb-2">
           <button onClick={onBack} className="press grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white/8 hover:bg-white/15" aria-label="رجوع">
-            →
+            <Icon name="back" size={18} />
           </button>
           <div className="min-w-0 flex-1">
             <h1 className="head-title truncate text-2xl">{event.name}</h1>
             <p className="head-muted truncate text-xs">
-              {EVENT_TYPE_ICONS[event.type]} {EVENT_TYPE_LABELS[event.type]}
+              <Glyph e={EVENT_TYPE_ICONS[event.type]} size={14} /> {EVENT_TYPE_LABELS[event.type]}
               {monthly && monthKey && `، ${formatMonth(monthKey)}`}
               {event.startDate && `، ${formatDate(event.startDate)}`}
               {event.endDate && ` إلى ${formatDate(event.endDate)}`}، {memberCount} مشارك
@@ -151,7 +152,7 @@ export function EventWorkspace({
                 "head-tab",
               )}
             >
-              <span className="me-1">{t.icon}</span>
+              <Icon name={t.icon} size={16} className="me-1" />
               {project && t.key === "qatta" ? "التسوية" : t.label}
             </button>
           ))}
@@ -161,7 +162,7 @@ export function EventWorkspace({
 
       <main key={tab} className="settle mx-auto max-w-5xl space-y-4 px-4 pb-32 pt-4">
         {viewOnlyAccess && tab !== "talk" && (
-          <p className="rounded-xl bg-sand-100 px-3 py-2 text-xs text-ink-700">👁 صلاحيتك هنا مشاهدة فقط. تقدر تتكلم في المحادثة وترسل اقتراح لصاحب الحدث.</p>
+          <p className="rounded-xl bg-sand-100 px-3 py-2 text-xs text-ink-700"><Icon name="eye" size={14} /> صلاحيتك هنا مشاهدة فقط. تقدر تتكلم في المحادثة وترسل اقتراح لصاحب الحدث.</p>
         )}
         {monthly && monthKey && month && (tab === "budget" || tab === "people" || tab === "qatta") && (
           <div className="space-y-3">

@@ -40,6 +40,7 @@ import {
 } from "@/lib/project";
 import { ArtLighthouse } from "../art/SeaArt";
 import { Badge, Button, Card, Field, Select, Sheet, TextInput, cx } from "../ui";
+import { Icon } from "../Icon";
 
 const RING: Record<WorkStatus, string> = {
   pending: "var(--color-ink-300, #b7c0cc)",
@@ -215,7 +216,7 @@ export function ProjectBoard({
           <ul className="mt-4 space-y-1.5 rounded-2xl bg-white/10 p-3 text-sm">
             {alerts.slice(0, 4).map((a, i) => (
               <li key={i} className="flex items-start gap-2">
-                <span aria-hidden>{a.kind === "overdue" ? "⏰" : a.kind === "review" ? "✋" : "⏸"}</span>
+                <Icon name={a.kind === "overdue" ? "clock" : a.kind === "review" ? "hand" : "pause"} size={15} />
                 {a.taskId ? (
                   <button className="text-start underline-offset-4 hover:underline" onClick={() => setEditing(a.taskId!)}>
                     {a.text}
@@ -606,9 +607,9 @@ function TaskRow({ task, bundle, phaseTitle, editable, onToggle, onOpen }: { tas
         <span className={cx("block truncate font-semibold", done && "text-ink-500 line-through decoration-1")}>{task.title}</span>
         <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-ink-500">
           {phaseTitle && <span>{phaseTitle}</span>}
-          {who && <span>👤 {who.displayName}</span>}
+          {who && <span><Icon name="user" size={13} /> {who.displayName}</span>}
           {task.dueDate && <span className={cx(late && "font-bold text-over-600")}>{late ? "تأخرت، " : ""}{formatDate(task.dueDate)}</span>}
-          {steps > 0 && <span className="num">☑ {stepsDone}/{steps}</span>}
+          {steps > 0 && <span><Icon name="checkSquare" size={13} /> <span className="num">{stepsDone}/{steps}</span></span>}
         </span>
       </button>
       {(task.status === "review" || task.status === "paused" || task.status === "active") && <Badge tone={TONE[task.status]}>{WORK_STATUS[task.status]}</Badge>}

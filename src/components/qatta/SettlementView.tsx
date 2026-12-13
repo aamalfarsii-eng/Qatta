@@ -7,6 +7,7 @@ import { nowIso, uuid } from "@/lib/ids";
 import { ArtAnchor, ArtShell, ArtTwoBoats } from "../art/SeaArt";
 import { useState } from "react";
 import { AmountInput, Button, Card, EmptyState, Field, SectionTitle, Sheet, cx } from "../ui";
+import { Icon } from "../Icon";
 
 export function SettlementView({
   bundle,
@@ -73,7 +74,7 @@ export function SettlementView({
                   </div>
                   {!readOnly && (
                     <Button size="sm" variant="secondary" onClick={() => setConfirming({ t, amount: t.amount })}>
-                      ✓ تم التحويل
+                      <Icon name="tick" size={15} /> تم التحويل
                     </Button>
                   )}
                 </Card>
@@ -94,7 +95,7 @@ export function SettlementView({
         )}
         {unassigned.length > 0 && (
           <p className="mt-2 rounded-xl bg-saffron-100 px-3 py-2 text-xs text-saffron-800">
-            ⚠️ {unassigned.length} بند له مبلغ فعلي بدون تحديد من دفعه — لن يدخل في القطة حتى تحدد الدافع.
+            <Icon name="alert" size={15} /> {unassigned.length} بند له مبلغ فعلي بدون تحديد من دفعه — لن يدخل في القطة حتى تحدد الدافع.
           </p>
         )}
       </div>
@@ -151,6 +152,7 @@ export function SettlementView({
             {bundle.settlements.map((s) => (
               <li key={s.id} className="is-done flex items-center justify-between gap-2 px-4 py-2.5 text-sm">
                 <span>
+                  <Icon name="check" size={17} className="stamp me-1.5 text-save-600" />
                   {name(s.fromParticipantId)} ← {name(s.toParticipantId)} <span className="num font-bold">{formatMoney(s.amount, cur)}</span>
                   <span className="block text-xs text-ink-500">{formatDate(s.completedAt)}</span>
                 </span>

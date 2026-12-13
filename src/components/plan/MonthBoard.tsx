@@ -23,6 +23,7 @@ import { formatMonth, monthView } from "@/lib/monthly";
 import { ArtMoonTides, ArtShell, WaveRule } from "../art/SeaArt";
 import { AmountInput, Badge, Button, Card, EmptyState, Field, Segmented, Select, Sheet, TextInput, cx } from "../ui";
 import type { PlanCtx } from "./PlanHome";
+import { Icon, IconChip } from "../Icon";
 
 const KIND_HINTS: Record<LineKind, string> = {
   income: "رواتب وأي دخل متوقع هذا الشهر",
@@ -235,9 +236,7 @@ function KindCard({
     <Card className="overflow-hidden">
       <div className="flex items-center justify-between gap-3 px-4 pt-4">
         <div className="flex items-center gap-2.5">
-          <span aria-hidden className="grid size-9 place-items-center rounded-2xl bg-teal-50 text-lg">
-            {KIND_ART[kind]}
-          </span>
+          <IconChip e={KIND_ART[kind]} size={18} className="sm" />
           <div>
             <h3 className="font-display text-lg font-bold leading-tight text-teal-900">{LINE_KIND_LABELS[kind]}</h3>
             <p className="text-xs text-ink-500">{KIND_HINTS[kind]}</p>
@@ -259,7 +258,7 @@ function KindCard({
             <li key={l.id} className="flex items-center gap-3 px-4 py-3">
               <button type="button" className="min-w-0 flex-1 text-right" onClick={() => editable && onOpen(l)} disabled={!editable}>
                 <p className="truncate text-sm font-semibold text-ink-900">
-                  {l.isPrivate && <span title="خاص" aria-label="خاص">🔒 </span>}
+                  {l.isPrivate && <span title="خاص" aria-label="خاص"><Icon name="lock" size={13} /> </span>}
                   {l.title}
                 </p>
                 <p className="text-xs text-ink-500">
@@ -291,7 +290,7 @@ function KindCard({
         })}
         {hidden && (hidden.planned > 0 || hidden.actual > 0) && (
           <li className="flex items-center justify-between px-4 py-3 text-sm text-ink-500">
-            <span>🔒 أسطر خاصة لأفراد آخرين</span>
+            <span><Icon name="lock" size={13} /> أسطر خاصة لأفراد آخرين</span>
             <span className="num">{money(hidden.actual || hidden.planned)}</span>
           </li>
         )}
@@ -508,9 +507,7 @@ function SavingCard({ ctx, closed, onSave }: { ctx: PlanCtx; closed: boolean; on
   return (
     <Card className="p-4">
       <div className="flex items-center gap-2.5">
-        <span aria-hidden className="grid size-9 place-items-center rounded-2xl bg-saffron-100 text-lg">
-          🪙
-        </span>
+        <IconChip name="coins" size={18} className="sm" />
         <div>
           <h3 className="font-display text-lg font-bold leading-tight text-teal-900">الادخار</h3>
           <p className="text-xs text-ink-500">نقترح المبلغ حسب نسبك، وأنت تقرر كم تحوّل</p>

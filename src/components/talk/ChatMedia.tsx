@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { formatSeconds, mediaUrl, type ChatAttachment } from "@/lib/talk";
 import { recorderMime } from "@/lib/media";
 import { cx } from "../ui";
+import { Icon } from "../Icon";
 
 /** عرض المرفق داخل الفقاعة: صورة تنفتح كبيرة، أو مشغّل صوت */
 export function MessageMedia({ attachment }: { attachment: ChatAttachment }) {
@@ -26,7 +27,7 @@ export function MessageMedia({ attachment }: { attachment: ChatAttachment }) {
   if (attachment.kind === "audio") {
     return (
       <div className="flex min-w-[210px] items-center gap-2 py-1">
-        <span aria-hidden className="text-base">🎤</span>
+        <Icon name="mic" size={16} />
         {url ? <audio src={url} controls preload="metadata" className="h-9 w-full max-w-[240px]" /> : <span className="h-9 flex-1 animate-pulse rounded-full bg-sand-100" />}
         {attachment.meta.seconds ? <span className="text-[10px] text-ink-500 tabular-nums">{formatSeconds(attachment.meta.seconds)}</span> : null}
       </div>

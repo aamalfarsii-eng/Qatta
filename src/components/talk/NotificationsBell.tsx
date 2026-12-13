@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { listNotifications, markAllRead, markRead, subscribeNotifications, timeAgo, unreadCount, type AppNotification } from "@/lib/talk";
 import { Button, Sheet, cx } from "../ui";
+import { Glyph } from "../Icon";
 
 const ICON: Record<AppNotification["kind"], string> = {
   mention: "@",
@@ -73,7 +74,7 @@ export function NotificationsBell({ userId, onOpenEvent }: { userId: string; onO
                   }}
                 >
                   <span aria-hidden className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-teal-50 text-sm text-teal-700">
-                    {ICON[n.kind]}
+                    <Glyph e={ICON[n.kind]} size={16} />
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="block text-sm text-ink-900">{n.title}</span>

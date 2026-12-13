@@ -5,6 +5,7 @@
 import { useEffect, useId, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { formatMoney, parseAmountInput } from "@/lib/format";
+import { Icon, IconChip } from "./Icon";
 
 export function cx(...xs: (string | false | null | undefined)[]): string {
   return xs.filter(Boolean).join(" ");
@@ -22,7 +23,7 @@ export function SectionTitle({ children, action, hint }: { children: ReactNode; 
   return (
     <div className="mb-3 flex items-end justify-between gap-3">
       <div>
-        <h2 className="font-display text-lg font-bold leading-snug text-teal-900">{children}</h2>
+        <h2 className="sec-dot font-display text-lg font-bold leading-snug text-teal-900">{children}</h2>
         {hint && <p className="mt-0.5 text-xs text-ink-500">{hint}</p>}
       </div>
       {action}
@@ -188,7 +189,7 @@ export function Sheet({ open, onClose, title, children }: { open: boolean; onClo
         <div className="mb-4 flex items-center justify-between">
           <h3 id={id} className="font-display text-xl font-bold">{title}</h3>
           <button onClick={onClose} className="press grid h-9 w-9 place-items-center rounded-full bg-sand-100/70 text-ink-500 hover:bg-sand-100" aria-label="إغلاق">
-            ✕
+            <Icon name="close" size={16} />
           </button>
         </div>
         {children}
@@ -201,7 +202,7 @@ export function Sheet({ open, onClose, title, children }: { open: boolean; onClo
 export function EmptyState({ icon, art, title, children }: { icon?: string; art?: ReactNode; title: string; children?: ReactNode }) {
   return (
     <div className="px-6 pb-8 pt-4 text-center">
-      {art ? <div className="mx-auto w-48 max-w-full">{art}</div> : icon ? <div className="text-4xl">{icon}</div> : null}
+      {art ? <div className="mx-auto w-48 max-w-full">{art}</div> : icon ? <div className="mx-auto w-fit"><IconChip e={icon} size={28} className="!size-16" /></div> : null}
       <p className="title-md mt-2 text-teal-900">{title}</p>
       {children && <div className="lede mx-auto mt-1 max-w-xs text-ink-500">{children}</div>}
     </div>

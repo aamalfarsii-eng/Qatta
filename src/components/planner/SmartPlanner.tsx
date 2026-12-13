@@ -7,6 +7,7 @@ import { computeTotals, eventDays, unallocatedBudget } from "@/lib/accounting";
 import { formatMoney } from "@/lib/format";
 import { generateScenarios, scenarioToItems } from "@/lib/planner";
 import { AmountInput, Button, Card, Field, SectionTitle, cx } from "../ui";
+import { Glyph } from "../Icon";
 
 const SCENARIO_STYLE: Record<ScenarioKey, string> = {
   economy: "border-save-600/30",
@@ -57,7 +58,7 @@ export function SmartPlanner({ bundle, onApply }: { bundle: EventBundle; onApply
                   off ? "border-sand-200 bg-sand-100 text-ink-500 line-through" : "border-teal-600 bg-teal-50 text-teal-900",
                 )}
               >
-                {CATEGORY_ICONS[k]} {CATEGORY_LABELS[k]}
+                <Glyph e={CATEGORY_ICONS[k]} size={15} /> {CATEGORY_LABELS[k]}
               </button>
             );
           })}
@@ -89,7 +90,7 @@ export function SmartPlanner({ bundle, onApply }: { bundle: EventBundle; onApply
                 {s.lines.map((l) => (
                   <li key={l.categoryKey} className="flex justify-between gap-2">
                     <span className="text-ink-700">
-                      {CATEGORY_ICONS[l.categoryKey]} {l.title}
+                      <Glyph e={CATEGORY_ICONS[l.categoryKey]} size={15} /> {l.title}
                     </span>
                     <span className="num shrink-0 font-semibold">{formatMoney(l.amount, cur)}</span>
                   </li>

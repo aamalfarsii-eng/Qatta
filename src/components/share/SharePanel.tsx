@@ -8,6 +8,7 @@ import { encodeBundle } from "@/lib/shareCodec";
 import { siteUrl } from "@/lib/supabase";
 import { buildWhatsAppSummary, whatsappLink } from "@/lib/whatsapp";
 import { Button, Card, Field, SectionTitle, Segmented, copyText } from "../ui";
+import { Icon } from "../Icon";
 
 export function SharePanel({
   bundle,
@@ -72,7 +73,7 @@ export function SharePanel({
 
       <div className="mt-4 grid grid-cols-2 gap-2">
         <Button variant="secondary" onClick={async () => notify((await copyText(summary)) ? "تم نسخ الملخص" : "تعذّر النسخ")}>
-          📋 نسخ ملخص نصي للواتساب
+          <Icon name="clipboard" size={16} /> نسخ ملخص نصي للواتساب
         </Button>
         <a href={whatsappLink(summary)} target="_blank" rel="noopener noreferrer" className="inline-flex h-10 items-center justify-center rounded-xl bg-[#1f9d55] px-4 text-sm font-semibold text-white hover:brightness-105">
           إرسال عبر واتساب
