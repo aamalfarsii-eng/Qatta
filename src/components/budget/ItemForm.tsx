@@ -6,7 +6,7 @@ import { CATEGORY_ICONS, CATEGORY_KEYS, CATEGORY_LABELS, SUPPORTED_CURRENCIES } 
 import { toBase } from "@/lib/accounting";
 import { createItem, defaultRate } from "@/lib/factory";
 import { formatMoney } from "@/lib/format";
-import { AmountInput, Button, Field, Select, TextInput, cx } from "../ui";
+import { AmountInput, Button, canAutoFocus, Field, Select, TextInput, cx } from "../ui";
 import { Glyph } from "../Icon";
 
 export type ItemDraft = Partial<ExpenseItem>;
@@ -120,7 +120,7 @@ export function ItemForm({
           value={title}
           onChange={(e) => setTitle(e.target.value)}
           placeholder={monthly ? "مثال: فاتورة الكهرباء" : event.type === "trip" ? "مثال: عشاء أول ليلة" : "مثال: دفعة المورد"}
-          autoFocus={!editing}
+          autoFocus={!editing && canAutoFocus()}
         />
       </Field>
 

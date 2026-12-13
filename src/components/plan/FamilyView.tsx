@@ -7,7 +7,7 @@ import { memberShares } from "@/lib/plan";
 import { formatMonth } from "@/lib/monthly";
 import { DEFAULT_COUNTRY_CODE, formatPhoneDisplay, isValidPhone, normalizePhone } from "@/lib/phone";
 import { ArtFleet } from "../art/SeaArt";
-import { Badge, Button, Card, EmptyState, Field, Segmented, Sheet, TextInput, cx } from "../ui";
+import { Badge, Button, canAutoFocus, Card, EmptyState, Field, Segmented, Sheet, TextInput, cx } from "../ui";
 import type { PlanCtx } from "./PlanHome";
 
 export function FamilyView({ ctx }: { ctx: PlanCtx }) {
@@ -154,7 +154,7 @@ function MemberForm({ ctx, member, onDone }: { ctx: PlanCtx; member: HouseholdMe
   return (
     <div className="space-y-4">
       <Field label="الاسم">
-        <TextInput value={name} onChange={(e) => setName(e.target.value)} placeholder="أم محمد، سارة…" autoFocus={!member} />
+        <TextInput value={name} onChange={(e) => setName(e.target.value)} placeholder="أم محمد، سارة…" autoFocus={!member && canAutoFocus()} />
       </Field>
       <Field label="رقم الجوال" hint={phoneBad ? "الرقم غير صحيح" : "يرتبط بحسابه في حسبة ويشوف الخطة متى سجّل بنفس الرقم"}>
         <TextInput dir="ltr" inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="05xxxxxxxx" />

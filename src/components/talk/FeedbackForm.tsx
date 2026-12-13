@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { FEEDBACK_STATUS, listFeedback, sendFeedback, timeAgo, type Feedback } from "@/lib/talk";
-import { Button, cx, inputCls } from "../ui";
+import { Button, canAutoFocus, cx, inputCls } from "../ui";
 
 /** «اقترح علينا»: فكرة لتطوير حسبة تصل لصاحب التطبيق، ويوصلك إشعار لما تتغير حالتها */
 export function FeedbackForm() {
@@ -37,7 +37,7 @@ export function FeedbackForm() {
         }}
       >
         <p className="text-sm text-ink-700">عندك فكرة تخلي حسبة أحسن، أو شي ضايقك؟ اكتبه هنا ويوصل لصاحب التطبيق مباشرة.</p>
-        <textarea value={body} onChange={(e) => setBody(e.target.value)} rows={4} maxLength={2000} placeholder="مثلاً: أبغى تنبيه قبل موعد الدفع بيومين" className={cx(inputCls, "h-auto py-2")} autoFocus />
+        <textarea value={body} onChange={(e) => setBody(e.target.value)} rows={4} maxLength={2000} placeholder="مثلاً: أبغى تنبيه قبل موعد الدفع بيومين" className={cx(inputCls, "h-auto py-2")} autoFocus={canAutoFocus()} />
         {error && (
           <p role="alert" className="text-xs text-over-600">
             {error}

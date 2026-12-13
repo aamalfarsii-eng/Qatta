@@ -228,3 +228,16 @@ test("project reports custom expense groups and a budget remaining in its base c
   assert.equal(group?.actual, 2250);
   assert.equal(computeTotals(bundle).remainingBudget, 2750);
 });
+
+test("الحدث الجديد: الاحتياطي صفر افتراضياً، والبنود تنضاف مع الإنشاء", () => {
+  const b = createEventBundle(owner, { name: "زواج", type: "occasion", items: [{ title: "القاعة", plannedAmount: 20000 }, { title: " ", plannedAmount: 0 }] });
+  assert.equal(b.event.contingencyPercent, 0);
+  assert.equal(b.items.length, 1);
+  assert.equal(b.items[0].title, "القاعة");
+  assert.equal(b.items[0].plannedAmount, 20000);
+  assert.equal(b.items[0].categoryKey, b.categories[0].key);
+  const t = createEventBundle(owner, { name: "سفرة", type: "trip", budgetMode: "top_down", totalBudget: 15000 });
+  assert.equal(t.event.contingencyPercent, 0);
+  assert.equal(t.event.budgetMode, "top_down");
+  assert.equal(t.event.totalBudget, 15000);
+});
