@@ -92,14 +92,14 @@ export function ParticipantsManager({
     const old = bundle.participants.find((p) => p.phoneNormalized === ph && p.activeTo && p.activeTo < monthKey);
     if (!old) return false;
     if (old.activeTo !== prevMonthKey(monthKey)) {
-      notify(`${old.displayName} كان في الصندوق حتى ${formatMonth(old.activeTo!)}. أضفه بالاسم فقط ليبدأ من هذا الشهر`);
+      notify(`${old.displayName} كان في المصروف المشترك حتى ${formatMonth(old.activeTo!)}. أضفه بالاسم فقط ليبدأ من هذا الشهر`);
       return true;
     }
     onChange({ ...bundle, participants: bundle.participants.map((p) => (p.id === old.id ? { ...p, activeTo: null } : p)) });
     setQuery("");
     setGuestName("");
     setResults([]);
-    notify(`عاد ${old.displayName} إلى الصندوق من ${formatMonth(monthKey)}`);
+    notify(`عاد ${old.displayName} إلى المصروف المشترك من ${formatMonth(monthKey)}`);
     return true;
   };
 
@@ -141,7 +141,7 @@ export function ParticipantsManager({
     if (monthKey) {
       if (!confirm(`إخراج ${p.displayName} من ${formatMonth(monthKey)} وما بعده؟ حسابات الشهور السابقة تبقى كما هي.`)) return;
       onChange(removeFromMonth(bundle, p.id, monthKey));
-      notify(`خرج ${p.displayName} من الصندوق`);
+      notify(`خرج ${p.displayName} من المصروف المشترك`);
       return;
     }
     const bal = balances.find((b) => b.participantId === p.id);
@@ -166,7 +166,7 @@ export function ParticipantsManager({
     <div className="space-y-4">
       {locked && <p className="rounded-xl bg-sand-100 px-3 py-2 text-xs text-ink-700">هذا الشهر مقفل. أعد فتحه لتعديل المشاركين.</p>}
       {!locked && !readOnly && <Card className="p-4">
-        <SectionTitle hint={monthKey ? `يدخل الصندوق من ${formatMonth(monthKey)} وما بعده` : "ابحث برقم الجوال أو الاسم — ستظهر الرحلة تلقائياً في حسابه عند تسجيله بنفس الرقم"}>إضافة مشارك</SectionTitle>
+        <SectionTitle hint={monthKey ? `يدخل المصروف المشترك من ${formatMonth(monthKey)} وما بعده` : "ابحث برقم الجوال أو الاسم — ستظهر الرحلة تلقائياً في حسابه عند تسجيله بنفس الرقم"}>إضافة مشارك</SectionTitle>
         <TextInput value={query} onChange={(e) => setQuery(e.target.value)} placeholder="05xxxxxxxx أو اسم الشخص" />
         <div className="mt-2 space-y-1.5">
           {searching && <p className="text-xs text-ink-500">جارٍ البحث…</p>}

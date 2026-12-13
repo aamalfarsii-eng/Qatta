@@ -29,7 +29,7 @@ export function MonthBar({
 }) {
   const months = monthsOf(bundle);
   return (
-    <div className="scrollbar-none -mx-4 flex gap-2 overflow-x-auto px-4 pb-1" role="tablist" aria-label="شهور الصندوق">
+    <div className="scrollbar-none -mx-4 flex gap-2 overflow-x-auto px-4 pb-1" role="tablist" aria-label="شهور المصروف المشترك">
       {months.map((m) => {
         const label = monthStatusLabel(m, monthSettled(bundle, m.key));
         const active = m.key === selected;

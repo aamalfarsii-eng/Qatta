@@ -193,3 +193,15 @@ test("إقفال السنة لا ينقل أكثر من رصيد الخزينة"
   const { transfers: moves } = buildYearClose(p, 2026, { toEmergency: 800, toInvestment: 900 }, ME);
   assert.deepEqual(moves.map((t) => t.amount), [800, 200]);
 });
+
+test("الشهر الجديد ياخذ المبلغ الافتراضي المحفوظ للبند المتكرر", () => {
+  const p = withLines(plan(), "2026-03");
+  const salary = p.lines.find((l) => l.title === "راتب" && l.monthKey === "2026-03")!;
+  const series = salary.seriesId ?? salary.id;
+  p.household.settings.lineDefaults = { [series]: 12345 };
+  const { lines } = startMonth(p, "2026-04");
+  const copy = lines.find((l) => l.title === "راتب")!;
+  assert.equal(copy.planned, 12345);
+  assert.equal(copy.seriesId, series);
+  assert.equal(lines.find((l) => l.title === "إيجار")!.planned, p.lines.find((l) => l.title === "إيجار")!.planned);
+});

@@ -83,7 +83,7 @@ export function PhoneLogin({ storage, onSignedIn }: { storage: StorageAdapter; o
           </span>
         </h1>
         <ul className="lede mt-5 space-y-1.5 text-teal-100">
-          {["المخطط مقابل الفعلي لحظة بلحظة، بأي عملة.", "مصروف البيت وصناديقك المشتركة، شهراً بشهر.", "أقل عدد تحويلات للتصفية، ورابط يفتح لأي أحد."].map((line) => (
+          {["المخطط مقابل الفعلي لحظة بلحظة، بأي عملة.", "مصروف البيت ومصاريفك المشتركة، شهراً بشهر.", "أقل عدد تحويلات للتصفية، ورابط يفتح لأي أحد."].map((line) => (
             <li key={line} className="flex items-center gap-2.5">
               <WaveRule className="h-2 w-5 shrink-0 text-saffron-500" />
               {line}

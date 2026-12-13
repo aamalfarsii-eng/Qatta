@@ -355,11 +355,16 @@ function sourceMonth(plan: PlanBundle, key: string): string | null {
 export function startMonth(plan: PlanBundle, key: string): { month: MoneyMonth; lines: MoneyLine[] } {
   const src = sourceMonth(plan, key);
   const existing = new Set(plan.lines.filter((l) => l.monthKey === key && l.seriesId).map((l) => l.seriesId));
+  const defaults = plan.household.settings.lineDefaults ?? {};
   const ts = nowIso();
   const lines = src
     ? plan.lines
         .filter((l) => l.monthKey === src && l.recurring && !existing.has(l.seriesId ?? l.id))
-        .map((l) => ({ ...l, id: uuid(), monthKey: key, actual: null, seriesId: l.seriesId ?? l.id, createdAt: ts, updatedAt: ts }))
+        .map((l) => {
+          const series = l.seriesId ?? l.id;
+          const planned = defaults[series] ?? l.planned;
+          return { ...l, id: uuid(), monthKey: key, planned, actual: null, seriesId: series, createdAt: ts, updatedAt: ts };
+        })
     : [];
   return { month: plan.months.find((m) => m.key === key) ?? newMoneyMonth(plan.household.id, key), lines };
 }

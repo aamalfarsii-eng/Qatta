@@ -16,6 +16,8 @@ import { useToast } from "@/components/ui";
 import { createEventBundle, touch, type NewEventInput } from "@/lib/factory";
 import { getStorage, summarize } from "@/lib/storage";
 import { runHousekeeping } from "@/lib/housekeeping";
+import { clearPlanSnapshot, warmPlan } from "@/lib/planCache";
+import { getPlanStore } from "@/lib/planStorage";
 import { prefetchEventTools } from "@/components/events/lazyTools";
 
 type SyncState = "idle" | "saving" | "saved" | "error";
@@ -75,6 +77,12 @@ export default function Home() {
     // بعد الدخول وبوقت الفراغ: تجهيز أدوات الحدث، وتنظيف بقايا التخزين مرة باليوم
     prefetchEventTools();
     runHousekeeping();
+    // مصروف البيت يتجهز بالخلفية، عشان أول ما تفتحه يطلع على طول
+    if (window.localStorage.getItem("qatta-section") !== "home") {
+      const warm = () => void warmPlan(profile, getPlanStore());
+      if ("requestIdleCallback" in window) window.requestIdleCallback(warm, { timeout: 4000 });
+      else setTimeout(warm, 1500);
+    }
   }, [profile, refreshEvents]);
 
   useEffect(() => {
@@ -231,6 +239,7 @@ export default function Home() {
   const signOut = async () => {
     await flush();
     await storage.signOut();
+    clearPlanSnapshot();
     setProfile(null);
     setEvents([]);
     setBundle(null);

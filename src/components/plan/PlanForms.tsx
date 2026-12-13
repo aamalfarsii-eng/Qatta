@@ -99,7 +99,7 @@ export function SetupForm({ profile, onSubmit }: { profile: Profile; onSubmit: (
         <StepTitle n={4} title="الادخار من كل دخل" />
         <RuleField label="الطوارئ" rule={emergency} onChange={setEmergency} currency={currency} />
         <RuleField label="الاستثمار" rule={investment} onChange={setInvestment} currency={currency} />
-        {goal > 0 && <p className="text-xs text-ink-500">هدف الطوارئ المقترح: دخل ثلاثة أشهر، يعني <b className="num">{money(goal)}</b>. تقدر تغيّره من الجيوب.</p>}
+        {goal > 0 && <p className="text-xs text-ink-500">هدف الطوارئ المقترح: دخل ثلاثة أشهر، يعني <b className="num">{money(goal)}</b>. تقدر تغيّره من الفائض.</p>}
       </section>
 
       {income != null && income > 0 && (

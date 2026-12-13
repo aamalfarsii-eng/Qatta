@@ -23,7 +23,7 @@ export function PocketsView({ ctx }: { ctx: PlanCtx }) {
   const treasury = plan.pockets.find((p) => p.kind === "treasury" && !p.ownerId) ?? null;
   const others = plan.pockets.filter((p) => p !== treasury);
   const requests = plan.transfers.filter((t) => t.status === "requested");
-  const pocketName = (id: string | null) => plan.pockets.find((p) => p.id === id)?.name ?? "جيب";
+  const pocketName = (id: string | null) => plan.pockets.find((p) => p.id === id)?.name ?? "فائض";
 
   return (
     <div className="space-y-4">
@@ -90,7 +90,7 @@ export function PocketsView({ ctx }: { ctx: PlanCtx }) {
 
       {ctx.canEdit && (
         <Button variant="secondary" className="w-full" onClick={() => setAdding(true)}>
-          + جيب جديد
+          + فائض جديد
         </Button>
       )}
 
@@ -100,7 +100,7 @@ export function PocketsView({ ctx }: { ctx: PlanCtx }) {
       <Sheet open={!!editing || adding} onClose={() => {
           setEditing(null);
           setAdding(false);
-        }} title={editing ? "تعديل الجيب" : "جيب جديد"}>
+        }} title={editing ? "تعديل الفائض" : "فائض جديد"}>
         {(editing || adding) && (
           <PocketForm
             key={editing?.id ?? "new"}
@@ -162,7 +162,7 @@ function describe(ctx: PlanCtx, t: MoneyTransfer, pocketId: string): { label: st
     other.kind === "month"
       ? `شهر ${formatMonth(other.ref ?? "")}`
       : other.kind === "pocket"
-        ? `جيب ${ctx.plan.pockets.find((p) => p.id === other.ref)?.name ?? ""}`
+        ? `فائض ${ctx.plan.pockets.find((p) => p.id === other.ref)?.name ?? ""}`
         : other.kind === "event"
           ? `«${ev(other.ref)}»`
           : "خارج التطبيق";
@@ -259,7 +259,7 @@ function MoveForm({ ctx, move, onDone }: { ctx: PlanCtx; move: Move; onDone: () 
   const submit = async () => {
     if (!amount || amount <= 0) return;
     if (other === "event" && !eventRef) return ctx.notify("اختر الحدث");
-    if (other === "pocket" && !pocketRef) return ctx.notify("اختر الجيب");
+    if (other === "pocket" && !pocketRef) return ctx.notify("اختر الفائض");
     const ref = other === "month" ? ctx.monthKey : other === "pocket" ? pocketRef : other === "event" ? eventRef : null;
     const reason = other === "event" ? (dir === "out" ? "fund_event" : "event_return") : other === "pocket" ? "move" : dir === "out" ? "withdraw" : "deposit";
     const t = makeTransfer(plan, ctx.profile.id, {
@@ -287,7 +287,7 @@ function MoveForm({ ctx, move, onDone }: { ctx: PlanCtx; move: Move; onDone: () 
           onChange={setOther}
           options={[
             { value: "month", label: "الشهر" },
-            { value: "pocket", label: "جيب" },
+            { value: "pocket", label: "فائض" },
             { value: "event", label: "حدث" },
             { value: "external", label: dir === "out" ? "حر" : "خارج" },
           ]}
@@ -296,7 +296,7 @@ function MoveForm({ ctx, move, onDone }: { ctx: PlanCtx; move: Move; onDone: () 
       {other === "month" && <p className="text-xs text-ink-500">{dir === "out" ? `يدخل لمتبقي ${formatMonth(ctx.monthKey)}.` : `يُخصم من متبقي ${formatMonth(ctx.monthKey)}.`}</p>}
       {other === "pocket" &&
         (targets.length ? (
-          <Select value={pocketRef} onChange={(e) => setPocketRef(e.target.value)} aria-label="الجيب">
+          <Select value={pocketRef} onChange={(e) => setPocketRef(e.target.value)} aria-label="الفائض">
             {targets.map((p) => (
               <option key={p.id} value={p.id}>
                 {p.name}
@@ -304,7 +304,7 @@ function MoveForm({ ctx, move, onDone }: { ctx: PlanCtx; move: Move; onDone: () 
             ))}
           </Select>
         ) : (
-          <p className="text-xs text-ink-500">ما فيه جيب ثاني.</p>
+          <p className="text-xs text-ink-500">ما فيه فائض ثاني.</p>
         ))}
       {other === "event" &&
         (events.length ? (
@@ -316,7 +316,7 @@ function MoveForm({ ctx, move, onDone }: { ctx: PlanCtx; move: Move; onDone: () 
                 </option>
               ))}
             </Select>
-            <p className="text-xs text-ink-500">{dir === "out" ? "تمويل للحدث من هذا الجيب." : "متبقي الحدث يرجع لهذا الجيب."}</p>
+            <p className="text-xs text-ink-500">{dir === "out" ? "تمويل للحدث من هذا الفائض." : "متبقي الحدث يرجع لهذا الفائض."}</p>
           </>
         ) : (
           <p className="text-xs text-ink-500">ما عندك أحداث بعد.</p>
@@ -330,7 +330,7 @@ function MoveForm({ ctx, move, onDone }: { ctx: PlanCtx; move: Move; onDone: () 
       <Button size="lg" className="w-full" disabled={!amount || amount <= 0 || tooMuch} onClick={submit}>
         {needsApproval ? "أرسل الطلب" : dir === "out" ? "سحب" : "إيداع"}
       </Button>
-      {needsApproval && <p className="text-center text-xs text-ink-500">السحب من الجيوب المشتركة يحتاج موافقة مدير الميزانية.</p>}
+      {needsApproval && <p className="text-center text-xs text-ink-500">السحب من الفائض المشترك يحتاج موافقة مدير الميزانية.</p>}
     </div>
   );
 }
@@ -343,7 +343,7 @@ function PocketForm({ ctx, pocket, onDone }: { ctx: PlanCtx; pocket: Pocket | nu
   const hasMoves = pocket ? pocketHistory(ctx.plan, pocket.id).length > 0 : false;
   return (
     <div className="space-y-4">
-      <Field label="اسم الجيب">
+      <Field label="اسم الفائض">
         <TextInput value={name} onChange={(e) => setName(e.target.value)} placeholder="سفرة الصيف، سيارة جديدة…" />
       </Field>
       <Field label="الهدف" hint="اختياري. نعرض لك كم باقي توصل له">
@@ -375,7 +375,7 @@ function PocketForm({ ctx, pocket, onDone }: { ctx: PlanCtx; pocket: Pocket | nu
                 ownerId: personal ? ctx.meId : null,
                 createdAt: new Date().toISOString(),
               };
-          if (await ctx.savePocket(next, "حُفظ الجيب")) onDone();
+          if (await ctx.savePocket(next, "حُفظ الفائض")) onDone();
         }}
       >
         حفظ
@@ -383,13 +383,13 @@ function PocketForm({ ctx, pocket, onDone }: { ctx: PlanCtx; pocket: Pocket | nu
       {pocket && pocket.kind === "custom" && !hasMoves && (
         confirm ? (
           <Button variant="danger" className="w-full" onClick={async () => {
-              if (await ctx.removePocket(pocket.id, "حُذف الجيب")) onDone();
+              if (await ctx.removePocket(pocket.id, "حُذف الفائض")) onDone();
             }}>
-            تأكيد حذف الجيب
+            تأكيد حذف الفائض
           </Button>
         ) : (
           <button className="w-full text-center text-xs font-semibold text-ink-500 hover:text-over-600" onClick={() => setConfirm(true)}>
-            حذف الجيب
+            حذف الفائض
           </button>
         )
       )}
