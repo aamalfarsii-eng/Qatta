@@ -13,24 +13,17 @@ import { CategoryAllocation } from "../budget/CategoryAllocation";
 import { ItemForm, type ItemDraft } from "../budget/ItemForm";
 import { UpcomingPayments } from "../budget/UpcomingPayments";
 import { VarianceBar } from "../budget/VarianceBar";
-import { SmartImport } from "../import/SmartImport";
-import { ReceiptImport } from "../import/ReceiptImport";
 import { ParticipantsManager } from "../participants/ParticipantsManager";
-import { SmartPlanner } from "../planner/SmartPlanner";
-import { TravelAssistant } from "../planner/TravelAssistant";
 import { MonthBar, MonthStatus, StartMonthForm, monthSettled } from "../monthly/MonthTools";
 import { MyBalanceCard } from "../qatta/MyBalanceCard";
 import { SettlementView } from "../qatta/SettlementView";
-import { SharePanel } from "../share/SharePanel";
 import { AmountInput, Button, Dock, Field, Segmented, Sheet, cx } from "../ui";
 import { computeTransfers } from "@/lib/accounting";
 import { ProjectTools } from "./ProjectTools";
 import { ProjectBoard } from "../projects/ProjectBoard";
+import { ChatThread, EventSettings, EventTalk, ReceiptImport, SharePanel, SmartImport, SmartPlanner, TravelAssistant, prefetchEventTools } from "./lazyTools";
 import { myRole, seesAll } from "@/lib/project";
-import { EventSettings } from "./EventSettings";
 import { Glyph, Icon, type IconName } from "../Icon";
-import { EventTalk } from "../talk/EventTalk";
-import { ChatThread } from "../talk/ChatThread";
 
 type Tab = "work" | "budget" | "talk" | "people" | "qatta" | "import" | "planner" | "share";
 

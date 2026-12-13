@@ -83,6 +83,8 @@ export interface StorageAdapter {
   adminResetPassword(phone: string, newPassword: string): Promise<void>;
   listEvents(profile: Profile): Promise<EventSummary[]>;
   getBundle(eventId: string): Promise<EventBundle | null>;
+  /** نسخة محفوظة في الذاكرة (بدون شبكة) لفتح الحدث فوراً، ثم يتحدّث من الخادم */
+  peekBundle?(eventId: string): EventBundle | null;
   saveBundle(bundle: EventBundle): Promise<void>;
   deleteEvent(eventId: string): Promise<void>;
   /** أرشفة حدث أو إرجاعه (للمالك) */
@@ -606,6 +608,38 @@ function rowsToBundle(r: Row): EventBundle {
   };
 }
 
+/** ذاكرة مؤقتة محدودة الحجم: الأقدم استخداماً يخرج أولاً، فما تكبر مع الوقت */
+export class BundleCache {
+  private map = new Map<string, EventBundle>();
+  constructor(private limit = 30) {}
+  get(id: string): EventBundle | null {
+    const b = this.map.get(id);
+    if (!b) return null;
+    this.map.delete(id);
+    this.map.set(id, b);
+    return b;
+  }
+  set(b: EventBundle): void {
+    this.map.delete(b.event.id);
+    this.map.set(b.event.id, b);
+    while (this.map.size > this.limit) this.map.delete(this.map.keys().next().value as string);
+  }
+  delete(id: string): void {
+    this.map.delete(id);
+  }
+  /** بعد تحميل القائمة: الأحداث اللي ما عادت موجودة تطلع من الذاكرة */
+  replaceAll(bundles: EventBundle[]): void {
+    this.map.clear();
+    for (const b of bundles.slice(0, this.limit).reverse()) this.map.set(b.event.id, b);
+  }
+  clear(): void {
+    this.map.clear();
+  }
+  get size(): number {
+    return this.map.size;
+  }
+}
+
 const BUNDLE_SELECT = "*, event_participants(*), budget_categories(*), expense_items(*), expense_splits(*), settlements(*), project_tasks(*)";
 
 function fail(error: { message: string } | null, context: string): void {
@@ -693,6 +727,7 @@ class SupabaseAdapter implements StorageAdapter {
   }
 
   async signOut(): Promise<void> {
+    this.cache.clear();
     await this.sb.auth.signOut();
   }
 
@@ -751,16 +786,31 @@ class SupabaseAdapter implements StorageAdapter {
     return this.ensureProfile(name);
   }
 
+  // ذاكرة مؤقتة صغيرة للأحداث: تمتلئ من القائمة والفتح والحفظ، وتفرّغ نفسها تلقائياً
+  private cache = new BundleCache();
+
   async listEvents(profile: Profile): Promise<EventSummary[]> {
     const { data, error } = await this.sb.from("events").select(BUNDLE_SELECT).order("updated_at", { ascending: false });
     fail(error, "تعذّر تحميل الأحداث");
-    return (data as Row[]).map((r) => summarize(rowsToBundle(r), profile));
+    const bundles = (data as Row[]).map(rowsToBundle);
+    this.cache.replaceAll(bundles);
+    return bundles.map((b) => summarize(b, profile));
   }
 
   async getBundle(eventId: string): Promise<EventBundle | null> {
     const { data, error } = await this.sb.from("events").select(BUNDLE_SELECT).eq("id", eventId).maybeSingle();
     fail(error, "تعذّر تحميل الحدث");
-    return data ? rowsToBundle(data as Row) : null;
+    if (!data) {
+      this.cache.delete(eventId);
+      return null;
+    }
+    const b = rowsToBundle(data as Row);
+    this.cache.set(b);
+    return b;
+  }
+
+  peekBundle(eventId: string): EventBundle | null {
+    return this.cache.get(eventId);
   }
 
   private async deleteMissing(table: string, eventId: string, keepIds: string[]): Promise<void> {
@@ -773,43 +823,55 @@ class SupabaseAdapter implements StorageAdapter {
   async saveBundle(bundle: EventBundle): Promise<void> {
     const { event, participants, categories, items, settlements } = bundle;
     const uid = await this.uid();
+    const run = async (p: PromiseLike<{ error: { message: string } | null }>, context: string) => fail((await p).error, context);
 
+    // الحفظ على مراحل، وكل ما لا يعتمد على غيره يُرسل في نفس اللحظة بدل واحد ورا الثاني
     // 1) الحدث: المالك يستخدم upsert، والعضو يستخدم update فقط (سياسات RLS)
     if (event.ownerId === uid) {
-      const { error } = await this.sb.from("events").upsert(eventToRow(event));
-      fail(error, "تعذّر حفظ الحدث");
+      await run(this.sb.from("events").upsert(eventToRow(event)), "تعذّر حفظ الحدث");
     } else {
       const { owner_id: _owner, ...rest } = eventToRow(event);
-      const { error } = await this.sb.from("events").update(rest).eq("id", event.id);
-      fail(error, "تعذّر حفظ الحدث");
+      await run(this.sb.from("events").update(rest).eq("id", event.id), "تعذّر حفظ الحدث");
     }
 
-    // 2) المشاركون ثم التصنيفات ثم البنود
-    if (participants.length) fail((await this.sb.from("event_participants").upsert(participants.map(participantToRow))).error, "تعذّر حفظ المشاركين");
-    if (categories.length) fail((await this.sb.from("budget_categories").upsert(categories.map(categoryToRow))).error, "تعذّر حفظ التصنيفات");
-    if (items.length) fail((await this.sb.from("expense_items").upsert(items.map(itemToRow))).error, "تعذّر حفظ البنود");
-    await this.deleteMissing("expense_items", event.id, items.map((i) => i.id));
-    if (event.type === "project") await this.deleteMissing("budget_categories", event.id, categories.map((c) => c.id));
+    // 2) المشاركون والتصنيفات معاً
+    await Promise.all([
+      participants.length ? run(this.sb.from("event_participants").upsert(participants.map(participantToRow)), "تعذّر حفظ المشاركين") : null,
+      categories.length ? run(this.sb.from("budget_categories").upsert(categories.map(categoryToRow)), "تعذّر حفظ التصنيفات") : null,
+    ]);
 
-    // 3) الاستبعادات (expense_splits)
-    fail((await this.sb.from("expense_splits").delete().eq("event_id", event.id)).error, "تعذّر تحديث الحصص");
+    // 3) البنود
+    if (items.length) await run(this.sb.from("expense_items").upsert(items.map(itemToRow)), "تعذّر حفظ البنود");
+
+    // 4) ثلاث سلاسل مستقلة معاً: البنود المحذوفة، الحصص، التحويلات
     const splitRows = items.flatMap((i) =>
       i.excludedParticipantIds
         .filter((pid) => participants.some((p) => p.id === pid))
         .map((pid) => ({ event_id: event.id, item_id: i.id, participant_id: pid, included: false })),
     );
-    if (splitRows.length) fail((await this.sb.from("expense_splits").insert(splitRows)).error, "تعذّر حفظ الحصص");
-
-    // 4) التحويلات
-    if (settlements.length) fail((await this.sb.from("settlements").upsert(settlements.map(settlementToRow))).error, "تعذّر حفظ التحويلات");
-    await this.deleteMissing("settlements", event.id, settlements.map((s) => s.id));
+    await Promise.all([
+      (async () => {
+        await this.deleteMissing("expense_items", event.id, items.map((i) => i.id));
+        if (event.type === "project") await this.deleteMissing("budget_categories", event.id, categories.map((c) => c.id));
+      })(),
+      (async () => {
+        await run(this.sb.from("expense_splits").delete().eq("event_id", event.id), "تعذّر تحديث الحصص");
+        if (splitRows.length) await run(this.sb.from("expense_splits").insert(splitRows), "تعذّر حفظ الحصص");
+      })(),
+      (async () => {
+        if (settlements.length) await run(this.sb.from("settlements").upsert(settlements.map(settlementToRow)), "تعذّر حفظ التحويلات");
+        await this.deleteMissing("settlements", event.id, settlements.map((s) => s.id));
+      })(),
+    ]);
 
     // 5) حذف المشاركين المحذوفين أخيراً
     await this.deleteMissing("event_participants", event.id, participants.map((p) => p.id));
+    this.cache.set(bundle);
   }
 
   async deleteEvent(eventId: string): Promise<void> {
     fail((await this.sb.from("events").delete().eq("id", eventId)).error, "تعذّر حذف الحدث");
+    this.cache.delete(eventId);
   }
 
   async saveTask(task: ProjectTask): Promise<void> {

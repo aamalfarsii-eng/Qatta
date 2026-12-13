@@ -3,6 +3,7 @@
 // ميزانية البيت: خطة الشهر، الجيوب والخزينة، العائلة، والسنة.
 // الحفظ لكل سطر وحركة على حدة (متفائل: تظهر فوراً ثم تُحفظ، ولو فشل الحفظ نعيد التحميل).
 
+import { pruneHouseholdMarks } from "@/lib/housekeeping";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { EventSummary, Profile } from "@/types/budget";
 import type { Household, HouseholdMember, MoneyLine, MoneyMonth, MoneyTransfer, PlanBundle, Pocket } from "@/types/plan";
@@ -104,6 +105,7 @@ export function PlanHome({
         const hs = await store.listHouseholds(profile);
         if (!alive) return;
         setHouseholds(hs);
+        pruneHouseholdMarks(hs.map((h) => h.id));
         const saved = typeof window !== "undefined" ? window.localStorage.getItem("qatta-plan-active") : null;
         const pick = hs.find((h) => h.id === saved) ?? hs[0] ?? null;
         setActiveId(pick?.id ?? null);
