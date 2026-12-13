@@ -24,10 +24,98 @@ interface ContactsNavigator {
   contacts?: { select: (props: string[], opts?: { multiple?: boolean }) => Promise<RawContact[]>; getProperties?: () => Promise<string[]> };
 }
 
+/** إضافة الجهات في تطبيق أندرويد (Capacitor)، تنحقن من التطبيق نفسه */
+interface NativePhone {
+  number?: string | null;
+}
+interface NativeContact {
+  contactId?: string;
+  name?: { display?: string | null; given?: string | null; family?: string | null } | null;
+  phones?: NativePhone[] | null;
+}
+interface NativeContactsPlugin {
+  requestPermissions(): Promise<{ contacts?: string }>;
+  getContacts(o: { projection: { name: boolean; phones: boolean } }): Promise<{ contacts?: NativeContact[] }>;
+}
+interface CapacitorGlobal {
+  isNativePlatform?: () => boolean;
+  registerPlugin?: (name: string) => unknown;
+  Plugins?: Record<string, unknown>;
+}
+
+function capacitor(): CapacitorGlobal | null {
+  if (typeof window === "undefined") return null;
+  const cap = (window as unknown as { Capacitor?: CapacitorGlobal }).Capacitor;
+  return cap?.isNativePlatform?.() ? cap : null;
+}
+
+let nativePlugin: NativeContactsPlugin | null = null;
+function nativeContacts(): NativeContactsPlugin | null {
+  if (nativePlugin) return nativePlugin;
+  const cap = capacitor();
+  if (!cap) return null;
+  const p = (cap.Plugins?.Contacts ?? cap.registerPlugin?.("Contacts")) as NativeContactsPlugin | undefined;
+  nativePlugin = p ?? null;
+  return nativePlugin;
+}
+
+/** داخل تطبيق حسبة على أندرويد؟ */
+export function isNativeApp(): boolean {
+  return capacitor() != null;
+}
+
 /** هل الجهاز يدعم اختيار جهات الاتصال؟ */
 export function contactsSupported(): boolean {
   if (typeof window === "undefined" || typeof navigator === "undefined") return false;
+  if (nativeContacts()) return true;
   return "contacts" in navigator && "ContactsManager" in window;
+}
+
+/** جهة من جوال التطبيق، جاهزة للقائمة */
+export interface PhoneBookEntry {
+  id: string;
+  name: string;
+  tels: string[];
+}
+
+/** يحوّل جهات التطبيق إلى قائمة مرتبة بالاسم، ويشيل اللي بدون رقم */
+export function toPhoneBook(list: NativeContact[]): PhoneBookEntry[] {
+  const out: PhoneBookEntry[] = [];
+  list.forEach((c, i) => {
+    const tels = strings((c.phones ?? []).map((p) => p?.number ?? null));
+    if (!tels.length) return;
+    const n = c.name;
+    const name = (n?.display ?? [n?.given, n?.family].filter(Boolean).join(" ")).trim() || tels[0];
+    out.push({ id: c.contactId ?? String(i), name, tels });
+  });
+  return out.sort((a, b) => a.name.localeCompare(b.name, "ar"));
+}
+
+/** القائمة اللي تختار منها داخل التطبيق: تنفتح من NativeContactPicker */
+export const NATIVE_PICK_EVENT = "qatta:native-pick";
+export interface NativePickRequest {
+  book: PhoneBookEntry[];
+  done: (chosen: PhoneBookEntry[]) => void;
+}
+
+async function pickNative(plugin: NativeContactsPlugin): Promise<PickResult> {
+  try {
+    const perm = await plugin.requestPermissions();
+    if (perm?.contacts && perm.contacts !== "granted" && perm.contacts !== "limited") {
+      return { contacts: [], chosen: 0, error: "denied" };
+    }
+    const res = await plugin.getContacts({ projection: { name: true, phones: true } });
+    const book = toPhoneBook(res?.contacts ?? []);
+    if (!book.length) return { contacts: [], chosen: 0, error: "empty" };
+    const chosen = await new Promise<PhoneBookEntry[]>((done) => {
+      const detail: NativePickRequest = { book, done };
+      window.dispatchEvent(new CustomEvent(NATIVE_PICK_EVENT, { detail }));
+    });
+    const raw = chosen.map((c) => ({ name: [c.name], tel: c.tels }));
+    return { contacts: toPickedContacts(raw), chosen: chosen.length, native: true };
+  } catch (e) {
+    return { contacts: [], chosen: 0, error: e instanceof Error ? e.message : String(e) };
+  }
 }
 
 /** يحوّل نتيجة المتصفح إلى قائمة مرتبة: أول رقم صالح لكل جهة، بدون تكرار الأرقام */
@@ -67,10 +155,14 @@ export interface PickResult {
   debug?: string;
   /** القائمة رجعت فاضية بسبب خلل كروم قبل 159 على أندرويد 17 وأحدث */
   knownBug?: boolean;
+  /** من قائمة التطبيق: الإلغاء هنا مقصود وما يحتاج رسالة */
+  native?: boolean;
 }
 
 /** يفتح قائمة الجهات ويرجع اللي اختاره المستخدم */
 export async function pickContacts(): Promise<PickResult> {
+  const plugin = nativeContacts();
+  if (plugin) return pickNative(plugin);
   if (!contactsSupported()) return { contacts: [], chosen: 0, error: "unsupported", debug: await pickDebug({ note: "unsupported" }) };
   const nav = navigator as unknown as ContactsNavigator;
   const t0 = Date.now();
@@ -154,6 +246,9 @@ export const STUCK_PICK = "القائمة ما رجّعت الأسماء للص�
 
 /** رسالة للمستخدم إذا ما انضاف أحد */
 export function pickProblem(r: PickResult): string | null {
+  if (r.error === "denied") return "حسبة ما عندها إذن تشوف جهاتك. افتح إعدادات الجوال، ثم التطبيقات، ثم حسبة، وفعّل جهات الاتصال.";
+  if (r.error === "empty") return "ما لقيت في جوالك جهات فيها أرقام.";
+  if (r.native && r.chosen === 0 && !r.error) return null;
   if (r.error) return `ما قدرت أقرأ الجهات (${r.error})`;
   if (r.chosen > 0 && r.contacts.length === 0) return "اللي اخترتهم ما فيهم اسم ولا رقم";
   if (r.chosen === 0) return r.knownBug ? CHROME_OLD : r.early ? CHROME_BUG : EMPTY_PICK;

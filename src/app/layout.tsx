@@ -8,6 +8,7 @@ import "@fontsource/ibm-plex-sans-arabic/600.css";
 import "./globals.css";
 import { THEME_BOOT } from "@/lib/theme";
 import { GalleryWall } from "@/components/art/GalleryWall";
+import { NativeContactPicker } from "@/components/participants/NativeContactPicker";
 
 // العناوين بخط المسيري (خط فني بروح المعارض)، والنص بـ IBM Plex Sans Arabic (مرتب ومتماسك)، والأرقام بـ Readex Pro
 
@@ -48,6 +49,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body className="min-h-dvh antialiased">
         <GalleryWall />
         {children}
+        <NativeContactPicker />
       </body>
     </html>
   );
