@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import type { CategoryKey, EventBundle, ExpenseItem, Profile } from "@/types/budget";
-import { EVENT_TYPE_ICONS, EVENT_TYPE_LABELS } from "@/types/budget";
+import { CATEGORY_LABELS, EVENT_TYPE_ICONS, EVENT_TYPE_LABELS } from "@/types/budget";
+import { createItem, defaultRate } from "@/lib/factory";
 import { computeTotals } from "@/lib/accounting";
 import { formatDate } from "@/lib/format";
 import { activeParticipants, closeMonth, formatMonth, isMonthly, latestMonthKey, mergeMonthView, monthView, monthsOf, reopenMonth, startNextMonth } from "@/lib/monthly";
@@ -13,6 +14,7 @@ import { ItemForm, type ItemDraft } from "../budget/ItemForm";
 import { UpcomingPayments } from "../budget/UpcomingPayments";
 import { VarianceBar } from "../budget/VarianceBar";
 import { SmartImport } from "../import/SmartImport";
+import { ReceiptImport } from "../import/ReceiptImport";
 import { ParticipantsManager } from "../participants/ParticipantsManager";
 import { SmartPlanner } from "../planner/SmartPlanner";
 import { MonthBar, MonthStatus, StartMonthForm, monthSettled } from "../monthly/MonthTools";
@@ -202,6 +204,37 @@ export function EventWorkspace({
         {tab === "talk" && <EventTalk bundle={full} profile={profile} cloud={storage.mode === "cloud"} />}
         {tab === "people" && <ParticipantsManager bundle={full} profile={profile} storage={storage} onChange={onFullChange} notify={notify} monthKey={monthKey} locked={locked} readOnly={viewOnly} canSetAccess={isOwner && !project} />}
         {tab === "qatta" && <SettlementView bundle={bundle} readOnly={ro} onChange={onChange} highlightParticipantId={me?.id} />}
+        {tab === "import" && !ro && (
+          <ReceiptImport
+            event={event}
+            categories={
+              bundle.categories.length
+                ? bundle.categories.map((c) => ({ key: c.key, label: c.name }))
+                : (["transport", "lodging", "activities", "food", "supplies"] as CategoryKey[]).map((k) => ({ key: k, label: CATEGORY_LABELS[k] }))
+            }
+            onAdd={(rows, meta) => {
+              const items = rows.map((r) =>
+                createItem(event, {
+                  title: r.title,
+                  categoryKey: r.categoryKey,
+                  vendor: meta.vendor,
+                  currency: meta.currency,
+                  exchangeRate: defaultRate(meta.currency, event.baseCurrency),
+                  plannedAmount: r.amount,
+                  actualAmount: r.amount,
+                  status: "paid",
+                  paidByParticipantId: me?.id ?? null,
+                  dueDate: meta.date,
+                  notes: "من صورة فاتورة",
+                  ...(monthly && monthKey ? { monthKey } : {}),
+                }),
+              );
+              onChange({ ...bundle, items: [...bundle.items, ...items] });
+              notify(items.length === 1 ? "أُضيف البند من الفاتورة" : `أُضيف ${items.length} بنود من الفاتورة`);
+              setTab("budget");
+            }}
+          />
+        )}
         {tab === "import" && <SmartImport event={event} onUse={(draft) => openNew(project ? bundle.categories[0]?.key : draft.categoryKey ?? "supplies", project ? { ...draft, categoryKey: undefined } : draft)} />}
         {tab === "planner" && event.type === "trip" && (
           <SmartPlanner
