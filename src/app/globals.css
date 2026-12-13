@@ -554,9 +554,9 @@ h1, h2, h3, h4, p, li, figcaption { text-wrap: pretty; }
   mask: url("/art/caustics.svg") repeat 0 0 / 260px 260px;
   will-change: transform;
 }
-.gallery-wall .c1 { background: color-mix(in srgb, var(--tint-a) 11%, transparent); animation: drift-a 46s linear infinite; }
+.gallery-wall .c1 { background: color-mix(in srgb, var(--tint-a) 6%, transparent); animation: drift-a 46s linear infinite; }
 .gallery-wall .c2 {
-  background: color-mix(in srgb, var(--tint-a) 7%, transparent);
+  background: color-mix(in srgb, var(--tint-a) 4%, transparent);
   -webkit-mask-size: 340px 340px; mask-size: 340px 340px;
   animation: drift-b 62s linear infinite;
 }
