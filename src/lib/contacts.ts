@@ -63,8 +63,10 @@ export interface PickResult {
   error?: string;
   /** القائمة رجعت فاضية فوراً والصفحة مخفية: خلل كروم على أندرويد 17 (يصلحه كروم 159) */
   early?: boolean;
-  /** سطر فحص مؤقت: وش رجّع المتصفح بالضبط */
+  /** سطر فحص: وش رجّع المتصفح بالضبط */
   debug?: string;
+  /** القائمة رجعت فاضية بسبب خلل كروم قبل 159 على أندرويد 17 وأحدث */
+  knownBug?: boolean;
 }
 
 /** يفتح قائمة الجهات ويرجع اللي اختاره المستخدم */
@@ -86,11 +88,30 @@ export async function pickContacts(): Promise<PickResult> {
     const early = list.length === 0 && (ms < 1500 || (ms < 4000 && vis === "hidden"));
     const first = list[0] && typeof list[0] === "object" ? Object.keys(list[0] as object).join(",") : "-";
     const debug = await pickDebug({ ms, vis, hid, raw: `${Array.isArray(raw) ? "array" : typeof raw}:${Array.isArray(raw) ? raw.length : "?"}`, first });
-    return { contacts: toPickedContacts(list), chosen: list.length, early, debug };
+    const knownBug = early && isBuggyChrome(chromeMajor(), await androidMajor());
+    return { contacts: toPickedContacts(list), chosen: list.length, early, debug, knownBug };
   } catch (e) {
     document.removeEventListener("visibilitychange", onVis);
     const err = e instanceof Error ? `${e.name}: ${e.message}` : String(e);
     return { contacts: [], chosen: 0, error: err, debug: await pickDebug({ ms: Date.now() - t0, hid, err }) };
+  }
+}
+
+/** كروم قبل 159 على أندرويد 17 وأحدث يلغي اختيار الجهات أول ما تختفي الصفحة (crbug 577199632) */
+export function isBuggyChrome(chrome: number | null, android: number | null): boolean {
+  return chrome != null && android != null && chrome < 159 && android >= 17;
+}
+
+/** رقم أندرويد الحقيقي (النص العادي للمتصفح يقول 10 دائماً) */
+async function androidMajor(): Promise<number | null> {
+  try {
+    const uad = (navigator as unknown as { userAgentData?: { platform?: string; getHighEntropyValues(h: string[]): Promise<Record<string, string>> } }).userAgentData;
+    if (!uad || uad.platform !== "Android") return null;
+    const h = await uad.getHighEntropyValues(["platformVersion"]);
+    const n = parseInt(h.platformVersion ?? "", 10);
+    return Number.isFinite(n) ? n : null;
+  } catch {
+    return null;
   }
 }
 
@@ -117,7 +138,10 @@ async function pickDebug(info: Record<string, unknown>): Promise<string> {
 /** القائمة رجعت بدون أحد: غالباً انضغط الرجوع بدل «تم» */
 export const EMPTY_PICK = "ما وصلتني أي أسماء. في قائمة الجهات اضغط على كل اسم لين تطلع علامة ✓ مكان الحرف، وبعدها اضغط Done (تم) فوق.";
 /** القائمة رجعت فاضية بسرعة، قبل ما يمديه يختار */
-export const CHROME_BUG = "القائمة رجعت فاضية بدون الأسماء اللي اخترتها. أشتغل على إصلاحها.";
+export const CHROME_BUG = "القائمة رجعت فاضية قبل ما توصل الأسماء. جرّب مرة ثانية، أو اكتبهم بـ«أضف مشاركين».";
+/** خلل كروم 158 وأقدم على أندرويد 17 */
+export const CHROME_OLD =
+  "نسخة كروم اللي عندك (158) فيها خلل في اختيار الجهات على أندرويد 17، وانصلح في نسخة 159 اللي توصل الجوالات على دفعات. لين توصلك، افتح حسبة من تطبيق Chrome Beta (نسخته أحدث) أو اكتب الأسماء بـ«أضف مشاركين».";
 
 /** رقم إصدار كروم من المتصفح، أو null */
 export function chromeMajor(ua: string = typeof navigator === "undefined" ? "" : navigator.userAgent): number | null {
@@ -132,7 +156,7 @@ export const STUCK_PICK = "القائمة ما رجّعت الأسماء للص�
 export function pickProblem(r: PickResult): string | null {
   if (r.error) return `ما قدرت أقرأ الجهات (${r.error})`;
   if (r.chosen > 0 && r.contacts.length === 0) return "اللي اخترتهم ما فيهم اسم ولا رقم";
-  if (r.chosen === 0) return r.early ? CHROME_BUG : EMPTY_PICK;
+  if (r.chosen === 0) return r.knownBug ? CHROME_OLD : r.early ? CHROME_BUG : EMPTY_PICK;
   return null;
 }
 
