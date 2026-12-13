@@ -1,7 +1,7 @@
 "use client";
 
 import { BrandSignature } from "@/components/brand/BrandMark";
-import { useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import type { EventSummary, EventType, Profile } from "@/types/budget";
 import { EVENT_TYPE_ICONS, EVENT_TYPE_LABELS } from "@/types/budget";
 import type { NewEventInput } from "@/lib/factory";
@@ -9,6 +9,7 @@ import { ChangePasswordForm } from "../auth/ChangePassword";
 import { ThemePicker } from "../theme/ThemePicker";
 import { formatDate, formatMoney, parseAmountInput } from "@/lib/format";
 import { DEFAULT_COUNTRY_CODE, formatPhoneDisplay, isValidPhone, normalizePhone } from "@/lib/phone";
+import { contactsSupported, pickContacts } from "@/lib/contacts";
 import { ArtCalmBoat, ArtTwoBoats, SeaHorizon } from "../art/SeaArt";
 import { Badge, Button, canAutoFocus, Card, EmptyState, Field, Segmented, Sheet, TextInput, cx } from "../ui";
 import { NotificationsBell } from "../talk/NotificationsBell";
@@ -341,6 +342,31 @@ function NewEventForm({ onSubmit, kind }: { kind: NewKind; onSubmit: (input: New
   const phoneOf = (t: string) => (t.trim() ? normalizePhone(t, DEFAULT_COUNTRY_CODE) : null);
   const badPhone = people.some((p) => p.phone.trim() && !isValidPhone(phoneOf(p.phone)));
   const setPerson = (id: number, patch: Partial<{ name: string; phone: string }>) => setPeople((xs) => xs.map((p) => (p.id === id ? { ...p, ...patch } : p)));
+  const [canPick, setCanPick] = useState(false);
+  useEffect(() => setCanPick(contactsSupported()), []);
+  const fromContacts = async () => {
+    const picked = await pickContacts();
+    if (!picked.length) return;
+    setPeople((xs) => {
+      const have = new Set(xs.map((x) => phoneOf(x.phone)).filter(Boolean));
+      const kept = xs.filter((x) => x.name.trim() || x.phone.trim());
+      let id = Math.max(0, ...xs.map((x) => x.id));
+      const added = picked
+        .filter((c) => !c.phoneNormalized || !have.has(c.phoneNormalized))
+        .map((c) => ({ id: ++id, name: c.name, phone: c.phoneNormalized ? formatPhoneDisplay(c.phoneNormalized) : "" }));
+      return [...kept, ...added];
+    });
+  };
+  const contactsBtn = canPick && (
+    <button
+      type="button"
+      onClick={fromContacts}
+      className="press inline-flex items-center gap-1.5 rounded-full px-2 py-1 text-sm font-semibold text-teal-800 hover:bg-teal-50"
+    >
+      <Icon name="users" size={14} />
+      من الجهات
+    </button>
+  );
   const amountOf = (t: string) => Math.max(0, parseAmountInput(t) ?? 0);
   const itemsSum = rows.reduce((a, r) => a + amountOf(r.amount), 0);
 
@@ -476,6 +502,8 @@ function NewEventForm({ onSubmit, kind }: { kind: NewKind; onSubmit: (input: New
             المشاركون <span className="font-normal text-ink-500">(اختياري)</span>
           </span>
           {people.length === 0 && (
+            <div className="flex items-center gap-1">
+            {contactsBtn}
             <button
               type="button"
               onClick={() => setPeople([{ id: 1, name: "", phone: "" }])}
@@ -484,6 +512,7 @@ function NewEventForm({ onSubmit, kind }: { kind: NewKind; onSubmit: (input: New
               <Icon name="plus" size={14} />
               أضف مشاركين
             </button>
+            </div>
           )}
         </div>
         {people.length > 0 && (
@@ -520,6 +549,7 @@ function NewEventForm({ onSubmit, kind }: { kind: NewKind; onSubmit: (input: New
                 </div>
               );
             })}
+            <div className="flex flex-wrap items-center gap-1">
             <button
               type="button"
               onClick={() => setPeople((xs) => [...xs, { id: Math.max(0, ...xs.map((x) => x.id)) + 1, name: "", phone: "" }])}
@@ -528,6 +558,8 @@ function NewEventForm({ onSubmit, kind }: { kind: NewKind; onSubmit: (input: New
               <Icon name="plus" size={14} />
               مشارك ثاني
             </button>
+            {contactsBtn}
+            </div>
             <p className={cx("text-xs", badPhone ? "text-over-600" : "text-ink-500")}>
               {badPhone ? "فيه رقم جوال مو صحيح، صحّحه أو امسحه." : "بالرقم يشوف الحدث في حسابه أول ما يدخل. وأنت مضاف تلقائي."}
             </p>

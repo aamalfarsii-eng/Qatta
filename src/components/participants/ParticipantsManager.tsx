@@ -8,6 +8,7 @@ import { formatMoney } from "@/lib/format";
 import { activeParticipants, formatMonth, monthlyBalances, prevMonthKey, removeFromMonth, setWeightFrom, weightIn } from "@/lib/monthly";
 import { DEFAULT_COUNTRY_CODE, formatPhoneDisplay, isValidPhone, looksLikePhone, normalizePhone } from "@/lib/phone";
 import type { ContactResult, StorageAdapter } from "@/lib/storage";
+import { contactsSupported, inviteText, isIOS, pickContacts, smsTo, whatsappTo } from "@/lib/contacts";
 import { Badge, Button, Card, SectionTitle, TextInput, cx } from "../ui";
 import { Icon } from "../Icon";
 
@@ -43,6 +44,35 @@ export function ParticipantsManager({
   const [results, setResults] = useState<ContactResult[]>([]);
   const [searching, setSearching] = useState(false);
   const balances = monthKey ? monthlyBalances(bundle, monthKey) : computeBalances(bundle);
+
+  const [canPick, setCanPick] = useState(false);
+  useEffect(() => setCanPick(contactsSupported()), []);
+  const fromContacts = async () => {
+    const picked = await pickContacts();
+    if (!picked.length) return;
+    const fresh: Participant[] = [];
+    let skipped = 0;
+    for (const c of picked) {
+      if (c.phoneNormalized && (alreadyIn(c.phoneNormalized) || fresh.some((f) => f.phoneNormalized === c.phoneNormalized))) {
+        skipped++;
+        continue;
+      }
+      fresh.push(
+        createParticipant(event.id, {
+          displayName: c.name || formatPhoneDisplay(c.phoneNormalized),
+          phoneNormalized: c.phoneNormalized,
+          activeFrom: monthKey,
+        }),
+      );
+    }
+    if (fresh.length) onChange({ ...bundle, participants: [...bundle.participants, ...fresh] });
+    notify(fresh.length ? `أُضيف ${fresh.length}${skipped ? `، و${skipped} موجودين من قبل` : ""}` : "كلهم مضافين من قبل");
+  };
+  const invite = (p: Participant, via: "wa" | "sms") => {
+    if (!p.phoneNormalized) return;
+    const text = inviteText({ name: p.displayName, eventName: event.name, url: window.location.origin });
+    window.open(via === "wa" ? whatsappTo(p.phoneNormalized, text) : smsTo(p.phoneNormalized, text, isIOS()), "_blank", "noopener");
+  };
 
   const isPhone = looksLikePhone(query);
   const phone = isPhone ? normalizePhone(query, DEFAULT_COUNTRY_CODE) : null;
@@ -167,7 +197,19 @@ export function ParticipantsManager({
       {locked && <p className="rounded-xl bg-sand-100 px-3 py-2 text-xs text-ink-700">هذا الشهر مقفل. أعد فتحه لتعديل المشاركين.</p>}
       {!locked && !readOnly && <Card className="p-4">
         <SectionTitle hint={monthKey ? `يدخل المصروف المشترك من ${formatMonth(monthKey)} وما بعده` : "ابحث برقم الجوال أو الاسم — ستظهر الرحلة تلقائياً في حسابه عند تسجيله بنفس الرقم"}>إضافة مشارك</SectionTitle>
-        <TextInput value={query} onChange={(e) => setQuery(e.target.value)} placeholder="05xxxxxxxx أو اسم الشخص" />
+        <div className="flex items-center gap-2">
+          <TextInput value={query} onChange={(e) => setQuery(e.target.value)} placeholder="05xxxxxxxx أو اسم الشخص" className="min-w-0 flex-1" />
+          {canPick && (
+            <button
+              type="button"
+              onClick={fromContacts}
+              className="press inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-2 text-sm font-semibold text-teal-800 hover:bg-teal-50"
+            >
+              <Icon name="users" size={14} />
+              من الجهات
+            </button>
+          )}
+        </div>
         <div className="mt-2 space-y-1.5">
           {searching && <p className="text-xs text-ink-500">جارٍ البحث…</p>}
           {results.map((r) => (
@@ -232,6 +274,17 @@ export function ParticipantsManager({
                   <p className="mt-0.5 text-xs text-ink-500">
                     {p.phoneNormalized ? <span className="num">{formatPhoneDisplay(p.phoneNormalized)}</span> : "ضيف بالاسم"}
                   </p>
+                  {!p.profileId && p.phoneNormalized && !isMe && (
+                    <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                      <span className="text-xs text-ink-500">ادعه:</span>
+                      <button type="button" onClick={() => invite(p, "wa")} className="press rounded-full bg-sand-100 px-3 py-1 text-xs font-semibold text-teal-800">
+                        واتساب
+                      </button>
+                      <button type="button" onClick={() => invite(p, "sms")} className="press rounded-full bg-sand-100 px-3 py-1 text-xs font-semibold text-teal-800">
+                        رسالة
+                      </button>
+                    </div>
+                  )}
                   {bal && bal.paid > 0 && (
                     <p className="mt-0.5 text-xs text-ink-700">
                       دفع <span className="num font-semibold text-ink-900">{formatMoney(bal.paid, event.baseCurrency)}</span>
