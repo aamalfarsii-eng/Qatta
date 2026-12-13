@@ -1,0 +1,121 @@
+// ============================================================
+// POST /api/parse-receipt
+// يستقبل: multipart/form-data فيه files (صورة أو أكثر لنفس الفاتورة، أو PDF)
+// يعيد: ParsedReceipt (الجهة، التاريخ، العملة، الأسطر، المجموع)
+// يحتاج ANTHROPIC_API_KEY في إعدادات الخادم. بدونه يرجّع 503 برسالة واضحة.
+// ============================================================
+
+import Anthropic from "@anthropic-ai/sdk";
+import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
+import { NextResponse } from "next/server";
+import { z } from "zod";
+import { normalizeReceipt } from "@/lib/receipt";
+import { getSupabase } from "@/lib/supabase";
+
+export const runtime = "nodejs";
+export const maxDuration = 60;
+
+const MAX_FILES = 5;
+const MAX_TOTAL = 20 * 1024 * 1024;
+const IMAGE_TYPES = ["image/jpeg", "image/png", "image/gif", "image/webp"] as const;
+type ImageType = (typeof IMAGE_TYPES)[number];
+
+const ReceiptSchema = z.object({
+  vendor: z.string().nullable().describe("اسم المتجر أو المطعم أو الجهة"),
+  date: z.string().nullable().describe("تاريخ الفاتورة بصيغة YYYY-MM-DD"),
+  currency: z.string().nullable().describe("رمز العملة ISO 4217 مثل SAR أو EUR"),
+  lines: z
+    .array(
+      z.object({
+        title: z.string().describe("وصف السطر كما هو في الفاتورة، مختصر وواضح، بالعربية إذا كانت الفاتورة عربية"),
+        amount: z.number().describe("سعر السطر النهائي (الكمية × سعر الوحدة)، بدون رمز العملة"),
+        categoryKey: z.enum(["transport", "lodging", "activities", "food", "supplies"]).nullable(),
+      }),
+    )
+    .describe("أسطر المشتريات. الضريبة ورسوم الخدمة سطر مستقل إذا كانت منفصلة. لا تكرر نفس السطر إذا ظهر في أكثر من صورة."),
+  total: z.number().nullable().describe("المجموع النهائي المدفوع شامل الضريبة"),
+  confidence: z.enum(["low", "medium", "high"]),
+});
+
+const SYSTEM_PROMPT = `أنت مساعد محاسبي يقرأ فواتير المشتريات والمطاعم والفنادق (عربي أو إنجليزي).
+الصور المرفقة كلها لفاتورة واحدة، وممكن تكون أجزاء من فاتورة طويلة: ادمجها ولا تكرر الأسطر المتداخلة.
+استخرج كل سطر مشتريات بمبلغه النهائي. لا تضف المجموع الفرعي أو المجموع النهائي كسطر.
+إذا كانت الضريبة أو رسوم الخدمة منفصلة فاجعلها سطراً باسم «ضريبة القيمة المضافة» أو «رسوم الخدمة».
+التصنيفات: transport (مواصلات وطيران)، lodging (إقامة)، activities (فعاليات وتذاكر)، food (أكل ومطاعم وبقالة)، supplies (أغراض وأخرى).
+إذا لم تجد قيمة فاجعلها null، واضبط confidence حسب وضوح الصور.`;
+
+/** هل قراءة الفواتير مفعّلة؟ (بدون كشف أي مفتاح) */
+export function GET() {
+  return NextResponse.json({ enabled: Boolean(process.env.ANTHROPIC_API_KEY) });
+}
+
+export async function POST(req: Request) {
+  if (!process.env.ANTHROPIC_API_KEY) {
+    return NextResponse.json(
+      { error: "قراءة الفواتير بالصور تحتاج تفعيل الذكاء الاصطناعي في إعدادات الموقع (ANTHROPIC_API_KEY).", code: "needs_key" },
+      { status: 503 },
+    );
+  }
+
+  // الميزة للحسابات المسجلة بس، عشان ما يستهلك أحد المفتاح من برا
+  const token = (req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "");
+  const sb = getSupabase();
+  const user = token && sb ? (await sb.auth.getUser(token).catch(() => null))?.data.user : null;
+  if (!user) return NextResponse.json({ error: "سجّل دخولك عشان تستخدم قراءة الفواتير" }, { status: 401 });
+
+  const files: { data: Buffer; type: string }[] = [];
+  try {
+    const form = await req.formData();
+    let total = 0;
+    for (const f of form.getAll("files")) {
+      if (typeof f === "string" || !f.size) continue;
+      total += f.size;
+      if (files.length >= MAX_FILES) return NextResponse.json({ error: `الحد ${MAX_FILES} صور للفاتورة الواحدة` }, { status: 413 });
+      if (total > MAX_TOTAL) return NextResponse.json({ error: "حجم الصور كبير، الحد 20 ميجا" }, { status: 413 });
+      const type = f.type || "application/octet-stream";
+      if (type !== "application/pdf" && !(IMAGE_TYPES as readonly string[]).includes(type)) {
+        return NextResponse.json({ error: "الملف لازم يكون صورة أو PDF" }, { status: 415 });
+      }
+      files.push({ data: Buffer.from(await f.arrayBuffer()), type });
+    }
+  } catch {
+    return NextResponse.json({ error: "طلب غير صالح" }, { status: 400 });
+  }
+  if (!files.length) return NextResponse.json({ error: "أرفق صورة الفاتورة" }, { status: 400 });
+
+  const content: Anthropic.Beta.BetaContentBlockParam[] = files.map((f) =>
+    f.type === "application/pdf"
+      ? { type: "document" as const, source: { type: "base64" as const, media_type: "application/pdf" as const, data: f.data.toString("base64") } }
+      : { type: "image" as const, source: { type: "base64" as const, media_type: f.type as ImageType, data: f.data.toString("base64") } },
+  );
+  content.push({ type: "text", text: files.length > 1 ? `هذي ${files.length} صور لنفس الفاتورة. استخرج أسطرها.` : "استخرج أسطر هذه الفاتورة." });
+
+  try {
+    const client = new Anthropic();
+    const response = await client.beta.messages.parse({
+      model: "claude-opus-5-5",
+      max_tokens: 8192,
+      betas: ["server-side-fallback-2026-07-01"],
+      fallbacks: "default",
+      system: SYSTEM_PROMPT,
+      output_config: { format: betaZodOutputFormat(ReceiptSchema), effort: "low" },
+      messages: [{ role: "user", content }],
+    });
+    if (response.stop_reason === "refusal" || !response.parsed_output) {
+      return NextResponse.json({ error: "ما قدرت أقرأ الفاتورة، جرّب صورة أوضح" }, { status: 422 });
+    }
+    const parsed = normalizeReceipt(response.parsed_output);
+    if (!parsed.lines.length) return NextResponse.json({ error: "ما لقيت أسطر في الصورة، جرّب صورة أوضح" }, { status: 422 });
+    return NextResponse.json(parsed);
+  } catch (err) {
+    const msg =
+      err instanceof Anthropic.AuthenticationError
+        ? "مفتاح الذكاء الاصطناعي غير صالح"
+        : err instanceof Anthropic.RateLimitError
+          ? "طلبات كثيرة، جرّب بعد شوي"
+          : err instanceof Anthropic.APIError
+            ? `خطأ من خدمة الذكاء الاصطناعي (${err.status})`
+            : "تعذّر قراءة الفاتورة";
+    return NextResponse.json({ error: msg }, { status: 502 });
+  }
+}
