@@ -447,6 +447,7 @@ const rowToParticipant = (r: Row): Participant => ({
   ...(r.active_to ? { activeTo: String(r.active_to) } : {}),
   ...(Array.isArray(r.weight_history) && r.weight_history.length ? { weightHistory: r.weight_history as WeightStep[] } : {}),
   ...(r.project_role ? { projectRole: r.project_role as ProjectRole } : {}),
+  ...(r.access === "view" ? { access: "view" as const } : {}),
 });
 
 const participantToRow = (p: Participant): Row => ({
@@ -460,6 +461,7 @@ const participantToRow = (p: Participant): Row => ({
   ...(p.activeTo !== undefined ? { active_to: p.activeTo } : {}),
   ...(p.weightHistory !== undefined ? { weight_history: p.weightHistory?.length ? p.weightHistory : null } : {}),
   ...(p.projectRole !== undefined ? { project_role: p.projectRole } : {}),
+  ...(p.access !== undefined ? { access: p.access } : {}),
 });
 
 const rowToTask = (r: Row): ProjectTask => ({

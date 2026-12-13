@@ -8,6 +8,7 @@ const ICON: Record<AppNotification["kind"], string> = {
   mention: "@",
   announcement: "📌",
   comment: "💬",
+  message: "✉",
   suggestion: "💡",
   suggestion_status: "💡",
   feedback_status: "✉️",

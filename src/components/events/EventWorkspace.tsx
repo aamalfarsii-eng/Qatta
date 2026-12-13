@@ -71,12 +71,15 @@ export function EventWorkspace({
   // المقاول والعامل يرون مهامهم فقط، والمشاهد لا يرى أدوات التعديل
   const role = project ? myRole(full, profile) : null;
   const limited = !!role && !seesAll(role);
+  const myRow = full.participants.find((p) => (p.profileId && p.profileId === profile.id) || (!!profile.phoneNormalized && p.phoneNormalized === profile.phoneNormalized));
+  const viewOnlyAccess = event.ownerId !== profile.id && myRow?.access === "view";
   const tabs = TABS.filter(
     (entry) =>
       (entry.key !== "planner" || event.type === "trip") &&
       (entry.key !== "work" || project) &&
       (!limited || entry.key === "work" || entry.key === "talk") &&
-      (role !== "viewer" || (entry.key !== "import" && entry.key !== "share")),
+      (role !== "viewer" || (entry.key !== "import" && entry.key !== "share")) &&
+      (!viewOnlyAccess || (entry.key !== "import" && entry.key !== "share" && entry.key !== "planner")),
   );
 
   // القطة الشهرية: كل شهر يُعرض وحده (بنوده وتسويته ورصيده المنقول) ثم تُدمج تعديلاته في الحدث كاملاً
@@ -89,11 +92,15 @@ export function EventWorkspace({
   const onChange = (next: EventBundle) => onFullChange(monthly && monthKey ? mergeMonthView(full, next, monthKey) : next);
   const totals = computeTotals(bundle);
   const me = full.participants.find((p) => (p.profileId && p.profileId === profile.id) || (!!profile.phoneNormalized && p.phoneNormalized === profile.phoneNormalized));
+  // المشارك اللي صلاحيته «مشاهدة» يشوف كل شي بلا أدوات تعديل
+  const isOwner = event.ownerId === profile.id;
+  const viewOnly = (!isOwner && me?.access === "view") || role === "viewer";
+  const ro = locked || viewOnly;
   const pendingTransfers = monthly ? computeTransfers(bundle).length : 0;
   const memberCount = monthly && monthKey ? activeParticipants(full, monthKey).length : full.participants.length;
 
   const upsertItem = (item: ExpenseItem) => {
-    if (locked) return;
+    if (ro) return;
     const exists = bundle.items.some((i) => i.id === item.id);
     onChange({ ...bundle, items: exists ? bundle.items.map((i) => (i.id === item.id ? item : i)) : [...bundle.items, item] });
   };
@@ -118,7 +125,7 @@ export function EventWorkspace({
               {syncState === "error" && <span className="text-[#ff9b85]">، لم يُحفظ</span>}
             </p>
           </div>
-          {!limited && role !== "viewer" && (
+          {!limited && !viewOnly && (
             <button onClick={() => setBudgetSettings(true)} className="press shrink-0 rounded-full bg-white/8 px-3 py-2 text-xs hover:bg-white/15">
               تعديل الخطة
             </button>
@@ -151,19 +158,22 @@ export function EventWorkspace({
       </div>
 
       <main key={tab} className="settle mx-auto max-w-5xl space-y-4 px-4 pb-32 pt-4">
+        {viewOnlyAccess && tab !== "talk" && (
+          <p className="rounded-xl bg-sand-100 px-3 py-2 text-xs text-ink-700">👁 صلاحيتك هنا مشاهدة فقط. تقدر تتكلم في المحادثة وترسل اقتراح لصاحب الحدث.</p>
+        )}
         {monthly && monthKey && month && (tab === "budget" || tab === "people" || tab === "qatta") && (
           <div className="space-y-3">
-            <MonthBar bundle={full} selected={monthKey} onSelect={setPickedMonth} onStartNext={() => setStartingMonth(true)} />
+            <MonthBar bundle={full} selected={monthKey} onSelect={setPickedMonth} onStartNext={viewOnly ? undefined : () => setStartingMonth(true)} />
             <MonthStatus
               month={month}
               settled={monthSettled(full, monthKey)}
               pending={pendingTransfers}
-              onClose={() => {
+              onClose={viewOnly ? undefined : () => {
                 if (pendingTransfers && !confirm(`باقي ${pendingTransfers} تحويل في ${formatMonth(monthKey)}. يُقفل الشهر وينتقل الباقي للشهر التالي كرصيد سابق. متابعة؟`)) return;
                 onFullChange(closeMonth(full, monthKey, profile.displayName));
                 notify(`أُقفل ${formatMonth(monthKey)}`);
               }}
-              onReopen={() => {
+              onReopen={viewOnly ? undefined : () => {
                 if (!confirm(`إعادة فتح ${formatMonth(monthKey)}؟ سيُسجّل أنك فتحته الآن.`)) return;
                 onFullChange(reopenMonth(full, monthKey, profile.displayName));
                 notify(`أُعيد فتح ${formatMonth(monthKey)}`);
@@ -175,23 +185,23 @@ export function EventWorkspace({
         {tab === "budget" && (
           <>
             <MyBalanceCard bundle={bundle} meId={me?.id} onOpenSettlement={() => setTab("qatta")} />
-            <UpcomingPayments bundle={bundle} onOpenItem={(item) => !locked && setEditing({ draft: item, isNew: false })} />
-            {event.budgetMode === "top_down" && <CategoryAllocation bundle={bundle} onChange={(categories) => onChange({ ...bundle, categories })} />}
+            <UpcomingPayments bundle={bundle} onOpenItem={(item) => !ro && setEditing({ draft: item, isNew: false })} />
+            {event.budgetMode === "top_down" && !viewOnly && <CategoryAllocation bundle={bundle} onChange={(categories) => onChange({ ...bundle, categories })} />}
             <BudgetLedger
               bundle={bundle}
-              readOnly={locked}
-              onUpdateItem={upsertItem}
+              readOnly={ro}
+              onUpdateItem={ro ? undefined : upsertItem}
               onEditItem={(item) => setEditing({ draft: item, isNew: false })}
-              onAddItem={locked ? undefined : (k) => openNew(k)}
+              onAddItem={ro ? undefined : (k) => openNew(k)}
               meParticipantId={me?.id ?? null}
               onComment={storage.mode === "cloud" ? setCommenting : undefined}
             />
-            {project && <ProjectTools bundle={bundle} onChange={onChange} />}
+            {project && !viewOnly && <ProjectTools bundle={bundle} onChange={onChange} />}
           </>
         )}
         {tab === "talk" && <EventTalk bundle={full} profile={profile} cloud={storage.mode === "cloud"} />}
-        {tab === "people" && <ParticipantsManager bundle={full} profile={profile} storage={storage} onChange={onFullChange} notify={notify} monthKey={monthKey} locked={locked} />}
-        {tab === "qatta" && <SettlementView bundle={bundle} readOnly={locked} onChange={onChange} highlightParticipantId={me?.id} />}
+        {tab === "people" && <ParticipantsManager bundle={full} profile={profile} storage={storage} onChange={onFullChange} notify={notify} monthKey={monthKey} locked={locked} readOnly={viewOnly} canSetAccess={isOwner && !project} />}
+        {tab === "qatta" && <SettlementView bundle={bundle} readOnly={ro} onChange={onChange} highlightParticipantId={me?.id} />}
         {tab === "import" && <SmartImport event={event} onUse={(draft) => openNew(project ? bundle.categories[0]?.key : draft.categoryKey ?? "supplies", project ? { ...draft, categoryKey: undefined } : draft)} />}
         {tab === "planner" && event.type === "trip" && (
           <SmartPlanner
@@ -211,7 +221,7 @@ export function EventWorkspace({
         )}
       </main>
 
-      {(tab === "budget" || tab === "qatta") && !locked && role !== "viewer" && (
+      {(tab === "budget" || tab === "qatta") && !ro && (
         <Dock label={monthly ? "إضافة مصروف للشهر" : "إضافة مصروف"} onClick={() => openNew()} />
       )}
 
