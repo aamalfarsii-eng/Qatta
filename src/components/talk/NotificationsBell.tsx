@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { listNotifications, markAllRead, markRead, subscribeNotifications, timeAgo, unreadCount, type AppNotification } from "@/lib/talk";
+import { listNotifications, markAllRead, markRead, notificationFocus, subscribeNotifications, timeAgo, unreadCount, type AppNotification, type TalkFocus } from "@/lib/talk";
 import { Button, Sheet, cx } from "../ui";
 import { Glyph } from "../Icon";
 
@@ -16,7 +16,7 @@ const ICON: Record<AppNotification["kind"], string> = {
 };
 
 /** جرس الإشعارات داخل التطبيق: الإشارات والإعلانات والاقتراحات وردود الأدمن */
-export function NotificationsBell({ userId, onOpenEvent }: { userId: string; onOpenEvent: (id: string) => void }) {
+export function NotificationsBell({ userId, onOpenEvent }: { userId: string; onOpenEvent: (id: string, focus?: TalkFocus) => void }) {
   const [list, setList] = useState<AppNotification[]>([]);
   const [open, setOpen] = useState(false);
   const unread = unreadCount(list);
@@ -69,7 +69,7 @@ export function NotificationsBell({ userId, onOpenEvent }: { userId: string; onO
                     }
                     if (n.eventId) {
                       setOpen(false);
-                      onOpenEvent(n.eventId);
+                      onOpenEvent(n.eventId, notificationFocus(n) ?? undefined);
                     }
                   }}
                 >

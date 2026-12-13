@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { Participant, Profile } from "@/types/budget";
-import { deleteMessage, latestPinned, listMessages, parseMentions, sendMessage, setPinned, splitMentions, subscribeMessages, timeAgo, uploadChatMedia, upsertMessage, type ChatAttachment, type ChatMessage } from "@/lib/talk";
+import { deleteMessage, latestPinned, listMessages, nearestMessage, parseMentions, sendMessage, setPinned, splitMentions, subscribeMessages, timeAgo, uploadChatMedia, upsertMessage, type ChatAttachment, type ChatMessage } from "@/lib/talk";
 import { compressImage } from "@/lib/media";
 import { MessageMedia, VoiceRecorder } from "./ChatMedia";
 import { Button, cx } from "../ui";
@@ -17,6 +17,7 @@ export function ChatThread({
   canPin,
   isOwner,
   compact = false,
+  highlightAt,
 }: {
   eventId: string;
   itemId?: string | null;
@@ -25,6 +26,8 @@ export function ChatThread({
   canPin: boolean;
   isOwner: boolean;
   compact?: boolean;
+  /** وقت إشعار: نوصل لأقرب رسالة له ونبرزها لحظة */
+  highlightAt?: string;
 }) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [loading, setLoading] = useState(true);
@@ -55,9 +58,26 @@ export function ChatThread({
     };
   }, [eventId, itemId]);
 
+  const listRef = useRef<HTMLDivElement>(null);
+  const target = useRef(highlightAt);
+  const [flash, setFlash] = useState<string | null>(null);
+
   useEffect(() => {
-    endRef.current?.scrollIntoView({ block: "end" });
-  }, [messages.length]);
+    // أول ما تجهز الرسائل وفيه إشعار: ننزل لرسالته بدل آخر المحادثة
+    if (target.current && !loading) {
+      const hit = nearestMessage(messages, target.current);
+      target.current = undefined;
+      const el = hit && listRef.current?.querySelector<HTMLElement>(`[data-msg="${hit.id}"]`);
+      if (hit && el) {
+        el.scrollIntoView({ block: "center" });
+        setFlash(hit.id);
+        const t = setTimeout(() => setFlash(null), 2200);
+        return () => clearTimeout(t);
+      }
+    }
+    if (!target.current) endRef.current?.scrollIntoView({ block: "end" });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [messages.length, loading]);
 
   const pinned = itemId ? null : latestPinned(messages);
 
@@ -128,7 +148,7 @@ export function ChatThread({
         </div>
       )}
 
-      <div className={cx("space-y-2 overflow-y-auto", compact ? "max-h-[45dvh]" : "max-h-[60dvh] min-h-[30dvh]")}>
+      <div ref={listRef} className={cx("space-y-2 overflow-y-auto", compact ? "max-h-[45dvh]" : "max-h-[60dvh] min-h-[30dvh]")}>
         {loading && <p className="py-6 text-center text-xs text-ink-500">لحظة…</p>}
         {!loading && !messages.length && (
           <p className="py-8 text-center text-sm text-ink-500">{itemId ? "ما فيه تعليقات على هذا البند بعد." : "ابدأ الكلام مع المشاركين. اكتب @ واسم الشخص عشان يوصله تنبيه."}</p>
@@ -136,8 +156,8 @@ export function ChatThread({
         {messages.map((m) => {
           const mine = m.authorId === profile.id;
           return (
-            <div key={m.id} className={cx("flex", mine ? "justify-start" : "justify-end")}>
-              <div className={cx("bubble max-w-[85%] rounded-[18px] px-3.5 py-2", mine ? "bubble-mine rounded-es-md" : "bubble-other rounded-ee-md")}>
+            <div key={m.id} data-msg={m.id} className={cx("flex", mine ? "justify-start" : "justify-end")}>
+              <div className={cx("bubble max-w-[85%] rounded-[18px] px-3.5 py-2", mine ? "bubble-mine rounded-es-md" : "bubble-other rounded-ee-md", flash === m.id && "msg-flash")}>
                 {!mine && <p className="text-2xs text-teal-700">{m.authorName || "مشارك"}</p>}
                 {m.attachment && <MessageMedia attachment={m.attachment} />}
                 {m.body.trim() && (

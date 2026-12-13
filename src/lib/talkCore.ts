@@ -73,3 +73,35 @@ export function formatSeconds(total: number): string {
   const s = Math.max(0, Math.round(total || 0));
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 }
+
+/** وين يودّي الضغط على إشعار داخل الحدث */
+export interface TalkFocus {
+  /** chat: المحادثة، ideas: الاقتراحات، comments: تعليقات بند */
+  view: "chat" | "ideas" | "comments";
+  itemId?: string;
+  /** وقت الإشعار، نستخدمه نوصل لأقرب رسالة له */
+  at?: string;
+}
+
+export function notificationFocus(n: { kind: string; itemId: string | null; createdAt: string }): TalkFocus | null {
+  if (n.kind === "suggestion" || n.kind === "suggestion_status") return { view: "ideas" };
+  if (n.kind === "feedback_status") return null;
+  if (n.itemId) return { view: "comments", itemId: n.itemId, at: n.createdAt };
+  return { view: "chat", at: n.createdAt };
+}
+
+/** أقرب رسالة لوقت الإشعار (خلال دقيقتين)، لأن الإشعار ينكتب لحظة الرسالة */
+export function nearestMessage<T extends { id: string; createdAt: string }>(list: T[], at: string, windowMs = 120_000): T | null {
+  const t = Date.parse(at);
+  if (Number.isNaN(t)) return null;
+  let best: T | null = null;
+  let bestGap = Infinity;
+  for (const m of list) {
+    const gap = Math.abs(Date.parse(m.createdAt) - t);
+    if (gap < bestGap) {
+      best = m;
+      bestGap = gap;
+    }
+  }
+  return bestGap <= windowMs ? best : null;
+}
