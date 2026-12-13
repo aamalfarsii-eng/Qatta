@@ -8,6 +8,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import type { EventSummary, Profile } from "@/types/budget";
 import type { Household, HouseholdMember, MoneyLine, MoneyMonth, MoneyTransfer, PlanBundle, Pocket } from "@/types/plan";
 import type { StorageAdapter } from "@/lib/storage";
+import { readPlanSnapshot, writePlanSnapshot } from "@/lib/planCache";
 import { getPlanStore } from "@/lib/planStorage";
 import { isManager, memberFor, monthTotals, planMonthKeys, roleOf, canEdit as canEditRole, isClosed } from "@/lib/plan";
 import { addMonths, formatMonth, monthKeyOf } from "@/lib/monthly";
@@ -19,7 +20,7 @@ import { PocketsView } from "./PocketsView";
 import { FamilyView } from "./FamilyView";
 import { YearView } from "./YearView";
 import { SettingsForm, SetupForm, type SetupResult } from "./PlanForms";
-import { IconChip } from "../Icon";
+import { Icon, IconChip } from "../Icon";
 
 export type PlanTab = "month" | "pockets" | "family" | "year";
 
@@ -31,6 +32,8 @@ export interface PlanCtx {
   /** معرّف الفرد الذي تُنسب له أسطري (فرد البيت المرتبط بحسابي) */
   meId: string;
   manager: boolean;
+  /** البيانات جات من السحابة في هذي الفتحة (مو من النسخة السريعة) */
+  fresh: boolean;
   canEdit: boolean;
   cur: string;
   monthKey: string;
@@ -71,15 +74,20 @@ export function PlanHome({
   notify: (m: string) => void;
 }) {
   const store = useMemo(() => getPlanStore(), []);
-  const [loading, setLoading] = useState(true);
-  const [households, setHouseholds] = useState<Household[]>([]);
-  const [activeId, setActiveId] = useState<string | null>(null);
-  const [plan, setPlan] = useState<PlanBundle | null>(null);
+  // آخر نسخة محفوظة: تنعرض فوراً، والتحديث من السحابة يجي بهدوء بعدها
+  const [snap] = useState(() => readPlanSnapshot(profile.id));
+  const [loading, setLoading] = useState(!snap?.plan);
+  const [fresh, setFresh] = useState(false);
+  const [households, setHouseholds] = useState<Household[]>(() => snap?.households ?? []);
+  const [activeId, setActiveId] = useState<string | null>(() => snap?.plan?.household.id ?? null);
+  const [plan, setPlan] = useState<PlanBundle | null>(() => snap?.plan ?? null);
   const [monthKey, setMonthKey] = useState(() => monthKeyOf());
   const [tab, setTab] = useState<PlanTab>("month");
   const [setupOpen, setSetupOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [seen, setSeen] = useState<string>("");
+  const [seen, setSeen] = useState<string>(() =>
+    snap?.plan && typeof window !== "undefined" ? (window.localStorage.getItem(`qatta-plan-seen-${snap.plan.household.id}`) ?? "") : "",
+  );
 
   const load = useCallback(
     async (id: string, quiet = false) => {
@@ -87,6 +95,7 @@ export function PlanHome({
       try {
         const p = await store.loadPlan(id);
         setPlan(p);
+        setFresh(true);
         if (p && typeof window !== "undefined") setSeen(window.localStorage.getItem(`qatta-plan-seen-${p.household.id}`) ?? "");
       } catch (e) {
         if (!quiet) notify(e instanceof Error ? e.message : "تعذّر تحميل الميزانية");
@@ -97,30 +106,49 @@ export function PlanHome({
     [store, notify],
   );
 
-  // أول تحميل: ميزانيات البيت التي أنا فيها
+  // أول تحميل: قائمة البيوت وخطة البيت المختار يطلبون مع بعض، مو واحد بعد الثاني
   useEffect(() => {
     let alive = true;
+    const quiet = !!snap?.plan;
     (async () => {
+      const saved = typeof window !== "undefined" ? window.localStorage.getItem("qatta-plan-active") : null;
+      const early = saved ? store.loadPlan(saved).catch(() => null) : null;
       try {
         const hs = await store.listHouseholds(profile);
         if (!alive) return;
         setHouseholds(hs);
         pruneHouseholdMarks(hs.map((h) => h.id));
-        const saved = typeof window !== "undefined" ? window.localStorage.getItem("qatta-plan-active") : null;
         const pick = hs.find((h) => h.id === saved) ?? hs[0] ?? null;
         setActiveId(pick?.id ?? null);
-        if (pick) await load(pick.id);
-        else setLoading(false);
+        if (!pick) {
+          setPlan(null);
+          setLoading(false);
+          return;
+        }
+        const p = pick.id === saved && early ? await early : null;
+        if (!alive) return;
+        if (p) {
+          setPlan(p);
+          setFresh(true);
+          setSeen(window.localStorage.getItem(`qatta-plan-seen-${p.household.id}`) ?? "");
+          setLoading(false);
+        } else await load(pick.id, quiet);
       } catch (e) {
         if (!alive) return;
-        notify(e instanceof Error ? e.message : "تعذّر تحميل مصروف البيت");
+        if (!quiet) notify(e instanceof Error ? e.message : "تعذّر تحميل مصروف البيت");
         setLoading(false);
       }
     })();
     return () => {
       alive = false;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [store, profile, load, notify]);
+
+  // كل تغيير يتحفظ نسخة سريعة للفتحة الجاية
+  useEffect(() => {
+    if (!loading) writePlanSnapshot(profile.id, households, plan);
+  }, [profile.id, households, plan, loading]);
 
   // حفظ متفائل: نحدّث الشاشة فوراً ثم نحفظ، ولو فشل نعيد التحميل من المصدر
   const mutate = useCallback(
@@ -140,6 +168,47 @@ export function PlanHome({
     },
     [store, notify, load, activeId],
   );
+
+  const switchTo = (id: string) => {
+    window.localStorage.setItem("qatta-plan-active", id);
+    setActiveId(id);
+    setMonthKey(monthKeyOf());
+    setTab("month");
+    void load(id);
+  };
+
+  const resetHousehold = async (h: Household) => {
+    try {
+      await store.resetHousehold(h.id);
+      const settings = { ...h.settings, closedYears: {}, lineDefaults: {} };
+      await store.saveHousehold({ ...h, settings });
+      setSettingsOpen(false);
+      setMonthKey(monthKeyOf());
+      await load(h.id);
+      notify(`تصفّر ${h.name}، وبقى الأفراد وخانات الفائض`);
+    } catch (e) {
+      notify(e instanceof Error ? e.message : "تعذّر التصفير");
+      void load(h.id, true);
+    }
+  };
+
+  const deleteHousehold = async (h: Household) => {
+    try {
+      await store.deleteHousehold(h.id);
+      const rest = households.filter((x) => x.id !== h.id);
+      setHouseholds(rest);
+      setSettingsOpen(false);
+      notify(`انحذف ${h.name}`);
+      if (rest[0]) switchTo(rest[0].id);
+      else {
+        window.localStorage.removeItem("qatta-plan-active");
+        setActiveId(null);
+        setPlan(null);
+      }
+    } catch (e) {
+      notify(e instanceof Error ? e.message : "تعذّر الحذف");
+    }
+  };
 
   const createFromSetup = async (r: SetupResult) => {
     try {
@@ -197,6 +266,7 @@ export function PlanHome({
   const meId = me?.id ?? plan.members.find((m) => m.profileId === plan.household.ownerId)?.id ?? plan.members[0]?.id ?? "";
 
   const ctx: PlanCtx = {
+    fresh,
     plan,
     profile,
     me,
@@ -244,6 +314,30 @@ export function PlanHome({
 
   return (
     <div className="space-y-4">
+      <div className="no-scrollbar -mx-1 flex items-center gap-2 overflow-x-auto px-1 pb-0.5" role="tablist" aria-label="البيوت">
+        {households.map((h) => (
+          <button
+            key={h.id}
+            role="tab"
+            aria-selected={h.id === plan.household.id}
+            onClick={() => h.id !== plan.household.id && switchTo(h.id)}
+            className={cx(
+              "press shrink-0 rounded-full px-4 py-1.5 text-sm font-semibold transition",
+              h.id === plan.household.id ? "bg-teal-900 text-white shadow-sm" : "bg-surface/70 text-ink-700 ring-1 ring-sand-200 hover:bg-surface",
+            )}
+          >
+            {h.name}
+          </button>
+        ))}
+        <button
+          onClick={() => setSetupOpen(true)}
+          className="press inline-flex shrink-0 items-center gap-1 rounded-full px-3 py-1.5 text-sm font-semibold text-teal-800 border border-dashed border-teal-600/40 hover:bg-teal-50"
+        >
+          <Icon name="plus" size={14} />
+          بيت جديد
+        </button>
+      </div>
+
       {news && (
         <Card className="flex items-center gap-3 border-saffron-500/40 p-3">
           <IconChip name="moon" size={18} className="sm" />
@@ -312,7 +406,7 @@ export function PlanHome({
         {(
           [
             ["month", "الشهر"],
-            ["pockets", "الجيوب"],
+            ["pockets", "الفائض"],
             ["family", "العائلة"],
             ["year", "السنة"],
           ] as const
@@ -336,27 +430,8 @@ export function PlanHome({
       <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 pt-2 text-xs">
         {manager && (
           <button className="font-semibold text-teal-700 underline underline-offset-4" onClick={() => setSettingsOpen(true)}>
-            إعدادات البيت ونسب الادخار
+            إعدادات البيت، التصفير والحذف
           </button>
-        )}
-        {households.length > 1 && (
-          <select
-            aria-label="اختر ميزانية"
-            className="rounded-lg bg-sand-100 px-2 py-1 text-xs"
-            value={activeId ?? ""}
-            onChange={(e) => {
-              const id = e.target.value;
-              window.localStorage.setItem("qatta-plan-active", id);
-              setActiveId(id);
-              void load(id);
-            }}
-          >
-            {households.map((h) => (
-              <option key={h.id} value={h.id}>
-                {h.name}
-              </option>
-            ))}
-          </select>
         )}
         {!manager && <Badge tone="teal">{role === "viewer" ? "تشاهد الخطة فقط" : "عضو في ميزانية " + plan.household.name}</Badge>}
       </div>
@@ -369,7 +444,66 @@ export function PlanHome({
             if (await ctx.saveHousehold(h, "حُفظت الإعدادات")) setSettingsOpen(false);
           }}
         />
+        <HouseDanger
+          household={plan.household}
+          isOwner={plan.household.ownerId === profile.id}
+          onReset={() => resetHousehold(plan.household)}
+          onDelete={() => deleteHousehold(plan.household)}
+        />
       </Sheet>
+      <Sheet open={setupOpen} onClose={() => setSetupOpen(false)} title="بيت جديد">
+        <SetupForm profile={profile} onSubmit={createFromSetup} />
+      </Sheet>
+    </div>
+  );
+}
+
+/** تصفير البيت أو حذفه: كل واحد يحتاج ضغطة تأكيد ثانية */
+function HouseDanger({ household, isOwner, onReset, onDelete }: { household: Household; isOwner: boolean; onReset: () => Promise<void>; onDelete: () => Promise<void> }) {
+  const [ask, setAsk] = useState<"reset" | "delete" | null>(null);
+  const [busy, setBusy] = useState(false);
+  const run = async (f: () => Promise<void>) => {
+    setBusy(true);
+    try {
+      await f();
+    } finally {
+      setBusy(false);
+      setAsk(null);
+    }
+  };
+  return (
+    <div className="mt-6 space-y-3 border-t border-sand-200 pt-5">
+      {ask ? (
+        <div className="space-y-3 rounded-2xl bg-over-50 p-4">
+          <p className="text-sm font-semibold text-over-600">
+            {ask === "reset" ? `متأكد تصفّر ${household.name}؟` : `متأكد تحذف ${household.name} كامل؟`}
+          </p>
+          <p className="text-xs text-ink-700">
+            {ask === "reset"
+              ? "ينمسح كل الدخل والمصاريف والشهور وحركات الفائض، ويبقى الأفراد وأسماء خانات الفائض والإعدادات. ما ينرجع."
+              : "ينحذف البيت بكل شهوره وأفراده وفائضه، ويختفي عند كل اللي مشاركينك فيه. ما ينرجع."}
+          </p>
+          <div className="flex gap-2">
+            <Button variant="danger" className="flex-1" disabled={busy} onClick={() => run(ask === "reset" ? onReset : onDelete)}>
+              {busy ? "…" : ask === "reset" ? "صفّر البيت" : "احذف البيت"}
+            </Button>
+            <Button variant="ghost" disabled={busy} onClick={() => setAsk(null)}>
+              تراجع
+            </Button>
+          </div>
+        </div>
+      ) : (
+        <div className="flex gap-2">
+          <Button variant="ghost" className="flex-1" onClick={() => setAsk("reset")}>
+            تصفير البيت
+          </Button>
+          {isOwner && (
+            <Button variant="ghost" className="flex-1 !text-over-600" onClick={() => setAsk("delete")}>
+              حذف البيت
+            </Button>
+          )}
+        </div>
+      )}
     </div>
   );
 }

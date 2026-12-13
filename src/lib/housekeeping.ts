@@ -9,6 +9,7 @@ export const PROTECTED_KEYS = new Set([
   "qatta-section",
   "qatta-monthly-tab",
   "qatta-plan-active",
+  "qatta-plan-snap", // نسخة سريعة من مصروف البيت لفتح أسرع
   "qatta:housekeeping",
 ]);
 

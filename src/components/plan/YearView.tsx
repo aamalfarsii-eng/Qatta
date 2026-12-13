@@ -30,7 +30,7 @@ export function YearView({ ctx }: { ctx: PlanCtx }) {
         {[
           ["الدخل", y.income, "text-teal-900"],
           ["المصروف", y.spent, "text-ink-900"],
-          ["للجيوب", y.saved, "text-save-600"],
+          ["للفائض", y.saved, "text-save-600"],
         ].map(([label, v, cls]) => (
           <Card key={label as string} className="p-3 text-center">
             <p className="text-xs text-ink-500">{label}</p>
@@ -79,11 +79,11 @@ export function YearView({ ctx }: { ctx: PlanCtx }) {
 
       <Card className="flex items-center justify-between p-4">
         <div>
-          <p className="text-xs text-ink-500">مجموع جيوبك الآن</p>
+          <p className="text-xs text-ink-500">مجموع الفائض الآن</p>
           <p className="num font-display text-2xl font-bold text-teal-900">{money(saved)}</p>
         </div>
         <button className="text-xs font-semibold text-teal-700 underline underline-offset-4" onClick={() => ctx.setTab("pockets")}>
-          الجيوب
+          الفائض
         </button>
       </Card>
     </div>
@@ -100,7 +100,7 @@ function YearCloseCard({ ctx, year }: { ctx: PlanCtx; year: number }) {
   const [busy, setBusy] = useState(false);
   const rec = plan.household.settings.closedYears?.[String(year)];
   const moved = plan.transfers.filter((t) => rec?.transferIds.includes(t.id));
-  const pocketName = (id: string | null) => plan.pockets.find((p) => p.id === id)?.name ?? "جيب";
+  const pocketName = (id: string | null) => plan.pockets.find((p) => p.id === id)?.name ?? "فائض";
   const hasE = !!pocketOfKind(plan, "emergency");
   const hasI = !!pocketOfKind(plan, "investment");
   const over = toE + toI > pre.treasuryBalance;

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { LineKind, MoneyLine } from "@/types/plan";
 import { LINE_KIND_LABELS } from "@/types/plan";
 import {
@@ -53,6 +53,18 @@ export function MonthBoard({ ctx, lastKnown }: { ctx: PlanCtx; lastKnown: string
   const hasEarlier = plan.lines.some((l) => l.monthKey < key && l.recurring);
   const needsStart = lines.length === 0 && hasEarlier && !closed;
 
+  // الدخل والمصاريف المتكررة تنضاف تلقائي أول ما تفتح شهر جديد، بدون زر
+  const started = useRef<Set<string>>(new Set());
+  useEffect(() => {
+    if (!needsStart || !ctx.canEdit || !ctx.fresh || started.current.has(key)) return;
+    started.current.add(key);
+    const s = startMonth(plan, key);
+    void (async () => {
+      const exists = plan.months.some((m) => m.key === key);
+      if (exists || (await ctx.saveMonth(s.month))) await ctx.saveLines(s.lines);
+    })();
+  }, [needsStart, ctx, key, plan]);
+
   // حصتي من القطة الشهرية لهذا الشهر: تُقترح كمصروف ثابت
   const monthlyEvents = useMemo(() => ctx.events.filter((e) => e.type === "monthly"), [ctx.events]);
   useEffect(() => {
@@ -86,7 +98,7 @@ export function MonthBoard({ ctx, lastKnown }: { ctx: PlanCtx; lastKnown: string
 
   return (
     <div className="space-y-4">
-      {needsStart && (
+      {needsStart && !ctx.canEdit && (
         <Card className="overflow-hidden">
           <div className="flex items-center gap-4 p-4">
             <ArtMoonTides className="w-24 shrink-0" />
@@ -121,7 +133,7 @@ export function MonthBoard({ ctx, lastKnown }: { ctx: PlanCtx; lastKnown: string
 
       {qattaToAdd.length > 0 && ctx.canEdit && !closed && (
         <Card className="space-y-2 p-4">
-          <p className="text-xs font-semibold text-teal-700">من الصندوق المشترك</p>
+          <p className="text-xs font-semibold text-teal-700">من المصاريف المشتركة</p>
           {qattaToAdd.map((q) => (
             <div key={q.eventId} className="flex items-center justify-between gap-3">
               <p className="min-w-0 text-sm">
@@ -132,7 +144,7 @@ export function MonthBoard({ ctx, lastKnown }: { ctx: PlanCtx; lastKnown: string
                 variant="secondary"
                 onClick={() =>
                   ctx.saveLines(
-                    [{ ...newLine(plan, ctx.meId, { kind: "fixed", monthKey: key, title: `حصتي في ${q.name}`, planned: q.amount, note: "من الصندوق المشترك" }), seriesId: q.eventId }],
+                    [{ ...newLine(plan, ctx.meId, { kind: "fixed", monthKey: key, title: `حصتي في ${q.name}`, planned: q.amount, note: "من المصاريف المشتركة" }), seriesId: q.eventId }],
                     "أُضيفت للمصاريف الثابتة",
                   )
                 }
@@ -324,13 +336,30 @@ function LineForm({ ctx, line, isNew, onDone }: { ctx: PlanCtx; line: MoneyLine;
       copies.length && scope === "future" && changedPlan
         ? copies.map((c) => ({ ...c, title, planned: next.planned, day: next.day, isPrivate: next.isPrivate, ownerId: next.ownerId, updatedAt: next.updatedAt }))
         : [];
-    if (await ctx.saveLines([next, ...extra], isNew ? "أُضيف" : "حُفظ")) onDone();
+    if (!(await ctx.saveLines([next, ...extra], isNew ? "أُضيف" : "حُفظ"))) return;
+    // المبلغ الافتراضي للشهور الجاية: «هذا الشهر فقط» يخليه على حاله، «وما بعده» يغيّره
+    if (!isNew && ctx.manager && line.recurring && next.planned !== line.planned) {
+      const series = line.seriesId ?? line.id;
+      const defaults = { ...(plan.household.settings.lineDefaults ?? {}) };
+      if (scope === "future" || !next.recurring) delete defaults[series];
+      else if (defaults[series] == null) defaults[series] = line.planned;
+      await ctx.saveHousehold({ ...plan.household, settings: { ...plan.household.settings, lineDefaults: defaults } });
+    }
+    onDone();
   };
 
   const remove = async () => {
     const ids = [line.id, ...(scope === "future" ? copies.map((c) => c.id) : [])];
-    if (await ctx.removeLines(ids, "حُذف")) onDone();
+    if (!(await ctx.removeLines(ids, "حُذف"))) return;
+    const series = line.seriesId ?? line.id;
+    if (ctx.manager && scope === "future" && plan.household.settings.lineDefaults?.[series] != null) {
+      const defaults = { ...plan.household.settings.lineDefaults };
+      delete defaults[series];
+      await ctx.saveHousehold({ ...plan.household, settings: { ...plan.household.settings, lineDefaults: defaults } });
+    }
+    onDone();
   };
+  const recurringEdit = !isNew && line.recurring && d.recurring && d.planned !== line.planned;
 
   return (
     <div className="space-y-4">
@@ -375,7 +404,7 @@ function LineForm({ ctx, line, isNew, onDone }: { ctx: PlanCtx; line: MoneyLine;
         </Field>
       </div>
       <div className="space-y-2 rounded-2xl bg-sand-100/70 p-3">
-        <Toggle checked={d.recurring} onChange={(recurring) => set({ recurring })} label="يتكرر كل شهر" hint="يُنسخ تلقائياً لما تبدأ الشهر الجاي" />
+        <Toggle checked={d.recurring} onChange={(recurring) => set({ recurring })} label="يتكرر كل شهر" hint="ينضاف تلقائي كل شهر جديد" />
         {mine && plan.members.length > 1 && (
           <Toggle checked={d.isPrivate} onChange={(isPrivate) => set({ isPrivate })} label="خاص فيني" hint="يدخل مبلغه في مجموع البيت بدون اسم أو تفاصيل" />
         )}
@@ -383,14 +412,14 @@ function LineForm({ ctx, line, isNew, onDone }: { ctx: PlanCtx; line: MoneyLine;
       <Field label="ملاحظة" hint="اختياري">
         <TextInput value={d.note ?? ""} onChange={(e) => set({ note: e.target.value || null })} />
       </Field>
-      {copies.length > 0 && (changedPlan || confirmDelete) && (
-        <Field label="التعديل يشمل" group>
+      {((copies.length > 0 && (changedPlan || confirmDelete)) || (ctx.manager && recurringEdit)) && (
+        <Field label={confirmDelete ? "الحذف يشمل" : "المبلغ الجديد يشمل"} group>
           <Segmented
             value={scope}
             onChange={setScope}
             options={[
-              { value: "this", label: "هذا الشهر فقط" },
-              { value: "future", label: `هذا الشهر وما بعده (${copies.length + 1})` },
+              { value: "this", label: "هذا الشهر بس" },
+              { value: "future", label: copies.length ? `هذا الشهر واللي بعده (${copies.length + 1})` : "هذا الشهر واللي بعده" },
             ]}
           />
         </Field>
@@ -554,7 +583,7 @@ function SavingForm({ ctx, kind, onDone }: { ctx: PlanCtx; kind: "emergency" | "
   return (
     <div className="space-y-4">
       <p className="text-sm text-ink-700">
-        من متبقي {formatMonth(ctx.monthKey)} إلى جيب <b>{s.pocket.name}</b>.
+        من متبقي {formatMonth(ctx.monthKey)} إلى فائض <b>{s.pocket.name}</b>.
       </p>
       <Field label="المبلغ" hint={amount !== suggested ? `المقترح ${ctx.money(suggested)}. نحفظ المقترح واللي اخترته.` : "هذا المقترح حسب نسبتك. عدّله إذا تبي."}>
         <AmountInput value={amount} onCommit={setAmount} nullable ariaLabel="مبلغ الادخار" className="h-12 text-lg" />

@@ -27,6 +27,8 @@ export interface PlanStore {
   loadPlan(householdId: string): Promise<PlanBundle | null>;
   saveHousehold(h: Household): Promise<void>;
   deleteHousehold(id: string): Promise<void>;
+  /** تصفير البيت: يمسح الشهور والأسطر والتحويلات، ويبقى الأفراد والجيوب والإعدادات */
+  resetHousehold(id: string): Promise<void>;
   upsertMember(m: HouseholdMember): Promise<void>;
   removeMember(id: string): Promise<void>;
   upsertMonth(m: MoneyMonth): Promise<void>;
@@ -49,7 +51,18 @@ export function normalizeSettings(raw: unknown): HouseholdSettings {
     investment: rule(r.investment, DEFAULT_SETTINGS.investment),
     setupDone: !!r.setupDone,
     closedYears: closedYearsOf((r as { closedYears?: unknown }).closedYears),
+    lineDefaults: lineDefaultsOf((r as { lineDefaults?: unknown }).lineDefaults),
   };
+}
+
+function lineDefaultsOf(raw: unknown): Record<string, number> {
+  if (!raw || typeof raw !== "object") return {};
+  const out: Record<string, number> = {};
+  for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+    const n = Number(v);
+    if (k && Number.isFinite(n) && n >= 0) out[k] = n;
+  }
+  return out;
 }
 
 function closedYearsOf(raw: unknown): HouseholdSettings["closedYears"] {
@@ -138,6 +151,13 @@ class LocalPlanStore implements PlanStore {
     const db = this.read();
     delete db[id];
     this.write(db);
+  }
+  async resetHousehold(id: string) {
+    this.edit(id, (p) => {
+      p.months = [];
+      p.lines = [];
+      p.transfers = [];
+    });
   }
   async upsertMember(m: HouseholdMember) {
     this.edit(m.householdId, (p) => (p.members = [...p.members.filter((x) => x.id !== m.id), m]));
@@ -326,6 +346,15 @@ class SupabasePlanStore implements PlanStore {
     const { error } = await this.sb.from("households").delete().eq("id", id);
     fail(error, "تعذّر حذف الميزانية");
   }
+  async resetHousehold(id: string) {
+    // التحويلات ثم الشهور (فتنفتح الشهور المقفلة) ثم الأسطر
+    const t = await this.sb.from("money_transfers").delete().eq("household_id", id);
+    fail(t.error, "تعذّر تصفير التحويلات");
+    const m = await this.sb.from("money_months").delete().eq("household_id", id);
+    fail(m.error, "تعذّر تصفير الشهور");
+    const l = await this.sb.from("money_lines").delete().eq("household_id", id);
+    fail(l.error, "تعذّر تصفير الأسطر");
+  }
   async upsertMember(m: HouseholdMember) {
     const { error } = await this.sb.from("household_members").upsert({
       id: m.id,
@@ -390,12 +419,12 @@ class SupabasePlanStore implements PlanStore {
       owner_id: p.ownerId,
       created_at: p.createdAt,
     });
-    fail(error, "تعذّر حفظ الجيب");
+    fail(error, "تعذّر حفظ الفائض");
   }
   async deletePocket(id: string) {
     const { error } = await this.sb.from("pockets").delete().eq("id", id);
-    if (error && /foreign key|violates/i.test(error.message)) throw new Error("لهذا الجيب حركات. لا يمكن حذفه.");
-    fail(error, "تعذّر حذف الجيب");
+    if (error && /foreign key|violates/i.test(error.message)) throw new Error("لهذا الفائض حركات. لا يمكن حذفه.");
+    fail(error, "تعذّر حذف الفائض");
   }
   async upsertTransfers(ts: MoneyTransfer[]) {
     if (!ts.length) return;

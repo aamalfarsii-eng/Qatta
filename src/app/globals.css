@@ -665,3 +665,6 @@ h1, h2, h3, h4, p, li, figcaption { text-wrap: pretty; }
 }
 /* مسافة تحت المحتوى بقدر الشريط، فآخر بطاقة وأزرارها تبان كاملة */
 .pb-nav { padding-bottom: calc(max(env(safe-area-inset-bottom), 0.75rem) + 7rem); }
+
+.no-scrollbar { scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }

@@ -39,6 +39,9 @@ export interface HouseholdSettings {
   setupDone: boolean;
   /** السنوات المقفلة: مفتاحها السنة "2026" */
   closedYears?: Record<string, YearClose>;
+  /** المبلغ الافتراضي لكل سطر متكرر (مفتاحه seriesId): يُنسخ منه للشهور الجاية
+   *  حتى لو تغيّر مبلغ شهر واحد بس */
+  lineDefaults?: Record<string, number>;
 }
 
 /** إقفال سنة: متى ومن، وتحويلات التوزيع اللي سواها الإقفال حتى تنلغى لو انفتحت السنة */
@@ -193,7 +196,7 @@ export const POCKET_KIND_LABELS: Record<PocketKind, string> = {
   treasury: "الخزينة",
   emergency: "الطوارئ",
   investment: "الاستثمار",
-  custom: "جيب",
+  custom: "فائض",
 };
 
 export const DEFAULT_SETTINGS: HouseholdSettings = {

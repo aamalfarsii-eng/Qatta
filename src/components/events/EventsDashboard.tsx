@@ -112,7 +112,7 @@ export function EventsDashboard({
           <h1 className="title-xl mt-1">{isHome ? "الشهري" : projects ? "مشاريعك" : "أحداثك"}</h1>
           <p className="lede mt-2 max-w-[30ch] text-teal-100">
             {isHome
-              ? "مصروف بيتك وصناديقك المشتركة مع أهلك وربعك، شهراً بشهر."
+              ? "مصروف بيتك ومصاريفك المشتركة مع أهلك وربعك، شهراً بشهر."
               : projects
                 ? "كل مشروع بمراحله وبنوده، والمصروف منه أول بأول."
                 : "سفرة أو حفلة أو مناسبة: خطّط، وسجّل المدفوع، وقسّم بالعدل."}
@@ -124,7 +124,7 @@ export function EventsDashboard({
       <main className="pb-nav space-y-5 px-4 pt-3">
         {isHome && (
           <div className="glass flex rounded-2xl p-1" role="tablist" aria-label="أقسام الشهري">
-            {([["house", "مصروف البيت"], ["shared", "الصناديق المشتركة"]] as const).map(([key, label]) => (
+            {([["house", "مصروف البيت"], ["shared", "المصاريف المشتركة"]] as const).map(([key, label]) => (
               <button
                 key={key}
                 role="tab"
@@ -321,11 +321,11 @@ export function EventsDashboard({
 
 type MonthlyTab = "house" | "shared";
 type NewKind = "event" | "project" | "monthly";
-const NEW_LABEL: Record<NewKind, string> = { event: "حدث جديد", project: "مشروع جديد", monthly: "صندوق مشترك جديد" };
+const NEW_LABEL: Record<NewKind, string> = { event: "حدث جديد", project: "مشروع جديد", monthly: "مصروف مشترك جديد" };
 const EMPTY: Record<NewKind, { title: string; body: string }> = {
   event: { title: "لا توجد أحداث بعد", body: "ابدأ بإنشاء سفرة أو حفلة، وأضف أصحابك برقم الجوال." },
   project: { title: "لا توجد مشاريع بعد", body: "أنشئ مشروعًا وسجّل بنوده ومصاريفه." },
-  monthly: { title: "ما عندك صندوق مشترك بعد", body: "للاستراحة أو الشقة أو أي مصروف يتقاسمه أكثر من شخص كل شهر: لكل شهر بنوده وتسويته، ومن دخل ومن طلع." },
+  monthly: { title: "ما عندك مصروف مشترك بعد", body: "للاستراحة أو الشقة أو أي مصروف يتقاسمه أكثر من شخص كل شهر: لكل شهر بنوده وتسويته، ومن دخل ومن طلع." },
 };
 
 /** حدث جديد: الاسم والنوع فقط. التواريخ والعملة والميزانية لاحقاً من «تعديل الخطة» والإعدادات */
@@ -380,7 +380,7 @@ function NewEventForm({ onSubmit, kind }: { kind: NewKind; onSubmit: (input: New
             ))}
         </div>
       )}
-      <Field label={project ? "اسم المشروع" : monthly ? "اسم الصندوق" : "اسم الحدث"} hint={monthly ? "كل شهر له بنوده وتسويته، وتضيف ربعك برقم الجوال" : undefined}>
+      <Field label={project ? "اسم المشروع" : monthly ? "اسم المصروف المشترك" : "اسم الحدث"} hint={monthly ? "كل شهر له بنوده وتسويته، وتضيف ربعك برقم الجوال" : undefined}>
         <TextInput
           value={name}
           onChange={(e) => setName(e.target.value)}
