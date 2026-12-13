@@ -24,7 +24,7 @@ export function MonthBar({
   bundle: EventBundle;
   selected: string;
   onSelect: (key: string) => void;
-  onStartNext: () => void;
+  onStartNext?: () => void;
 }) {
   const months = monthsOf(bundle);
   return (
@@ -52,12 +52,14 @@ export function MonthBar({
           </button>
         );
       })}
-      <button
-        onClick={onStartNext}
-        className="press shrink-0 rounded-2xl border border-dashed border-teal-600/40 px-3.5 py-2 text-sm font-bold text-teal-700"
-      >
-        + ابدأ {formatMonth(nextMonthKey(months[months.length - 1].key))}
-      </button>
+      {onStartNext && (
+        <button
+          onClick={onStartNext}
+          className="press shrink-0 rounded-2xl border border-dashed border-teal-600/40 px-3.5 py-2 text-sm font-bold text-teal-700"
+        >
+          + ابدأ {formatMonth(nextMonthKey(months[months.length - 1].key))}
+        </button>
+      )}
     </div>
   );
 }
@@ -73,8 +75,9 @@ export function MonthStatus({
   month: QattaMonth;
   settled: boolean;
   pending: number;
-  onClose: () => void;
-  onReopen: () => void;
+  /** فارغ = مشاهدة فقط، بلا أزرار إقفال أو فتح */
+  onClose?: () => void;
+  onReopen?: () => void;
 }) {
   if (month.status === "closed") {
     return (
@@ -82,9 +85,11 @@ export function MonthStatus({
         <span>
           🔒 أقفل {month.closedBy ?? "—"} الشهر {month.closedAt ? `في ${formatDate(month.closedAt)}` : ""}. لا يمكن تعديله إلا بعد إعادة فتحه.
         </span>
-        <Button size="sm" variant="secondary" onClick={onReopen}>
-          إعادة فتح
-        </Button>
+        {onReopen && (
+          <Button size="sm" variant="secondary" onClick={onReopen}>
+            إعادة فتح
+          </Button>
+        )}
       </div>
     );
   }
@@ -94,9 +99,11 @@ export function MonthStatus({
         {settled ? "✅ حسابات الشهر مصفّاة، تقدر تقفله." : pending ? `باقي ${pending} تحويل. لو أقفلته الآن ينتقل الباقي للشهر التالي كرصيد سابق.` : "سجّل مصاريف الشهر، وبعد التسوية أقفله."}
         {month.reopenedBy && ` (أعاد فتحه ${month.reopenedBy} في ${formatDate(month.reopenedAt ?? null)})`}
       </span>
-      <Button size="sm" variant={settled ? "primary" : "secondary"} onClick={onClose}>
-        إقفال الشهر
-      </Button>
+      {onClose && (
+        <Button size="sm" variant={settled ? "primary" : "secondary"} onClick={onClose}>
+          إقفال الشهر
+        </Button>
+      )}
     </div>
   );
 }

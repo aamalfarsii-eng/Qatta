@@ -42,7 +42,11 @@ export interface Participant {
   weightHistory?: WeightStep[] | null;
   /** المشاريع: دور العضو. فارغ = مدير (كما كان قبل الأدوار) */
   projectRole?: ProjectRole | null;
+  /** صلاحية المشارك: تعديل (الافتراضي) أو مشاهدة فقط. يحددها صاحب الحدث */
+  access?: ParticipantAccess;
 }
+
+export type ParticipantAccess = "edit" | "view";
 
 /** حصة تسري من شهر معيّن (YYYY-MM) */
 export interface WeightStep {

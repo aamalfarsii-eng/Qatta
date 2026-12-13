@@ -18,6 +18,8 @@ export function ParticipantsManager({
   notify,
   monthKey,
   locked = false,
+  readOnly = false,
+  canSetAccess = false,
 }: {
   bundle: EventBundle;
   profile: Profile;
@@ -28,6 +30,10 @@ export function ParticipantsManager({
   monthKey?: string;
   /** الشهر مقفل: عرض فقط */
   locked?: boolean;
+  /** صلاحيتي مشاهدة فقط */
+  readOnly?: boolean;
+  /** صاحب الحدث يحدد لكل مشارك: تعديل أو مشاهدة */
+  canSetAccess?: boolean;
 }) {
   const { event } = bundle;
   const participants = monthKey ? activeParticipants(bundle, monthKey) : bundle.participants;
@@ -158,7 +164,7 @@ export function ParticipantsManager({
   return (
     <div className="space-y-4">
       {locked && <p className="rounded-xl bg-sand-100 px-3 py-2 text-xs text-ink-700">هذا الشهر مقفل. أعد فتحه لتعديل المشاركين.</p>}
-      {!locked && <Card className="p-4">
+      {!locked && !readOnly && <Card className="p-4">
         <SectionTitle hint={monthKey ? `يدخل الصندوق من ${formatMonth(monthKey)} وما بعده` : "ابحث برقم الجوال أو الاسم — ستظهر الرحلة تلقائياً في حسابه عند تسجيله بنفس الرقم"}>إضافة مشارك</SectionTitle>
         <TextInput value={query} onChange={(e) => setQuery(e.target.value)} placeholder="05xxxxxxxx أو اسم الشخص" />
         <div className="mt-2 space-y-1.5">
@@ -225,6 +231,29 @@ export function ParticipantsManager({
                     {p.phoneNormalized ? formatPhoneDisplay(p.phoneNormalized) : "ضيف بالاسم"}
                     {bal && bal.paid > 0 && ` · دفع ${formatMoney(bal.paid, event.baseCurrency)}`}
                   </p>
+                  {canSetAccess && !isOwner && (p.profileId || p.phoneNormalized) && (
+                    <div className="mt-1.5 inline-flex rounded-full bg-sand-100 p-0.5 text-2xs" role="radiogroup" aria-label={`صلاحية ${p.displayName}`}>
+                      {([["edit", "تعديل"], ["view", "مشاهدة فقط"]] as const).map(([v, label]) => {
+                        const on = (p.access ?? "edit") === v;
+                        return (
+                          <button
+                            key={v}
+                            role="radio"
+                            aria-checked={on}
+                            onClick={() => {
+                              if (on) return;
+                              updateParticipant(p.id, { access: v });
+                              notify(v === "view" ? `${p.displayName} صار يشوف بس` : `${p.displayName} يقدر يعدّل`);
+                            }}
+                            className={cx("rounded-full px-2.5 py-0.5 transition", on ? "bg-surface text-teal-800 shadow-sm" : "text-ink-500")}
+                          >
+                            {label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                  {!canSetAccess && p.access === "view" && !isOwner && <p className="text-2xs text-ink-500">👁 مشاهدة فقط</p>}
                   {changedHere(p) && monthKey && (
                     <p className="text-xs text-teal-700">
                       كانت {weightIn(bundle.participants.find((x) => x.id === p.id)!, prevMonthKey(monthKey))} قبل {formatMonth(monthKey)}
@@ -235,7 +264,7 @@ export function ParticipantsManager({
                   <button
                     className="grid h-8 w-8 place-items-center rounded-lg bg-sand-100 font-bold disabled:opacity-40"
                     onClick={() => changeWeight(p, Math.max(0, Math.round((p.weight - 0.5) * 2) / 2))}
-                    disabled={locked || p.weight <= 0}
+                    disabled={locked || readOnly || p.weight <= 0}
                     aria-label="إنقاص الحصة"
                   >
                     −
@@ -244,13 +273,13 @@ export function ParticipantsManager({
                   <button
                     className="grid h-8 w-8 place-items-center rounded-lg bg-sand-100 font-bold disabled:opacity-40"
                     onClick={() => changeWeight(p, Math.round((p.weight + 0.5) * 2) / 2)}
-                    disabled={locked}
+                    disabled={locked || readOnly}
                     aria-label="زيادة الحصة"
                   >
                     +
                   </button>
                 </div>
-                {!isOwner && !locked && (
+                {!isOwner && !locked && !readOnly && (
                   <button onClick={() => remove(p)} className="text-xs text-over-600 hover:underline" aria-label={`${monthKey ? "إخراج" : "حذف"} ${p.displayName}`}>
                     {monthKey ? "إخراج" : "حذف"}
                   </button>
