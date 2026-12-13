@@ -37,3 +37,20 @@ test("pickProblem explains an empty return and stays quiet on success", async ()
   assert.equal(pickProblem({ contacts: [{ name: "خالد", phoneNormalized: "+966501234567" }], chosen: 1 }), null);
   assert.match(pickProblem({ contacts: [], chosen: 0, error: "TypeError: x" }) ?? "", /TypeError/);
 });
+
+test("parsePastedPeople reads name and number on one line or two", async () => {
+  const { parsePastedPeople } = await import("../src/lib/contacts.ts");
+  const out = parsePastedPeople("خالد 0551234567\nسارة\n+966 50 123 4567\n0551234567\nكلام بدون رقم");
+  assert.deepEqual(out, [
+    { name: "خالد", phoneNormalized: "+966551234567" },
+    { name: "سارة", phoneNormalized: "+966501234567" },
+  ]);
+  assert.deepEqual(parsePastedPeople("مرحبا"), []);
+  assert.deepEqual(parsePastedPeople("بسام: ٠٥٥٩٨٧٦٥٤٣"), [{ name: "بسام", phoneNormalized: "+966559876543" }]);
+});
+
+test("empty early pick points to the Chrome bug", async () => {
+  const { pickProblem, CHROME_BUG, EMPTY_PICK } = await import("../src/lib/contacts.ts");
+  assert.equal(pickProblem({ contacts: [], chosen: 0, early: true }), CHROME_BUG);
+  assert.equal(pickProblem({ contacts: [], chosen: 0 }), EMPTY_PICK);
+});

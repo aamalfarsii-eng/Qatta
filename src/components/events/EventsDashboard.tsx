@@ -1,7 +1,7 @@
 "use client";
 
 import { BrandSignature } from "@/components/brand/BrandMark";
-import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useState, type ClipboardEvent, type CSSProperties, type ReactNode } from "react";
 import type { EventSummary, EventType, Profile } from "@/types/budget";
 import { EVENT_TYPE_ICONS, EVENT_TYPE_LABELS } from "@/types/budget";
 import type { NewEventInput } from "@/lib/factory";
@@ -9,7 +9,7 @@ import { ChangePasswordForm } from "../auth/ChangePassword";
 import { ThemePicker } from "../theme/ThemePicker";
 import { formatDate, formatMoney, parseAmountInput } from "@/lib/format";
 import { DEFAULT_COUNTRY_CODE, formatPhoneDisplay, isValidPhone, normalizePhone } from "@/lib/phone";
-import { STUCK_PICK, contactsSupported, pickContacts, pickProblem } from "@/lib/contacts";
+import { STUCK_PICK, contactsSupported, parsePastedPeople, pickContacts, pickProblem, type PickedContact } from "@/lib/contacts";
 import { ArtCalmBoat, ArtTwoBoats, SeaHorizon } from "../art/SeaArt";
 import { Badge, Button, canAutoFocus, Card, EmptyState, Field, Segmented, Sheet, TextInput, cx } from "../ui";
 import { NotificationsBell } from "../talk/NotificationsBell";
@@ -363,6 +363,25 @@ function NewEventForm({ onSubmit, kind }: { kind: NewKind; onSubmit: (input: New
       window.removeEventListener("focus", onVis);
     };
   }, [picking]);
+  /** يضيف أسماء (من الجهات أو ملصوقة) بدون تكرار الأرقام، ويشيل الصفوف الفاضية */
+  const addPicked = (picked: PickedContact[], replaceId?: number) =>
+    setPeople((xs) => {
+      const base = replaceId == null ? xs : xs.filter((x) => x.id !== replaceId);
+      const have = new Set(base.map((x) => phoneOf(x.phone)).filter(Boolean));
+      const kept = base.filter((x) => x.name.trim() || x.phone.trim());
+      let id = Math.max(0, ...xs.map((x) => x.id));
+      const added = picked
+        .filter((c) => !c.phoneNormalized || !have.has(c.phoneNormalized))
+        .map((c) => ({ id: ++id, name: c.name, phone: c.phoneNormalized ? formatPhoneDisplay(c.phoneNormalized) : "" }));
+      return [...kept, ...added];
+    });
+  const onPastePeople = (id: number) => (e: ClipboardEvent<HTMLInputElement>) => {
+    const parsed = parsePastedPeople(e.clipboardData.getData("text"));
+    if (!parsed.length) return;
+    e.preventDefault();
+    addPicked(parsed, id);
+    setPickMsg(null);
+  };
   const fromContacts = async () => {
     setPickMsg(null);
     setPicking(true);
@@ -371,17 +390,11 @@ function NewEventForm({ onSubmit, kind }: { kind: NewKind; onSubmit: (input: New
     const picked = res.contacts;
     if (!picked.length) {
       setPickMsg(pickProblem(res));
+      // خانة جاهزة يلصق فيها الاسم والرقم
+      if (res.early) setPeople((xs) => (xs.length ? xs : [{ id: 1, name: "", phone: "" }]));
       return;
     }
-    setPeople((xs) => {
-      const have = new Set(xs.map((x) => phoneOf(x.phone)).filter(Boolean));
-      const kept = xs.filter((x) => x.name.trim() || x.phone.trim());
-      let id = Math.max(0, ...xs.map((x) => x.id));
-      const added = picked
-        .filter((c) => !c.phoneNormalized || !have.has(c.phoneNormalized))
-        .map((c) => ({ id: ++id, name: c.name, phone: c.phoneNormalized ? formatPhoneDisplay(c.phoneNormalized) : "" }));
-      return [...kept, ...added];
-    });
+    addPicked(picked);
     setPickMsg(null);
   };
   const contactsBtn = canPick && (
@@ -553,6 +566,7 @@ function NewEventForm({ onSubmit, kind }: { kind: NewKind; onSubmit: (input: New
                   <TextInput
                     value={p.name}
                     onChange={(e) => setPerson(p.id, { name: e.target.value })}
+                    onPaste={onPastePeople(p.id)}
                     placeholder={i === 0 ? "مثال: خالد" : "الاسم"}
                     aria-label={`اسم المشارك ${i + 1}`}
                     className="min-w-0 flex-[3]"
