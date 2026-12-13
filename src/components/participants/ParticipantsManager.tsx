@@ -8,7 +8,7 @@ import { formatMoney } from "@/lib/format";
 import { activeParticipants, formatMonth, monthlyBalances, prevMonthKey, removeFromMonth, setWeightFrom, weightIn } from "@/lib/monthly";
 import { DEFAULT_COUNTRY_CODE, formatPhoneDisplay, isValidPhone, looksLikePhone, normalizePhone } from "@/lib/phone";
 import type { ContactResult, StorageAdapter } from "@/lib/storage";
-import { contactsSupported, inviteText, isIOS, pickContacts, smsTo, whatsappTo } from "@/lib/contacts";
+import { contactsSupported, inviteText, isIOS, pickContacts, pickProblem, smsTo, whatsappTo } from "@/lib/contacts";
 import { Badge, Button, Card, SectionTitle, TextInput, cx } from "../ui";
 import { Icon } from "../Icon";
 
@@ -48,8 +48,13 @@ export function ParticipantsManager({
   const [canPick, setCanPick] = useState(false);
   useEffect(() => setCanPick(contactsSupported()), []);
   const fromContacts = async () => {
-    const picked = await pickContacts();
-    if (!picked.length) return;
+    const res = await pickContacts();
+    const picked = res.contacts;
+    if (!picked.length) {
+      const msg = pickProblem(res);
+      if (msg) notify(msg);
+      return;
+    }
     const fresh: Participant[] = [];
     let skipped = 0;
     for (const c of picked) {

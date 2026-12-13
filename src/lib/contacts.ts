@@ -10,8 +10,14 @@ export interface PickedContact {
 }
 
 interface RawContact {
-  name?: string[];
-  tel?: string[];
+  name?: unknown;
+  tel?: unknown;
+}
+
+/** المتصفح يرجع مصفوفات، وأحياناً فيها قيم فاضية أو null */
+function strings(v: unknown): string[] {
+  const arr = Array.isArray(v) ? v : v == null ? [] : [v];
+  return arr.map((x) => (x == null ? "" : String(x).trim())).filter(Boolean);
 }
 
 interface ContactsNavigator {
@@ -29,9 +35,10 @@ export function toPickedContacts(raw: RawContact[], cc: string = DEFAULT_COUNTRY
   const seen = new Set<string>();
   const out: PickedContact[] = [];
   for (const c of raw) {
-    const name = (c.name ?? []).map((n) => n.trim()).find(Boolean) ?? "";
+    if (!c || typeof c !== "object") continue;
+    const name = strings(c.name)[0] ?? "";
     let phone: string | null = null;
-    for (const t of c.tel ?? []) {
+    for (const t of strings(c.tel)) {
       const n = normalizePhone(t, cc);
       if (isValidPhone(n)) {
         phone = n;
@@ -48,16 +55,32 @@ export function toPickedContacts(raw: RawContact[], cc: string = DEFAULT_COUNTRY
   return out;
 }
 
-/** يفتح قائمة الجهات. يعيد [] إذا ألغى المستخدم أو الجهاز ما يدعمها */
-export async function pickContacts(): Promise<PickedContact[]> {
-  if (!contactsSupported()) return [];
+export interface PickResult {
+  contacts: PickedContact[];
+  /** عدد اللي اختارهم المستخدم في القائمة (0 = ألغى) */
+  chosen: number;
+  /** سبب الفشل إن صار */
+  error?: string;
+}
+
+/** يفتح قائمة الجهات ويرجع اللي اختاره المستخدم */
+export async function pickContacts(): Promise<PickResult> {
+  if (!contactsSupported()) return { contacts: [], chosen: 0, error: "unsupported" };
   const nav = navigator as unknown as ContactsNavigator;
   try {
     const raw = await nav.contacts!.select(["name", "tel"], { multiple: true });
-    return toPickedContacts(raw ?? []);
-  } catch {
-    return [];
+    const list = Array.isArray(raw) ? raw : [];
+    return { contacts: toPickedContacts(list), chosen: list.length };
+  } catch (e) {
+    return { contacts: [], chosen: 0, error: e instanceof Error ? `${e.name}: ${e.message}` : String(e) };
   }
+}
+
+/** رسالة للمستخدم إذا ما انضاف أحد */
+export function pickProblem(r: PickResult): string | null {
+  if (r.error) return `ما قدرت أقرأ الجهات (${r.error})`;
+  if (r.chosen > 0 && r.contacts.length === 0) return "اللي اخترتهم ما فيهم اسم ولا رقم";
+  return null;
 }
 
 /** نص الدعوة، بصوت المرسل نفسه */

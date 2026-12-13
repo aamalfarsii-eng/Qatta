@@ -22,3 +22,11 @@ test("invite links", () => {
   assert.ok(smsTo("+966501234567", "a b").endsWith("?body=a%20b"));
   assert.ok(smsTo("+966501234567", "a", true).includes("&body="));
 });
+
+test("contacts: tolerates nulls and non-arrays from the browser", () => {
+  const r = toPickedContacts([{ name: [null, " ريم "], tel: [null, "0551234567"] }, { name: "فهد", tel: "0561234567" }, null as never]);
+  assert.deepEqual(r, [
+    { name: "ريم", phoneNormalized: "+966551234567" },
+    { name: "فهد", phoneNormalized: "+966561234567" },
+  ]);
+});
