@@ -1,11 +1,11 @@
 @import "tailwindcss";
 
 @theme {
-  /* أوزان أخف: العريض صار متوسط، عشان ما يبان كل شي ثقيل */
-  --font-weight-medium: 450;
+  /* أوزان هادئة: النص 400، والتمييز بـ 500 و600 فقط حتى لا يصير كل شي عريض */
+  --font-weight-medium: 500;
   --font-weight-semibold: 500;
   --font-weight-bold: 600;
-  --font-weight-extrabold: 650;
+  --font-weight-extrabold: 700;
   --color-sand-50: #fbf8f3;
   --color-sand-100: #f5efe4;
   --color-sand-200: #e9dfcd;
@@ -28,32 +28,31 @@
   --color-over-50: #fdf0ed;
   --color-save-600: #23845a;
   --color-save-50: #eaf6ef;
-  /* خط يدوي في كل الواجهة: Marhey للنص، وAref Ruqaa (خط الرقعة) للعناوين.
-     الأرقام وحدها بـ Readex Pro حتى تبقى المبالغ واضحة ومحاذية */
-  --font-sans: var(--font-hand), "Readex Pro Variable", "Noto Sans Arabic", "Segoe UI", Tahoma, system-ui, sans-serif;
-  --font-display: var(--font-ruqaa), var(--font-hand), "Reem Kufi Variable", "Noto Kufi Arabic", system-ui, sans-serif;
+  /* خطوط المعرض: المسيري للعناوين (خط فني مستدير)، وIBM Plex Sans Arabic للنص (عرضه مضبوط فما يطلع برا المربعات)،
+     والأرقام بـ Readex Pro حتى تبقى المبالغ واضحة ومحاذية */
+  --font-sans: "IBM Plex Sans Arabic", "Readex Pro Variable", "Noto Sans Arabic", "Segoe UI", Tahoma, system-ui, sans-serif;
+  --font-display: "El Messiri Variable", "IBM Plex Sans Arabic", "Noto Kufi Arabic", system-ui, sans-serif;
   --font-num: "Readex Pro Variable", "Noto Sans Arabic", system-ui, sans-serif;
 
-  /* سلّم أحجام واحد للخط اليدوي (الأصغر أكبر قليلاً من المعتاد لأن الخط اليدوي يصعب قراءته صغيراً):
-     2xs شارات صغيرة جداً · xs التسميات والتلميحات · sm النص الثانوي · base النص · lg-4xl العناوين */
-  --text-2xs: 0.75rem;
+  /* سلّم أحجام واحد بنسبة متدرجة: 2xs شارات · xs تسميات · sm نص ثانوي · base نص · lg-4xl عناوين */
+  --text-2xs: 0.6875rem;
   --text-2xs--line-height: 1.45;
-  --text-xs: 0.8125rem;
+  --text-xs: 0.75rem;
   --text-xs--line-height: 1.55;
-  --text-sm: 0.9375rem;
-  --text-sm--line-height: 1.65;
+  --text-sm: 0.875rem;
+  --text-sm--line-height: 1.6;
   --text-base: 1rem;
-  --text-base--line-height: 1.7;
+  --text-base--line-height: 1.65;
   --text-lg: 1.125rem;
-  --text-lg--line-height: 1.6;
-  --text-xl: 1.3125rem;
+  --text-lg--line-height: 1.55;
+  --text-xl: 1.25rem;
   --text-xl--line-height: 1.5;
   --text-2xl: 1.5rem;
-  --text-2xl--line-height: 1.45;
+  --text-2xl--line-height: 1.4;
   --text-3xl: 1.875rem;
-  --text-3xl--line-height: 1.35;
+  --text-3xl--line-height: 1.3;
   --text-4xl: 2.25rem;
-  --text-4xl--line-height: 1.3;
+  --text-4xl--line-height: 1.25;
 }
 
 html { background: var(--color-sand-50); color-scheme: light; transition: background-color 400ms; }
@@ -168,8 +167,8 @@ html, body {
   overscroll-behavior-y: none;
   color: var(--color-ink-900);
   font-family: var(--font-sans);
-  font-weight: 350;
-  line-height: 1.65;
+  font-weight: 400;
+  line-height: 1.6;
   -webkit-tap-highlight-color: transparent;
 }
 
@@ -328,14 +327,28 @@ body::before {
 }
 
 /* Shared surfaces and navigation for the dashboard and workspaces */
+/* جدار المعرض: لون الجير الهادئ، بقعة ضوء من الأعلى كأنها كشاف المعرض، وحبيبات خفيفة مثل الجدار المدهون */
 body::before {
   inset: 0;
-  background: linear-gradient(160deg, var(--color-sand-50), var(--color-sand-100));
+  background:
+    radial-gradient(70vmax 46vmax at 50% -12%, rgb(255 255 255 / 0.75), transparent 62%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .07 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E"),
+    linear-gradient(180deg, var(--color-sand-50), var(--color-sand-100) 70%, color-mix(in srgb, var(--color-sand-200) 70%, var(--color-sand-100)));
+}
+[data-theme="night"] body::before {
+  background:
+    radial-gradient(70vmax 46vmax at 50% -12%, rgb(120 190 200 / 0.10), transparent 62%),
+    linear-gradient(180deg, var(--color-sand-50), #070c0f);
 }
 
 .hero-bg,
 .bar-bg {
   background: linear-gradient(120deg, var(--hero-3), var(--hero-2));
+}
+.hero-bg {
+  background:
+    url("/art/caustics-light.svg") repeat 0 0 / 240px 240px,
+    linear-gradient(120deg, var(--hero-3), var(--hero-2));
 }
 
 .glass {
@@ -366,7 +379,7 @@ body::before {
 }
 .event-head .head-muted { color: var(--head-muted); }
 .event-head .head-accent { color: #f0a08e; }
-.event-head .head-title { font-family: "Reem Kufi Variable", var(--font-display); font-weight: 600; letter-spacing: 0; }
+.event-head .head-title { font-family: var(--font-display); font-weight: 600; letter-spacing: 0; }
 .event-head .num { font-family: "Reem Kufi Variable", var(--font-num); }
 /* ما انتهى أو انقفل أو انْدفع يهدأ للرمادي، والفعّال يبقى واضح. يرجع لونه عند المرور أو التعديل */
 .is-done .num { color: var(--color-ink-500) !important; opacity: 0.75; }
@@ -401,12 +414,12 @@ header.event-head + * { margin-top: -1px; }
 .art-bob { transform-box: fill-box; transform-origin: 50% 100%; animation: art-bob 6.5s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .art-bob { animation: none !important; } }
 
-/* سلّم الخط: العناوين الكوفية كبيرة ومتقاربة السطور، والنص الشارح أهدأ */
-.title-xl { font-family: var(--font-display); font-weight: 700; font-size: clamp(2rem, 6.5vw, 2.5rem); line-height: 1.35; letter-spacing: 0; }
-.title-md { font-family: var(--font-display); font-weight: 700; font-size: 1.5rem; line-height: 1.4; }
+/* سلّم الخط: العناوين الفنية كبيرة ومتقاربة السطور، والنص الشارح أهدأ */
+.title-xl { font-family: var(--font-display); font-weight: 700; font-size: clamp(1.75rem, 6vw, 2.25rem); line-height: 1.35; letter-spacing: 0; }
+.title-md { font-family: var(--font-display); font-weight: 600; font-size: clamp(1.25rem, 4.6vw, 1.5rem); line-height: 1.45; }
 .lede { font-size: 0.9375rem; line-height: 1.7; }
-/* خط الرقعة يحتاج مسافة أسطر أوسع حتى لا تتلاصق الحروف الصاعدة */
-.font-display { line-height: 1.4; }
+/* المسيري له صواعد طويلة، فنعطيه مسافة أسطر مريحة */
+.font-display { line-height: 1.45; }
 
 /* المحادثة: فقاعات هادئة، رسائلي بلون البحر الفاتح ورسائل غيري بلون الرمل */
 .bubble { color: var(--color-ink-900); }
@@ -517,4 +530,141 @@ header.event-head + * { margin-top: -1px; }
 @media (prefers-reduced-motion: reduce) {
   .nudge, .lift:hover .nudge, .spin-in, .stamp, .pop-in, .rise, .wob, .head-tab .ico { animation: none !important; }
   .lift:hover { transform: none; }
+}
+
+
+/* ============================================================
+   المعرض الفني: ضوء ماء ينعكس على الجدار، إطارات للبطاقات،
+   لوحة على صفحة الدخول، وأيقونات ترسم نفسها.
+   كل الحركة تتوقف لمن يفضّل تقليل الحركة، والأرقام تبقى بلونها وخطها.
+   ============================================================ */
+
+/* النص الطويل ينكسر داخل مربعه بدل ما يطلع برا، والأرقام ما تنكسر */
+html { overflow-wrap: break-word; }
+h1, h2, h3, h4, p, li, figcaption { text-wrap: pretty; }
+.num { white-space: nowrap; }
+.font-display, .title-xl, .title-md { overflow-wrap: anywhere; }
+
+/* إسقاط ضوء الماء: نقشة تموجات الضوء (كأن الكشاف يمر على بركة) بطبقتين تتحركان ببطء بعكس بعض */
+.gallery-wall { position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; }
+.gallery-wall .caustic {
+  position: absolute;
+  inset: -30%;
+  -webkit-mask: url("/art/caustics.svg") repeat 0 0 / 260px 260px;
+  mask: url("/art/caustics.svg") repeat 0 0 / 260px 260px;
+  will-change: transform;
+}
+.gallery-wall .c1 { background: color-mix(in srgb, var(--tint-a) 11%, transparent); animation: drift-a 46s linear infinite; }
+.gallery-wall .c2 {
+  background: color-mix(in srgb, var(--tint-a) 7%, transparent);
+  -webkit-mask-size: 340px 340px; mask-size: 340px 340px;
+  animation: drift-b 62s linear infinite;
+}
+/* الضوء يخفت كل ما نزلنا عن الكشاف */
+.gallery-wall::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, transparent 35%, var(--color-sand-100) 92%);
+}
+@keyframes drift-a { from { transform: translate3d(0, 0, 0) rotate(0deg); } to { transform: translate3d(-260px, 130px, 0) rotate(0deg); } }
+@keyframes drift-b { from { transform: translate3d(0, 0, 0) rotate(8deg); } to { transform: translate3d(340px, 170px, 0) rotate(8deg); } }
+
+/* نفس الضوء على الخلفيات الداكنة (صفحة الدخول) لكن بلون فاتح */
+.water-light { position: absolute; inset: -30%; pointer-events: none; z-index: 0; }
+.water-light::before, .water-light::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  -webkit-mask: url("/art/caustics.svg") repeat 0 0 / 220px 220px;
+  mask: url("/art/caustics.svg") repeat 0 0 / 220px 220px;
+  background: rgb(255 255 255 / 0.07);
+  animation: drift-a 40s linear infinite;
+}
+.water-light::after { -webkit-mask-size: 300px 300px; mask-size: 300px 300px; background: rgb(255 255 255 / 0.05); animation: drift-b 55s linear infinite; }
+
+/* رأس الحدث: ضوء ماء ثابت خفيف على الكحلي */
+.event-head {
+  background:
+    url("/art/caustics-light.svg") repeat 0 0 / 240px 240px,
+    var(--head-bg);
+}
+
+@layer components {
+  /* البطاقة لوحة معلّقة: إطار رفيع بلون ذهبي باهت، ثم «باسبارتو» أبيض، وظل يسقط تحتها من ضوء الأعلى */
+  .frame {
+    position: relative;
+    background: rgb(var(--surface-rgb));
+    border: 1px solid color-mix(in srgb, var(--gold) 40%, var(--color-sand-200));
+    box-shadow:
+      inset 0 0 0 4px rgb(var(--surface-rgb)),
+      inset 0 0 0 5px color-mix(in srgb, var(--gold) 18%, transparent),
+      0 1px 0 rgb(var(--shade-rgb) / 0.04),
+      0 20px 26px -22px rgb(var(--shade-rgb) / 0.4);
+  }
+  /* بقعة ضوء تتبع المؤشر فوق اللوحة */
+  .frame::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    background: radial-gradient(260px circle at var(--mx, 50%) var(--my, -40%), color-mix(in srgb, var(--gold) 14%, transparent), transparent 70%);
+    opacity: 0;
+    transition: opacity 400ms var(--glide);
+  }
+  @media (hover: hover) { .frame:hover::after { opacity: 1; } }
+
+  /* لوحة صفحة الدخول: إطار وباسبارتو، وتحتها بطاقة تعريف مثل المتاحف */
+  .painting { position: relative; z-index: 1; }
+  .painting-canvas {
+    overflow: hidden;
+    border-radius: 6px;
+    padding: 7px;
+    background: linear-gradient(145deg, #e7cf93, #b88c3e 45%, #e9d49c 70%, #a97c33);
+    box-shadow: 0 24px 40px -18px rgb(0 0 0 / 0.55), 0 0 0 1px rgb(0 0 0 / 0.25);
+  }
+  .painting-canvas > .mat { border-radius: 3px; overflow: hidden; background: #f8f5ee; padding: 9px; box-shadow: inset 0 1px 6px rgb(0 0 0 / 0.25); }
+  .painting-canvas svg { display: block; border-radius: 2px; background: linear-gradient(180deg, var(--hero-3), var(--hero-2) 55%, var(--hero-1)); }
+  .plaque {
+    margin: 0.75rem auto 0;
+    width: fit-content;
+    max-width: 100%;
+    padding: 0.3rem 0.8rem;
+    border-radius: 3px;
+    background: rgb(255 255 255 / 0.92);
+    color: var(--color-ink-700);
+    font-size: 0.75rem;
+    line-height: 1.5;
+    box-shadow: 0 6px 12px -8px rgb(0 0 0 / 0.5);
+  }
+  .plaque b { font-family: var(--font-display); font-weight: 600; color: var(--color-ink-900); }
+}
+
+/* الأيقونات ترسم خطوطها عند الظهور، وترجع ترسمها عند المرور على البطاقة */
+.ico-chip .ico > :is([pathLength], [pathlength]),
+.head-tab[aria-pressed="true"] .ico > :is([pathLength], [pathlength]),
+.ico.draw > :is([pathLength], [pathlength]) {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 0;
+  animation: ico-draw 900ms var(--ease-out) both;
+  animation-delay: var(--d, 0ms);
+}
+@media (hover: hover) {
+  .lift:hover .ico-chip .ico > :is([pathLength], [pathlength]),
+  .ico-chip:hover .ico > :is([pathLength], [pathlength]) { animation: ico-redraw 700ms var(--ease-out) both; }
+}
+@keyframes ico-draw { from { stroke-dashoffset: 1; } }
+@keyframes ico-redraw { from { stroke-dashoffset: 1; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .gallery-wall .caustic, .water-light::before, .water-light::after,
+  .ico-chip .ico > *, .head-tab .ico > *, .ico.draw > * { animation: none !important; }
+}
+
+@layer base {
+  /* عناصر الصفوف والشبكات تقدر تصغر عن طول نصها، فيلتف النص أو ينقطع بنقاط داخل المربع بدل ما يطلع برا.
+     أي صنف من Tailwind (مثل min-w-*) يغلب هذي القاعدة لأنها في طبقة الأساس */
+  .flex > *, .inline-flex > *, .grid > * { min-width: 0; }
+  .num { flex-shrink: 0; }
 }

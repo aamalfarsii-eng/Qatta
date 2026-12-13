@@ -1,13 +1,15 @@
 import type { Metadata, Viewport } from "next";
 import "@fontsource-variable/readex-pro";
 import "@fontsource-variable/reem-kufi";
-import { Aref_Ruqaa, Marhey } from "next/font/google";
+import "@fontsource-variable/el-messiri";
+import "@fontsource/ibm-plex-sans-arabic/400.css";
+import "@fontsource/ibm-plex-sans-arabic/500.css";
+import "@fontsource/ibm-plex-sans-arabic/600.css";
 import "./globals.css";
 import { THEME_BOOT } from "@/lib/theme";
+import { GalleryWall } from "@/components/art/GalleryWall";
 
-// خط يدوي: العناوين برقعة (خط اليد اليومي)، والنص بخط يدوي مقروء. الأرقام تبقى بـ Readex Pro للوضوح
-const ruqaa = Aref_Ruqaa({ subsets: ["arabic"], weight: ["400", "700"], display: "swap", variable: "--font-ruqaa" });
-const hand = Marhey({ subsets: ["arabic"], display: "swap", variable: "--font-hand" });
+// العناوين بخط المسيري (خط فني بروح المعارض)، والنص بـ IBM Plex Sans Arabic (مرتب ومتماسك)، والأرقام بـ Readex Pro
 
 const metadataBase = new URL(process.env.NEXT_PUBLIC_SITE_URL || "https://qatta.allinlingo.com");
 
@@ -37,11 +39,14 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="ar" dir="rtl" suppressHydrationWarning className={`${ruqaa.variable} ${hand.variable}`}>
+    <html lang="ar" dir="rtl" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_BOOT }} />
       </head>
-      <body className="min-h-dvh antialiased">{children}</body>
+      <body className="min-h-dvh antialiased">
+        <GalleryWall />
+        {children}
+      </body>
     </html>
   );
 }
