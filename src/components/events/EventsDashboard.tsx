@@ -9,7 +9,7 @@ import { ChangePasswordForm } from "../auth/ChangePassword";
 import { ThemePicker } from "../theme/ThemePicker";
 import { formatDate, formatMoney, parseAmountInput } from "@/lib/format";
 import { DEFAULT_COUNTRY_CODE, formatPhoneDisplay, isValidPhone, normalizePhone } from "@/lib/phone";
-import { contactsSupported, pickContacts } from "@/lib/contacts";
+import { contactsSupported, pickContacts, pickProblem } from "@/lib/contacts";
 import { ArtCalmBoat, ArtTwoBoats, SeaHorizon } from "../art/SeaArt";
 import { Badge, Button, canAutoFocus, Card, EmptyState, Field, Segmented, Sheet, TextInput, cx } from "../ui";
 import { NotificationsBell } from "../talk/NotificationsBell";
@@ -344,9 +344,15 @@ function NewEventForm({ onSubmit, kind }: { kind: NewKind; onSubmit: (input: New
   const setPerson = (id: number, patch: Partial<{ name: string; phone: string }>) => setPeople((xs) => xs.map((p) => (p.id === id ? { ...p, ...patch } : p)));
   const [canPick, setCanPick] = useState(false);
   useEffect(() => setCanPick(contactsSupported()), []);
+  const [pickMsg, setPickMsg] = useState<string | null>(null);
   const fromContacts = async () => {
-    const picked = await pickContacts();
-    if (!picked.length) return;
+    setPickMsg(null);
+    const res = await pickContacts();
+    const picked = res.contacts;
+    if (!picked.length) {
+      setPickMsg(pickProblem(res));
+      return;
+    }
     setPeople((xs) => {
       const have = new Set(xs.map((x) => phoneOf(x.phone)).filter(Boolean));
       const kept = xs.filter((x) => x.name.trim() || x.phone.trim());
@@ -515,6 +521,7 @@ function NewEventForm({ onSubmit, kind }: { kind: NewKind; onSubmit: (input: New
             </div>
           )}
         </div>
+        {pickMsg && <p className="text-xs text-over-600">{pickMsg}</p>}
         {people.length > 0 && (
           <>
             {people.map((p, i) => {
