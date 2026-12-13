@@ -615,30 +615,6 @@ h1, h2, h3, h4, p, li, figcaption { text-wrap: pretty; }
   }
   @media (hover: hover) { .frame:hover::after { opacity: 1; } }
 
-  /* لوحة صفحة الدخول: إطار وباسبارتو، وتحتها بطاقة تعريف مثل المتاحف */
-  .painting { position: relative; z-index: 1; }
-  .painting-canvas {
-    overflow: hidden;
-    border-radius: 6px;
-    padding: 7px;
-    background: linear-gradient(145deg, #e7cf93, #b88c3e 45%, #e9d49c 70%, #a97c33);
-    box-shadow: 0 24px 40px -18px rgb(0 0 0 / 0.55), 0 0 0 1px rgb(0 0 0 / 0.25);
-  }
-  .painting-canvas > .mat { border-radius: 3px; overflow: hidden; background: #f8f5ee; padding: 9px; box-shadow: inset 0 1px 6px rgb(0 0 0 / 0.25); }
-  .painting-canvas svg { display: block; border-radius: 2px; background: linear-gradient(180deg, var(--hero-3), var(--hero-2) 55%, var(--hero-1)); }
-  .plaque {
-    margin: 0.75rem auto 0;
-    width: fit-content;
-    max-width: 100%;
-    padding: 0.3rem 0.8rem;
-    border-radius: 3px;
-    background: rgb(255 255 255 / 0.92);
-    color: var(--color-ink-700);
-    font-size: 0.75rem;
-    line-height: 1.5;
-    box-shadow: 0 6px 12px -8px rgb(0 0 0 / 0.5);
-  }
-  .plaque b { font-family: var(--font-display); font-weight: 600; color: var(--color-ink-900); }
 }
 
 /* الأيقونات ترسم خطوطها عند الظهور، وترجع ترسمها عند المرور على البطاقة */

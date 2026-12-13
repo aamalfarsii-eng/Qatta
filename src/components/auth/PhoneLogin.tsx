@@ -15,7 +15,7 @@ export function PhoneLogin({ storage, onSignedIn }: { storage: StorageAdapter; o
   const [name, setName] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-  const [mode, setMode] = useState<"signup" | "signin">("signup");
+  const [mode, setMode] = useState<"signup" | "signin">("signin");
   const [busy, setBusy] = useState(false);
   const [theming, setTheming] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -58,16 +58,24 @@ export function PhoneLogin({ storage, onSignedIn }: { storage: StorageAdapter; o
   };
 
   return (
-    <div className="relative flex min-h-dvh flex-col overflow-hidden hisaab-login-bg text-white">
-      <span aria-hidden className="water-light" />
+    <div className="hisaab-login-bg fixed inset-0 overflow-y-auto overscroll-none text-white">
+      <span aria-hidden className="pointer-events-none fixed inset-0 overflow-hidden">
+        <span className="water-light" />
+      </span>
       <button
         type="button"
         onClick={() => setTheming(true)}
-        className="press safe-top absolute left-4 top-4 z-10 rounded-full bg-white/10 px-3.5 py-1.5 text-xs font-semibold text-white shadow-[inset_0_1px_0_rgb(255_255_255/0.18)] hover:bg-white/20"
+        className="press safe-top absolute left-4 top-4 z-20 rounded-full bg-white/10 px-3.5 py-1.5 text-xs font-semibold text-white shadow-[inset_0_1px_0_rgb(255_255_255/0.18)] hover:bg-white/20"
       >
         المظهر
       </button>
-      <div className="stagger safe-top relative mx-auto flex w-full max-w-md flex-1 flex-col px-6 pt-20 sm:pt-24">
+      <div
+        className="stagger relative mx-auto flex min-h-full w-full max-w-md flex-col justify-center px-6"
+        style={{
+          paddingTop: "calc(env(safe-area-inset-top) + 4rem)",
+          paddingBottom: "max(env(safe-area-inset-bottom), 1.5rem)",
+        }}
+      >
         <h1 className="space-y-4">
           <BrandSignature width={224} className="h-auto w-44 sm:w-56" priority />
           <span className="title-md block text-white">
@@ -82,19 +90,9 @@ export function PhoneLogin({ storage, onSignedIn }: { storage: StorageAdapter; o
             </li>
           ))}
         </ul>
-        <figure className="painting mb-7 mt-auto pt-8">
-          <div className="painting-canvas">
-            <div className="mat">
-              <SeaHorizon className="h-24 w-full sm:h-28" />
-            </div>
-          </div>
-          <figcaption className="plaque">
-            <b>غروب على الخليج</b>، من مجموعة حسبة
-          </figcaption>
-        </figure>
-      </div>
+        <SeaHorizon className="-mx-6 mt-4 block h-40 w-[calc(100%+3rem)] sm:h-44" />
 
-      <div className="glass dock-in safe-bottom relative mx-auto w-full max-w-md rounded-t-[32px] !bg-surface/90 px-6 pb-6 pt-7 text-ink-900">
+        <div className="glass dock-in relative z-10 -mt-10 rounded-[28px] !bg-surface/90 px-6 pb-6 pt-7 text-ink-900">
         <form
           className="space-y-4"
           onSubmit={(e) => {
@@ -180,6 +178,7 @@ export function PhoneLogin({ storage, onSignedIn }: { storage: StorageAdapter; o
             </p>
           )}
         </form>
+        </div>
       </div>
       <Sheet open={theming} onClose={() => setTheming(false)} title="المظهر">
         <ThemePicker />
