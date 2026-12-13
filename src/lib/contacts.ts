@@ -76,10 +76,16 @@ export async function pickContacts(): Promise<PickResult> {
   }
 }
 
+/** القائمة رجعت بدون أحد: غالباً انضغط الرجوع بدل «تم» */
+export const EMPTY_PICK = "ما وصلتني أي أسماء. بعد ما تعلّم على الأسماء اضغط «تم» أو «مشاركة» فوق، مو زر الرجوع.";
+/** القائمة ما رجّعت شي للصفحة بعد ما رجعت لها */
+export const STUCK_PICK = "القائمة ما رجّعت الأسماء للصفحة. جرّب مرة ثانية، أو اكتبهم بـ«أضف مشاركين».";
+
 /** رسالة للمستخدم إذا ما انضاف أحد */
 export function pickProblem(r: PickResult): string | null {
   if (r.error) return `ما قدرت أقرأ الجهات (${r.error})`;
   if (r.chosen > 0 && r.contacts.length === 0) return "اللي اخترتهم ما فيهم اسم ولا رقم";
+  if (r.chosen === 0) return EMPTY_PICK;
   return null;
 }
 

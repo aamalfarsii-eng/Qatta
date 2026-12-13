@@ -9,7 +9,7 @@ import { ChangePasswordForm } from "../auth/ChangePassword";
 import { ThemePicker } from "../theme/ThemePicker";
 import { formatDate, formatMoney, parseAmountInput } from "@/lib/format";
 import { DEFAULT_COUNTRY_CODE, formatPhoneDisplay, isValidPhone, normalizePhone } from "@/lib/phone";
-import { contactsSupported, pickContacts, pickProblem } from "@/lib/contacts";
+import { STUCK_PICK, contactsSupported, pickContacts, pickProblem } from "@/lib/contacts";
 import { ArtCalmBoat, ArtTwoBoats, SeaHorizon } from "../art/SeaArt";
 import { Badge, Button, canAutoFocus, Card, EmptyState, Field, Segmented, Sheet, TextInput, cx } from "../ui";
 import { NotificationsBell } from "../talk/NotificationsBell";
@@ -345,9 +345,29 @@ function NewEventForm({ onSubmit, kind }: { kind: NewKind; onSubmit: (input: New
   const [canPick, setCanPick] = useState(false);
   useEffect(() => setCanPick(contactsSupported()), []);
   const [pickMsg, setPickMsg] = useState<string | null>(null);
+  const [picking, setPicking] = useState(false);
+  // لو رجع للصفحة والقائمة ما ردّت، نقول له بدل ما يبقى ينتظر بدون شي
+  useEffect(() => {
+    if (!picking) return;
+    let t = 0;
+    const onVis = () => {
+      if (document.visibilityState !== "visible") return;
+      window.clearTimeout(t);
+      t = window.setTimeout(() => setPickMsg(STUCK_PICK), 2500);
+    };
+    document.addEventListener("visibilitychange", onVis);
+    window.addEventListener("focus", onVis);
+    return () => {
+      window.clearTimeout(t);
+      document.removeEventListener("visibilitychange", onVis);
+      window.removeEventListener("focus", onVis);
+    };
+  }, [picking]);
   const fromContacts = async () => {
     setPickMsg(null);
+    setPicking(true);
     const res = await pickContacts();
+    setPicking(false);
     const picked = res.contacts;
     if (!picked.length) {
       setPickMsg(pickProblem(res));
@@ -362,11 +382,13 @@ function NewEventForm({ onSubmit, kind }: { kind: NewKind; onSubmit: (input: New
         .map((c) => ({ id: ++id, name: c.name, phone: c.phoneNormalized ? formatPhoneDisplay(c.phoneNormalized) : "" }));
       return [...kept, ...added];
     });
+    setPickMsg(null);
   };
   const contactsBtn = canPick && (
     <button
       type="button"
       onClick={fromContacts}
+      disabled={picking}
       className="press inline-flex items-center gap-1.5 rounded-full px-2 py-1 text-sm font-semibold text-teal-800 hover:bg-teal-50"
     >
       <Icon name="users" size={14} />
@@ -521,7 +543,7 @@ function NewEventForm({ onSubmit, kind }: { kind: NewKind; onSubmit: (input: New
             </div>
           )}
         </div>
-        {pickMsg && <p className="text-xs text-over-600">{pickMsg}</p>}
+        {pickMsg && <p role="alert" className="rounded-xl bg-sand-100 px-3 py-2 text-sm text-over-600">{pickMsg}</p>}
         {people.length > 0 && (
           <>
             {people.map((p, i) => {
