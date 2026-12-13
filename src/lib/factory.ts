@@ -25,6 +25,8 @@ export interface NewEventInput {
   contingencyPercent?: number;
   /** بنود مبدئية تُضاف مع الإنشاء (الاسم والمبلغ المخطط) */
   items?: { title: string; plannedAmount: number }[];
+  /** مشاركون يُضافون مع الإنشاء: الاسم، ورقم جوال مطبّع اختياري */
+  participants?: { name: string; phoneNormalized?: string | null }[];
 }
 
 export function createEventBundle(owner: Profile, input: NewEventInput): EventBundle {
@@ -80,7 +82,17 @@ export function createEventBundle(owner: Profile, input: NewEventInput): EventBu
         ...(event.months?.[0] ? { monthKey: event.months[0].key } : {}),
       }),
     );
-  return { event, participants: [ownerParticipant], categories, items, settlements: [] };
+  const seen = new Set([owner.phoneNormalized].filter(Boolean) as string[]);
+  const others = (input.participants ?? [])
+    .filter((p) => p.name.trim() || p.phoneNormalized)
+    .filter((p) => {
+      if (!p.phoneNormalized) return true;
+      if (seen.has(p.phoneNormalized)) return false;
+      seen.add(p.phoneNormalized);
+      return true;
+    })
+    .map((p) => createParticipant(id, { displayName: p.name, phoneNormalized: p.phoneNormalized ?? null }));
+  return { event, participants: [ownerParticipant, ...others], categories, items, settlements: [] };
 }
 
 /** تصنيفات الصندوق المشترك: الفواتير والكهرباء أولاً، فهي التصنيف الافتراضي لأي مصروف جديد */

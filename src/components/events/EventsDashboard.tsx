@@ -8,7 +8,7 @@ import type { NewEventInput } from "@/lib/factory";
 import { ChangePasswordForm } from "../auth/ChangePassword";
 import { ThemePicker } from "../theme/ThemePicker";
 import { formatDate, formatMoney, parseAmountInput } from "@/lib/format";
-import { formatPhoneDisplay } from "@/lib/phone";
+import { DEFAULT_COUNTRY_CODE, formatPhoneDisplay, isValidPhone, normalizePhone } from "@/lib/phone";
 import { ArtCalmBoat, ArtTwoBoats, SeaHorizon } from "../art/SeaArt";
 import { Badge, Button, canAutoFocus, Card, EmptyState, Field, Segmented, Sheet, TextInput, cx } from "../ui";
 import { NotificationsBell } from "../talk/NotificationsBell";
@@ -336,19 +336,30 @@ function NewEventForm({ onSubmit, kind }: { kind: NewKind; onSubmit: (input: New
   const [mode, setMode] = useState<"total" | "items">("total");
   const [total, setTotal] = useState("");
   const [rows, setRows] = useState<{ id: number; title: string; amount: string }[]>([{ id: 1, title: "", amount: "" }]);
+  const [people, setPeople] = useState<{ id: number; name: string; phone: string }[]>([]);
   const monthly = type === "monthly";
+  const phoneOf = (t: string) => (t.trim() ? normalizePhone(t, DEFAULT_COUNTRY_CODE) : null);
+  const badPhone = people.some((p) => p.phone.trim() && !isValidPhone(phoneOf(p.phone)));
+  const setPerson = (id: number, patch: Partial<{ name: string; phone: string }>) => setPeople((xs) => xs.map((p) => (p.id === id ? { ...p, ...patch } : p)));
   const amountOf = (t: string) => Math.max(0, parseAmountInput(t) ?? 0);
   const itemsSum = rows.reduce((a, r) => a + amountOf(r.amount), 0);
 
   const create = () => {
-    if (!name.trim()) return;
-    if (monthly) return onSubmit({ name, type });
+    if (!name.trim() || badPhone) return;
+    const participants = people
+      .filter((p) => p.name.trim() || p.phone.trim())
+      .map((p) => {
+        const ph = phoneOf(p.phone);
+        return { name: p.name.trim() || formatPhoneDisplay(ph), phoneNormalized: ph };
+      });
+    const base = { name, type, ...(participants.length ? { participants } : {}) };
+    if (monthly) return onSubmit(base);
     if (mode === "total") {
       const t = amountOf(total);
-      return onSubmit({ name, type, ...(t > 0 ? { budgetMode: "top_down" as const, totalBudget: t } : {}) });
+      return onSubmit({ ...base, ...(t > 0 ? { budgetMode: "top_down" as const, totalBudget: t } : {}) });
     }
     const items = rows.filter((r) => r.title.trim() || amountOf(r.amount) > 0).map((r) => ({ title: r.title, plannedAmount: amountOf(r.amount) }));
-    onSubmit({ name, type, items });
+    onSubmit({ ...base, items });
   };
   const setRow = (id: number, patch: Partial<{ title: string; amount: string }>) => setRows((xs) => xs.map((r) => (r.id === id ? { ...r, ...patch } : r)));
 
@@ -459,7 +470,71 @@ function NewEventForm({ onSubmit, kind }: { kind: NewKind; onSubmit: (input: New
           <p className="text-xs text-ink-500">تقدر تتركها فاضية وتضبطها بعدين.</p>
         </div>
       )}
-      <Button type="submit" size="lg" className="h-14 w-full text-lg" disabled={!name.trim()}>
+      <div className="space-y-2">
+        <div className="flex items-center justify-between gap-3">
+          <span className="text-sm font-semibold text-ink-700">
+            المشاركون <span className="font-normal text-ink-500">(اختياري)</span>
+          </span>
+          {people.length === 0 && (
+            <button
+              type="button"
+              onClick={() => setPeople([{ id: 1, name: "", phone: "" }])}
+              className="press inline-flex items-center gap-1.5 rounded-full px-2 py-1 text-sm font-semibold text-teal-800 hover:bg-teal-50"
+            >
+              <Icon name="plus" size={14} />
+              أضف مشاركين
+            </button>
+          )}
+        </div>
+        {people.length > 0 && (
+          <>
+            {people.map((p, i) => {
+              const bad = !!p.phone.trim() && !isValidPhone(phoneOf(p.phone));
+              return (
+                <div key={p.id} className="flex items-center gap-2">
+                  <TextInput
+                    value={p.name}
+                    onChange={(e) => setPerson(p.id, { name: e.target.value })}
+                    placeholder={i === 0 ? "مثال: خالد" : "الاسم"}
+                    aria-label={`اسم المشارك ${i + 1}`}
+                    className="min-w-0 flex-[3]"
+                  />
+                  <TextInput
+                    inputMode="tel"
+                    dir="ltr"
+                    value={p.phone}
+                    onChange={(e) => setPerson(p.id, { phone: e.target.value })}
+                    placeholder="05x (اختياري)"
+                    aria-label={`جوال المشارك ${i + 1}`}
+                    aria-invalid={bad || undefined}
+                    className={cx("min-w-0 flex-[3] text-left tabular-nums", bad && "!border-over-600/60")}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setPeople((xs) => xs.filter((x) => x.id !== p.id))}
+                    className="press grid h-9 w-9 shrink-0 place-items-center rounded-full text-ink-400 hover:bg-sand-100"
+                    aria-label={`حذف المشارك ${i + 1}`}
+                  >
+                    <Icon name="close" size={14} />
+                  </button>
+                </div>
+              );
+            })}
+            <button
+              type="button"
+              onClick={() => setPeople((xs) => [...xs, { id: Math.max(0, ...xs.map((x) => x.id)) + 1, name: "", phone: "" }])}
+              className="press inline-flex items-center gap-1.5 rounded-full px-2 py-1 text-sm font-semibold text-teal-800 hover:bg-teal-50"
+            >
+              <Icon name="plus" size={14} />
+              مشارك ثاني
+            </button>
+            <p className={cx("text-xs", badPhone ? "text-over-600" : "text-ink-500")}>
+              {badPhone ? "فيه رقم جوال مو صحيح، صحّحه أو امسحه." : "بالرقم يشوف الحدث في حسابه أول ما يدخل. وأنت مضاف تلقائي."}
+            </p>
+          </>
+        )}
+      </div>
+      <Button type="submit" size="lg" className="h-14 w-full text-lg" disabled={!name.trim() || badPhone}>
         إنشاء
       </Button>
     </form>

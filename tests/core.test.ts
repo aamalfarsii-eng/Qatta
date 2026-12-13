@@ -241,3 +241,19 @@ test("الحدث الجديد: الاحتياطي صفر افتراضياً، و
   assert.equal(t.event.budgetMode, "top_down");
   assert.equal(t.event.totalBudget, 15000);
 });
+
+test("الحدث الجديد ياخذ المشاركين المضافين معه بدون تكرار صاحبه", () => {
+  const b = createEventBundle(owner, {
+    name: "جدة",
+    type: "trip",
+    participants: [
+      { name: "خالد", phoneNormalized: "+966500000001" },
+      { name: "", phoneNormalized: "+966500000001" },
+      { name: "سارة" },
+      { name: "  ", phoneNormalized: null },
+      { name: "أنا", phoneNormalized: owner.phoneNormalized },
+    ],
+  });
+  assert.deepEqual(b.participants.map((p) => p.displayName), [owner.displayName, "خالد", "سارة"]);
+  assert.ok(b.participants.every((p) => p.eventId === b.event.id));
+});
