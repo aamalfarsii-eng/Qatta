@@ -219,19 +219,24 @@ export function ParticipantsManager({
             const isMe = p.profileId === profile.id || p.phoneNormalized === profile.phoneNormalized;
             const bal = balances.find((b) => b.participantId === p.id);
             return (
-              <li key={p.id} className="flex items-center gap-3 px-4 py-3">
+              <li key={p.id} className="px-4 py-3">
+                <div className="flex items-start gap-3">
                 <div className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-teal-50 font-bold text-teal-800">{p.displayName.slice(0, 1)}</div>
                 <div className="min-w-0 flex-1">
-                  <p className="flex flex-wrap items-center gap-1 text-sm font-semibold">
-                    {p.displayName}
+                  <p className="flex flex-wrap items-center gap-1.5 text-sm font-semibold">
+                    <bdi className="min-w-0 break-words">{p.displayName}</bdi>
                     {isMe && <Badge tone="teal">أنت</Badge>}
                     {isOwner && <Badge tone="saffron">المنظّم</Badge>}
                     {!p.profileId && p.phoneNormalized && <Badge>بانتظار التسجيل</Badge>}
                   </p>
-                  <p className="num text-xs text-ink-500">
-                    {p.phoneNormalized ? formatPhoneDisplay(p.phoneNormalized) : "ضيف بالاسم"}
-                    {bal && bal.paid > 0 && ` · دفع ${formatMoney(bal.paid, event.baseCurrency)}`}
+                  <p className="mt-0.5 text-xs text-ink-500">
+                    {p.phoneNormalized ? <span className="num">{formatPhoneDisplay(p.phoneNormalized)}</span> : "ضيف بالاسم"}
                   </p>
+                  {bal && bal.paid > 0 && (
+                    <p className="mt-0.5 text-xs text-ink-700">
+                      دفع <span className="num font-semibold text-ink-900">{formatMoney(bal.paid, event.baseCurrency)}</span>
+                    </p>
+                  )}
                   {canSetAccess && !isOwner && (
                     <div className="mt-2 space-y-1.5">
                       <div className="flex flex-wrap items-center gap-2">
@@ -251,7 +256,7 @@ export function ParticipantsManager({
                                   updateParticipant(p.id, { access: v });
                                   notify(v === "view" ? `${p.displayName} صار يشوف بس` : `${p.displayName} يقدر يعدّل`);
                                 }}
-                                className={cx("rounded-full px-3 py-1 font-semibold transition disabled:opacity-50", on ? "bg-surface text-teal-800 shadow-sm" : "text-ink-500")}
+                                className={cx("whitespace-nowrap rounded-full px-3 py-1 font-semibold transition disabled:opacity-50", on ? "bg-surface text-teal-800 shadow-sm" : "text-ink-500")}
                               >
                                 {label}
                               </button>
@@ -281,7 +286,10 @@ export function ParticipantsManager({
                     </p>
                   )}
                 </div>
-                <div className="flex items-center gap-1" aria-label="الحصص">
+                </div>
+                <div className="mt-2.5 flex items-center justify-between gap-3 ps-[3.25rem]">
+                <div className="flex items-center gap-1.5" aria-label="الحصص">
+                  <span className="me-1 text-xs font-semibold text-ink-700">الحصة</span>
                   <button
                     className="grid h-8 w-8 place-items-center rounded-lg bg-sand-100 font-bold disabled:opacity-40"
                     onClick={() => changeWeight(p, Math.max(0, Math.round((p.weight - 0.5) * 2) / 2))}
@@ -305,6 +313,7 @@ export function ParticipantsManager({
                     {monthKey ? "إخراج" : "حذف"}
                   </button>
                 )}
+                </div>
               </li>
             );
           })}
