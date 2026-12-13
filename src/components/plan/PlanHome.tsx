@@ -18,6 +18,7 @@ import { PocketsView } from "./PocketsView";
 import { FamilyView } from "./FamilyView";
 import { YearView } from "./YearView";
 import { SettingsForm, SetupForm, type SetupResult } from "./PlanForms";
+import { IconChip } from "../Icon";
 
 export type PlanTab = "month" | "pockets" | "family" | "year";
 
@@ -243,7 +244,7 @@ export function PlanHome({
     <div className="space-y-4">
       {news && (
         <Card className="flex items-center gap-3 border-saffron-500/40 p-3">
-          <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-full bg-saffron-100 text-base">🌙</span>
+          <IconChip name="moon" size={18} className="sm" />
           <p className="min-w-0 flex-1 text-sm">
             <b>{news.actorName || "مدير الميزانية"}</b> {news.summary}. شوف تحويلات الإقفال في الشهر نفسه.
           </p>

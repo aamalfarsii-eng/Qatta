@@ -8,6 +8,7 @@ import { formatDate, formatMoney } from "@/lib/format";
 import { parseExpenseText } from "@/lib/parseExpense";
 import type { ItemDraft } from "../budget/ItemForm";
 import { Badge, Button, Card, SectionTitle, Segmented, cx } from "../ui";
+import { IconChip } from "../Icon";
 
 type Mode = "text" | "file";
 
@@ -98,7 +99,7 @@ export function SmartImport({ event, onUse }: { event: BudgetEvent; onUse: (draf
               file ? "border-teal-600 bg-teal-50 text-teal-900" : "border-sand-300 text-ink-500 hover:border-teal-600",
             )}
           >
-            <span className="text-3xl">{file ? "📄" : "⬆️"}</span>
+            <IconChip name={file ? "file" : "upload"} size={24} className="!size-14" />
             <span className="mt-2 font-semibold">{file ? file.name : "اختر ملف PDF أو صورة فاتورة"}</span>
             <span className="text-xs">PDF، JPG، PNG، WEBP — حتى 10 ميجابايت</span>
           </button>

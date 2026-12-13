@@ -7,6 +7,7 @@ import { compressImage } from "@/lib/media";
 import { linesSum, totalGap, type ParsedReceipt } from "@/lib/receipt";
 import { getSupabase } from "@/lib/supabase";
 import { AmountInput, Button, Card, SectionTitle, Select, TextInput, cx } from "../ui";
+import { IconChip } from "../Icon";
 
 export interface ReceiptRow {
   title: string;
@@ -100,7 +101,7 @@ export function ReceiptImport({
             files.length ? "border-teal-600 bg-teal-50 text-teal-900" : "border-sand-300 text-ink-500 hover:border-teal-600",
           )}
         >
-          <span className="text-3xl" aria-hidden>🧾</span>
+          <IconChip name="receipt" size={24} className="!size-14" />
           <span className="mt-2">{files.length ? `${files.length} ${files.length === 1 ? "صورة" : "صور"}، اضغط تضيف ثانية` : "صوّر الفاتورة أو اختر صورها"}</span>
           <span className="text-xs text-ink-500">لحد 5 صور، أو ملف PDF</span>
         </button>

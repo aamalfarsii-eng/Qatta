@@ -7,6 +7,7 @@ import { toBase } from "@/lib/accounting";
 import { createItem, defaultRate } from "@/lib/factory";
 import { formatMoney } from "@/lib/format";
 import { AmountInput, Button, Field, Select, TextInput, cx } from "../ui";
+import { Glyph } from "../Icon";
 
 export type ItemDraft = Partial<ExpenseItem>;
 
@@ -189,7 +190,7 @@ export function ItemForm({
                     categoryKey === k ? "border-teal-600 bg-teal-50 text-teal-900" : "border-sand-200 text-ink-700",
                   )}
                 >
-                  <span className="block text-lg">{CATEGORY_ICONS[k]}</span>
+                  <span className="mx-auto mb-0.5 block w-fit"><Glyph e={CATEGORY_ICONS[k]} size={22} /></span>
                   {CATEGORY_LABELS[k]}
                 </button>
               ))}

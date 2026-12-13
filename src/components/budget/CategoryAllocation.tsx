@@ -5,6 +5,7 @@ import { CATEGORY_ICONS } from "@/types/budget";
 import { computeCategoryBreakdown, computeTotals, round2, suggestAllocations } from "@/lib/accounting";
 import { formatMoney } from "@/lib/format";
 import { AmountInput, Button, Card, SectionTitle, cx } from "../ui";
+import { Glyph } from "../Icon";
 
 /** تقسيم الميزانية الكلية على التصنيفات (نمط Top-Down) */
 export function CategoryAllocation({ bundle, onChange }: { bundle: EventBundle; onChange: (categories: BudgetCategory[]) => void }) {
@@ -39,7 +40,7 @@ export function CategoryAllocation({ bundle, onChange }: { bundle: EventBundle; 
             <div key={c.id} className="grid grid-cols-[1fr_8rem] items-center gap-3">
               <div>
                 <p className="text-sm font-semibold">
-                  {CATEGORY_ICONS[c.key] ?? "▦"} {c.name}
+                  <span className="text-saffron-500"><Glyph e={CATEGORY_ICONS[c.key] ?? "▦"} size={16} /></span> {c.name}
                 </p>
                 <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-sand-100">
                   <div className={cx("h-full rounded-full", b.planned > c.allocatedAmount && c.allocatedAmount > 0 ? "bg-over-600" : "bg-teal-600")} style={{ width: `${used}%` }} />

@@ -16,6 +16,7 @@ import { VarianceBar } from "../budget/VarianceBar";
 import { SettlementView } from "../qatta/SettlementView";
 import { ArtLighthouse } from "../art/SeaArt";
 import { Badge, Button, Card, Dock, EmptyState, Segmented, Select, Sheet, TextInput, copyText, cx, useToast } from "../ui";
+import { Glyph, Icon } from "../Icon";
 
 type Source = "storage" | "link";
 
@@ -124,7 +125,7 @@ export function SharedEventView({ token }: { token: string }) {
         <div className="mx-auto flex max-w-3xl items-center justify-between gap-3">
           <div className="min-w-0">
             <h1 className="head-title truncate text-2xl">
-              {EVENT_TYPE_ICONS[event.type]} {event.name}
+              <Glyph e={EVENT_TYPE_ICONS[event.type]} size={18} /> {event.name}
             </h1>
             <p className="head-muted text-xs">
               {EVENT_TYPE_LABELS[event.type]}
@@ -200,7 +201,7 @@ export function SharedEventView({ token }: { token: string }) {
                     </p>
                   ))}
                   {mine.toPay.length === 0 && mine.toReceive.length === 0 && (
-                    <p className="rounded-xl bg-sand-50 px-3 py-2 text-sm text-ink-700">✅ لا يوجد عليك أو لك شيء حالياً.</p>
+                    <p className="rounded-xl bg-sand-50 px-3 py-2 text-sm text-ink-700"><Icon name="check" size={15} className="text-save-600" /> لا يوجد عليك أو لك شيء حالياً.</p>
                   )}
                 </div>
               </div>
@@ -216,7 +217,7 @@ export function SharedEventView({ token }: { token: string }) {
             notify((await copyText(text)) ? "تم نسخ الملخص — الصقه في واتساب" : "تعذّر النسخ");
           }}
         >
-          📋 نسخ ملخص نصي للواتساب
+          <Icon name="clipboard" size={16} /> نسخ ملخص نصي للواتساب
         </Button>
 
         <Segmented

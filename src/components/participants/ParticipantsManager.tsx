@@ -9,6 +9,7 @@ import { activeParticipants, formatMonth, monthlyBalances, prevMonthKey, removeF
 import { DEFAULT_COUNTRY_CODE, formatPhoneDisplay, isValidPhone, looksLikePhone, normalizePhone } from "@/lib/phone";
 import type { ContactResult, StorageAdapter } from "@/lib/storage";
 import { Badge, Button, Card, SectionTitle, TextInput, cx } from "../ui";
+import { Icon } from "../Icon";
 
 export function ParticipantsManager({
   bundle,
@@ -253,7 +254,7 @@ export function ParticipantsManager({
                       })}
                     </div>
                   )}
-                  {!canSetAccess && p.access === "view" && !isOwner && <p className="text-2xs text-ink-500">👁 مشاهدة فقط</p>}
+                  {!canSetAccess && p.access === "view" && !isOwner && <p className="text-2xs text-ink-500"><Icon name="eye" size={12} /> مشاهدة فقط</p>}
                   {changedHere(p) && monthKey && (
                     <p className="text-xs text-teal-700">
                       كانت {weightIn(bundle.participants.find((x) => x.id === p.id)!, prevMonthKey(monthKey))} قبل {formatMonth(monthKey)}

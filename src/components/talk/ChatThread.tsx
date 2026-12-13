@@ -6,6 +6,7 @@ import { deleteMessage, latestPinned, listMessages, parseMentions, sendMessage, 
 import { compressImage } from "@/lib/media";
 import { MessageMedia, VoiceRecorder } from "./ChatMedia";
 import { Button, cx } from "../ui";
+import { Icon } from "../Icon";
 
 /** محادثة: عامة للحدث (itemId فارغ) أو تعليقات على بند */
 export function ChatThread({
@@ -113,7 +114,7 @@ export function ChatThread({
       {pinned && (
         <div className="announce rounded-[18px] px-4 py-3">
           <div className="flex items-center gap-2 text-2xs text-ink-500">
-            <span aria-hidden>📌</span>
+            <Icon name="pin" size={15} />
             <span>إعلان من {pinned.authorName}</span>
             <span className="ms-auto">{timeAgo(pinned.createdAt)}</span>
           </div>
@@ -145,7 +146,7 @@ export function ChatThread({
                   </p>
                 )}
                 <div className="mt-0.5 flex items-center gap-2 text-[10px] text-ink-500">
-                  {m.pinned && <span aria-label="مثبت">📌</span>}
+                  {m.pinned && <span aria-label="مثبت"><Icon name="pin" size={13} /></span>}
                   <span>{timeAgo(m.createdAt)}</span>
                   {m.editedAt && <span>معدّلة</span>}
                   {canPin && !itemId && !m.pinned && (

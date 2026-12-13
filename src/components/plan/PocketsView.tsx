@@ -8,6 +8,7 @@ import { formatMonth } from "@/lib/monthly";
 import { ArtPearlChest } from "../art/SeaArt";
 import { AmountInput, Badge, Button, Card, Field, Segmented, Select, Sheet, TextInput, cx } from "../ui";
 import type { PlanCtx } from "./PlanHome";
+import { Glyph } from "../Icon";
 
 const POCKET_ICON: Record<Pocket["kind"], string> = { treasury: "🪸", emergency: "🛟", investment: "🌱", custom: "🫙" };
 
@@ -126,7 +127,7 @@ function Ring({ pct, icon }: { pct: number; icon: string }) {
         <circle cx="24" cy="24" r={r} fill="none" stroke="var(--color-saffron-500)" strokeWidth="4" strokeLinecap="round" strokeDasharray={`${(pct / 100) * c} ${c}`} className="bar-fill" />
       </svg>
       <span className="text-xl" aria-hidden>
-        {icon}
+        <Glyph e={icon} size={20} />
       </span>
     </span>
   );

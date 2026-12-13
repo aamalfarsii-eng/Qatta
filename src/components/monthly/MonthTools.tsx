@@ -7,6 +7,7 @@ import { formatDate, formatMoney } from "@/lib/format";
 import { formatMonth, monthStatusLabel, monthView, monthsOf, nextMonthKey, recurringSuggestions, type RecurringSuggestion } from "@/lib/monthly";
 import { ArtCalmBoat } from "../art/SeaArt";
 import { AmountInput, Button, cx } from "../ui";
+import { Icon } from "../Icon";
 
 /** هل سُوّي الشهر؟ فيه مدفوعات ولا تحويلات متبقية */
 export function monthSettled(bundle: EventBundle, key: string): boolean {
@@ -46,7 +47,7 @@ export function MonthBar({
           >
             <span className="block text-sm font-bold">{formatMonth(m.key)}</span>
             <span className={cx("block text-xs", active ? "opacity-80" : m.status === "closed" ? "text-ink-500" : label === "مُسوّى" ? "text-save-600" : "text-saffron-800")}>
-              {m.status === "closed" ? "🔒 " : ""}
+              {m.status === "closed" ? <><Icon name="lock" size={12} /> </> : null}
               {label}
             </span>
           </button>
@@ -83,7 +84,7 @@ export function MonthStatus({
     return (
       <div className="flex items-center justify-between gap-3 rounded-2xl bg-sand-100 px-4 py-3 text-xs text-ink-700">
         <span>
-          🔒 أقفل {month.closedBy ?? "—"} الشهر {month.closedAt ? `في ${formatDate(month.closedAt)}` : ""}. لا يمكن تعديله إلا بعد إعادة فتحه.
+          <Icon name="lock" size={14} /> أقفل {month.closedBy ?? "—"} الشهر {month.closedAt ? `في ${formatDate(month.closedAt)}` : ""}. لا يمكن تعديله إلا بعد إعادة فتحه.
         </span>
         {onReopen && (
           <Button size="sm" variant="secondary" onClick={onReopen}>

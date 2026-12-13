@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { IconChip } from "@/components/Icon";
 
 export function UnlockForm() {
   const [code, setCode] = useState("");
@@ -31,7 +32,7 @@ export function UnlockForm() {
   return (
     <main className="grid min-h-dvh place-items-center bg-sand-50 px-6">
       <form onSubmit={submit} className="w-full max-w-xs text-center">
-        <div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-sand-100 text-2xl">🔒</div>
+        <div className="mx-auto w-fit"><IconChip name="lock" size={24} className="!size-14" /></div>
         <h1 className="mt-4 text-lg font-bold text-ink-900">صفحة خاصة</h1>
         <p className="mt-1 text-sm text-ink-500">أدخل رمز الوصول للمتابعة.</p>
         <input

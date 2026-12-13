@@ -420,3 +420,101 @@ header.event-head + * { margin-top: -1px; }
 .rec-dot { animation: rec-pulse 1s ease-in-out infinite; }
 @keyframes rec-pulse { 50% { opacity: 0.25; transform: scale(0.8); } }
 @media (prefers-reduced-motion: reduce) { .rec-dot { animation: none; } }
+
+/* ============================================================
+   أيقونات وحركات بأسلوب AllinLingo: خطوط رفيعة، كروت بحافة ملونة،
+   أزرار بارزة تنضغط، وحركات نابضة قصيرة. كلها تهدأ مع تقليل الحركة.
+   ============================================================ */
+:root {
+  --gold: #d9b45e;
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-pop: cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+.ico { display: inline-block; vertical-align: -0.2em; flex: none; }
+
+/* دائرة الأيقونة بحلقة ذهبية */
+.ico-chip {
+  display: inline-grid;
+  place-items: center;
+  width: 2.6rem;
+  height: 2.6rem;
+  flex: none;
+  border-radius: 999px;
+  background: var(--color-sand-50);
+  color: var(--color-saffron-500);
+  box-shadow: inset 0 0 0 3px rgb(var(--surface-rgb)), inset 0 0 0 4px var(--gold);
+  transition: transform 350ms var(--ease-pop);
+}
+.ico-chip.sm { width: 2rem; height: 2rem; }
+
+/* كرت كتاب: حافة ملونة من جهة البداية وصفحات خفيفة تحته */
+.spine {
+  --spine: var(--color-saffron-500);
+  border-radius: 8px 20px 20px 8px !important;
+  box-shadow:
+    inset -5px 0 0 var(--spine),
+    0 3px 0 -1px rgb(var(--surface-rgb)), 0 3px 0 0 var(--color-sand-200),
+    0 6px 0 -2px rgb(var(--surface-rgb)), 0 6px 0 -1px var(--color-sand-200),
+    0 14px 22px -16px rgb(var(--shade-rgb) / 0.45) !important;
+}
+.is-done.spine { --spine: var(--color-sand-300); }
+
+/* رفعة خفيفة عند المرور، والأيقونة تتمايل */
+.lift { transition: transform 280ms var(--ease-out), box-shadow 280ms var(--ease-out); }
+@media (hover: hover) {
+  .lift:hover { transform: translateY(-3px); }
+  .lift:hover .ico-chip { transform: rotate(-8deg) scale(1.08); }
+}
+.lift:active { transform: translateY(0) scale(0.985); transition-duration: 90ms; }
+
+/* الزر الأساسي بارز بحافة سفلية وينضغط لتحت */
+.btn-primary {
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.18), 0 4px 0 color-mix(in srgb, var(--btn-2) 60%, #000);
+  transition: transform 160ms var(--ease-out), box-shadow 160ms var(--ease-out), filter 200ms;
+}
+.btn-primary:active { transform: translateY(3px) !important; box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.18), 0 1px 0 color-mix(in srgb, var(--btn-2) 60%, #000); }
+
+/* نقطة ذهبية مضيئة قبل عناوين الأقسام */
+.sec-dot { display: flex; align-items: center; gap: 0.7rem; }
+.sec-dot::before {
+  content: "";
+  width: 9px;
+  height: 9px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--gold);
+  box-shadow: 0 0 0 4px rgb(217 180 94 / 0.18), 0 0 14px rgb(217 180 94 / 0.6);
+}
+
+/* التبويب الفعّال: أيقونته تقفز مرة، وشرطة بلون اللمسة تحته */
+@keyframes nav-pop { 40% { transform: translateY(-4px) scale(1.2); } }
+.head-tab[aria-pressed="true"] .ico { animation: nav-pop 400ms var(--ease-pop); color: var(--color-saffron-500); }
+.tab-pop[aria-pressed="true"] .ico, .tab-pop[aria-selected="true"] .ico { animation: nav-pop 400ms var(--ease-pop); }
+
+/* علامة الصح تطلع بنبضة، وختم «تم» يهبط */
+@keyframes pop-in { 0% { transform: scale(0.4); opacity: 0; } 60% { transform: scale(1.18); opacity: 1; } 100% { transform: none; } }
+.pop-in { animation: pop-in 450ms var(--ease-pop) both; }
+@keyframes stamp { 0% { transform: scale(2.2) rotate(-24deg); opacity: 0; } 60% { opacity: 1; } 100% { transform: scale(1) rotate(-6deg); opacity: 1; } }
+.stamp { animation: stamp 550ms cubic-bezier(0.2, 1.6, 0.4, 1) both; }
+
+/* سهم يدعو للضغط: يتحرك يسار ويرجع */
+@keyframes nudge { 50% { transform: translateX(-4px); } }
+.nudge { animation: nudge 1.6s ease-in-out infinite; }
+@media (hover: hover) { .lift .nudge { animation: none; } .lift:hover .nudge { animation: nudge 1.2s ease-in-out infinite; } }
+
+/* الشعار يدور داخل عند الفتح */
+@keyframes spin-in { from { transform: rotate(-120deg) scale(0.4); opacity: 0; } }
+.spin-in { animation: spin-in 800ms var(--ease-pop) both; }
+
+/* ظهور متتابع بتأخير من --d */
+@keyframes rise-in { from { opacity: 0; transform: translateY(16px) scale(0.97); } to { opacity: 1; transform: none; } }
+.rise { animation: rise-in 500ms var(--ease-out) backwards; animation-delay: var(--d, 0ms); }
+
+/* هزة خفيفة للخطأ */
+@keyframes wob { 25% { rotate: -10deg; } 75% { rotate: 10deg; } }
+.wob { animation: wob 350ms; }
+
+@media (prefers-reduced-motion: reduce) {
+  .nudge, .lift:hover .nudge, .spin-in, .stamp, .pop-in, .rise, .wob, .head-tab .ico { animation: none !important; }
+  .lift:hover { transform: none; }
+}
