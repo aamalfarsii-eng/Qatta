@@ -14,6 +14,16 @@ export interface ChatMessage {
   pinned: boolean;
   createdAt: string;
   editedAt: string | null;
+  /** صورة أو رسالة صوتية مرفقة (مسارها في مخزن chat-media) */
+  attachment?: ChatAttachment | null;
+}
+
+export type AttachmentKind = "image" | "audio";
+export interface ChatAttachment {
+  path: string;
+  kind: AttachmentKind;
+  /** مدة الصوت بالثواني، أو أبعاد الصورة */
+  meta: { seconds?: number; width?: number; height?: number };
 }
 
 export type SuggestionStatus = "new" | "reviewing" | "approved" | "rejected";
@@ -57,7 +67,7 @@ export interface AppNotification {
 export const SUGGESTION_STATUS: Record<SuggestionStatus, string> = { new: "جديد", reviewing: "قيد الدراسة", approved: "معتمد", rejected: "مرفوض" };
 export const FEEDBACK_STATUS: Record<FeedbackStatus, string> = { new: "جديد", reviewing: "قيد الدراسة", done: "نُفّذ" };
 
-export { parseMentions, splitMentions, unreadCount, latestPinned, timeAgo, upsertMessage } from "./talkCore";
+export { parseMentions, splitMentions, unreadCount, latestPinned, timeAgo, upsertMessage, formatSeconds } from "./talkCore";
 
 // ------------------------------------------------------------
 // السحابة
@@ -77,6 +87,9 @@ export const toMessage = (r: Row): ChatMessage => ({
   pinned: !!r.pinned,
   createdAt: String(r.created_at),
   editedAt: s(r.edited_at),
+  attachment: r.attachment_path
+    ? { path: String(r.attachment_path), kind: r.attachment_kind === "audio" ? "audio" : "image", meta: (r.attachment_meta as ChatAttachment["meta"]) ?? {} }
+    : null,
 });
 const toSuggestion = (r: Row): Suggestion => ({
   id: String(r.id),
@@ -129,15 +142,48 @@ export async function listMessages(eventId: string, itemId: string | null = null
   q = itemId ? q.eq("item_id", itemId) : q.is("item_id", null);
   return (check(await q) as Row[]).map(toMessage);
 }
-export async function sendMessage(input: { eventId: string; itemId?: string | null; body: string; mentions: string[]; pinned?: boolean }): Promise<ChatMessage> {
-  const row = { event_id: input.eventId, item_id: input.itemId ?? null, body: input.body.trim(), mentions: input.mentions, pinned: !!input.pinned };
+export async function sendMessage(input: { eventId: string; itemId?: string | null; body: string; mentions: string[]; pinned?: boolean; attachment?: ChatAttachment | null }): Promise<ChatMessage> {
+  const a = input.attachment;
+  const row = {
+    event_id: input.eventId,
+    item_id: input.itemId ?? null,
+    body: input.body.trim(),
+    mentions: input.mentions,
+    pinned: !!input.pinned,
+    ...(a ? { attachment_path: a.path, attachment_kind: a.kind, attachment_meta: a.meta } : {}),
+  };
   return toMessage(check(await db().from("event_messages").insert(row).select().single()) as Row);
+}
+
+// المرفقات ----------------------------------------------------
+const MEDIA_BUCKET = "chat-media";
+const EXT: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "audio/webm": "webm", "audio/mp4": "m4a", "audio/mpeg": "mp3", "audio/ogg": "ogg", "audio/aac": "aac" };
+
+/** يرفع الملف في مجلد الحدث ويرجّع المرفق الجاهز للإرسال */
+export async function uploadChatMedia(eventId: string, blob: Blob, kind: AttachmentKind, meta: ChatAttachment["meta"] = {}): Promise<ChatAttachment> {
+  const type = (blob.type || (kind === "audio" ? "audio/webm" : "image/jpeg")).split(";")[0];
+  const path = `${eventId}/${crypto.randomUUID()}.${EXT[type] ?? "bin"}`;
+  const { error } = await db().storage.from(MEDIA_BUCKET).upload(path, blob, { contentType: type, upsert: false });
+  if (error) throw new Error(error.message.includes("mime") ? "نوع الملف غير مدعوم" : error.message.includes("size") ? "الملف كبير، الحد 10 ميجا" : "تعذّر رفع الملف");
+  return { path, kind, meta };
+}
+
+const urlCache = new Map<string, { url: string; until: number }>();
+/** رابط مؤقت للمرفق، يقرأه أعضاء الحدث فقط */
+export async function mediaUrl(path: string): Promise<string> {
+  const hit = urlCache.get(path);
+  if (hit && hit.until > Date.now()) return hit.url;
+  const { data, error } = await db().storage.from(MEDIA_BUCKET).createSignedUrl(path, 3600);
+  if (error || !data) throw new Error("تعذّر فتح المرفق");
+  urlCache.set(path, { url: data.signedUrl, until: Date.now() + 50 * 60 * 1000 });
+  return data.signedUrl;
 }
 export async function setPinned(id: string, pinned: boolean): Promise<void> {
   check(await db().from("event_messages").update({ pinned }).eq("id", id));
 }
-export async function deleteMessage(id: string): Promise<void> {
+export async function deleteMessage(id: string, attachmentPath?: string | null): Promise<void> {
   check(await db().from("event_messages").delete().eq("id", id));
+  if (attachmentPath) await db().storage.from(MEDIA_BUCKET).remove([attachmentPath]).catch(() => undefined);
 }
 /** عدد التعليقات لكل بند في الحدث */
 export async function commentCounts(eventId: string): Promise<Record<string, number>> {

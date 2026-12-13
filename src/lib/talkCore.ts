@@ -67,3 +67,9 @@ export function upsertMessage<T extends { id: string; createdAt: string }>(list:
   return next.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
 }
 
+
+/** مدة الصوت بالشكل 0:07 أو 1:25 */
+export function formatSeconds(total: number): string {
+  const s = Math.max(0, Math.round(total || 0));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+}
