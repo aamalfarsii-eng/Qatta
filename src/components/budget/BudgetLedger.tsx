@@ -94,7 +94,7 @@ export function BudgetLedger({
         );
       })}
 
-      <Sheet open={!!paying} onClose={() => setPaying(null)} title={paying?.actualAmount != null ? "تعديل المبلغ والدافع" : "تم الدفع"}>
+      <Sheet open={!!paying} onClose={() => setPaying(null)} title={paying?.actualAmount != null ? "تعديل المبلغ والدافع" : "سجّل الدفع"}>
         {paying && onUpdateItem && (
           <PayForm
             key={paying.id}
@@ -171,7 +171,7 @@ function PayForm({
           })
         }
       >
-        {wasPaid ? "حفظ التعديل" : "✓ تم الدفع"}
+        {wasPaid ? "حفظ التعديل" : "حفظ الدفع"}
       </Button>
       {wasPaid && (
         <button
@@ -263,10 +263,10 @@ function LedgerRow({
             ) : (
               <button
                 type="button"
-                className="press flex flex-1 items-center justify-center gap-1.5 rounded-2xl border border-dashed border-save-600/30 bg-save-50 px-3 py-2 text-sm font-medium text-save-600"
+                className="press flex flex-1 items-center justify-center gap-1.5 rounded-2xl border border-sand-200 bg-surface px-3 py-2 text-sm font-semibold text-teal-800 shadow-sm"
                 onClick={() => onPay?.(item)}
               >
-                <Icon name="tick" size={16} /> تم الدفع
+                <Icon name="plus" size={14} /> سجّل الدفع
               </button>
             )
           ) : (

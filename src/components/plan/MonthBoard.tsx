@@ -202,7 +202,7 @@ export function MonthBoard({ ctx, lastKnown }: { ctx: PlanCtx; lastKnown: string
       <Sheet open={!!editing} onClose={() => setEditing(null)} title={editing?.isNew ? `إضافة: ${LINE_KIND_LABELS[editing.line.kind]}` : "تعديل السطر"}>
         {editing && <LineForm key={editing.line.id} ctx={ctx} line={editing.line} isNew={editing.isNew} onDone={() => setEditing(null)} />}
       </Sheet>
-      <Sheet open={!!paying} onClose={() => setPaying(null)} title={paying?.kind === "income" ? "وصل الدخل" : paying?.kind === "variable" ? "سجّل صرف" : "تم الدفع"}>
+      <Sheet open={!!paying} onClose={() => setPaying(null)} title={paying?.kind === "income" ? "وصل الدخل" : paying?.kind === "variable" ? "سجّل صرف" : "سجّل الدفع"}>
         {paying && <PayForm key={paying.id} ctx={ctx} line={paying} onDone={() => setPaying(null)} />}
       </Sheet>
       <Sheet open={!!saving} onClose={() => setSaving(null)} title={saving === "emergency" ? "دفعة الطوارئ" : "دفعة الاستثمار"}>
@@ -292,8 +292,8 @@ function KindCard({
                   <p className="num text-sm text-ink-500">{money(l.planned)}</p>
                 )}
                 {editable && (l.actual == null || l.kind === "variable") && (
-                  <button type="button" onClick={() => onPay(l)} className="press mt-1 rounded-full bg-save-50 px-2.5 py-0.5 text-xs font-bold text-save-600">
-                    {l.kind === "income" ? "✓ وصل" : l.kind === "variable" ? "+ صرف" : "✓ تم الدفع"}
+                  <button type="button" onClick={() => onPay(l)} className="press mt-1 rounded-full border border-sand-200 bg-surface px-2.5 py-0.5 text-xs font-semibold text-teal-800">
+                    {l.kind === "income" ? "+ سجّل الوصول" : l.kind === "variable" ? "+ صرف" : "+ سجّل الدفع"}
                   </button>
                 )}
               </div>
@@ -521,7 +521,7 @@ function PayForm({ ctx, line, onDone }: { ctx: PlanCtx; line: MoneyLine; onDone:
           if (await ctx.saveLines([{ ...line, actual: amount, updatedAt: stamp }], line.kind === "income" ? "سُجّل الوصول" : "سُجّل الدفع")) onDone();
         }}
       >
-        {line.kind === "income" ? "✓ وصل" : "✓ تم الدفع"}
+        {line.kind === "income" ? "حفظ الوصول" : "حفظ الدفع"}
       </Button>
     </div>
   );
