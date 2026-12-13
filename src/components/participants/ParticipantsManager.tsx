@@ -232,26 +232,46 @@ export function ParticipantsManager({
                     {p.phoneNormalized ? formatPhoneDisplay(p.phoneNormalized) : "ضيف بالاسم"}
                     {bal && bal.paid > 0 && ` · دفع ${formatMoney(bal.paid, event.baseCurrency)}`}
                   </p>
-                  {canSetAccess && !isOwner && (p.profileId || p.phoneNormalized) && (
-                    <div className="mt-1.5 inline-flex rounded-full bg-sand-100 p-0.5 text-2xs" role="radiogroup" aria-label={`صلاحية ${p.displayName}`}>
-                      {([["edit", "تعديل"], ["view", "مشاهدة فقط"]] as const).map(([v, label]) => {
-                        const on = (p.access ?? "edit") === v;
-                        return (
-                          <button
-                            key={v}
-                            role="radio"
-                            aria-checked={on}
-                            onClick={() => {
-                              if (on) return;
-                              updateParticipant(p.id, { access: v });
-                              notify(v === "view" ? `${p.displayName} صار يشوف بس` : `${p.displayName} يقدر يعدّل`);
-                            }}
-                            className={cx("rounded-full px-2.5 py-0.5 transition", on ? "bg-surface text-teal-800 shadow-sm" : "text-ink-500")}
-                          >
-                            {label}
-                          </button>
-                        );
-                      })}
+                  {canSetAccess && !isOwner && (
+                    <div className="mt-2 space-y-1.5">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-xs font-semibold text-ink-700">الصلاحية</span>
+                        <div className="inline-flex rounded-full bg-sand-100 p-0.5 text-xs" role="radiogroup" aria-label={`صلاحية ${p.displayName}`}>
+                          {([["edit", "تعديل"], ["view", "مشاهدة فقط"]] as const).map(([v, label]) => {
+                            const on = (p.access ?? "edit") === v;
+                            return (
+                              <button
+                                key={v}
+                                type="button"
+                                role="radio"
+                                aria-checked={on}
+                                disabled={locked}
+                                onClick={() => {
+                                  if (on) return;
+                                  updateParticipant(p.id, { access: v });
+                                  notify(v === "view" ? `${p.displayName} صار يشوف بس` : `${p.displayName} يقدر يعدّل`);
+                                }}
+                                className={cx("rounded-full px-3 py-1 font-semibold transition disabled:opacity-50", on ? "bg-surface text-teal-800 shadow-sm" : "text-ink-500")}
+                              >
+                                {label}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                      {!p.profileId && !p.phoneNormalized && !locked && (
+                        <GuestPhone
+                          name={p.displayName}
+                          taken={alreadyIn}
+                          storage={storage}
+                          profile={profile}
+                          notify={notify}
+                          onLink={(phoneNormalized, profileId) => {
+                            updateParticipant(p.id, { phoneNormalized, ...(profileId ? { profileId } : {}) });
+                            notify(profileId ? `${p.displayName} ارتبط بحسابه` : `أُضيف رقم ${p.displayName}، ويرتبط لما يسجّل`);
+                          }}
+                        />
+                      )}
                     </div>
                   )}
                   {!canSetAccess && p.access === "view" && !isOwner && <p className="text-2xs text-ink-500"><Icon name="eye" size={12} /> مشاهدة فقط</p>}
@@ -292,6 +312,67 @@ export function ParticipantsManager({
         <p className="border-t border-sand-100 px-4 py-2 text-xs text-ink-500">الحصة: 1 للفرد، 2 أو 3 للعائلة. الحصة 0 تعني عدم المشاركة في التكاليف.
           {monthKey && ` تغيير الحصة يسري من ${formatMonth(monthKey)} وما بعده، والشهور السابقة تبقى كما هي.`}</p>
       </Card>
+    </div>
+  );
+}
+
+/** ضيف بالاسم فقط: الصلاحية تسري عليه لما يدخل برقمه، فنعطي المنظّم مكان يضيف رقمه */
+function GuestPhone({
+  name,
+  taken,
+  storage,
+  profile,
+  notify,
+  onLink,
+}: {
+  name: string;
+  taken: (ph: string | null) => boolean;
+  storage: StorageAdapter;
+  profile: Profile;
+  notify: (msg: string) => void;
+  onLink: (phoneNormalized: string, profileId: string | null) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [value, setValue] = useState("");
+  const [busy, setBusy] = useState(false);
+  if (!open) {
+    return (
+      <p className="text-xs text-ink-500">
+        ضيف بالاسم، ما يقدر يدخل الحدث بنفسه.{" "}
+        <button type="button" onClick={() => setOpen(true)} className="font-semibold text-teal-700 hover:underline">
+          أضف رقم جواله
+        </button>
+      </p>
+    );
+  }
+  const save = async () => {
+    const ph = normalizePhone(value, DEFAULT_COUNTRY_CODE);
+    if (!ph || !isValidPhone(ph)) return notify("تحقق من الرقم (مثال: 0501234567)");
+    if (taken(ph)) return notify("هذا الرقم مضاف مسبقاً");
+    setBusy(true);
+    try {
+      const found = await storage.searchContacts(ph, profile).catch(() => []);
+      onLink(ph, found.find((r) => r.phoneNormalized === ph && r.profileId)?.profileId ?? null);
+      setOpen(false);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="flex gap-2" dir="ltr">
+      <TextInput
+        value={value}
+        onChange={(e) => setValue(e.target.value)}
+        inputMode="tel"
+        type="tel"
+        placeholder="05x xxx xxxx"
+        aria-label={`رقم جوال ${name}`}
+        className="h-9 min-w-0 flex-1 text-left"
+        autoFocus
+      />
+      <Button size="sm" className="h-9 shrink-0" onClick={() => void save()} disabled={busy}>
+        {busy ? "…" : "حفظ"}
+      </Button>
     </div>
   );
 }
