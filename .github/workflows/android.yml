@@ -78,6 +78,18 @@ jobs:
           cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/hisba.apk"
           ls -la "$RUNNER_TEMP/hisba.apk"
 
+      # نتأكد إن الملف موقّع وفيه الموقع وإضافة الجهات وإذنها قبل ما ننشره
+      - name: Check APK
+        run: |
+          APK="$RUNNER_TEMP/hisba.apk"
+          BT="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
+          "$BT/apksigner" verify "$APK"
+          "$BT/aapt2" dump permissions "$APK" | tee "$RUNNER_TEMP/perms.txt"
+          grep -q "android.permission.READ_CONTACTS" "$RUNNER_TEMP/perms.txt"
+          unzip -p "$APK" assets/capacitor.config.json | tee /dev/stderr | grep -q "qatta.allinlingo.com"
+          unzip -p "$APK" assets/capacitor.plugins.json | tee /dev/stderr | grep -q "ContactsPlugin"
+          "$BT/aapt2" dump badging "$APK" | grep -E "^package:|application-label|sdkVersion|targetSdk"
+
       - uses: actions/upload-artifact@v4
         with:
           name: hisba-apk
