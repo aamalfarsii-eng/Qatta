@@ -3,6 +3,7 @@
   "private": true,
   "description": "تطبيق حسبة على أندرويد: يفتح الموقع المنشور، ويضيف جهات الجوال",
   "scripts": {
+    "postinstall": "node scripts/fix-plugins.mjs",
     "sync": "cap sync android"
   },
   "dependencies": {
