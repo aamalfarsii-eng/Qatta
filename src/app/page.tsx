@@ -11,6 +11,7 @@ import { EventsDashboard, type DashboardSection } from "@/components/events/Even
 import { PlanHome } from "@/components/plan/PlanHome";
 import { MyTasks } from "@/components/projects/MyTasks";
 import { EventWorkspace } from "@/components/events/EventWorkspace";
+import type { TalkFocus } from "@/lib/talkCore";
 import { useToast } from "@/components/ui";
 import { createEventBundle, touch, type NewEventInput } from "@/lib/factory";
 import { getStorage, summarize } from "@/lib/storage";
@@ -33,6 +34,8 @@ export default function Home() {
   const [bundle, setBundle] = useState<EventBundle | null>(null);
   const [sync, setSync] = useState<SyncState>("idle");
   const [isAdmin, setIsAdmin] = useState(false);
+  // وين نفتح الحدث لما يجي من إشعار (المحادثة، الاقتراحات، تعليقات بند)
+  const [focus, setFocus] = useState<(TalkFocus & { n: number }) | null>(null);
   const [toast, notify] = useToast();
 
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -141,8 +144,9 @@ export default function Home() {
 
   // فتح الحدث فوراً من الذاكرة إن وُجد، ثم تحديثه من الخادم بهدوء
   const openSeq = useRef(0);
-  async function openEvent(id: string) {
+  async function openEvent(id: string, to?: TalkFocus) {
     const seq = ++openSeq.current;
+    setFocus(to ? { ...to, n: Date.now() } : null);
     const show = (b: EventBundle) => {
       setBundle(b);
       setSync("idle");
@@ -246,7 +250,9 @@ export default function Home() {
     <>
       {bundle ? (
         <EventWorkspace
+          key={bundle.event.id}
           bundle={bundle}
+          focus={focus}
           profile={profile}
           storage={storage}
           syncState={sync}

@@ -67,7 +67,7 @@ export interface AppNotification {
 export const SUGGESTION_STATUS: Record<SuggestionStatus, string> = { new: "جديد", reviewing: "قيد الدراسة", approved: "معتمد", rejected: "مرفوض" };
 export const FEEDBACK_STATUS: Record<FeedbackStatus, string> = { new: "جديد", reviewing: "قيد الدراسة", done: "نُفّذ" };
 
-export { parseMentions, splitMentions, unreadCount, latestPinned, timeAgo, upsertMessage, formatSeconds } from "./talkCore";
+export { parseMentions, splitMentions, unreadCount, latestPinned, timeAgo, upsertMessage, formatSeconds, notificationFocus, nearestMessage, type TalkFocus } from "./talkCore";
 
 // ------------------------------------------------------------
 // السحابة

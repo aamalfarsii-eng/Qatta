@@ -12,6 +12,7 @@ import { formatPhoneDisplay } from "@/lib/phone";
 import { ArtCalmBoat, ArtTwoBoats, SeaHorizon } from "../art/SeaArt";
 import { Badge, Button, Card, Dock, EmptyState, Field, Sheet, TextInput, cx } from "../ui";
 import { NotificationsBell } from "../talk/NotificationsBell";
+import type { TalkFocus } from "@/lib/talkCore";
 import { FeedbackForm } from "../talk/FeedbackForm";
 import { Glyph, Icon, IconChip } from "../Icon";
 
@@ -56,7 +57,7 @@ export function EventsDashboard({
   events: EventSummary[];
   loading: boolean;
   mode: "cloud" | "local";
-  onOpen: (id: string) => void;
+  onOpen: (id: string, focus?: TalkFocus) => void;
   /** أرشفة أو إرجاع (للمالك) */
   onArchive?: (id: string, archived: boolean) => void;
   /** حذف نهائي من القائمة (للمالك) */

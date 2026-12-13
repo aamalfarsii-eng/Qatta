@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { formatSeconds, latestPinned, parseMentions, splitMentions, timeAgo, unreadCount, upsertMessage } from "../src/lib/talkCore.ts";
+import { formatSeconds, latestPinned, nearestMessage, notificationFocus, parseMentions, splitMentions, timeAgo, unreadCount, upsertMessage } from "../src/lib/talkCore.ts";
 
 const people = [
   { id: "a", displayName: "أحمد" },
@@ -55,4 +55,27 @@ test("formatSeconds: مدة الرسالة الصوتية", () => {
   assert.equal(formatSeconds(7.4), "0:07");
   assert.equal(formatSeconds(85), "1:25");
   assert.equal(formatSeconds(-3), "0:00");
+});
+
+test("notificationFocus: كل نوع إشعار يفتح مكانه", () => {
+  const at = "2026-12-13T10:00:00Z";
+  assert.deepEqual(notificationFocus({ kind: "message", itemId: null, createdAt: at }), { view: "chat", at });
+  assert.deepEqual(notificationFocus({ kind: "mention", itemId: null, createdAt: at }), { view: "chat", at });
+  assert.deepEqual(notificationFocus({ kind: "announcement", itemId: null, createdAt: at }), { view: "chat", at });
+  assert.deepEqual(notificationFocus({ kind: "comment", itemId: "i1", createdAt: at }), { view: "comments", itemId: "i1", at });
+  assert.deepEqual(notificationFocus({ kind: "mention", itemId: "i1", createdAt: at }), { view: "comments", itemId: "i1", at });
+  assert.deepEqual(notificationFocus({ kind: "suggestion", itemId: null, createdAt: at }), { view: "ideas" });
+  assert.deepEqual(notificationFocus({ kind: "suggestion_status", itemId: null, createdAt: at }), { view: "ideas" });
+  assert.equal(notificationFocus({ kind: "feedback_status", itemId: null, createdAt: at }), null);
+});
+
+test("nearestMessage: أقرب رسالة لوقت الإشعار", () => {
+  const list = [
+    { id: "a", createdAt: "2026-12-13T09:00:00Z" },
+    { id: "b", createdAt: "2026-12-13T09:59:59.500Z" },
+    { id: "c", createdAt: "2026-12-13T10:03:00Z" },
+  ];
+  assert.equal(nearestMessage(list, "2026-12-13T10:00:00Z")?.id, "b");
+  assert.equal(nearestMessage(list, "2026-12-13T12:00:00Z"), null);
+  assert.equal(nearestMessage([], "2026-12-13T10:00:00Z"), null);
 });

@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import type { TalkFocus } from "@/lib/talkCore";
 import type { CategoryKey, EventBundle, ExpenseItem, Profile } from "@/types/budget";
 import { CATEGORY_LABELS, EVENT_TYPE_ICONS, EVENT_TYPE_LABELS } from "@/types/budget";
 import { createItem, defaultRate } from "@/lib/factory";
@@ -40,6 +41,7 @@ const TABS: { key: Tab; label: string; icon: IconName }[] = [
 
 export function EventWorkspace({
   bundle: full,
+  focus,
   profile,
   storage,
   syncState,
@@ -49,6 +51,7 @@ export function EventWorkspace({
   notify,
 }: {
   bundle: EventBundle;
+  focus?: (TalkFocus & { n: number }) | null;
   profile: Profile;
   storage: StorageAdapter;
   syncState: "idle" | "saving" | "saved" | "error";
@@ -62,6 +65,22 @@ export function EventWorkspace({
   const [editing, setEditing] = useState<{ draft: ItemDraft; isNew: boolean } | null>(null);
   const [startingMonth, setStartingMonth] = useState(false);
   const [commenting, setCommenting] = useState<ExpenseItem | null>(null);
+  const [talkFocus, setTalkFocus] = useState<(TalkFocus & { n: number }) | null>(null);
+  const [commentAt, setCommentAt] = useState<string | undefined>();
+
+  // جاي من إشعار: نفتح المحادثة أو الاقتراحات أو تعليقات البند مباشرة
+  useEffect(() => {
+    if (!focus) return;
+    const item = focus.view === "comments" ? full.items.find((i) => i.id === focus.itemId) : undefined;
+    if (item) {
+      setCommentAt(focus.at);
+      setCommenting(item);
+      return;
+    }
+    setTab("talk");
+    setTalkFocus(focus.view === "comments" ? { view: "chat", n: focus.n } : focus);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focus?.n]);
   const { event } = full;
   const project = event.type === "project";
   const monthly = isMonthly(full);
@@ -196,7 +215,7 @@ export function EventWorkspace({
             {project && !viewOnly && <ProjectTools bundle={bundle} onChange={onChange} />}
           </>
         )}
-        {tab === "talk" && <EventTalk bundle={full} profile={profile} cloud={storage.mode === "cloud"} />}
+        {tab === "talk" && <EventTalk bundle={full} profile={profile} cloud={storage.mode === "cloud"} focus={talkFocus} />}
         {tab === "people" && <ParticipantsManager bundle={full} profile={profile} storage={storage} onChange={onFullChange} notify={notify} monthKey={monthKey} locked={locked} readOnly={viewOnly} canSetAccess={isOwner && !project} />}
         {tab === "qatta" && <SettlementView bundle={bundle} readOnly={ro} onChange={onChange} highlightParticipantId={me?.id} />}
         {tab === "import" && !ro && (
@@ -293,9 +312,9 @@ export function EventWorkspace({
         </div>
       </Sheet>
 
-      <Sheet open={!!commenting} onClose={() => setCommenting(null)} title={commenting ? `تعليقات: ${commenting.title}` : "تعليقات"}>
+      <Sheet open={!!commenting} onClose={() => { setCommenting(null); setCommentAt(undefined); }} title={commenting ? `تعليقات: ${commenting.title}` : "تعليقات"}>
         {commenting && (
-          <ChatThread compact eventId={event.id} itemId={commenting.id} profile={profile} participants={full.participants} canPin={false} isOwner={event.ownerId === profile.id} />
+          <ChatThread compact eventId={event.id} itemId={commenting.id} highlightAt={commentAt} profile={profile} participants={full.participants} canPin={false} isOwner={event.ownerId === profile.id} />
         )}
       </Sheet>
 
