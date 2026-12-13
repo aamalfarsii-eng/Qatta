@@ -609,9 +609,12 @@ function NewEventForm({ onSubmit, kind }: { kind: NewKind; onSubmit: (input: New
           </>
         )}
       </div>
-      <Button type="submit" size="lg" className="h-14 w-full text-lg" disabled={!name.trim() || badPhone}>
-        إنشاء
-      </Button>
+      {/* زر الإنشاء يبقى ظاهر تحت النافذة حتى والكيبورد مفتوح */}
+      <div className="sticky bottom-0 z-10 -mx-5 -mb-5 bg-surface/95 px-5 pb-5 pt-3">
+        <Button type="submit" size="lg" className="h-14 w-full text-lg" disabled={!name.trim() || badPhone}>
+          إنشاء
+        </Button>
+      </div>
     </form>
   );
 }

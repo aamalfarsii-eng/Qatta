@@ -34,6 +34,8 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
+  // الكيبورد في أندرويد يصغّر الصفحة نفسها، فالنوافذ والأزرار تبقى فوقه
+  interactiveWidget: "resizes-content",
   themeColor: "#112e52",
 };
 
