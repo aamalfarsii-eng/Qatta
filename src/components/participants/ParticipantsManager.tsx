@@ -52,7 +52,7 @@ export function ParticipantsManager({
     const picked = res.contacts;
     if (!picked.length) {
       const msg = pickProblem(res);
-      if (msg) notify(msg);
+      if (msg) notify(res.debug ? `${msg}\n${res.debug}` : msg);
       return;
     }
     const fresh: Participant[] = [];
