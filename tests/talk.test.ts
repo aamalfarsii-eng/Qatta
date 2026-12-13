@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { latestPinned, parseMentions, splitMentions, timeAgo, unreadCount, upsertMessage } from "../src/lib/talkCore.ts";
+import { formatSeconds, latestPinned, parseMentions, splitMentions, timeAgo, unreadCount, upsertMessage } from "../src/lib/talkCore.ts";
 
 const people = [
   { id: "a", displayName: "أحمد" },
@@ -48,4 +48,11 @@ test("إدراج الرسالة مرتب وبلا تكرار", () => {
   list = upsertMessage(list, { id: "0", createdAt: "2026-01-01", body: "y" });
   list = upsertMessage(list, { id: "1", createdAt: "2026-01-02", body: "z" });
   assert.deepEqual(list.map((m) => m.id + m.body), ["0y", "1z"]);
+});
+
+test("formatSeconds: مدة الرسالة الصوتية", () => {
+  assert.equal(formatSeconds(0), "0:00");
+  assert.equal(formatSeconds(7.4), "0:07");
+  assert.equal(formatSeconds(85), "1:25");
+  assert.equal(formatSeconds(-3), "0:00");
 });

@@ -2,7 +2,9 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { Participant, Profile } from "@/types/budget";
-import { deleteMessage, latestPinned, listMessages, parseMentions, sendMessage, setPinned, splitMentions, subscribeMessages, timeAgo, upsertMessage, type ChatMessage } from "@/lib/talk";
+import { deleteMessage, latestPinned, listMessages, parseMentions, sendMessage, setPinned, splitMentions, subscribeMessages, timeAgo, uploadChatMedia, upsertMessage, type ChatAttachment, type ChatMessage } from "@/lib/talk";
+import { compressImage } from "@/lib/media";
+import { MessageMedia, VoiceRecorder } from "./ChatMedia";
 import { Button, cx } from "../ui";
 
 /** محادثة: عامة للحدث (itemId فارغ) أو تعليقات على بند */
@@ -32,6 +34,8 @@ export function ChatThread({
   const [picking, setPicking] = useState(false);
   const endRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [uploading, setUploading] = useState<string | null>(null);
   const names = participants.map((p) => p.displayName);
 
   useEffect(() => {
@@ -56,13 +60,13 @@ export function ChatThread({
 
   const pinned = itemId ? null : latestPinned(messages);
 
-  const send = async () => {
+  const send = async (attachment: ChatAttachment | null = null) => {
     const body = text.trim();
-    if (!body || busy) return;
+    if ((!body && !attachment) || busy) return;
     setBusy(true);
     setError(null);
     try {
-      const m = await sendMessage({ eventId, itemId, body, mentions: parseMentions(body, participants), pinned: asAnnouncement && canPin && !itemId });
+      const m = await sendMessage({ eventId, itemId, body, mentions: parseMentions(body, participants), pinned: asAnnouncement && canPin && !itemId, attachment });
       setMessages((list) => upsertMessage(list, m));
       setText("");
       setAsAnnouncement(false);
@@ -71,6 +75,30 @@ export function ChatThread({
     } finally {
       setBusy(false);
     }
+  };
+
+  /** يرفع الصورة أو التسجيل ثم يرسله، والنص المكتوب يروح معه كتعليق */
+  const sendMedia = async (make: () => Promise<ChatAttachment>, label: string) => {
+    if (busy || uploading) return;
+    setUploading(label);
+    setError(null);
+    try {
+      const attachment = await make();
+      setUploading(null);
+      await send(attachment);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "تعذّر الإرسال");
+    } finally {
+      setUploading(null);
+    }
+  };
+
+  const pickPhoto = (file: File | undefined) => {
+    if (!file) return;
+    sendMedia(async () => {
+      const { blob, width, height } = await compressImage(file);
+      return uploadChatMedia(eventId, blob, "image", { width, height });
+    }, "أرفع الصورة…");
   };
 
   const mention = (name: string) => {
@@ -89,7 +117,8 @@ export function ChatThread({
             <span>إعلان من {pinned.authorName}</span>
             <span className="ms-auto">{timeAgo(pinned.createdAt)}</span>
           </div>
-          <p className="mt-1 whitespace-pre-wrap text-sm text-ink-900">{pinned.body}</p>
+          {pinned.attachment && <MessageMedia attachment={pinned.attachment} />}
+          {pinned.body.trim() && <p className="mt-1 whitespace-pre-wrap text-sm text-ink-900">{pinned.body}</p>}
           {canPin && (
             <button className="mt-1 text-2xs text-teal-700 hover:underline" onClick={() => setPinned(pinned.id, false).catch(() => setError("تعذّر إلغاء التثبيت"))}>
               إلغاء التثبيت
@@ -109,9 +138,12 @@ export function ChatThread({
             <div key={m.id} className={cx("flex", mine ? "justify-start" : "justify-end")}>
               <div className={cx("bubble max-w-[85%] rounded-[18px] px-3.5 py-2", mine ? "bubble-mine rounded-es-md" : "bubble-other rounded-ee-md")}>
                 {!mine && <p className="text-2xs text-teal-700">{m.authorName || "مشارك"}</p>}
-                <p className="whitespace-pre-wrap text-sm leading-relaxed">
-                  {splitMentions(m.body, names).map((part, i) => (part.mention ? <span key={i} className="text-teal-700">{part.text}</span> : <span key={i}>{part.text}</span>))}
-                </p>
+                {m.attachment && <MessageMedia attachment={m.attachment} />}
+                {m.body.trim() && (
+                  <p className="whitespace-pre-wrap text-sm leading-relaxed">
+                    {splitMentions(m.body, names).map((part, i) => (part.mention ? <span key={i} className="text-teal-700">{part.text}</span> : <span key={i}>{part.text}</span>))}
+                  </p>
+                )}
                 <div className="mt-0.5 flex items-center gap-2 text-[10px] text-ink-500">
                   {m.pinned && <span aria-label="مثبت">📌</span>}
                   <span>{timeAgo(m.createdAt)}</span>
@@ -126,7 +158,7 @@ export function ChatThread({
                       className="hover:text-over-600"
                       onClick={() => {
                         if (!confirm("حذف الرسالة؟")) return;
-                        deleteMessage(m.id)
+                        deleteMessage(m.id, m.attachment?.path)
                           .then(() => setMessages((list) => list.filter((x) => x.id !== m.id)))
                           .catch(() => setError("تعذّر الحذف"));
                       }}
@@ -142,6 +174,7 @@ export function ChatThread({
         <div ref={endRef} />
       </div>
 
+      {uploading && <p className="text-xs text-ink-500" aria-live="polite">{uploading}</p>}
       {error && (
         <p role="alert" className="text-xs text-over-600">
           {error}
@@ -179,13 +212,31 @@ export function ChatThread({
           <button onClick={() => setPicking((v) => !v)} className="press rounded-full px-2.5 py-1 text-sm text-teal-700 hover:bg-teal-50" aria-label="إشارة لمشارك">
             @
           </button>
+          <button onClick={() => fileRef.current?.click()} disabled={!!uploading || busy} className="press rounded-full px-2.5 py-1 text-sm text-teal-700 hover:bg-teal-50 disabled:opacity-40" aria-label="إرسال صورة">
+            📷
+          </button>
+          <input
+            ref={fileRef}
+            type="file"
+            accept="image/*"
+            hidden
+            onChange={(e) => {
+              pickPhoto(e.target.files?.[0]);
+              e.target.value = "";
+            }}
+          />
+          <VoiceRecorder
+            disabled={!!uploading || busy}
+            onError={setError}
+            onDone={(blob, seconds) => sendMedia(() => uploadChatMedia(eventId, blob, "audio", { seconds }), "أرفع التسجيل…")}
+          />
           {canPin && !itemId && (
             <label className="flex items-center gap-1.5 text-xs text-ink-700">
               <input type="checkbox" checked={asAnnouncement} onChange={(e) => setAsAnnouncement(e.target.checked)} className="accent-teal-700" />
               إعلان مثبت
             </label>
           )}
-          <Button size="sm" className="ms-auto" disabled={!text.trim() || busy} onClick={send}>
+          <Button size="sm" className="ms-auto" disabled={!text.trim() || busy} onClick={() => send()}>
             {busy ? "…" : "إرسال"}
           </Button>
         </div>
