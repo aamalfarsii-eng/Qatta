@@ -463,7 +463,8 @@ const participantToRow = (p: Participant): Row => ({
   ...(p.activeTo !== undefined ? { active_to: p.activeTo } : {}),
   ...(p.weightHistory !== undefined ? { weight_history: p.weightHistory?.length ? p.weightHistory : null } : {}),
   ...(p.projectRole !== undefined ? { project_role: p.projectRole } : {}),
-  ...(p.access !== undefined ? { access: p.access } : {}),
+  // نرسل الصلاحية دايماً: الحفظ الجماعي يعبّي الأعمدة الناقصة بـ null والعمود ما يقبلها
+  access: p.access ?? "edit",
 });
 
 const rowToTask = (r: Row): ProjectTask => ({
@@ -555,7 +556,8 @@ const itemToRow = (i: ExpenseItem): Row => ({
   exchange_rate: i.exchangeRate,
   planned_amount: i.plannedAmount,
   ...(i.phaseId !== undefined ? { project_phase_id: i.phaseId } : {}),
-  ...(i.monthKey !== undefined ? { month_key: i.monthKey, recurring: !!i.recurring } : {}),
+  ...(i.monthKey !== undefined ? { month_key: i.monthKey } : {}),
+  recurring: !!i.recurring,
   actual_amount: i.actualAmount,
   paid_by_participant_id: i.paidByParticipantId,
   due_date: i.dueDate,
