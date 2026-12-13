@@ -17,6 +17,7 @@ import { SmartImport } from "../import/SmartImport";
 import { ReceiptImport } from "../import/ReceiptImport";
 import { ParticipantsManager } from "../participants/ParticipantsManager";
 import { SmartPlanner } from "../planner/SmartPlanner";
+import { TravelAssistant } from "../planner/TravelAssistant";
 import { MonthBar, MonthStatus, StartMonthForm, monthSettled } from "../monthly/MonthTools";
 import { MyBalanceCard } from "../qatta/MyBalanceCard";
 import { SettlementView } from "../qatta/SettlementView";
@@ -238,6 +239,14 @@ export function EventWorkspace({
         )}
         {tab === "import" && <SmartImport event={event} onUse={(draft) => openNew(project ? bundle.categories[0]?.key : draft.categoryKey ?? "supplies", project ? { ...draft, categoryKey: undefined } : draft)} />}
         {tab === "planner" && event.type === "trip" && (
+          <div className="space-y-6">
+          <TravelAssistant
+            bundle={bundle}
+            onAdd={(items) => {
+              onChange({ ...bundle, items: [...bundle.items, ...items] });
+              notify(items.length === 1 ? "أُضيف البند للميزانية" : `أُضيف ${items.length} بنود مخططة`);
+            }}
+          />
           <SmartPlanner
             bundle={bundle}
             onApply={(items) => {
@@ -246,6 +255,7 @@ export function EventWorkspace({
               setTab("budget");
             }}
           />
+          </div>
         )}
         {tab === "share" && (
           <>
