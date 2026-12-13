@@ -30,3 +30,10 @@ test("contacts: tolerates nulls and non-arrays from the browser", () => {
     { name: "فهد", phoneNormalized: "+966561234567" },
   ]);
 });
+
+test("pickProblem explains an empty return and stays quiet on success", async () => {
+  const { pickProblem, EMPTY_PICK } = await import("../src/lib/contacts.ts");
+  assert.equal(pickProblem({ contacts: [], chosen: 0 }), EMPTY_PICK);
+  assert.equal(pickProblem({ contacts: [{ name: "خالد", phoneNormalized: "+966501234567" }], chosen: 1 }), null);
+  assert.match(pickProblem({ contacts: [], chosen: 0, error: "TypeError: x" }) ?? "", /TypeError/);
+});
