@@ -825,6 +825,7 @@ class SupabaseAdapter implements StorageAdapter {
   async saveBundle(bundle: EventBundle): Promise<void> {
     const { event, participants, categories, items, settlements } = bundle;
     const uid = await this.uid();
+    if (!uid) throw new Error("انتهى تسجيل الدخول. سجّل دخولك مرة ثانية عشان ينحفظ.");
     const run = async (p: PromiseLike<{ error: { message: string } | null }>, context: string) => fail((await p).error, context);
 
     // الحفظ على مراحل، وكل ما لا يعتمد على غيره يُرسل في نفس اللحظة بدل واحد ورا الثاني

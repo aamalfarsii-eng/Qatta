@@ -17,3 +17,8 @@ test("removes seen-marks only for households the user left, and only when the li
 test("removes leftover app keys the app no longer uses", () => {
   assert.deepEqual(staleKeys(["qatta-old-draft", "qatta:v0:cache", "qatta:v1:db"]), ["qatta-old-draft", "qatta:v0:cache"]);
 });
+
+test("housekeeping never removes the login session", async () => {
+  const { staleKeys } = await import("../src/lib/housekeeping.ts");
+  assert.deepEqual(staleKeys(["qatta-auth", "qatta-auth-code-verifier", "qatta-auth-user", "qatta:old"]), ["qatta:old"]);
+});
