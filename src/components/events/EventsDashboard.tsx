@@ -345,6 +345,7 @@ function NewEventForm({ onSubmit, kind }: { kind: NewKind; onSubmit: (input: New
   const [canPick, setCanPick] = useState(false);
   useEffect(() => setCanPick(contactsSupported()), []);
   const [pickMsg, setPickMsg] = useState<string | null>(null);
+  const [pickDbg, setPickDbg] = useState<string | null>(null);
   const [picking, setPicking] = useState(false);
   // لو رجع للصفحة والقائمة ما ردّت، نقول له بدل ما يبقى ينتظر بدون شي
   useEffect(() => {
@@ -388,6 +389,7 @@ function NewEventForm({ onSubmit, kind }: { kind: NewKind; onSubmit: (input: New
     const res = await pickContacts();
     setPicking(false);
     const picked = res.contacts;
+    setPickDbg(res.debug ?? null);
     if (!picked.length) {
       setPickMsg(pickProblem(res));
       // خانة جاهزة يلصق فيها الاسم والرقم
@@ -557,6 +559,11 @@ function NewEventForm({ onSubmit, kind }: { kind: NewKind; onSubmit: (input: New
           )}
         </div>
         {pickMsg && <p role="alert" className="rounded-xl bg-sand-100 px-3 py-2 text-sm text-over-600">{pickMsg}</p>}
+        {pickMsg && pickDbg && (
+          <p dir="ltr" className="break-all rounded-lg bg-sand-100 px-2 py-1 text-left font-mono text-[11px] leading-snug text-ink-500">
+            {pickDbg}
+          </p>
+        )}
         {people.length > 0 && (
           <>
             {people.map((p, i) => {

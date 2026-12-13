@@ -21,7 +21,7 @@ function strings(v: unknown): string[] {
 }
 
 interface ContactsNavigator {
-  contacts?: { select: (props: string[], opts?: { multiple?: boolean }) => Promise<RawContact[]> };
+  contacts?: { select: (props: string[], opts?: { multiple?: boolean }) => Promise<RawContact[]>; getProperties?: () => Promise<string[]> };
 }
 
 /** هل الجهاز يدعم اختيار جهات الاتصال؟ */
@@ -63,30 +63,61 @@ export interface PickResult {
   error?: string;
   /** القائمة رجعت فاضية فوراً والصفحة مخفية: خلل كروم على أندرويد 17 (يصلحه كروم 159) */
   early?: boolean;
+  /** سطر فحص مؤقت: وش رجّع المتصفح بالضبط */
+  debug?: string;
 }
 
 /** يفتح قائمة الجهات ويرجع اللي اختاره المستخدم */
 export async function pickContacts(): Promise<PickResult> {
-  if (!contactsSupported()) return { contacts: [], chosen: 0, error: "unsupported" };
+  if (!contactsSupported()) return { contacts: [], chosen: 0, error: "unsupported", debug: await pickDebug({ note: "unsupported" }) };
   const nav = navigator as unknown as ContactsNavigator;
   const t0 = Date.now();
+  let hid = false;
+  const onVis = () => {
+    if (document.visibilityState === "hidden") hid = true;
+  };
+  document.addEventListener("visibilitychange", onVis);
   try {
-    const raw = await nav.contacts!.select(["name", "tel"], { multiple: true });
-    const list = Array.isArray(raw) ? raw : [];
-    // كروم على أندرويد 17 يلغي الطلب أول ما تختفي الصفحة خلف قائمة الجهات، فيرجع [] قبل ما تختار
+    const raw: unknown = await nav.contacts!.select(["name", "tel"], { multiple: true });
     const ms = Date.now() - t0;
-    const early = list.length === 0 && (ms < 1500 || (ms < 4000 && document.visibilityState === "hidden"));
-    return { contacts: toPickedContacts(list), chosen: list.length, early };
+    const vis = document.visibilityState;
+    document.removeEventListener("visibilitychange", onVis);
+    const list = Array.isArray(raw) ? raw : [];
+    const early = list.length === 0 && (ms < 1500 || (ms < 4000 && vis === "hidden"));
+    const first = list[0] && typeof list[0] === "object" ? Object.keys(list[0] as object).join(",") : "-";
+    const debug = await pickDebug({ ms, vis, hid, raw: `${Array.isArray(raw) ? "array" : typeof raw}:${Array.isArray(raw) ? raw.length : "?"}`, first });
+    return { contacts: toPickedContacts(list), chosen: list.length, early, debug };
   } catch (e) {
-    return { contacts: [], chosen: 0, error: e instanceof Error ? `${e.name}: ${e.message}` : String(e) };
+    document.removeEventListener("visibilitychange", onVis);
+    const err = e instanceof Error ? `${e.name}: ${e.message}` : String(e);
+    return { contacts: [], chosen: 0, error: err, debug: await pickDebug({ ms: Date.now() - t0, hid, err }) };
   }
+}
+
+/** يجمع معلومات الجهاز والنتيجة في سطر واحد قصير للفحص */
+async function pickDebug(info: Record<string, unknown>): Promise<string> {
+  const parts = Object.entries(info).map(([k, v]) => `${k}=${String(v)}`);
+  try {
+    parts.push(`chrome=${chromeMajor() ?? "?"}`);
+    const uad = (navigator as unknown as { userAgentData?: { getHighEntropyValues(h: string[]): Promise<Record<string, string>> } }).userAgentData;
+    if (uad) {
+      const h = await uad.getHighEntropyValues(["platformVersion", "fullVersionList"]);
+      parts.push(`os=${h.platform ?? ""}${h.platformVersion ?? ""}`);
+      const full = (h.fullVersionList as unknown as { brand: string; version: string }[] | undefined)?.find((b) => /Chrome/.test(b.brand));
+      if (full) parts.push(`cv=${full.version}`);
+    }
+    const props = await (navigator as unknown as ContactsNavigator).contacts?.getProperties?.();
+    if (props) parts.push(`props=${props.join(",")}`);
+  } catch {
+    /* لا شيء */
+  }
+  return parts.join(" ");
 }
 
 /** القائمة رجعت بدون أحد: غالباً انضغط الرجوع بدل «تم» */
 export const EMPTY_PICK = "ما وصلتني أي أسماء. في قائمة الجهات اضغط على كل اسم لين تطلع علامة ✓ مكان الحرف، وبعدها اضغط Done (تم) فوق.";
-/** خلل معروف في كروم على أندرويد 17، انصلح في كروم 159 */
-export const CHROME_BUG =
-  "كروم في جوالك فيه خلل معروف يرجّع قائمة الجهات فاضية. حدّث Chrome من المتجر وجرّب مرة ثانية، أو انسخ الاسم والرقم من الجهات والصقهم في خانة الاسم تحت.";
+/** القائمة رجعت فاضية بسرعة، قبل ما يمديه يختار */
+export const CHROME_BUG = "القائمة رجعت فاضية بدون الأسماء اللي اخترتها. أشتغل على إصلاحها.";
 
 /** رقم إصدار كروم من المتصفح، أو null */
 export function chromeMajor(ua: string = typeof navigator === "undefined" ? "" : navigator.userAgent): number | null {
