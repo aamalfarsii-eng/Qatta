@@ -1,0 +1,89 @@
+name: Android APK
+
+# يبني تطبيق حسبة لأندرويد وينزله في صفحة Releases باسم hisba.apk
+on:
+  push:
+    branches: [main]
+    paths: ["mobile/**", ".github/workflows/android.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-apk
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+
+      - uses: android-actions/setup-android@v3
+
+      - run: npm ci
+      - run: npx cap sync android
+
+      # مفتاح التوقيع: من الأسرار إذا انضافت، وإلا مفتاح جديد لهذا البناء
+      - name: Signing key
+        env:
+          KEYSTORE_B64: ${{ secrets.HISBA_KEYSTORE_B64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.HISBA_KEYSTORE_PASSWORD }}
+        run: |
+          KS="$RUNNER_TEMP/hisba.jks"
+          if [ -n "$KEYSTORE_B64" ] && [ -n "$KEYSTORE_PASSWORD" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$KS"
+            PASS="$KEYSTORE_PASSWORD"
+          else
+            PASS="$(openssl rand -hex 16)"
+            keytool -genkeypair -v -keystore "$KS" -alias hisba -keyalg RSA -keysize 2048 -validity 10000 \
+              -storepass "$PASS" -keypass "$PASS" -dname "CN=Hisba, O=allinlingo, C=SA" >/dev/null 2>&1
+          fi
+          echo "::add-mask::$PASS"
+          {
+            echo "HISBA_KEYSTORE_PATH=$KS"
+            echo "HISBA_KEYSTORE_PASSWORD=$PASS"
+            echo "HISBA_KEY_ALIAS=hisba"
+            echo "HISBA_KEY_PASSWORD=$PASS"
+          } >> "$GITHUB_ENV"
+
+      - name: Build APK
+        working-directory: mobile/android
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleRelease
+          cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/hisba.apk"
+          ls -la "$RUNNER_TEMP/hisba.apk"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hisba-apk
+          path: ${{ runner.temp }}/hisba.apk
+
+      - name: Publish to Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          NOTES="تطبيق حسبة لأندرويد، نسخة ${GITHUB_RUN_NUMBER}. نزّل hisba.apk من الجوال وثبّته."
+          if gh release view android >/dev/null 2>&1; then
+            gh release upload android "$RUNNER_TEMP/hisba.apk" --clobber
+            gh release edit android --notes "$NOTES" --latest
+          else
+            gh release create android "$RUNNER_TEMP/hisba.apk" --title "حسبة لأندرويد" --notes "$NOTES" --latest
+          fi

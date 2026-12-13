@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { inviteText, smsTo, toPickedContacts, whatsappTo } from "../src/lib/contacts.ts";
+import { pickProblem, toPhoneBook, inviteText, smsTo, toPickedContacts, whatsappTo } from "../src/lib/contacts.ts";
 
 test("contacts: first valid phone, dedupe, skip empty", () => {
   const r = toPickedContacts([
@@ -62,4 +62,20 @@ test("buggy Chrome is only before 159 on Android 17+", async () => {
   assert.equal(isBuggyChrome(158, 16), false);
   assert.equal(isBuggyChrome(null, 17), false);
   assert.equal(pickProblem({ contacts: [], chosen: 0, early: true, knownBug: true }), CHROME_OLD);
+});
+
+test("phone book from the Android app keeps contacts with numbers, sorted by name", () => {
+  const book = toPhoneBook([
+    { contactId: "2", name: { display: "سعد" }, phones: [{ number: "0551234567" }] },
+    { contactId: "1", name: { display: "أحمد" }, phones: [{ number: null }, { number: "+966 50 111 2222" }] },
+    { contactId: "3", name: { display: "بدون رقم" }, phones: [] },
+    { contactId: "4", name: { given: "Ana", family: "Lee" }, phones: [{ number: "0509998888" }] },
+  ]);
+  assert.deepEqual(book.map((c) => c.name), ["أحمد", "سعد", "Ana Lee"]);
+  assert.deepEqual(book[0].tels, ["+966 50 111 2222"]);
+});
+
+test("app picker: cancelling says nothing, a denied permission explains where to allow it", () => {
+  assert.equal(pickProblem({ contacts: [], chosen: 0, native: true }), null);
+  assert.match(pickProblem({ contacts: [], chosen: 0, error: "denied" }) ?? "", /إعدادات/);
 });

@@ -9,7 +9,7 @@ import { ChangePasswordForm } from "../auth/ChangePassword";
 import { ThemePicker } from "../theme/ThemePicker";
 import { formatDate, formatMoney, parseAmountInput } from "@/lib/format";
 import { DEFAULT_COUNTRY_CODE, formatPhoneDisplay, isValidPhone, normalizePhone } from "@/lib/phone";
-import { STUCK_PICK, contactsSupported, parsePastedPeople, pickContacts, pickProblem, type PickedContact } from "@/lib/contacts";
+import { STUCK_PICK, contactsSupported, isNativeApp, parsePastedPeople, pickContacts, pickProblem, type PickedContact } from "@/lib/contacts";
 import { ArtCalmBoat, ArtTwoBoats, SeaHorizon } from "../art/SeaArt";
 import { Badge, Button, canAutoFocus, Card, EmptyState, Field, Segmented, Sheet, TextInput, cx } from "../ui";
 import { NotificationsBell } from "../talk/NotificationsBell";
@@ -348,7 +348,8 @@ function NewEventForm({ onSubmit, kind }: { kind: NewKind; onSubmit: (input: New
   const [picking, setPicking] = useState(false);
   // لو رجع للصفحة والقائمة ما ردّت، نقول له بدل ما يبقى ينتظر بدون شي
   useEffect(() => {
-    if (!picking) return;
+    // في التطبيق القائمة داخل الصفحة نفسها، فما يحتاج هذا التنبيه
+    if (!picking || isNativeApp()) return;
     let t = 0;
     const onVis = () => {
       if (document.visibilityState !== "visible") return;
