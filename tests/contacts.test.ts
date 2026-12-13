@@ -54,3 +54,12 @@ test("empty early pick points to the Chrome bug", async () => {
   assert.equal(pickProblem({ contacts: [], chosen: 0, early: true }), CHROME_BUG);
   assert.equal(pickProblem({ contacts: [], chosen: 0 }), EMPTY_PICK);
 });
+
+test("buggy Chrome is only before 159 on Android 17+", async () => {
+  const { isBuggyChrome, pickProblem, CHROME_OLD } = await import("../src/lib/contacts.ts");
+  assert.equal(isBuggyChrome(158, 17), true);
+  assert.equal(isBuggyChrome(159, 17), false);
+  assert.equal(isBuggyChrome(158, 16), false);
+  assert.equal(isBuggyChrome(null, 17), false);
+  assert.equal(pickProblem({ contacts: [], chosen: 0, early: true, knownBug: true }), CHROME_OLD);
+});
