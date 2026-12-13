@@ -15,7 +15,8 @@ import { ItemForm, type ItemDraft } from "../budget/ItemForm";
 import { VarianceBar } from "../budget/VarianceBar";
 import { SettlementView } from "../qatta/SettlementView";
 import { ArtLighthouse } from "../art/SeaArt";
-import { Badge, Button, Card, Dock, EmptyState, Segmented, Select, Sheet, TextInput, copyText, cx, useToast } from "../ui";
+import { NavBar } from "../NavBar";
+import { Badge, Button, Card, EmptyState, Segmented, Select, Sheet, TextInput, copyText, cx, useToast } from "../ui";
 import { Glyph, Icon } from "../Icon";
 
 type Source = "storage" | "link";
@@ -140,7 +141,7 @@ export function SharedEventView({ token }: { token: string }) {
 
       <VarianceBar totals={totals} currency={cur} contingencyPercent={event.contingencyPercent} className="rounded-b-[24px] shadow-[0_14px_30px_-22px_rgb(0_0_0/0.6)]" />
 
-      <main className="stagger mx-auto max-w-3xl space-y-4 px-4 pb-32 pt-4">
+      <main className="pb-nav stagger mx-auto max-w-3xl space-y-4 px-4 pt-4">
         {/* اختر اسمك أو رقم جوالك */}
         <Card className={cx("p-4", !meValid && "border-saffron-500 ring-2 ring-saffron-100")}>
           {!meValid ? (
@@ -220,15 +221,6 @@ export function SharedEventView({ token }: { token: string }) {
           <Icon name="clipboard" size={16} /> نسخ ملخص نصي للواتساب
         </Button>
 
-        <Segmented
-          value={view}
-          onChange={setView}
-          options={[
-            { value: "items", label: `البنود (${bundle.items.length})` },
-            { value: "qatta", label: "تسوية القطة" },
-          ]}
-        />
-
         {view === "items" ? (
           <BudgetLedger
             bundle={bundle}
@@ -248,9 +240,13 @@ export function SharedEventView({ token }: { token: string }) {
         </p>
       </main>
 
-      {canEdit && view === "items" && (
-        <Dock label="إضافة مصروف" onClick={() => setEditing({ draft: { paidByParticipantId: meValid }, isNew: true })} />
-      )}
+      <NavBar
+        items={[
+          { key: "items", label: `البنود (${bundle.items.length})`, icon: "receipt", active: view === "items", onClick: () => setView("items") },
+          { key: "qatta", label: "التسوية", icon: "swap", active: view === "qatta", onClick: () => setView("qatta") },
+        ]}
+        add={canEdit ? { label: "إضافة مصروف", onClick: () => setEditing({ draft: { paidByParticipantId: meValid }, isNew: true }) } : null}
+      />
 
       <Sheet open={!!editing} onClose={() => setEditing(null)} title={editing?.isNew ? "مصروف جديد" : "تعديل البند"}>
         {editing && (

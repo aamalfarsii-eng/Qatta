@@ -18,13 +18,14 @@ import { ParticipantsManager } from "../participants/ParticipantsManager";
 import { MonthBar, MonthStatus, StartMonthForm, monthSettled } from "../monthly/MonthTools";
 import { MyBalanceCard } from "../qatta/MyBalanceCard";
 import { SettlementView } from "../qatta/SettlementView";
-import { AmountInput, Button, Dock, Field, Segmented, Sheet, cx } from "../ui";
+import { AmountInput, Button, Field, Segmented, Sheet, cx } from "../ui";
 import { computeTransfers } from "@/lib/accounting";
 import { ProjectTools } from "./ProjectTools";
 import { ProjectBoard } from "../projects/ProjectBoard";
 import { ChatThread, EventSettings, EventTalk, ReceiptImport, SharePanel, SmartImport, SmartPlanner, TravelAssistant, prefetchEventTools } from "./lazyTools";
 import { myRole, seesAll } from "@/lib/project";
 import { Glyph, Icon, type IconName } from "../Icon";
+import { NavBar } from "../NavBar";
 
 type Tab = "work" | "budget" | "talk" | "people" | "qatta" | "import" | "planner" | "share";
 
@@ -97,6 +98,12 @@ export function EventWorkspace({
       (role !== "viewer" || (entry.key !== "import" && entry.key !== "share")) &&
       (!viewOnlyAccess || (entry.key !== "import" && entry.key !== "share" && entry.key !== "planner")),
   );
+  // الشريط السفلي: أهم ثلاث صفحات، والباقي تحت «المزيد»
+  const [moreOpen, setMoreOpen] = useState(false);
+  const firstKeys: Tab[] = project ? ["work", "budget", "talk"] : ["budget", "qatta", "talk"];
+  const primaryTabs = tabs.length <= 4 ? tabs : firstKeys.map((k) => tabs.find((t) => t.key === k)).filter((t): t is (typeof tabs)[number] => !!t);
+  const moreTabs = tabs.filter((t) => !primaryTabs.includes(t));
+  const tabLabel = (t: (typeof tabs)[number]) => (project && t.key === "qatta" ? "التسوية" : t.key === "share" ? "الإعدادات" : t.label);
 
   // القطة الشهرية: كل شهر يُعرض وحده (بنوده وتسويته ورصيده المنقول) ثم تُدمج تعديلاته في الحدث كاملاً
   const [pickedMonth, setPickedMonth] = useState<string | null>(null);
@@ -124,7 +131,7 @@ export function EventWorkspace({
   const openNew = (categoryKey: CategoryKey = bundle.categories[0]?.key ?? "supplies", draft: ItemDraft = {}) => setEditing({ draft: { ...draft, categoryKey }, isNew: true });
 
   return (
-    <div className="min-h-dvh pb-24">
+    <div className="min-h-dvh">
       <header className="safe-top event-head px-5 pt-7">
         <div className="mx-auto flex max-w-5xl items-center gap-3 pb-2">
           <button onClick={onBack} className="press grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white/8 hover:bg-white/15" aria-label="رجوع">
@@ -150,30 +157,11 @@ export function EventWorkspace({
       </header>
 
       {/* الشريط ثابت أعلى الشاشة في الجوال والكمبيوتر */}
-      <div className="sticky top-0 z-30">
-      {!limited && <VarianceBar sticky={false} totals={totals} currency={event.baseCurrency} contingencyPercent={event.contingencyPercent} />}
+      {!limited && (
+        <VarianceBar totals={totals} currency={event.baseCurrency} contingencyPercent={event.contingencyPercent} className="rounded-b-[24px] shadow-[0_14px_30px_-22px_rgb(0_0_0/0.6)]" />
+      )}
 
-      <nav aria-label="أدوات الميزانية" className="event-head workspace-nav rounded-b-[24px] shadow-[0_14px_30px_-22px_rgb(0_0_0/0.6)]">
-        <div className="scrollbar-none mx-auto flex max-w-5xl gap-2 overflow-x-auto px-4 pb-3 pt-1">
-          {tabs.map((t) => (
-            <button
-              key={t.key}
-              aria-pressed={tab === t.key}
-              onClick={() => setTab(t.key)}
-              className={cx(
-                "press shrink-0 rounded-full px-3.5 py-2.5 text-xs font-semibold",
-                "head-tab",
-              )}
-            >
-              <Icon name={t.icon} size={16} className="me-1" />
-              {project && t.key === "qatta" ? "التسوية" : t.label}
-            </button>
-          ))}
-        </div>
-      </nav>
-      </div>
-
-      <main key={tab} className="settle mx-auto max-w-5xl space-y-4 px-4 pb-32 pt-4">
+      <main key={tab} className="pb-nav settle mx-auto max-w-5xl space-y-4 px-4 pt-4">
         {viewOnlyAccess && tab !== "talk" && (
           <p className="rounded-xl bg-sand-100 px-3 py-2 text-xs text-ink-700"><Icon name="eye" size={14} /> صلاحيتك هنا مشاهدة فقط. تقدر تتكلم في المحادثة وترسل اقتراح لصاحب الحدث.</p>
         )}
@@ -277,9 +265,36 @@ export function EventWorkspace({
         )}
       </main>
 
-      {(tab === "budget" || tab === "qatta") && !ro && (
-        <Dock label={monthly ? "إضافة مصروف للشهر" : "إضافة مصروف"} onClick={() => openNew()} />
-      )}
+      <NavBar
+        items={[
+          ...primaryTabs.map((t) => ({ key: t.key, label: tabLabel(t), icon: t.icon, active: tab === t.key, onClick: () => setTab(t.key) })),
+          ...(moreTabs.length === 1
+            ? [{ key: moreTabs[0].key, label: tabLabel(moreTabs[0]), icon: moreTabs[0].icon, active: tab === moreTabs[0].key, onClick: () => setTab(moreTabs[0].key) }]
+            : moreTabs.length
+              ? [{ key: "more", label: moreTabs.some((t) => t.key === tab) ? tabLabel(moreTabs.find((t) => t.key === tab)!) : "المزيد", icon: (moreTabs.find((t) => t.key === tab)?.icon ?? "more") as IconName, active: moreTabs.some((t) => t.key === tab), onClick: () => setMoreOpen(true) }]
+              : []),
+        ]}
+        add={ro ? null : { label: monthly ? "إضافة مصروف للشهر" : "إضافة مصروف", onClick: () => openNew() }}
+      />
+
+      <Sheet open={moreOpen} onClose={() => setMoreOpen(false)} title="المزيد">
+        <div className="space-y-2">
+          {moreTabs.map((t) => (
+            <button
+              key={t.key}
+              onClick={() => {
+                setTab(t.key);
+                setMoreOpen(false);
+              }}
+              aria-current={tab === t.key ? "page" : undefined}
+              className={cx("press flex w-full items-center gap-3 rounded-2xl px-4 py-3 text-start font-semibold", tab === t.key ? "bg-teal-900 text-white" : "bg-sand-100 text-ink-900 hover:bg-sand-200")}
+            >
+              <Icon name={t.icon} size={20} />
+              {tabLabel(t)}
+            </button>
+          ))}
+        </div>
+      </Sheet>
 
       {/* تعديل الخطة: النمط يُختار صراحة، ولا يتغير من تلقاء نفسه */}
       <Sheet open={budgetSettings} onClose={() => setBudgetSettings(false)} title="تعديل الخطة">
