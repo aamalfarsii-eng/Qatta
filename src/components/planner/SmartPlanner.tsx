@@ -36,7 +36,7 @@ export function SmartPlanner({ bundle, onApply }: { bundle: EventBundle; onApply
   return (
     <div className="space-y-4">
       <Card className="p-4">
-        <SectionTitle hint="نوزّع الميزانية المتبقية على عدد الأيام ونقترح 3 سيناريوهات تتحول لبنود مخططة بضغطة واحدة">مساعد التخطيط</SectionTitle>
+        <SectionTitle hint="بدون إنترنت: نوزّع الميزانية المتبقية على الأيام ونقترح 3 سيناريوهات تتحول لبنود مخططة بضغطة واحدة">المساعد السريع</SectionTitle>
         <div className="grid grid-cols-2 gap-3">
           <Field label={`الميزانية المتاحة (${cur})`} hint={event.budgetMode === "top_down" ? "غير الموزّع على بنود" : "المتبقي من المخطط"}>
             <AmountInput value={budget} onCommit={setBudget} nullable placeholder="0" />

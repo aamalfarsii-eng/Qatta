@@ -1,0 +1,330 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import type { CategoryKey, EventBundle, ExpenseItem } from "@/types/budget";
+import { CATEGORY_ICONS, CATEGORY_KEYS, CATEGORY_LABELS } from "@/types/budget";
+import { computeTotals, unallocatedBudget } from "@/lib/accounting";
+import { formatMoney } from "@/lib/format";
+import { getSupabase } from "@/lib/supabase";
+import {
+  allItems,
+  dayTotal,
+  mapsLink,
+  planItemsToExpenses,
+  planTotal,
+  splitByCategory,
+  type PlanItem,
+  type TravelPlan,
+} from "@/lib/travelPlan";
+import { AmountInput, Button, Card, Field, SectionTitle, TextInput, cx } from "../ui";
+import { Glyph, Icon, IconChip } from "../Icon";
+
+type Status = { enabled: boolean; map: boolean } | null;
+
+const hostOf = (url: string): string => {
+  try {
+    return new URL(url).hostname.replace(/^www\./, "");
+  } catch {
+    return url;
+  }
+};
+
+/** مساعد سفر حقيقي: يبحث أسعار وأماكن حالية ويبني خطة يوم بيوم */
+export function TravelAssistant({ bundle, onAdd }: { bundle: EventBundle; onAdd: (items: ExpenseItem[]) => void }) {
+  const { event, items, participants } = bundle;
+  const cur = event.baseCurrency;
+  const totals = computeTotals(bundle);
+  const suggested = event.budgetMode === "top_down" ? unallocatedBudget(bundle) : Math.max(0, totals.remainingBudget);
+
+  const [status, setStatus] = useState<Status>(null);
+  const [destination, setDestination] = useState("");
+  const [startDate, setStartDate] = useState(event.startDate ?? "");
+  const [endDate, setEndDate] = useState(event.endDate ?? "");
+  const [travelers, setTravelers] = useState<number | null>(Math.max(1, participants.length || Math.round(totals.totalWeight) || 1));
+  const [budget, setBudget] = useState<number | null>(suggested || null);
+  const [notes, setNotes] = useState("");
+  const [skip] = useState<CategoryKey[]>(() =>
+    CATEGORY_KEYS.filter((k) => items.some((i) => i.categoryKey === k && i.status !== "planned")),
+  );
+
+  const [busy, setBusy] = useState(false);
+  const [searches, setSearches] = useState<string[]>([]);
+  const [note, setNote] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [plan, setPlan] = useState<TravelPlan | null>(null);
+  const [added, setAdded] = useState<Set<string>>(new Set());
+
+  useEffect(() => {
+    fetch("/api/travel-assistant")
+      .then((r) => r.json())
+      .then((d: { enabled?: boolean; map?: boolean }) => setStatus({ enabled: !!d.enabled, map: !!d.map }))
+      .catch(() => setStatus(null));
+  }, []);
+
+  const run = async () => {
+    setBusy(true);
+    setError(null);
+    setPlan(null);
+    setSearches([]);
+    setNote(null);
+    setAdded(new Set());
+    try {
+      const token = (await getSupabase()?.auth.getSession())?.data.session?.access_token;
+      const res = await fetch("/api/travel-assistant", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+        body: JSON.stringify({
+          destination: destination.trim(),
+          startDate: startDate || null,
+          endDate: endDate || null,
+          travelers: Math.max(1, Math.round(travelers ?? 1)),
+          budget: budget && budget > 0 ? budget : null,
+          currency: cur,
+          notes: notes.trim(),
+          skip,
+        }),
+      });
+      if (!res.ok || !res.body) {
+        const d = (await res.json().catch(() => ({}))) as { error?: string };
+        throw new Error(d.error || "تعذّر تشغيل المساعد");
+      }
+      const reader = res.body.getReader();
+      const dec = new TextDecoder();
+      let buf = "";
+      let got = false;
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (value) buf += dec.decode(value, { stream: true });
+        let nl: number;
+        while ((nl = buf.indexOf("\n")) >= 0) {
+          const line = buf.slice(0, nl).trim();
+          buf = buf.slice(nl + 1);
+          if (!line) continue;
+          const ev = JSON.parse(line) as
+            | { type: "search"; query: string }
+            | { type: "status"; text: string }
+            | { type: "plan"; plan: TravelPlan }
+            | { type: "error"; error: string };
+          if (ev.type === "search") setSearches((s) => [...s, ev.query]);
+          else if (ev.type === "status") setNote(ev.text);
+          else if (ev.type === "plan") {
+            setPlan(ev.plan);
+            got = true;
+          } else if (ev.type === "error") throw new Error(ev.error);
+        }
+        if (done) break;
+      }
+      if (!got) throw new Error("انقطع الاتصال قبل ما تكتمل الخطة، جرّب مرة ثانية");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "تعذّر تشغيل المساعد");
+    } finally {
+      setBusy(false);
+      setNote(null);
+    }
+  };
+
+  const add = (ids: string[]) => {
+    if (!plan) return;
+    const fresh = ids.filter((id) => !added.has(id));
+    const rows = planItemsToExpenses(event, plan, fresh);
+    if (!rows.length) return;
+    onAdd(rows);
+    setAdded((s) => new Set([...s, ...fresh]));
+  };
+
+  if (status && !status.enabled) {
+    return (
+      <Card className="p-4">
+        <SectionTitle hint="يبحث أسعار حقيقية من الويب ويبني لك خطة يوم بيوم">مساعد السفر الذكي</SectionTitle>
+        <p className="rounded-xl bg-sand-100 p-3 text-sm text-ink-700">
+          المساعد الذكي يحتاج تفعيل من إعدادات الموقع. لين ذاك الوقت تقدر تستخدم المساعد السريع تحت.
+        </p>
+      </Card>
+    );
+  }
+
+  const total = plan ? planTotal(plan) : 0;
+  const over = plan && budget ? total > budget : false;
+  const remainingIds = plan ? allItems(plan).filter((i) => i.amount > 0 && !added.has(i.id)).map((i) => i.id) : [];
+
+  return (
+    <div className="space-y-4">
+      <Card className="p-4">
+        <SectionTitle hint="يبحث أسعار وأماكن حالية من الويب، ويبني خطة يوم بيوم مع مصدر كل سعر">مساعد السفر الذكي</SectionTitle>
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="الوجهة" className="col-span-2">
+            <TextInput value={destination} onChange={(e) => setDestination(e.target.value)} placeholder="مثلاً: إسطنبول، أو جورجيا من الرياض" />
+          </Field>
+          <Field label="من">
+            <TextInput type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} />
+          </Field>
+          <Field label="إلى">
+            <TextInput type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} />
+          </Field>
+          <Field label="عدد المسافرين">
+            <AmountInput value={travelers} onCommit={(v) => setTravelers(v == null ? null : Math.max(1, Math.round(v)))} nullable placeholder="1" />
+          </Field>
+          <Field label={`الميزانية (${cur})`} hint="اتركها فاضية لخطة متوسطة">
+            <AmountInput value={budget} onCommit={setBudget} nullable placeholder="0" />
+          </Field>
+          <Field label="وش تحبون؟" className="col-span-2" hint="اختياري: طبيعة، تسوق، أطفال، مطاعم حلال، فندق قريب من المترو...">
+            <TextInput value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={600} />
+          </Field>
+        </div>
+        {skip.length > 0 && (
+          <p className="mt-2 text-xs text-ink-500">
+            ما راح يقترح {skip.map((k) => CATEGORY_LABELS[k]).join("، ")} لأن عندكم بنود محجوزة فيها.
+          </p>
+        )}
+        <Button className="mt-4 w-full" disabled={busy || destination.trim().length < 2} onClick={run}>
+          <Icon name="spark" size={18} /> {busy ? "يبحث ويخطط..." : "خطط لي"}
+        </Button>
+        {busy && (
+          <ul className="mt-3 space-y-1 text-xs text-ink-500">
+            {searches.map((s, i) => (
+              <li key={i} className="rise flex items-center gap-1.5" style={{ ["--d" as string]: "0ms" }}>
+                <Icon name="compass" size={14} className="spin-in" /> يبحث: {s}
+              </li>
+            ))}
+            <li>{note ?? (searches.length ? "يجمع الأسعار..." : "يبدأ البحث، الخطة تاخذ دقيقة أو دقيقتين")}</li>
+          </ul>
+        )}
+        {error && <p className="mt-3 rounded-xl bg-over-50 p-3 text-sm text-over-600">{error}</p>}
+      </Card>
+
+      {plan && (
+        <>
+          <Card className="p-4">
+            <div className="flex items-baseline justify-between gap-3">
+              <p className="font-display text-lg font-bold text-teal-900">الخطة</p>
+              <p className={cx("num text-lg font-bold", over ? "text-over-600" : budget ? "text-save-600" : "text-ink-900")}>
+                {formatMoney(total, cur)}
+              </p>
+            </div>
+            {plan.summary && <p className="mt-1 text-sm text-ink-700">{plan.summary}</p>}
+            <p className="mt-1 text-xs text-ink-500">الأسعار قُرئت يوم {plan.checkedOn}، وممكن تتغير وقت الحجز.</p>
+
+            {plan.mapImage && (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={plan.mapImage} alt="خريطة أماكن الخطة" className="mt-3 w-full rounded-xl" />
+            )}
+
+            <p className="mb-1.5 mt-4 text-xs font-semibold text-ink-700">توزيع الميزانية من الأسعار</p>
+            <div className="flex h-2.5 overflow-hidden rounded-full bg-sand-100">
+              {splitByCategory(plan).map((s, i) => (
+                <div key={s.categoryKey} style={{ width: `${s.share}%`, opacity: 1 - i * 0.15 }} className="bg-teal-700" />
+              ))}
+            </div>
+            <ul className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 text-xs">
+              {splitByCategory(plan).map((s) => (
+                <li key={s.categoryKey} className="flex justify-between gap-2">
+                  <span className="text-ink-700">
+                    <Glyph e={CATEGORY_ICONS[s.categoryKey]} size={14} /> {CATEGORY_LABELS[s.categoryKey]}
+                  </span>
+                  <span className="num">
+                    {formatMoney(s.amount, cur)} <span className="text-ink-500">{s.share}%</span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+            {remainingIds.length > 0 && (
+              <Button variant="secondary" className="mt-4 w-full" onClick={() => add(remainingIds)}>
+                <Icon name="plus" size={16} /> أضف كل الخطة للميزانية
+              </Button>
+            )}
+          </Card>
+
+          {plan.fixed.length > 0 && (
+            <Card className="p-4">
+              <p className="mb-2 font-display font-bold text-teal-900">حجوزات الرحلة</p>
+              <ItemList items={plan.fixed} cur={cur} destination={destination} added={added} onAdd={(id) => add([id])} />
+            </Card>
+          )}
+
+          {plan.days.map((d) => (
+            <Card key={d.day} className="p-4">
+              <div className="mb-2 flex items-baseline justify-between gap-2">
+                <p className="font-display font-bold text-teal-900">
+                  اليوم {d.day} <span className="font-sans text-sm font-normal text-ink-500">· {d.title}</span>
+                </p>
+                <span className="num text-sm text-ink-700">{formatMoney(dayTotal(d), cur)}</span>
+              </div>
+              <ItemList items={d.items} cur={cur} destination={destination} added={added} onAdd={(id) => add([id])} />
+            </Card>
+          ))}
+
+          {plan.tips.length > 0 && (
+            <Card className="p-4">
+              <p className="mb-2 flex items-center gap-2 font-display font-bold text-teal-900">
+                <IconChip name="bulb" className="sm" /> نصائح
+              </p>
+              <ul className="list-inside list-disc space-y-1 text-sm text-ink-700">
+                {plan.tips.map((t, i) => (
+                  <li key={i}>{t}</li>
+                ))}
+              </ul>
+            </Card>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
+function ItemList({
+  items,
+  cur,
+  destination,
+  added,
+  onAdd,
+}: {
+  items: PlanItem[];
+  cur: string;
+  destination: string;
+  added: Set<string>;
+  onAdd: (id: string) => void;
+}) {
+  return (
+    <ul className="divide-y divide-sand-100">
+      {items.map((it) => {
+        const done = added.has(it.id);
+        return (
+          <li key={it.id} className="flex items-start gap-3 py-2.5">
+            <Glyph e={CATEGORY_ICONS[it.categoryKey]} size={18} />
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-semibold text-ink-900">{it.title}</p>
+              <div className="mt-0.5 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-ink-500">
+                {it.place && (
+                  <a href={mapsLink(it.place, destination)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 hover:text-teal-800">
+                    <Icon name="pin" size={13} /> {it.place.name}
+                  </a>
+                )}
+                {it.sourceUrl ? (
+                  <a href={it.sourceUrl} target="_blank" rel="noopener noreferrer nofollow" className="inline-flex items-center gap-1 hover:text-teal-800">
+                    <Icon name="link" size={13} /> {it.sourceName || hostOf(it.sourceUrl)}
+                  </a>
+                ) : it.sourceName ? (
+                  <span>{it.sourceName}</span>
+                ) : null}
+                {it.note && <span>{it.note}</span>}
+              </div>
+            </div>
+            <div className="flex shrink-0 flex-col items-end gap-1">
+              <span className={cx("num text-sm", done ? "text-ink-500" : "text-ink-900")}>{formatMoney(it.amount, cur)}</span>
+              {it.amount > 0 &&
+                (done ? (
+                  <span className="stamp inline-flex items-center gap-1 text-xs text-ink-500">
+                    <Icon name="tick" size={13} /> أُضيف
+                  </span>
+                ) : (
+                  <Button size="sm" variant="secondary" onClick={() => onAdd(it.id)}>
+                    أضف للميزانية
+                  </Button>
+                ))}
+            </div>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
