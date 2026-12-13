@@ -648,3 +648,20 @@ h1, h2, h3, h4, p, li, figcaption { text-wrap: pretty; }
   .flex > *, .inline-flex > *, .grid > * { min-width: 0; }
   .num { flex-shrink: 0; }
 }
+
+/* الشريط السفلي العائم: كحلي مثل رأس الصفحة، والنشط بلون الزعفران */
+.nav-float { padding-bottom: max(env(safe-area-inset-bottom), 0.75rem); }
+.nav-pill {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--hero-2) 92%, #fff), var(--hero-3));
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.12), 0 18px 40px -16px rgb(6 18 38 / 0.65), 0 4px 12px -6px rgb(6 18 38 / 0.4);
+}
+.nav-item { color: rgb(255 255 255 / 0.62); transition: color 160ms ease; }
+.nav-item:hover { color: rgb(255 255 255 / 0.9); }
+.nav-item.is-on { color: var(--color-saffron-500); }
+.nav-add {
+  color: var(--hero-3);
+  background: radial-gradient(120% 120% at 30% 20%, color-mix(in srgb, var(--color-saffron-500) 55%, #fff), var(--color-saffron-500) 55%, color-mix(in srgb, var(--color-saffron-500) 82%, #000));
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.55), 0 10px 22px -8px color-mix(in srgb, var(--color-saffron-500) 80%, transparent);
+}
+/* مسافة تحت المحتوى بقدر الشريط، فآخر بطاقة وأزرارها تبان كاملة */
+.pb-nav { padding-bottom: calc(max(env(safe-area-inset-bottom), 0.75rem) + 7rem); }

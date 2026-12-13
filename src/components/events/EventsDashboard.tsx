@@ -10,11 +10,12 @@ import { ThemePicker } from "../theme/ThemePicker";
 import { formatDate, formatMoney } from "@/lib/format";
 import { formatPhoneDisplay } from "@/lib/phone";
 import { ArtCalmBoat, ArtTwoBoats, SeaHorizon } from "../art/SeaArt";
-import { Badge, Button, Card, Dock, EmptyState, Field, Sheet, TextInput, cx } from "../ui";
+import { Badge, Button, Card, EmptyState, Field, Sheet, TextInput, cx } from "../ui";
 import { NotificationsBell } from "../talk/NotificationsBell";
 import type { TalkFocus } from "@/lib/talkCore";
 import { FeedbackForm } from "../talk/FeedbackForm";
 import { Glyph, Icon, IconChip } from "../Icon";
+import { NavBar } from "../NavBar";
 
 // لون حافة الكرت حسب النوع، مثل كتب AllinLingo
 const SPINE: Record<EventType, string> = {
@@ -92,7 +93,8 @@ export function EventsDashboard({
   const [actionsFor, setActionsFor] = useState<EventSummary | null>(null);
   const archivedCount = visibleEvents.filter((e) => e.archivedAt).length;
   const listed = visibleEvents.filter((e) => (showArchive ? !!e.archivedAt : !e.archivedAt));
-  const [creating, setCreating] = useState(false);
+  // النوع اللي ننشئه الحين، و«اختيار» لما يكون الزر في الشهري (مصروف البيت)
+  const [creating, setCreating] = useState<NewKind | "pick" | null>(null);
   const [account, setAccount] = useState<AccountView | null>(null);
 
   return (
@@ -103,12 +105,6 @@ export function EventsDashboard({
           <BrandSignature width={92} className="shrink-0" />
           <div className="flex items-center gap-2">
           {mode === "cloud" && <NotificationsBell userId={profile.id} onOpenEvent={onOpen} />}
-          <button
-            onClick={() => setAccount("menu")}
-            className="press shrink-0 rounded-full bg-white/10 px-4 py-2 text-xs font-semibold shadow-[inset_0_1px_0_rgb(255_255_255/0.18)] hover:bg-white/20"
-          >
-            حسابي
-          </button>
           </div>
         </div>
         <div className="relative px-5 pt-8">
@@ -125,20 +121,7 @@ export function EventsDashboard({
         <SeaHorizon className="relative -mb-px mt-2 block h-24 w-full sm:h-32" />
       </header>
 
-      <main className="space-y-5 px-4 pb-32 pt-1">
-        <nav aria-label="أقسام حسبة" className="flex gap-5 overflow-x-auto px-1">
-          {([["events", "الأحداث", section === "events"], ["projects", "المشاريع", projects], ["home", "الشهري", isHome]] as const).map(([key, label, on]) => (
-            <button
-              key={key}
-              aria-pressed={on}
-              onClick={() => onSectionChange(key)}
-              className={cx("press relative pb-2 font-display text-lg font-bold transition-colors", on ? "text-teal-900" : "text-ink-500 hover:text-ink-700")}
-            >
-              {label}
-              {on && <span aria-hidden className="absolute inset-x-0 -bottom-0.5 h-[3px] rounded-full bg-saffron-500" />}
-            </button>
-          ))}
-        </nav>
+      <main className="pb-nav space-y-5 px-4 pt-3">
         {isHome && (
           <div className="glass flex rounded-2xl p-1" role="tablist" aria-label="أقسام الشهري">
             {([["house", "مصروف البيت"], ["shared", "الصناديق المشتركة"]] as const).map(([key, label]) => (
@@ -230,7 +213,15 @@ export function EventsDashboard({
         )}
       </main>
 
-      {showList && <Dock label={NEW_LABEL[listKind]} onClick={() => setCreating(true)} />}
+      <NavBar
+        items={[
+          { key: "events", label: "الأحداث", icon: "party", active: section === "events", onClick: () => onSectionChange("events") },
+          { key: "projects", label: "المشاريع", icon: "steps", active: projects, onClick: () => onSectionChange("projects") },
+          { key: "home", label: "الشهري", icon: "home", active: isHome, onClick: () => onSectionChange("home") },
+          { key: "account", label: "حسابي", icon: "user", active: !!account, onClick: () => setAccount("menu") },
+        ]}
+        add={{ label: showList ? NEW_LABEL[listKind] : "إضافة جديد", onClick: () => setCreating(showList ? listKind : "pick") }}
+      />
 
       <Sheet open={!!actionsFor} onClose={() => setActionsFor(null)} title={actionsFor?.name ?? ""}>
         {actionsFor && (
@@ -301,15 +292,28 @@ export function EventsDashboard({
         )}
       </Sheet>
 
-      <Sheet open={creating} onClose={() => setCreating(false)} title={NEW_LABEL[listKind]}>
-        <NewEventForm
-          key={listKind}
-          kind={listKind}
-          onSubmit={(input) => {
-            onCreate(input);
-            setCreating(false);
-          }}
-        />
+      <Sheet open={creating === "pick"} onClose={() => setCreating(null)} title="إضافة جديد">
+        <div className="space-y-2">
+          {(["event", "project", "monthly"] as const).map((k) => (
+            <button key={k} onClick={() => setCreating(k)} className="press flex w-full items-center gap-3 rounded-2xl bg-sand-100 px-4 py-3 text-start font-semibold text-ink-900 hover:bg-sand-200">
+              <Icon name={k === "event" ? "party" : k === "project" ? "steps" : "jar"} size={20} />
+              {NEW_LABEL[k]}
+            </button>
+          ))}
+        </div>
+      </Sheet>
+
+      <Sheet open={!!creating && creating !== "pick"} onClose={() => setCreating(null)} title={creating && creating !== "pick" ? NEW_LABEL[creating] : ""}>
+        {creating && creating !== "pick" && (
+          <NewEventForm
+            key={creating}
+            kind={creating}
+            onSubmit={(input) => {
+              onCreate(input);
+              setCreating(null);
+            }}
+          />
+        )}
       </Sheet>
     </div>
   );
@@ -317,7 +321,7 @@ export function EventsDashboard({
 
 type MonthlyTab = "house" | "shared";
 type NewKind = "event" | "project" | "monthly";
-const NEW_LABEL: Record<NewKind, string> = { event: "حدث جديد", project: "مشروع جديد", monthly: "صندوق جديد" };
+const NEW_LABEL: Record<NewKind, string> = { event: "حدث جديد", project: "مشروع جديد", monthly: "صندوق مشترك جديد" };
 const EMPTY: Record<NewKind, { title: string; body: string }> = {
   event: { title: "لا توجد أحداث بعد", body: "ابدأ بإنشاء سفرة أو حفلة، وأضف أصحابك برقم الجوال." },
   project: { title: "لا توجد مشاريع بعد", body: "أنشئ مشروعًا وسجّل بنوده ومصاريفه." },
