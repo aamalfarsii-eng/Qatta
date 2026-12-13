@@ -14,6 +14,8 @@ import { EventWorkspace } from "@/components/events/EventWorkspace";
 import { useToast } from "@/components/ui";
 import { createEventBundle, touch, type NewEventInput } from "@/lib/factory";
 import { getStorage, summarize } from "@/lib/storage";
+import { runHousekeeping } from "@/lib/housekeeping";
+import { prefetchEventTools } from "@/components/events/lazyTools";
 
 type SyncState = "idle" | "saving" | "saved" | "error";
 
@@ -65,7 +67,11 @@ export default function Home() {
   );
 
   useEffect(() => {
-    if (profile) refreshEvents(profile);
+    if (!profile) return;
+    refreshEvents(profile);
+    // بعد الدخول وبوقت الفراغ: تجهيز أدوات الحدث، وتنظيف بقايا التخزين مرة باليوم
+    prefetchEventTools();
+    runHousekeeping();
   }, [profile, refreshEvents]);
 
   useEffect(() => {
@@ -81,21 +87,38 @@ export default function Home() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [profile]);
 
+  // الحفظ بالدور: كل حفظ ينتظر اللي قبله، فما يسبق تعديل جديد إنشاء الحدث على الخادم
+  const saveChain = useRef<Promise<void>>(Promise.resolve());
+  const inFlight = useRef(0);
+  const persist = useCallback(
+    (b: EventBundle, failMsg = "تعذّر الحفظ") => {
+      inFlight.current += 1;
+      setSync("saving");
+      const job = saveChain.current.then(async () => {
+        try {
+          await storage.saveBundle(b);
+          if (inFlight.current === 1 && !pending.current) setSync("saved");
+        } catch (e) {
+          setSync("error");
+          notify(e instanceof Error ? e.message : failMsg);
+        } finally {
+          inFlight.current -= 1;
+        }
+      });
+      saveChain.current = job;
+      return job;
+    },
+    [storage, notify],
+  );
+
   const flush = useCallback(async () => {
     if (saveTimer.current) clearTimeout(saveTimer.current);
     saveTimer.current = null;
     const b = pending.current;
-    if (!b) return;
     pending.current = null;
-    setSync("saving");
-    try {
-      await storage.saveBundle(b);
-      setSync("saved");
-    } catch (e) {
-      setSync("error");
-      notify(e instanceof Error ? e.message : "تعذّر الحفظ");
-    }
-  }, [storage, notify]);
+    if (b) persist(b);
+    await saveChain.current;
+  }, [persist]);
 
   // حفظ قبل إغلاق الصفحة
   useEffect(() => {
@@ -116,46 +139,60 @@ export default function Home() {
     [flush],
   );
 
+  // فتح الحدث فوراً من الذاكرة إن وُجد، ثم تحديثه من الخادم بهدوء
+  const openSeq = useRef(0);
   async function openEvent(id: string) {
-    try {
-      const b = await storage.getBundle(id);
-      if (!b) return notify("الحدث غير موجود أو لا تملك صلاحية الوصول");
+    const seq = ++openSeq.current;
+    const show = (b: EventBundle) => {
       setBundle(b);
       setSync("idle");
       window.history.replaceState(null, "", `?event=${id}`);
+    };
+    const cached = storage.peekBundle?.(id) ?? null;
+    if (cached) {
+      show(cached);
       window.scrollTo(0, 0);
+    }
+    try {
+      const b = await storage.getBundle(id);
+      if (seq !== openSeq.current) return; // فتح حدثاً آخر في الأثناء
+      if (!b) {
+        if (cached) setBundle(null);
+        return notify("الحدث غير موجود أو لا تملك صلاحية الوصول");
+      }
+      // لا نستبدل ما على الشاشة إذا بدأ التعديل قبل وصول النسخة الجديدة
+      if (cached && (pending.current || inFlight.current > 0)) return;
+      show(b);
+      if (!cached) window.scrollTo(0, 0);
     } catch (e) {
-      notify(e instanceof Error ? e.message : "تعذّر فتح الحدث");
+      if (!cached) notify(e instanceof Error ? e.message : "تعذّر فتح الحدث");
     }
   }
 
+  // الحدث الجديد يظهر مباشرة، والحفظ يكمل بالخلفية
   const createEvent = async (input: NewEventInput) => {
     if (!profile) return;
     const b = createEventBundle(profile, input);
-    setSync("saving");
-    try {
-      await storage.saveBundle(b);
-      setSync("saved");
-      setEvents((xs) => [summarize(b, profile), ...xs]);
-      setBundle(b);
-      window.history.replaceState(null, "", `?event=${b.event.id}`);
-    } catch (e) {
-      setSync("error");
-      notify(e instanceof Error ? e.message : "تعذّر إنشاء الحدث");
-    }
+    setEvents((xs) => [summarize(b, profile), ...xs]);
+    setBundle(b);
+    window.history.replaceState(null, "", `?event=${b.event.id}`);
+    window.scrollTo(0, 0);
+    void persist(b, "تعذّر إنشاء الحدث");
   };
 
-  const closeEvent = async () => {
-    await flush();
+  // الرجوع للقائمة فوراً، والحفظ الأخير وتحديث القائمة يكملون بالخلفية
+  const closeEvent = () => {
+    const saved = flush();
     setBundle(null);
     window.history.replaceState(null, "", window.location.pathname);
-    if (profile) refreshEvents(profile);
+    void saved.then(() => profile && refreshEvents(profile));
   };
 
   const deleteEvent = async () => {
     if (!bundle) return;
     pending.current = null;
     if (saveTimer.current) clearTimeout(saveTimer.current);
+    await saveChain.current;
     try {
       await storage.deleteEvent(bundle.event.id);
       setBundle(null);
