@@ -68,6 +68,17 @@ const P: Record<string, string> = {
 
 export type IconName = keyof typeof P;
 
+// pathLength="1" يخلي كل خط طوله 1، فنقدر نرسمه بحركة stroke-dashoffset مهما كان طوله.
+// نتجاهل الخطوط المتقطعة أصلاً حتى لا يتغير شكلها
+const DRAWN: Record<string, string> = Object.fromEntries(
+  Object.entries(P).map(([k, v]) => [
+    k,
+    v.replace(/<(path|circle|rect|ellipse)\b([^>]*)>/g, (m, tag: string, attrs: string) =>
+      attrs.includes("stroke-dasharray") || attrs.includes('fill="currentColor"') ? m : `<${tag} pathLength="1"${attrs}>`,
+    ),
+  ]),
+);
+
 export const EMOJI_ICON: Record<string, IconName> = {
   "🏠": "home", "🧾": "receipt", "💬": "chat", "👥": "users", "👤": "user", "🔁": "swap", "✨": "spark",
   "🧭": "compass", "🔗": "link", "🗄️": "archive", "🗄": "archive", "✏️": "pen", "✎": "pen", "🎨": "palette",
@@ -94,7 +105,7 @@ export function Icon({ name, size = 20, className, label }: { name: IconName; si
       role={label ? "img" : undefined}
       aria-label={label}
       aria-hidden={label ? undefined : true}
-      dangerouslySetInnerHTML={{ __html: P[name] ?? P.spark }}
+      dangerouslySetInnerHTML={{ __html: DRAWN[name] ?? DRAWN.spark }}
     />
   );
 }

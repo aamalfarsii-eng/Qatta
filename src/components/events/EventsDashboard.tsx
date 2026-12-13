@@ -97,6 +97,7 @@ export function EventsDashboard({
   return (
     <div className="mx-auto min-h-dvh max-w-6xl">
       <header className="safe-top relative overflow-hidden hero-bg pt-6 text-white">
+        <span aria-hidden className="water-light" />
         <div className="relative flex items-center justify-between gap-3 px-5">
           <BrandSignature width={92} className="shrink-0" />
           <div className="flex items-center gap-2">

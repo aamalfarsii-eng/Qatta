@@ -13,7 +13,7 @@ export function cx(...xs: (string | false | null | undefined)[]): string {
 
 export function Card({ children, className, ...rest }: { children: ReactNode; className?: string } & React.HTMLAttributes<HTMLDivElement>) {
   return (
-    <div className={cx("glass rounded-[22px]", className)} {...rest}>
+    <div className={cx("frame rounded-[22px]", className)} {...rest}>
       {children}
     </div>
   );

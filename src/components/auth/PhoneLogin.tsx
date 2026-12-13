@@ -59,6 +59,7 @@ export function PhoneLogin({ storage, onSignedIn }: { storage: StorageAdapter; o
 
   return (
     <div className="relative flex min-h-dvh flex-col overflow-hidden hisaab-login-bg text-white">
+      <span aria-hidden className="water-light" />
       <button
         type="button"
         onClick={() => setTheming(true)}
@@ -69,7 +70,9 @@ export function PhoneLogin({ storage, onSignedIn }: { storage: StorageAdapter; o
       <div className="stagger safe-top relative mx-auto flex w-full max-w-md flex-1 flex-col px-6 pt-20 sm:pt-24">
         <h1 className="space-y-4">
           <BrandSignature width={224} className="h-auto w-44 sm:w-56" priority />
-          <span className="title-md block font-medium text-white">خطّط للميزانية، وقسّم المصاريف بالعدل.</span>
+          <span className="title-md block text-white">
+            خطّط للميزانية، وقسّم المصاريف بالعدل.
+          </span>
         </h1>
         <ul className="lede mt-5 space-y-1.5 text-teal-100">
           {["المخطط مقابل الفعلي لحظة بلحظة، بأي عملة.", "مصروف البيت وصناديقك المشتركة، شهراً بشهر.", "أقل عدد تحويلات للتصفية، ورابط يفتح لأي أحد."].map((line) => (
@@ -79,7 +82,16 @@ export function PhoneLogin({ storage, onSignedIn }: { storage: StorageAdapter; o
             </li>
           ))}
         </ul>
-        <SeaHorizon className="-mx-6 mt-auto block h-24 w-[calc(100%+3rem)] opacity-90" />
+        <figure className="painting mb-7 mt-auto pt-8">
+          <div className="painting-canvas">
+            <div className="mat">
+              <SeaHorizon className="h-24 w-full sm:h-28" />
+            </div>
+          </div>
+          <figcaption className="plaque">
+            <b>غروب على الخليج</b>، من مجموعة حسبة
+          </figcaption>
+        </figure>
       </div>
 
       <div className="glass dock-in safe-bottom relative mx-auto w-full max-w-md rounded-t-[32px] !bg-surface/90 px-6 pb-6 pt-7 text-ink-900">
