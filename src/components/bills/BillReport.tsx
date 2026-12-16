@@ -12,6 +12,9 @@ export default function BillReport({rows,open}:{rows:Bill[],open:(b:Bill)=>void}
  const [busy,lock]=useState(false),[notice,show]=useState("");
  async function submit(){
    if(!query.trim()||busy)return;
+   if(/^(آخر فاتورة|أكبر فاتورة|عدد الفواتير)$/.test(query.trim())){
+    result({term:"",month:"",intent:query.startsWith("آخر")?"latest":query.startsWith("أكبر")?"largest":"count"});show("نتيجة فورية من جهازك");return;
+   }
    lock(true);show("");result(null);
    try{
      const token=(await getSupabase()?.auth.getSession())?.data.session?.access_token;
@@ -35,10 +38,10 @@ export default function BillReport({rows,open}:{rows:Bill[],open:(b:Bill)=>void}
  <label>شهر الشراء<input type="month" value={month} onChange={e=>{if(e.target.value){pick(e.target.value);ask("");result(null);show("")}}}/></label>
  <form onSubmit={e=>{e.preventDefault();void submit()}}>
  <input type="search" enterKeyHint="search" disabled={busy} maxLength={300} aria-label="اسأل عن الفواتير" placeholder="كم دفعت في جرير؟ أو متى ينتهي ضمان الشاحن؟" value={query} onChange={e=>{ask(e.target.value);result(null);show("")}}/>
- <small>يُرسل نص السؤال فقط إلى Claude عند الضغط على اسأل.</small>
+ <small>الأسئلة السريعة تُحسب على جهازك. الأسئلة الأخرى يُرسل نصها فقط إلى Claude عند الضغط على اسأل.</small>
+ <div className="my-2 flex flex-wrap gap-2">{["آخر فاتورة","أكبر فاتورة","عدد الفواتير"].map((q,i)=><button key={q} disabled={busy} type="button" onClick={()=>{ask(q);result({term:"",month:"",intent:["latest","largest","count"][i]});show("نتيجة فورية من جهازك")}}>{q}</button>)}</div>
  <button type="submit" className="main w-full" disabled={busy||!query.trim()}>{busy?"جاري البحث…":"اسأل المساعد"}</button></form>
  <p role="status">{notice} · {period||"كل الأشهر"} · {hits.length} فاتورة</p>
- {answer?.intent==="latest"&&hits.length>0&&<button onClick={()=>open(hits[0])}>الأحدث · {hits[0].vendor} · {hits[0].date}</button>}
  {!warranty&&<p>إجمالي الفواتير المطابقة بالكامل لكل عملة.</p>}
  {!hits.length&&<p>لا توجد نتائج مطابقة.</p>}
  {intent==="latest"&&latest&&<button className="bill-item" onClick={()=>open(latest)}>آخر فاتورة · {latest.vendor} · {latest.date} · {paperLabel(latest)}</button>}

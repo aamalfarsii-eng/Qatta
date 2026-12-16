@@ -23,6 +23,7 @@ export function SettlementView({
 }) {
   const { event, participants } = bundle;
   const cur = event.baseCurrency;
+  const [message,setMessage]=useState("");
   const balances = computeBalances(bundle);
   const transfers = computeTransfers(bundle);
   const name = (id: string) => participants.find((p) => p.id === id)?.displayName ?? "—";
@@ -74,6 +75,7 @@ export function SettlementView({
                       <b>{name(t.toParticipantId)}</b>
                     </p>
                     <p className="num text-lg font-black text-teal-800">{formatMoney(t.amount, cur)}</p>
+                    <button className="text-xs underline py-2" onClick={()=>setMessage("تذكير بتسوية "+event.name+" — "+name(t.fromParticipantId)+"، المبلغ المتبقي عليك لصالح "+name(t.toParticipantId)+" هو "+formatMoney(t.amount,cur)+". إذا تم التحويل أرسل التأكيد، وشكرًا.")}>تجهيز تذكير</button>
                   </div>
                   {!readOnly && (
                     <Button size="sm" variant="secondary" onClick={() => setConfirming({ t, amount: t.amount })}>
@@ -103,6 +105,9 @@ export function SettlementView({
         )}
       </div>
 
+      {message&&<div className="space-y-2 rounded-xl bg-surface p-3"><label>راجع الرسالة قبل المشاركة<textarea className="w-full rounded-xl border p-2" rows={4} value={message} onChange={e=>setMessage(e.target.value)}/></label>
+      <button className="p-2 font-bold" onClick={async()=>{try{if(navigator.share)await navigator.share({text:message});else {await navigator.clipboard.writeText(message);alert("نُسخ التذكير")}}catch(e){if((e as Error).name!=="AbortError")alert("انسخ النص يدويًا")}}}>مشاركة أو نسخ</button>
+      <button className="p-2" onClick={()=>setMessage("")}>إغلاق</button></div>}
       <Card className="overflow-hidden">
         <div className="border-b border-sand-100 px-4 py-3 font-bold">أرصدة المشاركين</div>
         <div className="overflow-x-auto">

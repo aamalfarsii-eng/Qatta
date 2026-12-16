@@ -42,6 +42,10 @@ export function MonthBoard({ ctx, lastKnown }: { ctx: PlanCtx; lastKnown: string
   const { plan, monthKey: key, money } = ctx;
   const closed = isClosed(plan, key);
   const t = monthTotals(plan, key);
+  const now=new Date();
+  const day=now.getDate(),days=new Date(now.getFullYear(),now.getMonth()+1,0).getDate();
+  const current=key===String(now.getFullYear())+"-"+String(now.getMonth()+1).padStart(2,"0");
+  const forecast=t.variable.actual*days/day;
   const priorKey=prevMonthKey(key);
   const prior=plan.months.some(m=>m.key===priorKey)||plan.lines.some(l=>l.monthKey===priorKey)||plan.hidden.some(l=>l.monthKey===priorKey)?monthTotals(plan,priorKey):null;
   const diff=prior?Math.round((t.spent-prior.spent)*100)/100:0;
@@ -104,6 +108,11 @@ export function MonthBoard({ ctx, lastKnown }: { ctx: PlanCtx; lastKnown: string
       {!needsStart&&lines.length>0&&<details className="rounded-2xl bg-surface p-4 text-sm">
        <summary className="cursor-pointer font-bold">{t.plannedRemaining<0?"عجز في الخطة · "+money(-t.plannedRemaining):"مراجعة الخطة ومقارنة المصروف"}</summary>
        <div className="mt-3 space-y-2">
+       {current&&t.variable.planned>0&&<div className="rounded-xl border p-3">
+       <p>المصروف المتغيّر · {money(t.variable.actual)} من {money(t.variable.planned)}</p>
+       {t.variable.actual>t.variable.planned?<strong>تجاوزت السقف بمقدار {money(t.variable.actual-t.variable.planned)}</strong>:<p>متاح يوميًا من اليوم حتى نهاية الشهر · {money((t.variable.planned-t.variable.actual)/(days-day+1))}</p>}
+       {day>=3&&t.variable.actual>0&&<p>تقدير نهاية الشهر إذا استمر متوسط الصرف المتغيّر · {money(forecast)} {forecast>t.variable.planned?" · تجاوز متوقع "+money(forecast-t.variable.planned):""}</p>}
+       </div>}
        <p>المتبقي المخطط بعد المصروفات والادخار · {money(t.plannedRemaining)}</p>
        <p>المصروف المسجل حتى الآن · {money(t.spent)}</p>
        {prior?<><p>مصروف {formatMonth(priorKey)} · {money(prior.spent)}</p>

@@ -18,6 +18,12 @@ export function EventSummaryPanel({bundle:b}:{bundle:EventBundle}){
   const rows=b.items.filter(i=>i.currency===c);
   summary.push(formatMoney(rows.reduce((s,x)=>s+(x.actualAmount??0),0),c)+" ≈ "+fmt(rows.reduce((s,x)=>s+(itemActualBase(x,cur)??0),0)));
  }
+ const dates=new Map<string,number>();
+ if(days)for(const item of b.items){
+   if(item.actualAmount==null)continue;
+   const key=item.dueDate||"بدون تاريخ";
+   dates.set(key,(dates.get(key)??0)+(itemActualBase(item,cur)??0));
+ }
  function spreadsheet(){
   const names=new Map(b.participants.map(p=>[p.id,p.displayName]));
   const csv=exportCsv([
@@ -38,6 +44,8 @@ export function EventSummaryPanel({bundle:b}:{bundle:EventBundle}){
  }
  return <details className="rounded-2xl bg-surface p-4 text-sm"><summary className="cursor-pointer font-bold">{e.type==="trip"?"ملخص الرحلة والميزانية اليومية":"تقرير الحدث"}</summary>
  <div className="space-y-2 pt-3">{summary.map((row,i)=><p key={i}>{row}</p>)}
+ {dates.size>0&&<details><summary>مصروف الرحلة حسب تاريخ البند</summary>
+ {[...dates].sort(([a],[b])=>a.localeCompare(b)).map(([d,v])=><p key={d} className="py-1"><bdi>{d}</bdi> · {fmt(v)} {d>=e.startDate!&&d<=e.endDate!&&v>t.plannedWithContingency/days?" · فوق المتوسط "+fmt(v-t.plannedWithContingency/days):""}</p>)}</details>}
  {e.type==="trip"&&!days&&<p>حدّد تاريخ البداية والنهاية لحساب الميزانية اليومية.</p>}
  <button className="rounded-xl bg-teal-800 px-3 py-2 text-white" onClick={download}>تنزيل ملخص البنود والتسويات</button>
  <button type="button" className="block rounded-xl border px-3 py-2" onClick={spreadsheet}>تنزيل البنود بعناوين عربية وإنجليزية (CSV)</button></div></details>
