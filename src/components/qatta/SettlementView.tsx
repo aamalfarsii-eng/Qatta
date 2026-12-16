@@ -1,4 +1,5 @@
 "use client";
+import {digitsFor} from "@/lib/receiptReview";
 
 import type { EventBundle, Settlement, Transfer } from "@/types/budget";
 import { computeBalances, computeTransfers, isQattaItem, organizerOf } from "@/lib/accounting";
@@ -26,10 +27,10 @@ export function SettlementView({
   const transfers = computeTransfers(bundle);
   const name = (id: string) => participants.find((p) => p.id === id)?.displayName ?? "—";
   const qattaItems = bundle.items.filter(isQattaItem);
-  const hasCarry = balances.some((b) => Math.abs(b.carried) > 0.004);
+  const hasCarry = balances.some((b) => Math.abs(b.carried) > 0.0004);
   // الصندوق المشترك: كل التحويلات لمنشئ الصندوق، والزيادة تبقى رصيداً لصاحبها
   const fund = event.type === "monthly" ? organizerOf(bundle) : undefined;
-  const credits = fund ? balances.filter((b) => b.participantId !== fund.id && b.net > 0.004) : [];
+  const credits = fund ? balances.filter((b) => b.participantId !== fund.id && b.net > 0.0004) : [];
   const unassigned = bundle.items.filter((i) => i.actualAmount != null && i.actualAmount !== 0 && !i.paidByParticipantId);
 
   // «تم التحويل» يفتح المبلغ نفسه جاهزاً، ويمكن تعديله قبل الحفظ (تحويل جزئي مثلاً)
@@ -118,9 +119,9 @@ export function SettlementView({
                 <tr key={b.participantId} className={cx(highlightParticipantId === b.participantId && "bg-saffron-100/50")}>
                   <td className="px-3 py-2.5 font-semibold">{b.displayName}</td>
                   {hasCarry && (
-                    <td className={cx("whitespace-nowrap px-1.5 py-2.5 text-left", b.carried > 0.004 ? "text-save-600" : b.carried < -0.004 ? "text-over-600" : "text-ink-500")}>
+                    <td className={cx("whitespace-nowrap px-1.5 py-2.5 text-left", b.carried > 0.0004 ? "text-save-600" : b.carried < -0.0004 ? "text-over-600" : "text-ink-500")}>
                       <span className="num">
-                        {b.carried > 0.004 ? "+" : ""}
+                        {b.carried > 0.0004 ? "+" : ""}
                         {formatNumber(b.carried)}
                       </span>
                     </td>
@@ -131,9 +132,9 @@ export function SettlementView({
                   <td className="whitespace-nowrap px-1.5 py-2.5 text-left">
                     <span className="num">{formatNumber(b.owed)}</span>
                   </td>
-                  <td className={cx("whitespace-nowrap px-3 py-2.5 text-left font-bold", b.net > 0.004 ? "text-save-600" : b.net < -0.004 ? "text-over-600" : "text-ink-500")}>
+                  <td className={cx("whitespace-nowrap px-3 py-2.5 text-left font-bold", b.net > 0.0004 ? "text-save-600" : b.net < -0.0004 ? "text-over-600" : "text-ink-500")}>
                     <span className="num">
-                      {b.net > 0.004 ? "+" : ""}
+                      {b.net > 0.0004 ? "+" : ""}
                       {formatNumber(b.net)}
                     </span>
                   </td>
@@ -178,13 +179,14 @@ export function SettlementView({
               <b>{name(confirming.t.fromParticipantId)}</b> <span className="text-ink-500">حوّل إلى</span> <b>{name(confirming.t.toParticipantId)}</b>
             </p>
             <Field label="المبلغ المحوّل" hint={`المطلوب ${formatMoney(confirming.t.amount, cur)}. إذا حوّل جزءاً، اكتب ما حوّله والباقي يبقى مطلوباً.`}>
-              <AmountInput value={confirming.amount} onCommit={(v) => setConfirming((c) => (c ? { ...c, amount: v ?? 0 } : c))} ariaLabel="المبلغ المحوّل" className="h-12 text-lg" />
+              <AmountInput precision={digitsFor(cur)} value={confirming.amount} onCommit={(v) => setConfirming((c) => (c ? { ...c, amount: v ?? 0 } : c))} ariaLabel="المبلغ المحوّل" className="h-12 text-lg" />
             </Field>
             <Button
               size="lg"
               className="w-full"
               disabled={!(confirming.amount > 0)}
               onClick={() => {
+                if(confirming.amount>confirming.t.amount&&!confirm("المبلغ أكبر من المطلوب. هل تريد تسجيل الزيادة؟"))return;
                 markDone(confirming.t, confirming.amount);
                 setConfirming(null);
               }}
@@ -199,12 +201,13 @@ export function SettlementView({
         {editing && (
           <div className="space-y-4">
             <Field label="المبلغ" hint="يتحدث الصافي والتحويلات المطلوبة عند الكل مباشرة.">
-              <AmountInput value={editing.amount} onCommit={(v) => setEditing((e) => (e ? { ...e, amount: v ?? 0 } : e))} ariaLabel="مبلغ التحويل" className="h-12 text-lg" />
+              <AmountInput precision={digitsFor(cur)} value={editing.amount} onCommit={(v) => setEditing((e) => (e ? { ...e, amount: v ?? 0 } : e))} ariaLabel="مبلغ التحويل" className="h-12 text-lg" />
             </Field>
             <Button
               size="lg"
               className="w-full"
               onClick={() => {
+                if(!(editing.amount>0)&&!confirm("حذف التحويل المسجل وإعادة حساب الرصيد؟"))return;
                 editAmount(editing.id, editing.amount);
                 setEditing(null);
               }}

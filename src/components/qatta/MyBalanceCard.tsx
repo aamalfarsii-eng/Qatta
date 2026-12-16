@@ -15,8 +15,8 @@ export function MyBalanceCard({ bundle, meId, onOpenSettlement }: { bundle: Even
   const transfers = computeTransfers(bundle);
   const out = transfers.filter((t) => t.fromParticipantId === meId);
   const inn = transfers.filter((t) => t.toParticipantId === meId);
-  const owe = me.net < -0.004;
-  const owed = me.net > 0.004;
+  const owe = me.net < -0.0004;
+  const owed = me.net > 0.0004;
 
   return (
     <Card className="p-4">
@@ -34,7 +34,7 @@ export function MyBalanceCard({ bundle, meId, onOpenSettlement }: { bundle: Even
           <p>
             نصيبك <b className="num">{formatMoney(me.owed, cur)}</b>
           </p>
-          {Math.abs(me.carried) > 0.004 && (
+          {Math.abs(me.carried) > 0.0004 && (
             <p>
               رصيد سابق <b className="num">{formatMoney(me.carried, cur)}</b>
             </p>
@@ -58,3 +58,4 @@ export function MyBalanceCard({ bundle, meId, onOpenSettlement }: { bundle: Even
     </Card>
   );
 }
+

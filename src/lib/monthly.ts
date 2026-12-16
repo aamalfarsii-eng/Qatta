@@ -5,7 +5,7 @@
 // ============================================================
 
 import type { EventBundle, ExpenseItem, Participant, QattaMonth } from "../types/budget.ts";
-import { computeBalances, fromCents, toCents } from "./accounting.ts";
+import { computeBalances, money } from "./accounting.ts";
 import { nowIso, uuid } from "./ids.ts";
 
 // ---------- مفاتيح الشهور YYYY-MM ----------
@@ -126,6 +126,7 @@ function rawMonthBundle(bundle: EventBundle, key: string, fallback: string): Eve
  */
 export function carryInto(bundle: EventBundle, key: string, today: Date = new Date()): Record<string, number> {
   const fallback = latestMonthKey(bundle, today);
+  const {toCents,fromCents}=money(bundle.event.baseCurrency);
   const cents = new Map<string, number>();
   for (const m of monthsOf(bundle, today)) {
     if (m.key >= key) break;
@@ -281,3 +282,4 @@ export function monthStatusLabel(m: QattaMonth, settled: boolean): string {
   if (m.status === "closed") return "مقفل";
   return settled ? "مُسوّى" : "مفتوح";
 }
+

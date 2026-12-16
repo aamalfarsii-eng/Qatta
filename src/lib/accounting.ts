@@ -25,7 +25,7 @@ export const fromCents = (c: number): number => c / 100;
 export const round2 = (v: number): number => fromCents(toCents(v));
 
 /** تحويل مبلغ من عملة البند إلى العملة الأساسية باستخدام سعر الصرف وقت الدفع */
-function money(currency:string) {
+export function money(currency:string) {
   const scale=currency==="JPY"?1:["BHD","KWD","OMR"].includes(currency)?1000:100;
   const toCents=(n:number)=>Number.isFinite(n)?Math.sign(n)*Math.round((Math.abs(n)+Number.EPSILON)*scale):0;
   const fromCents=(n:number)=>n/scale;
@@ -149,7 +149,7 @@ export function computeTotals(bundle: EventBundle): BudgetTotals {
 /** المبلغ غير الموزّع على بنود (مفيد لمساعد التخطيط في نمط الميزانية الكلية) */
 export function unallocatedBudget(bundle: EventBundle): number {
   const t = computeTotals(bundle);
-  return Math.max(0, round2(t.plannedWithContingency - t.itemsPlanned));
+  return Math.max(0, money(bundle.event.baseCurrency).round2(t.plannedWithContingency - t.itemsPlanned));
 }
 
 export function computeCategoryBreakdown(bundle: EventBundle): CategoryBreakdown[] {

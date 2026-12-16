@@ -1,4 +1,5 @@
 "use client";
+import {digitsFor} from "@/lib/receiptReview";
 
 import { useState, type ReactNode } from "react";
 import type { CategoryKey, EventBundle, ExpenseItem, ItemStatus } from "@/types/budget";
@@ -61,7 +62,7 @@ export function BudgetLedger({
                 {b.name}
               </p>
               <div className="text-left text-xs">
-                <span className={cx("num font-medium", b.actual > 0.004 && (b.actual > b.planned + 0.004 ? "n-down" : "n-up"))}>{formatMoney(b.actual, cur)}</span>
+                <span className={cx("num font-medium", b.actual > 0.0004 && (b.actual > b.planned + 0.0004 ? "n-down" : "n-up"))}>{formatMoney(b.actual, cur)}</span>
                 <span className="text-ink-500"> / </span>
                 <span className="num text-ink-500">{formatMoney(b.planned, cur)}</span>
                 {event.budgetMode === "top_down" && b.allocated > 0 && (
@@ -141,7 +142,7 @@ function PayForm({
         label={`المبلغ المدفوع (${item.currency})`}
         hint={item.plannedAmount > 0 && amount !== item.plannedAmount ? `المخطط ${formatMoney(item.plannedAmount, item.currency)}، والفرق يظهر في الميزانية.` : "نفس المبلغ المخطط. عدّله إذا اختلف."}
       >
-        <AmountInput value={amount} onCommit={setAmount} nullable ariaLabel="المبلغ المدفوع" className="h-12 text-lg" />
+        <AmountInput precision={digitsFor(item.currency)} value={amount} onCommit={setAmount} nullable ariaLabel="المبلغ المدفوع" className="h-12 text-lg" />
       </Field>
       {participants.length > 0 && (
         <Field label="مين دفع؟" hint="المبلغ والدافع يتحدثان في القطة والأرصدة عند الكل.">
@@ -275,8 +276,8 @@ function LedgerRow({
               onClick={readOnly ? undefined : () => onPay?.(item)}
               label={payer ? `دفعها ${payer.displayName}` : "المدفوع"}
             >
-              <span className={cx("num text-sm font-medium", itemVar != null && (itemVar > 0.004 ? "n-down" : "n-up"))}>{formatMoney(item.actualAmount, item.currency)}</span>
-              {itemVar != null && Math.abs(itemVar) > 0.004 && (
+              <span className={cx("num text-sm font-medium", itemVar != null && (itemVar > 0.0004 ? "n-down" : "n-up"))}>{formatMoney(item.actualAmount, item.currency)}</span>
+              {itemVar != null && Math.abs(itemVar) > 0.0004 && (
                 <span className={cx("num text-2xs", itemVar > 0 ? "n-down" : "n-up")}>
                   {itemVar > 0 ? "▲ +" : "▼ "}
                   {formatMoney(itemVar, cur)}
@@ -289,12 +290,12 @@ function LedgerRow({
         <div className="mt-2 grid grid-cols-2 gap-3">
           <div>
             <p className="mb-0.5 text-2xs text-ink-500">المخطط ({item.currency})</p>
-            <AmountInput ariaLabel="التكلفة المخططة" value={item.plannedAmount} onCommit={(v) => update({ plannedAmount: v ?? 0 })} className="h-9" />
+            <AmountInput precision={digitsFor(item.currency)} ariaLabel="التكلفة المخططة" value={item.plannedAmount} onCommit={(v) => update({ plannedAmount: v ?? 0 })} className="h-9" />
             {foreign && <p className="num mt-0.5 text-2xs text-ink-500">≈ {formatMoney(plannedBase, cur)}</p>}
           </div>
           <div>
             <p className="mb-0.5 text-2xs text-ink-500">الفعلي ({item.currency})</p>
-            <AmountInput
+            <AmountInput precision={digitsFor(item.currency)}
               ariaLabel="التكلفة الفعلية"
               value={item.actualAmount}
               nullable
