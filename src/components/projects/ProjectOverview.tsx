@@ -1,4 +1,5 @@
 "use client";
+import {ProjectPrint,Analysis} from "./ProjectExtras";
 import {useMemo,useState} from "react";
 import type {EventBundle,ExpenseItem} from "@/types/budget";
 import {projectReport} from "@/lib/projectReport";
@@ -36,7 +37,7 @@ export function ProjectOverview({bundle,edit,openTask,openPhase}:{bundle:EventBu
   const a=document.createElement("a");a.href=url;a.download="تقرير المشروع "+r.day+".txt";a.click();setTimeout(()=>URL.revokeObjectURL(url),3000);
  }
  return <section className="min-w-0 rounded-3xl border border-sand-200 bg-white p-3 text-sm text-ink-900">
- <div className="mb-3 flex items-center justify-between"><h2 className="text-base font-bold">متابعة المشروع</h2><button className={link} onClick={download}>تنزيل التقرير</button></div>
+ <div className="mb-3 flex flex-wrap gap-2 items-center justify-between"><h2 className="text-base font-bold">متابعة المشروع</h2><ProjectPrint bundle={bundle} r={r}/><button className={link} onClick={download}>نص</button></div>
  <div className="grid grid-cols-4 rounded-2xl bg-sand-100 p-1 text-xs">{tabs.map((t,i)=><button key={t} aria-pressed={tab===i} onClick={()=>setTab(i)} className={"rounded-xl py-3 font-bold "+(tab===i?"bg-teal-800 text-white":"")}>{t}</button>)}</div>
  {tab===0&&<>
  <div className="my-3 grid grid-cols-2 gap-2">{[["التكلفة المتوقعة",r.forecast],["متبقي الدفعات",r.remaining]].map(([title,n])=><div key={title} className="rounded-2xl bg-teal-50 p-3">{title}<bdi className="block font-bold">{money(Number(n))}</bdi></div>)}</div>
@@ -46,9 +47,9 @@ export function ProjectOverview({bundle,edit,openTask,openPhase}:{bundle:EventBu
  {r.timeline.some(p=>p.late)&&<button className={row} onClick={()=>setTab(1)}>مراحل تجاوزت موعدها <b>{r.timeline.filter(p=>p.late).length}</b></button>}
  {[...r.lateTasks,...r.review].map(t=><button className={row} key={t.id} onClick={()=>openTask(t.id)}><span className="min-w-0 break-words">{t.title}</span><small className="shrink-0">{t.status==="review"?"بانتظار الاعتماد":"متأخرة · "+formatDate(t.dueDate)}</small></button>)}
  <details className="mt-3 rounded-2xl bg-sand-100 p-3">
- <summary className="cursor-pointer font-bold">مساعد المشروع · تحليل محلي</summary>
+ <summary className="cursor-pointer font-bold">مساعد المشروع</summary>
  <div className="my-2 flex flex-wrap gap-1">{["بماذا أبدأ؟","وين التجاوز؟","متى أدفع؟"].map((q,i)=><button key={q} className={question===i?"rounded-xl bg-teal-800 p-2 text-xs text-white":link} aria-pressed={question===i} onClick={()=>setQuestion(i)}>{q}</button>)}</div>
- <p aria-live="polite">{advice[question]}</p></details></>}
+ <p aria-live="polite">{advice[question]}</p>{edit&&<Analysis bundle={bundle} r={r} topic={question}/>}</details></>}
  {tab===1&&<>
  {!r.timeline.length&&<p className="py-4">أضف مرحلة من قسم المراحل أدناه.</p>}
  {r.timeline.map(p=><button key={p.id} className="block w-full border-b border-sand-100 py-4 text-start" onClick={()=>openPhase(p.id)}>
