@@ -237,6 +237,7 @@ export function EventWorkspace({ taskFocus,onTaskSaved, openBills,incoming,clear
               const items = rows.map((r) =>
                 createItem(event, {
                   title: r.title,
+                  ...(r.phaseId?{phaseId:r.phaseId}:{}),
                   categoryKey: r.categoryKey,
                   vendor: meta.vendor,
                   currency: meta.currency,

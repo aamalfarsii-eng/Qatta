@@ -285,6 +285,7 @@ export default function Home() {
         const latest=await storage.getBundle(b.event.id);
         if(!latest||latest.event.archivedAt||JSON.stringify(latest.items.map(x=>[x.id,x.updatedAt]).sort())!==JSON.stringify(before?.items.map(x=>[x.id,x.updatedAt]).sort())||!before||latest.event.baseCurrency!==before.event.baseCurrency||JSON.stringify(latest.event.months)!==JSON.stringify(before.event.months))throw Error("تغيّرت بيانات الوجهة. ألغِ المراجعة وأعد فتحها.");
         const additions=b.items.slice(before.items.length);
+        if(additions.some(i=>i.phaseId&&!latest.event.phases?.some(p=>p.id===i.phaseId)))throw Error("تغيّرت مراحل المشروع. أعد فتح المراجعة.");
         if(additions.some(i=>i.paidByParticipantId&&!latest.participants.some(p=>p.id===i.paidByParticipantId)))throw Error("تغيّر المشاركون. راجع الدافع.");
         const updated=touch({...latest,items:[...latest.items,...additions]});
         await storage.saveBundle(updated);

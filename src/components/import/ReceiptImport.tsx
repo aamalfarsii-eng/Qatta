@@ -4,7 +4,8 @@ import { useRef, useState } from "react";
 import type { BudgetEvent, CategoryKey } from "@/types/budget";
 import { formatMoney } from "@/lib/format";
 import type {Bill} from "@/lib/bills";
-import { linesSum, totalGap, type ParsedReceipt } from "@/lib/receipt";
+import {digitsFor,receiptSummary} from "@/lib/receiptReview";
+import { type ParsedReceipt } from "@/lib/receipt";
 
 import { AmountInput, Button, Card, SectionTitle, Select, TextInput, cx } from "../ui";
 import {useRate} from "../budget/useRate";
@@ -13,6 +14,7 @@ import { IconChip } from "../Icon";
 export interface ReceiptRow {
   title: string;
   amount: number;
+  phaseId?:string|null;
   categoryKey: CategoryKey;
 }
 
@@ -44,15 +46,18 @@ export function ReceiptImport({
   const currency = result?.currency || event.baseCurrency;
   const {rate,hint,setRate}=useRate(currency,event.baseCurrency);
   const chosen = rows.filter((r) => r.on && r.amount > 0 && r.title.trim());
-  const sum = linesSum(chosen);
-  const gap = result ? totalGap(rows, result.total) : null;
+  const [phase,setPhase]=useState("");
+  const phases=event.type==="project"?event.phases??[]:[];
+  const {sum,gap,mixed,phase:single}=receiptSummary(chosen,currency,result?.total??null,phase);
+  const incomplete=rows.some(r=>r.on&&(!r.title.trim()||!(r.amount>0)));
   const patch = (i: number, p: Partial<ReceiptRow & { on: boolean }>) => setRows((list) => list.map((r, j) => (j === i ? { ...r, ...p } : r)));
 
   const save = (asOne: boolean) => {
     if(!rate||rate<=0)return;
     const meta = {rate, vendor: vendor.trim() || null, date: result?.date ?? null, currency };
-    if (asOne) onAdd([{ title: vendor.trim() || "فاتورة", amount: result?.total ?? sum, categoryKey: chosen[0]?.categoryKey ?? fallback }], meta);
-    else onAdd(chosen.map(({ title, amount, categoryKey }) => ({ title: title.trim(), amount, categoryKey })), meta);
+    if(asOne&&mixed)return;
+    if (asOne) onAdd([{phaseId:single||null, title: vendor.trim() || "فاتورة", amount: result?.total ?? sum, categoryKey: chosen[0]?.categoryKey ?? fallback }], meta);
+    else onAdd(chosen.map(({ title, amount, categoryKey,phaseId }) => ({phaseId:(phaseId??phase)||null, title: title.trim(), amount, categoryKey })), meta);
   };
 
   return (
@@ -92,9 +97,12 @@ export function ReceiptImport({
             <p className="self-center text-xs text-ink-500">{result.date ?? "بدون تاريخ"} · {currency}</p>
           </div>
           {currency!==event.baseCurrency&&<label>قيمة وحدة {currency} بعملة {event.baseCurrency}<AmountInput value={rate} onCommit={setRate} precision={8} nullable/><small>{hint}</small></label>}
+          {!!phases.length&&<label className="mt-3 block text-sm">المرحلة الافتراضية
+            <Select value={phase} onChange={e=>setPhase(e.target.value)}><option value="">بدون مرحلة</option>{phases.map(p=><option key={p.id} value={p.id}>{p.title}</option>)}</Select>
+          </label>}
           <ul className="mt-3 divide-y divide-sand-100">
             {rows.map((r, i) => (
-              <li key={i} className={cx("grid grid-cols-[auto_1fr_6.5rem] items-center gap-2 py-2", !r.on && "opacity-45")}>
+              <li key={i} className={cx("grid grid-cols-[auto_minmax(0,1fr)_5.5rem] items-center gap-2 py-2", !r.on && "opacity-45")}>
                 <input type="checkbox" checked={r.on} onChange={(e) => patch(i, { on: e.target.checked })} className="accent-teal-700" aria-label={`ضمّن ${r.title}`} />
                 <div className="min-w-0 space-y-1">
                   <TextInput value={r.title} onChange={(e) => patch(i, { title: e.target.value })} className="h-9" aria-label="اسم البند" />
@@ -108,7 +116,11 @@ export function ReceiptImport({
                     </Select>
                   )}
                 </div>
-                <AmountInput value={r.amount} onCommit={(v) => patch(i, { amount: v ?? 0 })} ariaLabel="المبلغ" className="h-9 tabular-nums" />
+                <AmountInput precision={digitsFor(currency)} value={r.amount} onCommit={(v) => patch(i, { amount: v ?? 0 })} ariaLabel="المبلغ" className="h-9 tabular-nums" />
+                {!!phases.length&&<Select className="col-span-2 col-start-2 min-w-0 text-sm" aria-label={"مرحلة "+r.title} value={r.phaseId??"default"} onChange={e=>patch(i,{phaseId:e.target.value==="default"?undefined:e.target.value})}>
+                  <option value="default">حسب الاختيار العام · {phases.find(p=>p.id===phase)?.title||"بدون مرحلة"}</option>
+                  <option value="">بدون مرحلة</option>{phases.map(p=><option key={p.id} value={p.id}>{p.title}</option>)}
+                </Select>}
               </li>
             ))}
           </ul>
@@ -122,11 +134,13 @@ export function ReceiptImport({
             </p>
           )}
           {result.confidence === "low" && <p className="mt-1 text-xs text-over-600">الصورة مو واضحة مرة، راجع المبالغ زين.</p>}
+          {mixed&&<p className="text-sm">للحفاظ على توزيع المراحل، أضف البنود منفصلة.</p>}
+          {incomplete&&<p role="alert">أكمل اسم وسعر كل بند محدد أو ألغِ اختياره.</p>}
           <div className="mt-4 grid gap-2 sm:grid-cols-2">
-            <Button onClick={() => save(false)} disabled={!rate||rate<=0||!chosen.length}>
+            <Button onClick={() => save(false)} disabled={incomplete||!rate||rate<=0||!chosen.length}>
               أضف {chosen.length} {chosen.length === 1 ? "بند" : "بنود"}
             </Button>
-            <Button variant="secondary" onClick={() => save(true)} disabled={!rate||rate<=0||(!result.total&&!chosen.length)}>
+            <Button variant="secondary" onClick={() => save(true)} disabled={mixed||!rate||rate<=0||(!result.total&&!chosen.length)}>
               أضف كامل الفاتورة · {formatMoney(result.total??sum,currency)}
             </Button>
           </div>

@@ -61,7 +61,8 @@ export async function readBill(file:Blob,name:string,report:(v:string)=>void,onl
  }
  if(file.type==="application/pdf"){
   report("جارٍ قراءة نص الفاتورة على جهازك…");
-  const pdf=await import("pdfjs-dist/legacy/build/pdf.mjs");
+  const url=base+"pdf.min.mjs";
+  const pdf:typeof import("pdfjs-dist/legacy/build/pdf.mjs")=await import(/* webpackIgnore: true */ /* turbopackIgnore: true */ url);
   pdf.GlobalWorkerOptions.workerSrc=base+"pdf.worker.min.mjs";
   const task=pdf.getDocument({data:await file.arrayBuffer(),isEvalSupported:false,maxImageSize:16000000});
   task.onPassword=()=>{void task.destroy()};

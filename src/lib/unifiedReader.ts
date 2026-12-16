@@ -1,3 +1,4 @@
+import {digitsFor} from "./receiptReview";
 import {parseBill} from "./billParse";
 import {expiry,type Product} from "./bills";
 import {readBill} from "./billReader";
@@ -23,7 +24,7 @@ export async function combine(files:File[]){
 export async function unifiedReader(file:Blob,name:string,report:(s:string)=>void){
  const fast=await readBill(file,name,report).catch(()=>parseBill("",name));
  const sum=fast.products.reduce((a,p)=>a+Number(p.price),0);
- if(fast.vendor&&fast.date&&fast.currency&&fast.amount&&fast.products.length&&Math.abs(sum-fast.amount)<.01)return {r:fast,info:"قراءة مباشرة"};
+ if(fast.vendor&&fast.date&&fast.currency&&fast.amount&&fast.products.length&&Math.abs(sum-fast.amount)<.5/(10**digitsFor(fast.currency)))return {r:fast,info:"قراءة مباشرة"};
  const token=(await getSupabase()?.auth.getSession().catch(()=>null))?.data.session?.access_token;
  let info=file.size>=4200000?"الملف كبير للقارئ الذكي، استُخدمت قراءة الجهاز":"قراءة على الجهاز";
  if(token&&file.size<4200000&&navigator.onLine&&confirm("البيانات ناقصة. هل تسمح بإرسال هذه الفاتورة إلى Claude عبر حسبة لاستخراج البنود؟ إلغاء يُكمل القراءة على الجهاز.")){
