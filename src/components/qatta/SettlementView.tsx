@@ -2,7 +2,7 @@
 import {digitsFor} from "@/lib/receiptReview";
 
 import type { EventBundle, Settlement, Transfer } from "@/types/budget";
-import { computeBalances, computeTransfers, isQattaItem, organizerOf } from "@/lib/accounting";
+import { invalidSettlementItems, computeBalances, computeTransfers, isQattaItem, organizerOf } from "@/lib/accounting";
 import { currencySymbol, formatDate, formatMoney, formatNumber } from "@/lib/format";
 import { nowIso, uuid } from "@/lib/ids";
 import { ArtAnchor, ArtShell, ArtTwoBoats } from "../art/SeaArt";
@@ -47,6 +47,8 @@ export function SettlementView({
     onChange?.({ ...bundle, settlements: bundle.settlements.map((s) => (s.id === id ? { ...s, amount } : s)) });
   };
 
+  const invalid=invalidSettlementItems(bundle);
+  if(invalid.length) return <div role="alert" className="rounded-xl border p-4"><strong>التسوية معلّقة</strong><p>راجع الدافع والمشاركين في هذه البنود من الميزانية. لازم يكون الدافع موجود، ويشارك في كل بند شخص واحد على الأقل بحصة موجبة.</p><ul>{invalid.map(i=><li key={i.id} className="break-words">• {i.title}</li>)}</ul></div>;
   if (participants.length < 2) {
     return <EmptyState art={<ArtTwoBoats />} title="أضف مشاركين أولاً">القطة تحتاج مشاركَين على الأقل.</EmptyState>;
   }

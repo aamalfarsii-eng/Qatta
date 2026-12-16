@@ -1,5 +1,5 @@
 "use client";
-import {computeTotals,eventDays,itemActualBase,computeTransfers} from "@/lib/accounting";
+import {invalidSettlementItems,computeTotals,eventDays,itemActualBase,computeTransfers} from "@/lib/accounting";
 import {formatMoney} from "@/lib/format";
 import {exportCsv} from "@/lib/exportCsv";
 import {today} from "@/lib/project";
@@ -31,6 +31,7 @@ export function EventSummaryPanel({bundle:b}:{bundle:EventBundle}){
   setTimeout(()=>URL.revokeObjectURL(a.href),30000);
  }
  function download(){
+  if(invalidSettlementItems(b).length){alert("راجع الدافع والمشاركين في قسم القطة قبل تصدير التسويات.");return;}
   const name=(id:string)=>b.participants.find(p=>p.id===id)?.displayName||"—";
   const rows=[e.name,now,...summary,"البنود · المخطط · الفعلي · الدافع",...b.items.map(i=>[i.title,formatMoney(i.plannedAmount,i.currency),i.actualAmount==null?"غير مدفوع":formatMoney(i.actualAmount,i.currency),name(i.paidByParticipantId||"")].join(" | ")),"التحويلات المقترحة",...computeTransfers(b).map(x=>name(x.fromParticipantId)+" إلى "+name(x.toParticipantId)+" · "+fmt(x.amount))];
   const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["\uFEFF"+rows.join("\n")],{type:"text/plain;charset=utf-8"}));a.download="ملخص "+e.name+".txt";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);

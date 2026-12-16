@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import type { EventBundle, QattaMonth } from "@/types/budget";
-import { computeTransfers, isQattaItem } from "@/lib/accounting";
+import { invalidSettlementItems, computeTransfers, isQattaItem } from "@/lib/accounting";
 import { formatDate, formatMoney } from "@/lib/format";
 import { formatMonth, monthStatusLabel, monthView, monthsOf, nextMonthKey, recurringSuggestions, type RecurringSuggestion } from "@/lib/monthly";
 import { ArtCalmBoat } from "../art/SeaArt";
@@ -12,7 +12,7 @@ import { Icon } from "../Icon";
 /** هل سُوّي الشهر؟ فيه مدفوعات ولا تحويلات متبقية */
 export function monthSettled(bundle: EventBundle, key: string): boolean {
   const view = monthView(bundle, key);
-  return view.items.some(isQattaItem) && computeTransfers(view).length === 0;
+  return !invalidSettlementItems(view).length && view.items.some(isQattaItem) && computeTransfers(view).length === 0;
 }
 
 /** شريط الشهور: كل شهر بحالته، وزر بدء الشهر الجديد */
@@ -171,3 +171,4 @@ export function StartMonthForm({ bundle, onStart }: { bundle: EventBundle; onSta
     </div>
   );
 }
+

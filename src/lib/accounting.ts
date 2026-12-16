@@ -437,3 +437,13 @@ export function eventDays(start: string | null, end: string | null): number {
   if (Number.isNaN(s) || Number.isNaN(e)) return 1;
   return Math.max(1, Math.round((e - s) / 86_400_000) + 1);
 }
+
+/** Never present partial balances as a final settlement. */
+export function invalidSettlementItems(bundle:EventBundle) {
+  const ids=new Set(bundle.participants.map(p=>p.id));
+  const active=bundle.participants.filter(p=>p.weight>0);
+  return bundle.items.filter(i=>isQattaItem(i)&&(
+    !ids.has(i.paidByParticipantId!) ||
+    !active.some(p=>!i.excludedParticipantIds?.includes(p.id))
+  ));
+}

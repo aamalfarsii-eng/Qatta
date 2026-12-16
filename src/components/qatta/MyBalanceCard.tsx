@@ -1,7 +1,7 @@
 "use client";
 
 import type { EventBundle } from "@/types/budget";
-import { computeBalances, computeTransfers } from "@/lib/accounting";
+import { invalidSettlementItems, computeBalances, computeTransfers } from "@/lib/accounting";
 import { formatMoney } from "@/lib/format";
 import { Card, cx } from "../ui";
 
@@ -9,6 +9,7 @@ import { Card, cx } from "../ui";
 export function MyBalanceCard({ bundle, meId, onOpenSettlement }: { bundle: EventBundle; meId: string | null | undefined; onOpenSettlement: () => void }) {
   const cur = bundle.event.baseCurrency;
   if (!meId || bundle.participants.length < 2) return null;
+  if (invalidSettlementItems(bundle).length) return <button onClick={onOpenSettlement} className="p-3">راجع بيانات البنود قبل حساب الرصيد</button>;
   const me = computeBalances(bundle).find((b) => b.participantId === meId);
   if (!me || (me.paid === 0 && me.owed === 0 && me.carried === 0)) return null;
   const name = (id: string) => bundle.participants.find((p) => p.id === id)?.displayName ?? "—";
