@@ -868,27 +868,25 @@ function TeamCard({ bundle, lead, onSetRole }: { bundle: EventBundle; lead: bool
             const r = roleOf(bundle, p);
             const open = tasks.filter((t) => t.assigneeId === p.id && t.status !== "done").length;
             return (
-              <div key={p.id} className="flex items-center gap-3 rounded-2xl bg-sand-50 p-3">
-                <div className="min-w-0 flex-1">
-                  <p className="truncate font-semibold">{p.displayName}</p>
-                  <p className="text-xs text-ink-500">
-                    {ROLE_HINTS[r]} · {p.weight>0?"حصة مالية "+p.weight:"خارج تقسيم المصاريف"}
-                    {open ? `، عنده ${open} مهمة مفتوحة` : ""}
-                  </p>
+              <div key={p.id} className="min-w-0 space-y-2 rounded-2xl bg-sand-50 p-3">
+                <div className="flex items-start justify-between gap-2">
+                  <bdi className="min-w-0 font-semibold [overflow-wrap:anywhere]">{p.displayName}</bdi>
+                  {(r === "owner" || !lead) && <span className="shrink-0"><Badge tone="teal">{ROLE_LABELS[r]}</Badge></span>}
                 </div>
-                {r === "owner" ? (
-                  <Badge tone="teal">المالك</Badge>
-                ) : lead ? (
-                  <Select className="w-auto" aria-label={`دور ${p.displayName}`} value={p.projectRole ?? "viewer"} onChange={(e) => onSetRole(p, e.target.value as ProjectRole)}>
+                {lead && r !== "owner" && (
+                  <Select className="block w-full min-w-0 max-w-full" aria-label={`دور ${p.displayName}`} value={p.projectRole ?? "viewer"} onChange={(e) => onSetRole(p, e.target.value as ProjectRole)}>
                     {ASSIGNABLE_ROLES.map((x) => (
                       <option key={x} value={x}>
                         {ROLE_LABELS[x]}
                       </option>
                     ))}
                   </Select>
-                ) : (
-                  <Badge>{ROLE_LABELS[r]}</Badge>
                 )}
+                <p className="text-sm leading-6 text-ink-700">{ROLE_HINTS[r]}</p>
+                <div className="flex flex-wrap gap-2 text-xs leading-5 text-ink-500">
+                  <span>{p.weight>0?"حصة مالية "+p.weight:"خارج تقسيم المصاريف"}</span>
+                  {open>0&&<span>مهام مفتوحة · {open}</span>}
+                </div>
               </div>
             );
           })}
@@ -897,4 +895,5 @@ function TeamCard({ bundle, lead, onSetRole }: { bundle: EventBundle; lead: bool
     </Card>
   );
 }
+
 
