@@ -668,3 +668,30 @@ h1, h2, h3, h4, p, li, figcaption { text-wrap: pretty; }
 
 .no-scrollbar { scrollbar-width: none; }
 .no-scrollbar::-webkit-scrollbar { display: none; }
+
+.bill-book {color:var(--color-ink-900);overflow-wrap:anywhere}
+.bill-book header,.bill-row {display:flex;align-items:center;gap:.55rem;flex-wrap:wrap;margin-block:1rem}
+.bill-book header {justify-content:space-between}
+.bill-book h1,.bill-book h2 {font-family:var(--font-display);font-size:1.35rem;font-weight:600}
+.bill-book article,.bill-book section,.bill-book details,.bill-book .bill-item {display:grid;gap:.7rem;background:var(--color-surface);border:1px solid var(--color-sand-200);padding:1rem;border-radius:1.1rem;margin-block:.8rem;min-width:0;grid-template-columns:minmax(0,1fr)}
+.bill-book section {background:var(--color-sand-50)}
+.bill-book button,.bill-book summary,.bill-book a {cursor:pointer;min-height:44px;padding:.6rem .8rem;border-radius:.8rem;font-weight:600;background:var(--color-teal-50);color:var(--color-teal-900)}
+.bill-book button.main,.bill-book button[aria-pressed=true]{background:var(--color-teal-800);color:white}
+.bill-book button:disabled{opacity:.55}
+.bill-book .bill-item {width:100%;text-align:start;gap:.3rem;font-weight:400;color:inherit}
+.bill-book .bill-item b {font-weight:600}
+.bill-book bdi {direction:ltr;font-family:monospace}
+.bill-book input:not([hidden]),.bill-book textarea,.bill-book select {display:block;width:100%;max-width:100%;min-width:0;margin-top:.3rem;border:1px solid var(--color-sand-300);background:var(--color-surface);color:inherit;padding:.65rem;border-radius:.75rem;font-size:16px}
+.bill-book label {min-width:0;flex:1 1 8rem}
+.bill-book .bill-msg:not(:empty){padding:.8rem;border-radius:.8rem;position:sticky;top:.5rem;z-index:2;background:var(--color-saffron-100);color:var(--color-saffron-800);margin-block:.6rem}
+@media(max-width:480px),(max-height:740px){
+  .login-compact .benefits {display:none}
+  .login-compact .login-art {height:5.5rem;margin-top:.25rem}
+  .login-compact .login-card {padding:1rem;margin-top:-1.6rem}
+  .login-compact h1 img {max-width:8rem}
+}
+
+@media print {
+  .bill-book header,.bill-book>p,.bill-book .bill-msg,.bill-book button,.bill-book a,.bill-book img,.bill-book .bill-row {display:none!important}
+  .bill-book article {border:1px dashed #333;background:white;color:black;break-inside:avoid}
+}

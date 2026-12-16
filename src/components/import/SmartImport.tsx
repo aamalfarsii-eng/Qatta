@@ -125,7 +125,7 @@ export function SmartImport({ event, onUse }: { event: BudgetEvent; onUse: (draf
             <div className="flex gap-1">
               <Badge tone={result.source === "ai" ? "teal" : "neutral"}>{result.source === "ai" ? "ذكاء اصطناعي" : "مستخرج محلي"}</Badge>
               <Badge tone={result.confidence === "high" ? "save" : result.confidence === "medium" ? "saffron" : "over"}>
-                دقة {result.confidence === "high" ? "عالية" : result.confidence === "medium" ? "متوسطة" : "منخفضة"}
+                ثقة تقديرية {result.confidence === "high" ? "عالية" : result.confidence === "medium" ? "متوسطة" : "منخفضة"}
               </Badge>
             </div>
           </div>
@@ -135,6 +135,7 @@ export function SmartImport({ event, onUse }: { event: BudgetEvent; onUse: (draf
             <Info label="المبلغ" value={result.amount != null ? formatMoney(result.amount, result.currency || event.baseCurrency) : null} />
             <Info label="التصنيف" value={result.categoryKey ? `${CATEGORY_ICONS[result.categoryKey]} ${CATEGORY_LABELS[result.categoryKey]}` : null} />
           </dl>
+          <p className="mt-2 text-sm">تحقق من المبلغ والعملة قبل الإضافة. {result.currency || "لم نتعرّف على العملة، راجع عملة الحدث."}</p>
           {warning && <p className="mt-3 text-xs text-ink-500">ℹ️ {warning}</p>}
           <Button variant="accent" className="mt-4 w-full" onClick={use}>
             مراجعة وإضافة كبند

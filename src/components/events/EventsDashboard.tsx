@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { BrandSignature } from "@/components/brand/BrandMark";
 import { useEffect, useState, type ClipboardEvent, type CSSProperties, type ReactNode } from "react";
 import type { EventSummary, EventType, Profile } from "@/types/budget";
@@ -27,6 +28,8 @@ const SPINE: Record<EventType, string> = {
   project: "var(--color-teal-600)",
   monthly: "var(--gold)",
 };
+
+const Bills = dynamic(() => import("../bills/Bills"), { ssr: false, loading: () => <p role="status">جارٍ فتح الفواتير…</p> });
 
 export type DashboardSection = "events" | "projects" | "home";
 
@@ -98,6 +101,9 @@ export function EventsDashboard({
   const [creating, setCreating] = useState<NewKind | "pick" | null>(null);
   const [account, setAccount] = useState<AccountView | null>(null);
 
+  const [bills, setBills] = useState(false);
+  if (bills) return <Bills key={profile.id} owner={profile.id} close={()=>setBills(false)} />;
+
   return (
     <div className="mx-auto min-h-dvh max-w-6xl">
       <header className="safe-top relative overflow-hidden hero-bg pt-6 text-white">
@@ -105,6 +111,7 @@ export function EventsDashboard({
         <div className="relative flex items-center justify-between gap-3 px-5">
           <BrandSignature width={92} className="shrink-0" />
           <div className="flex items-center gap-2">
+          <button type="button" onClick={()=>{setBills(true);window.scrollTo(0,0)}} className="press min-h-11 rounded-full bg-white/15 px-3 text-sm font-semibold">فواتير عامة</button>
           {mode === "cloud" && <NotificationsBell userId={profile.id} onOpenEvent={onOpen} />}
           </div>
         </div>

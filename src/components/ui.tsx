@@ -100,6 +100,7 @@ export function Select(props: React.SelectHTMLAttributes<HTMLSelectElement>) {
 export function AmountInput({
   value,
   onCommit,
+  precision = 2,
   nullable = false,
   placeholder,
   className,
@@ -109,6 +110,7 @@ export function AmountInput({
   value: number | null;
   onCommit: (v: number | null) => void;
   nullable?: boolean;
+  precision?: number;
   placeholder?: string;
   className?: string;
   ariaLabel?: string;
@@ -126,7 +128,7 @@ export function AmountInput({
       }
       return;
     }
-    if (parsed !== value) onCommit(Math.round(parsed * 100) / 100);
+    if (parsed !== value) onCommit(Math.round((parsed+Number.EPSILON) * 10**precision) / 10**precision);
   };
   return (
     <input
@@ -345,3 +347,4 @@ export function Dock({ label, onClick, className }: { label: string; onClick: ()
     </div>
   );
 }
+

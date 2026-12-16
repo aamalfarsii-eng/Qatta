@@ -70,23 +70,35 @@ export function extractDate(text: string): string | null {
 }
 
 export function extractCurrency(text: string): string | null {
-  let best: { code: string; idx: number } | null = null;
-  for (const [code, re] of CURRENCY_PATTERNS) {
-    const m = re.exec(text);
-    if (m && (best == null || m.index < best.idx)) best = { code, idx: m.index };
-  }
-  return best?.code ?? null;
+  const codes = new Set(text.toUpperCase().match(/\b(?:SAR|USD|EUR|CHF|GBP|AED|KWD|QAR|BHD|OMR|EGP|TRY|JPY)\b/g) ?? []);
+  if (codes.size) return codes.size === 1 ? [...codes][0] : null;
+  const normalized = text.replace(/[\u064b-\u065f]/g,"");
+  const named = [["OMR",/ريال\s*عماني/],["QAR",/ريال\s*قطري/],["SAR",/ريال\s*سعودي/],["EGP",/جنيه\s*مصري/],["KWD",/دينار\s*كويتي/],["BHD",/دينار\s*بحريني/]] as const;
+  const names=named.filter(([,re])=>re.test(normalized));
+  if(names.length)return names.length===1?names[0][0]:null;
+  const matches=CURRENCY_PATTERNS.filter(([,re])=>new RegExp("(?<![\\p{L}])(?:"+re.source+")(?![\\p{L}])","iu").test(normalized));
+  return matches.length===1?matches[0][0]:null;
 }
 
-const NUM_RE = /(\d{1,3}(?:[,،]\d{3})+|\d+)(?:[.٫](\d{1,2}))?(?!\d)/g;
-
-function toNumber(intPart: string, frac?: string): number {
-  return Number(intPart.replace(/[,،]/g, "") + (frac ? "." + frac : ""));
+const NUM_RE = /\d+(?:[.,،٬٫]\d+)*/g;
+function toNumber(raw:string,cur:string|null) {
+  const s=raw.replace(/،/g,",");
+  const three=["OMR","BHD","KWD"].includes(cur||"");
+  if (/^\d{1,3}(٬\d{3})+([٫.]\d{1,3})?$/.test(s))return Number(s.replaceAll("٬","").replace("٫","."));
+  if (/^\d+(٫\d{1,3})?$/.test(s))return Number(s.replace("٫","."));
+  if (/^\d{1,3}(,\d{3})+\.\d{1,3}$/.test(s))return Number(s.replaceAll(",",""));
+  if (/^\d{1,3}(\.\d{3})+,\d{1,3}$/.test(s))return Number(s.replaceAll(".","").replace(",","."));
+  if (/^\d+[.,]\d{1,2}$/.test(s)|| (three&&/^\d+\.\d{3}$/.test(s))) return Number(s.replace(",","."));
+  if (/^\d{1,3}(,\d{3})+$/.test(s)&&!three)return Number(s.replaceAll(",",""));
+  return NaN;
 }
 
 interface Candidate { value: number; score: number }
 
 export function extractAmount(text: string): number | null {
+  text = toLatinDigits(text);
+  const currency=extractCurrency(text);
+  let unclear=false;
   const lines = text.split(/\r?\n/);
   const candidates: Candidate[] = [];
   lines.forEach((line, li) => {
@@ -101,21 +113,22 @@ export function extractAmount(text: string): number | null {
     const hasCurrency = CURRENCY_PATTERNS.some(([, re]) => re.test(clean));
     const isSubOrTax = /sub\s*total|vat|tax|ضريبة|المجموع\s*الفرعي|خصم|discount/i.test(clean);
     for (const m of clean.matchAll(NUM_RE)) {
-      const v = toNumber(m[1], m[2]);
+      const v = toNumber(m[0],currency);
+      if(!Number.isFinite(v)&&isTotal&&!isSubOrTax) unclear=true;
       if (!Number.isFinite(v) || v <= 0 || v > 10_000_000) continue;
       let score = 0;
       if (isTotal) score += 5;
       if (/grand\s*total|الإجمالي|الاجمالي|المبلغ الإجمالي|total due|amount paid|بمبلغ/i.test(clean)) score += 3;
       if (hasCurrency) score += 2;
-      if (m[2]) score += 1;
+      if (/[.٫,]/.test(m[0])) score += 1;
       if (isSubOrTax) score -= 4;
       if (v < 1) score -= 2;
-      if (Number.isInteger(v) && v >= 1900 && v <= 2100 && !m[2]) score -= 3; // يشبه سنة
+      if (Number.isInteger(v) && v >= 1900 && v <= 2100 && !/[.٫,]/.test(m[0])) score -= 3; // يشبه سنة
       score += li / Math.max(1, lines.length); // الإجمالي غالباً في الأسفل
       candidates.push({ value: v, score });
     }
   });
-  if (candidates.length === 0) return null;
+  if (unclear || candidates.length === 0) return null;
   candidates.sort((a, b) => b.score - a.score || b.value - a.value);
   return candidates[0].value;
 }

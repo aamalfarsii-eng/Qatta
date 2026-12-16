@@ -74,6 +74,7 @@ export function ItemForm({
   const [notes, setNotes] = useState(initial?.notes ?? "");
   const [details, setDetails] = useState(false);
 
+  const precision=currency==="JPY"?0:["OMR","KWD","BHD"].includes(currency)?3:2;
   const foreign = currency !== event.baseCurrency;
   const changeCurrency = (c: string) => {
     setCurrency(c);
@@ -86,6 +87,7 @@ export function ItemForm({
   const categoryName = categories?.find((c) => c.key === categoryKey)?.name ?? CATEGORY_LABELS[categoryKey] ?? "مصروف";
 
   const save = () => {
+    if (foreign && (!rate || rate <= 0 || !Number.isFinite(rate))) { setDetails(true); return; }
     if (needsPayer) {
       setDetails(true);
       return;
@@ -102,7 +104,7 @@ export function ItemForm({
       categoryKey,
       status: paid ? "paid" : initial?.status === "booked" ? "booked" : "planned",
       currency,
-      exchangeRate: foreign ? (rate && rate > 0 ? rate : 1) : 1,
+      exchangeRate: foreign ? rate! : 1,
       plannedAmount: planned,
       actualAmount: paid ? value : null,
       paidByParticipantId: paid ? paidBy || null : null,
@@ -125,8 +127,8 @@ export function ItemForm({
       </Field>
 
       <div className="flex items-end gap-2">
-        <Field label={`المبلغ (${currency})`} className="flex-1" hint={foreign && amount ? `≈ ${formatMoney(toBase(amount, rate ?? 1), event.baseCurrency)}` : undefined}>
-          <AmountInput value={amount} onCommit={setAmount} nullable placeholder="0" className="h-12 text-xl font-bold" />
+        <Field label={`المبلغ (${currency})`} className="flex-1" hint={foreign && amount && rate && rate>0 ? `≈ ${formatMoney(toBase(amount, rate, event.baseCurrency), event.baseCurrency)}` : undefined}>
+          <AmountInput precision={precision} value={amount} onCommit={setAmount} nullable placeholder="0" className="h-12 text-xl font-bold" />
         </Field>
         <button
           type="button"
@@ -244,8 +246,8 @@ export function ItemForm({
               </Select>
             </Field>
             {foreign ? (
-              <Field label={`1 ${currency} = ? ${event.baseCurrency}`} hint="سعر تقريبي، عدّله إن لزم">
-                <AmountInput value={rate} onCommit={setRate} nullable />
+              <Field label={`1 ${currency} = ? ${event.baseCurrency}`} hint={rate && rate>0 ? "سعر تقريبي، عدّله إن لزم" : "أدخل سعر صرف أكبر من صفر للحفظ"}>
+                <AmountInput precision={8} value={rate} onCommit={setRate} nullable />
               </Field>
             ) : (
               <Field label="تاريخ الاستحقاق">
@@ -254,7 +256,7 @@ export function ItemForm({
             )}
             {paid && (
               <Field label="المبلغ المخطط" hint="اتركه فارغاً إن كان مثل المدفوع">
-                <AmountInput value={planOverride} onCommit={setPlanOverride} nullable placeholder={keptPlan != null ? String(keptPlan) : "—"} />
+                <AmountInput precision={precision} value={planOverride} onCommit={setPlanOverride} nullable placeholder={keptPlan != null ? String(keptPlan) : "—"} />
               </Field>
             )}
             {foreign && (
@@ -299,3 +301,4 @@ export function ItemForm({
     </div>
   );
 }
+

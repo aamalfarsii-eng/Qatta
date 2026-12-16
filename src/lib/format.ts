@@ -12,8 +12,9 @@ export function currencySymbol(code: string): string {
 /** 15,000.50 ر.س — نستخدم أرقاماً إنجليزية لسهولة القراءة والنسخ */
 export function formatMoney(amount: number, currency = "SAR", opts: { decimals?: boolean } = {}): string {
   const v = Number.isFinite(amount) ? amount : 0;
-  const hasFraction = Math.abs(v % 1) > 0.004;
-  const digits = opts.decimals === false ? 0 : hasFraction ? 2 : 0;
+  const precision = currency==="JPY"?0:["KWD","BHD","OMR"].includes(currency)?3:2;
+  const hasFraction = !Number.isInteger(v);
+  const digits = opts.decimals === false ? 0 : hasFraction ? precision : 0;
   const s = new Intl.NumberFormat("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(v);
   return `${s} ${currencySymbol(currency)}`;
 }
@@ -37,12 +38,16 @@ export function formatDate(iso: string | null | undefined): string {
 
 /** تحويل نص رقمي (قد يحتوي أرقاماً عربية وفواصل) إلى رقم */
 export function parseAmountInput(raw: string): number | null {
-  const latin = raw
+  let latin = raw
     .replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d)))
     .replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d)))
     .replace(/٫/g, ".")
-    .replace(/[,،\s]/g, "");
+    .replace(/[،]/g,",").replace(/[٬\s]/g,"");
+  if (/^\d{1,3}(\.\d{3})+,\d{1,3}$/.test(latin)) latin=latin.replaceAll(".","").replace(",",".");
+  else if (/^-?\d+,\d{1,2}$/.test(latin)) latin=latin.replace(",",".");
+  else if (/^-?\d{1,3}(,\d{3})+(\.\d+)?$/.test(latin)) latin=latin.replaceAll(",","");
   if (latin === "" || latin === "-") return null;
   const n = Number(latin);
   return Number.isFinite(n) ? n : null;
 }
+

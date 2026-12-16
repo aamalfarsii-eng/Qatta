@@ -53,7 +53,7 @@ export function SettlementView({
   return (
     <div className="space-y-4">
       <div>
-        <SectionTitle hint={fund ? `كل التحويلات تروح لـ${fund.displayName}، ومن دفع زيادة تبقى له رصيداً` : "أقل عدد ممكن من التحويلات لتصفية كل الحسابات"}>التحويلات المطلوبة</SectionTitle>
+        <SectionTitle hint={fund ? `كل التحويلات تروح لـ${fund.displayName}، ومن دفع زيادة تبقى له رصيداً` : "تحويلات مقترحة لتصفية الأرصدة بأقل خطوات ممكنة"}>التحويلات المطلوبة</SectionTitle>
         {transfers.length === 0 ? (
           <EmptyState art={qattaItems.length ? <ArtAnchor /> : <ArtShell />} title={qattaItems.length ? "الحسابات مصفّاة" : "لا توجد مدفوعات بعد"}>
             {qattaItems.length ? "لا أحد مدين لأحد." : "سجّل المبلغ الفعلي ومن دفعه في أي بند ليظهر هنا."}
@@ -217,3 +217,4 @@ export function SettlementView({
     </div>
   );
 }
+

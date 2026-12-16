@@ -1,0 +1,26 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { expiry, remaining, normalize } from "../src/lib/bills.ts";
+import { parseExpenseText } from "../src/lib/parseExpense.ts";
+import { simplifyDebts,splitCentsByWeight,toBase } from "../src/lib/accounting.ts";
+test("paper ids and warranty boundaries",()=>{
+ assert.equal(normalize("٢٠٢٦-ABC"),normalize("2026 abc"));
+ assert.equal(expiry("2024-02-29",12),"2025-02-28");
+ assert.equal(remaining("2026-01-01","2025-12-31"),1);
+ assert.equal(remaining(""),null);
+});
+test("complete monetary tokens and unambiguous currency",()=>{
+ for(const [s,v,c] of [["الإجمالي ١٬٢٣٤٫٥٦ ريال",1234.56,"SAR"],["Total 1.250 KWD",1.25,"KWD"],["50 ريال عماني",50,"OMR"],["Total 1.234,56 EUR",1234.56,"EUR"],["الإجمالي 50 USD",50,"USD"],["الإجمالي 50 SAR",50,"SAR"]] as const){
+ const r=parseExpenseText(s);assert.equal(r.amount,v);assert.equal(r.currency,c)}
+ assert.equal(parseExpenseText("50 SAR 100 USD").currency,null);
+ assert.equal(toBase(1.235,1,"KWD"),1.235);
+});
+test("four transfers and conservation",()=>{
+ const rows=[8,7,6,4,-15,-10].map((net,i)=>({participantId:String(i),net}));
+ const result=simplifyDebts(rows);assert.equal(result.length,4);
+ for(const t of result){rows[+t.fromParticipantId].net+=t.amount;rows[+t.toParticipantId].net-=t.amount}
+ assert.ok(rows.every(r=>r.net===0));
+ for(let n=1;n<=10000;n++){
+ const shares=splitCentsByWeight(n,Array.from({length:n%9+1},(_,i)=>({id:String(i),weight:i%4+1})));
+ assert.equal([...shares.values()].reduce((a,b)=>a+b,0),n)}
+});

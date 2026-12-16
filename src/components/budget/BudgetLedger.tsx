@@ -210,8 +210,8 @@ function LedgerRow({
   const { event, participants } = bundle;
   const cur = event.baseCurrency;
   const foreign = item.currency !== cur;
-  const plannedBase = itemPlannedBase(item);
-  const actualBase = itemActualBase(item);
+  const plannedBase = itemPlannedBase(item,cur);
+  const actualBase = itemActualBase(item,cur);
   const itemVar = actualBase == null ? null : actualBase - plannedBase;
   const phase = bundle.event.phases?.find((entry) => entry.id === item.phaseId);
   const payer = participants.find((p) => p.id === item.paidByParticipantId);
@@ -310,7 +310,7 @@ function LedgerRow({
         <div className="mt-3 rounded-xl bg-sand-50 p-3">
           <p className="mb-2 text-xs font-semibold text-ink-700">التوزيع على المشاركين {readOnly ? "" : "— اضغط للاستبعاد أو الإشراك"}</p>
           <div className="flex flex-wrap gap-1.5">
-            {computeItemSplits(item, participants, item.actualAmount != null ? "actual" : "planned").map((s) => {
+            {computeItemSplits(item, participants, item.actualAmount != null ? "actual" : "planned",cur).map((s) => {
               const p = participants.find((x) => x.id === s.participantId)!;
               return (
                 <button
@@ -369,3 +369,4 @@ function PaidBox({ as, onClick, label, children }: { as: "div" | "button"; onCli
     <div className={cls}>{inner}</div>
   );
 }
+

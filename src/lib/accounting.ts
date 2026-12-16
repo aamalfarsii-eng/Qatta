@@ -25,17 +25,25 @@ export const fromCents = (c: number): number => c / 100;
 export const round2 = (v: number): number => fromCents(toCents(v));
 
 /** تحويل مبلغ من عملة البند إلى العملة الأساسية باستخدام سعر الصرف وقت الدفع */
-export function toBase(amount: number, exchangeRate: number): number {
+function money(currency:string) {
+  const scale=currency==="JPY"?1:["BHD","KWD","OMR"].includes(currency)?1000:100;
+  const toCents=(n:number)=>Number.isFinite(n)?Math.sign(n)*Math.round((Math.abs(n)+Number.EPSILON)*scale):0;
+  const fromCents=(n:number)=>n/scale;
+  const round2=(n:number)=>fromCents(toCents(n));
+  const sum=(values:number[])=>fromCents(values.reduce((n,x)=>n+toCents(x),0));
+  return {toCents,fromCents,round2,sum};
+}
+export function toBase(amount: number, exchangeRate: number, currency="SAR"): number {
   const rate = Number.isFinite(exchangeRate) && exchangeRate > 0 ? exchangeRate : 1;
-  return round2(amount * rate);
+  return money(currency).round2(amount * rate);
 }
 
-export function itemPlannedBase(item: ExpenseItem): number {
-  return toBase(item.plannedAmount || 0, item.exchangeRate);
+export function itemPlannedBase(item: ExpenseItem,currency="SAR"): number {
+  return toBase(item.plannedAmount || 0, item.exchangeRate,currency);
 }
 
-export function itemActualBase(item: ExpenseItem): number | null {
-  return item.actualAmount == null ? null : toBase(item.actualAmount, item.exchangeRate);
+export function itemActualBase(item: ExpenseItem,currency="SAR"): number | null {
+  return item.actualAmount == null ? null : toBase(item.actualAmount, item.exchangeRate,currency);
 }
 
 const sum = (xs: number[]): number => fromCents(xs.reduce((a, x) => a + toCents(x), 0));
@@ -78,9 +86,10 @@ export function splitCentsByWeight(totalCents: number, weights: { id: string; we
 export function computeItemSplits(
   item: ExpenseItem,
   participants: Participant[],
-  basis: "actual" | "planned" = "actual",
+  basis: "actual" | "planned" = "actual", currency="SAR",
 ): ExpenseSplit[] {
-  const amountBase = basis === "actual" ? itemActualBase(item) ?? 0 : itemPlannedBase(item);
+  const {toCents,fromCents}=money(currency);
+  const amountBase = basis === "actual" ? itemActualBase(item,currency) ?? 0 : itemPlannedBase(item,currency);
   const inc = includedParticipants(item, participants);
   const incIds = new Set(inc.map((p) => p.id));
   const shares = splitCentsByWeight(toCents(amountBase), inc.map((p) => ({ id: p.id, weight: p.weight })));
@@ -112,12 +121,14 @@ export function variancePercent(actual: number, planned: number): number | null 
 }
 
 export function computeTotals(bundle: EventBundle): BudgetTotals {
+  const currency=bundle.event.baseCurrency;
+  const {sum,round2}=money(currency);
   const { event, items, participants } = bundle;
-  const itemsPlanned = sum(items.map(itemPlannedBase));
+  const itemsPlanned = sum(items.map(i=>itemPlannedBase(i,currency)));
   const plannedBase = event.budgetMode === "top_down" ? round2(event.totalBudget || 0) : itemsPlanned;
   const contingencyAmount = round2((plannedBase * Math.max(0, event.contingencyPercent || 0)) / 100);
   const plannedWithContingency = round2(plannedBase + contingencyAmount);
-  const actualTotal = sum(items.map((i) => itemActualBase(i) ?? 0));
+  const actualTotal = sum(items.map((i) => itemActualBase(i,currency) ?? 0));
   const variance = round2(actualTotal - plannedWithContingency);
   const tw = totalWeight(participants);
   return {
@@ -142,12 +153,14 @@ export function unallocatedBudget(bundle: EventBundle): number {
 }
 
 export function computeCategoryBreakdown(bundle: EventBundle): CategoryBreakdown[] {
+  const currency=bundle.event.baseCurrency;
+  const {sum,round2}=money(currency);
   const keys = new Set([...bundle.categories.map((category) => category.key), ...bundle.items.map((item) => item.categoryKey)]);
   return [...keys].map((key) => {
     const catItems = bundle.items.filter((i) => i.categoryKey === key);
     const cat = bundle.categories.find((c) => c.key === key);
-    const planned = sum(catItems.map(itemPlannedBase));
-    const actual = sum(catItems.map((i) => itemActualBase(i) ?? 0));
+    const planned = sum(catItems.map(i=>itemPlannedBase(i,currency)));
+    const actual = sum(catItems.map((i) => itemActualBase(i,currency) ?? 0));
     return {
       key,
       name: cat?.name || CATEGORY_LABELS[key] || "مصروفات عامة",
@@ -186,6 +199,8 @@ export function isQattaItem(item: ExpenseItem): boolean {
 }
 
 export function computeBalances(bundle: EventBundle): ParticipantBalance[] {
+  const currency=bundle.event.baseCurrency;
+  const {toCents,fromCents}=money(currency);
   const { participants, items, settlements } = bundle;
   const paid = new Map<string, number>();
   const owed = new Map<string, number>();
@@ -198,7 +213,7 @@ export function computeBalances(bundle: EventBundle): ParticipantBalance[] {
     if (!isQattaItem(item)) continue;
     const payer = item.paidByParticipantId!;
     if (!ids.has(payer)) continue;
-    const actualCents = toCents(itemActualBase(item) ?? 0);
+    const actualCents = toCents(itemActualBase(item,currency) ?? 0);
     add(paid, payer, actualCents);
     const inc = includedParticipants(item, participants);
     const shares = splitCentsByWeight(actualCents, inc.map((p) => ({ id: p.id, weight: p.weight })));
@@ -238,13 +253,36 @@ export function computeBalances(bundle: EventBundle): ParticipantBalance[] {
  * 2) ثم نطابق بشكل جشع أكبر مدين مع أكبر دائن.
  * النتيجة لا تتجاوز (عدد أصحاب الأرصدة غير الصفرية - 1) تحويلاً.
  */
-export function simplifyDebts(balances: { participantId: string; net: number }[]): Transfer[] {
+export function simplifyDebts(balances: { participantId: string; net: number }[],currency="SAR"): Transfer[] {
+  const {toCents,fromCents}=money(currency);
   const creditors: { id: string; c: number }[] = [];
   const debtors: { id: string; c: number }[] = [];
   for (const b of balances) {
     const c = toCents(b.net);
     if (c > 0) creditors.push({ id: b.participantId, c });
     else if (c < 0) debtors.push({ id: b.participantId, c: -c });
+  }
+  const entries=balances.filter(b=>toCents(b.net)!==0);
+  if(entries.length>=4 && entries.length<=12){
+    const size=1<<entries.length;
+    const sums=new Float64Array(size),groups=new Int8Array(size),prev=new Int32Array(size);
+    for(let mask=1;mask<size;mask++){
+      const bit=mask&-mask;
+      sums[mask]=sums[mask^bit]+toCents(entries[31-Math.clz32(bit)].net);
+      for(let rest=mask;rest;rest&=rest-1){
+        const before=mask^(rest&-rest);
+        if(!prev[mask]||groups[before]>groups[prev[mask]])prev[mask]=before;
+      }
+      groups[mask]=groups[prev[mask]]+(sums[mask]===0?1:0);
+    }
+    if(!sums[size-1]&&groups[size-1]>1){
+      const result:Transfer[]=[];let part:typeof entries=[];
+      for(let m=size-1;m;m=prev[m]){
+        part.push(entries[31-Math.clz32(m^prev[m])]);
+        if(!sums[prev[m]]){result.push(...simplifyDebts(part,currency));part=[]}
+      }
+      return result;
+    }
   }
   const transfers: Transfer[] = [];
 
@@ -278,9 +316,9 @@ export function computeTransfers(bundle: EventBundle): Transfer[] {
   const balances = computeBalances(bundle);
   if (bundle.event.type === "monthly") {
     const organizer = organizerOf(bundle);
-    if (organizer) return collectToOrganizer(balances, organizer.id);
+    if (organizer) return collectToOrganizer(balances, organizer.id,bundle.event.baseCurrency);
   }
-  return simplifyDebts(balances);
+  return simplifyDebts(balances,bundle.event.baseCurrency);
 }
 
 /** منشئ الصندوق: المشارك المرتبط بمالك الحدث، وإلا أول مشارك */
@@ -292,7 +330,8 @@ export function organizerOf(bundle: EventBundle): Participant | undefined {
  * الصندوق المشترك: كل من عليه مبلغ يحوّله لمنشئ الصندوق،
  * ومن دفع أكثر من حصته يبقى الزائد رصيداً له ينتقل للشهر التالي، ولا أحد يحوّل له.
  */
-export function collectToOrganizer(balances: { participantId: string; net: number }[], organizerId: string): Transfer[] {
+export function collectToOrganizer(balances: { participantId: string; net: number }[], organizerId: string,currency="SAR"): Transfer[] {
+  const {toCents,fromCents}=money(currency);
   return balances
     .filter((b) => b.participantId !== organizerId && toCents(b.net) < 0)
     .map((b) => ({ fromParticipantId: b.participantId, toParticipantId: organizerId, amount: fromCents(-toCents(b.net)) }))
@@ -312,6 +351,8 @@ export interface ParticipantSummary {
 }
 
 export function participantSummary(bundle: EventBundle, participantId: string): ParticipantSummary | null {
+  const currency=bundle.event.baseCurrency;
+  const {toCents,fromCents,round2}=money(currency);
   const participant = bundle.participants.find((p) => p.id === participantId);
   if (!participant) return null;
   let plannedCents = 0;
@@ -319,9 +360,9 @@ export function participantSummary(bundle: EventBundle, participantId: string): 
   for (const item of bundle.items) {
     const inc = includedParticipants(item, bundle.participants);
     const w = inc.map((p) => ({ id: p.id, weight: p.weight }));
-    plannedCents += splitCentsByWeight(toCents(itemPlannedBase(item)), w).get(participantId) ?? 0;
+    plannedCents += splitCentsByWeight(toCents(itemPlannedBase(item,currency)), w).get(participantId) ?? 0;
     if (isQattaItem(item)) {
-      actualCents += splitCentsByWeight(toCents(itemActualBase(item) ?? 0), w).get(participantId) ?? 0;
+      actualCents += splitCentsByWeight(toCents(itemActualBase(item,currency) ?? 0), w).get(participantId) ?? 0;
     }
   }
   // الاحتياطي يُوزّع بالأوزان أيضاً
@@ -352,12 +393,14 @@ export function monthsUntil(dueDate: string, today: Date = new Date()): number {
 }
 
 export function computeMilestones(bundle: EventBundle, today: Date = new Date()): PaymentMilestone[] {
+  const currency=bundle.event.baseCurrency;
+  const {round2}=money(currency);
   const todayKey = today.toISOString().slice(0, 10);
   return bundle.items
     .filter((i) => i.status !== "paid")
     .map((i) => {
-      const planned = itemPlannedBase(i);
-      const actual = itemActualBase(i) ?? 0;
+      const planned = itemPlannedBase(i,currency);
+      const actual = itemActualBase(i,currency) ?? 0;
       const remainingBase = Math.max(0, round2(planned - actual));
       const due = i.dueDate || bundle.event.startDate;
       const monthsLeft = due ? monthsUntil(due, today) : 1;
@@ -377,6 +420,8 @@ export function computeMilestones(bundle: EventBundle, today: Date = new Date())
 
 /** المبلغ الشهري الإجمالي المطلوب ادخاره حتى موعد المناسبة */
 export function monthlySavingsPlan(bundle: EventBundle, today: Date = new Date()): { remaining: number; months: number; monthly: number } {
+  const currency=bundle.event.baseCurrency;
+  const {round2}=money(currency);
   const totals = computeTotals(bundle);
   const remaining = Math.max(0, totals.remainingBudget);
   const months = bundle.event.startDate ? monthsUntil(bundle.event.startDate, today) : 1;

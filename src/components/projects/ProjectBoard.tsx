@@ -416,8 +416,8 @@ function PhasePanel({
   const sections = phase.sections ?? [];
   const own = tasks.filter((t) => t.phaseId === phase.id);
   const expenses = bundle.items.filter((i) => i.phaseId === phase.id);
-  const planned = expenses.reduce((s, i) => s + itemPlannedBase(i), 0);
-  const actual = expenses.reduce((s, i) => s + (itemActualBase(i) ?? 0), 0);
+  const planned = expenses.reduce((s, i) => s + itemPlannedBase(i,bundle.event.baseCurrency), 0);
+  const actual = expenses.reduce((s, i) => s + (itemActualBase(i,bundle.event.baseCurrency) ?? 0), 0);
   const groups: { section: ProjectSection | null; list: ProjectTask[] }[] = [
     ...sections.map((s) => ({ section: s, list: own.filter((t) => t.sectionId === s.id) })),
     { section: null, list: own.filter((t) => !t.sectionId || !sections.some((s) => s.id === t.sectionId)) },
@@ -878,3 +878,4 @@ function TeamCard({ bundle, lead, onSetRole }: { bundle: EventBundle; lead: bool
     </Card>
   );
 }
+

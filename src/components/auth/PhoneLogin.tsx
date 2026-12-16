@@ -10,6 +10,8 @@ import { ThemePicker } from "../theme/ThemePicker";
 import { SeaHorizon, WaveRule } from "../art/SeaArt";
 
 export function PhoneLogin({ storage, onSignedIn }: { storage: StorageAdapter; onSignedIn: (p: Profile) => void }) {
+  const [demo,example]=useState(false);
+  const [third,include]=useState(false);
   const [country, setCountry] = useState(DEFAULT_COUNTRY_CODE);
   const [phone, setPhone] = useState("");
   const [name, setName] = useState("");
@@ -70,7 +72,7 @@ export function PhoneLogin({ storage, onSignedIn }: { storage: StorageAdapter; o
         المظهر
       </button>
       <div
-        className="stagger relative mx-auto flex min-h-full w-full max-w-md flex-col justify-center px-6"
+        className="login-compact stagger relative mx-auto flex min-h-full w-full max-w-md flex-col justify-center px-6"
         style={{
           paddingTop: "calc(env(safe-area-inset-top) + 4rem)",
           paddingBottom: "max(env(safe-area-inset-bottom), 1.5rem)",
@@ -82,17 +84,17 @@ export function PhoneLogin({ storage, onSignedIn }: { storage: StorageAdapter; o
             خطّط للميزانية، وقسّم المصاريف بالعدل.
           </span>
         </h1>
-        <ul className="lede mt-5 space-y-1.5 text-teal-100">
-          {["المخطط مقابل الفعلي لحظة بلحظة، بأي عملة.", "مصروف البيت ومصاريفك المشتركة، شهراً بشهر.", "أقل عدد تحويلات للتصفية، ورابط يفتح لأي أحد."].map((line) => (
+        <ul className="benefits lede mt-5 space-y-1.5 text-teal-100">
+          {["المخطط مقابل الفعلي لحظة بلحظة، بأي عملة.", "مصروف البيت ومصاريفك المشتركة، شهراً بشهر.", "نقلّل التحويلات ونوضّح من يدفع لمن."].map((line) => (
             <li key={line} className="flex items-center gap-2.5">
               <WaveRule className="h-2 w-5 shrink-0 text-saffron-500" />
               {line}
             </li>
           ))}
         </ul>
-        <SeaHorizon className="-mx-6 mt-4 block h-40 w-[calc(100%+3rem)] sm:h-44" />
+        <SeaHorizon className="login-art -mx-6 mt-4 block h-40 w-[calc(100%+3rem)] sm:h-44" />
 
-        <div className="glass dock-in relative z-10 -mt-10 rounded-[28px] !bg-surface/90 px-6 pb-6 pt-7 text-ink-900">
+        <div className="login-card glass dock-in relative z-10 -mt-10 rounded-[28px] !bg-surface/90 px-6 pb-6 pt-7 text-ink-900">
         <form
           className="space-y-4"
           onSubmit={(e) => {
@@ -119,7 +121,7 @@ export function PhoneLogin({ storage, onSignedIn }: { storage: StorageAdapter; o
           )}
           <Field group label="رقم الجوال" hint={normalized && valid ? <>✓ <bdi dir="ltr">{formatPhoneDisplay(normalized)}</bdi></> : phone.trim() && problem ? problem : "اختر الدولة ثم اكتب رقمك"}>
             <div className="flex gap-2" dir="ltr">
-              <Select value={country} onChange={(e) => setCountry(e.target.value)} className="shrink-0" style={{ width: "8.25rem", flex: "0 0 8.25rem" }} aria-label="رمز الدولة">
+              <Select value={country} onChange={(e) => setCountry(e.target.value)} className="shrink-0 !px-1" style={{ width: "6.4rem", flex: "0 0 6.4rem" }} aria-label="رمز الدولة">
                 {COUNTRY_OPTIONS.map((c) => (
                   <option key={c.code} value={c.code}>
                     {c.flag} +{c.code}
@@ -177,9 +179,20 @@ export function PhoneLogin({ storage, onSignedIn }: { storage: StorageAdapter; o
               حسابك وبياناتك محفوظة على هذا الجهاز. لتدخل من جهاز ثاني نحتاج تفعيل المزامنة السحابية.
             </p>
           )}
+          <p className="text-center text-xs leading-relaxed">رقمك للدخول إلى حسابك. احتفظ برمزك السري ولا تشاركه مع أحد.</p>
         </form>
+        <button type="button" className="mt-2 min-h-11 w-full text-sm font-semibold" onClick={()=>example(true)}>جرّب قسمة قبل التسجيل</button>
         </div>
       </div>
+      <Sheet open={demo} onClose={()=>example(false)} title="تجربة قسمة لثلاثة أشخاص">
+        <div className="space-y-4 pb-6">
+          <p>دفع أحمد ٣٠٠ ريال عن الجميع. الحساب ٢٤٠ ريالًا للوجبة و٦٠ ريالًا للحلوى.</p>
+          <button className="min-h-12 w-full rounded-xl bg-teal-50 text-teal-900" aria-pressed={third} onClick={()=>include(!third)}>{third?"استبعد سارة من الحلوى":"أشرك سارة في الحلوى"}</button>
+          <div aria-live="polite"><p>نصيب أحمد {third?100:110} ريال</p><p>يحوّل خالد لأحمد {third?100:110} ريال</p><p>تحوّل سارة لأحمد {third?100:80} ريال</p></div>
+          <p>{third?"الحلوى موزعة على الثلاثة، ٢٠ ريالًا لكل شخص.":"سارة تشارك في الوجبة فقط. الحلوى على أحمد وخالد بالتساوي."}</p>
+          <Button className="w-full" onClick={()=>{example(false);setMode("signup")}}>إنشاء حساب</Button>
+        </div>
+      </Sheet>
       <Sheet open={theming} onClose={() => setTheming(false)} title="المظهر">
         <ThemePicker />
       </Sheet>
