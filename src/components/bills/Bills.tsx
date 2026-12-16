@@ -85,7 +85,12 @@ export default function Bills({owner,close,events=[],current,initialFiles,seed,s
   async function run(fn:()=>Promise<void>,error="تعذّر إتمام العملية. تحقّق من مساحة التخزين.") {
     if(busy)return;
     work(true);say("");
-    try{await fn()}catch{say(error)}finally{work(false)}
+    try{await fn()}catch(e){
+      if(e instanceof Error&&e.message==="bill-conflict"){
+        say("تغيّرت الفاتورة منذ فتحها. لم نحفظ فوق التحديث. انسخ تعديلاتك ثم افتح الفاتورة من جديد.");
+        if(db)void list(db).then(setRows).catch(()=>{});
+      }else say(error)
+    }finally{work(false)}
   }
   useEffect(()=>{
     if(!db)return;
@@ -148,14 +153,14 @@ export default function Bills({owner,close,events=[],current,initialFiles,seed,s
     if((personal||draft.updated)&&duplicate&&!confirm("قد تتكرر الفاتورة مع رقم الأرشيف "+paperLabel(duplicate)+" لدى "+duplicate.vendor+". حفظ نسخة أخرى؟"))return;
     const products=draft.products.filter(p=>p.name.trim()||p.until||p.serial);
     if(!draft.vendor.trim()||!draft.currency||!draft.date||products.some(p=>!p.name.trim()||(p.until&&p.until<draft.date)))return say("أكمل المتجر والعملة والتاريخ واسم كل منتج. تأكد أن الضمان لا ينتهي قبل الشراء.");
-    const bill={...draft,amount,products,updated:Date.now()};
+    const bill={...draft,amount,products,updated:Math.max(Date.now(),draft.updated+1)};
     void run(async()=>{
       if(!personal&&!draft.updated){
         if(!targets.length||!send)return say("اختر وجهة للحفظ");
         try{await send(targets,bill)}catch{say("تأكد أن الوجهات مفتوحة ولديك صلاحية الإضافة.")}
         return;
       }
-      await commit(db,[{bill,file}],draft.updated?"edit":"add");
+      await commit(db,[{bill,file,expected:draft.updated}],draft.updated?"edit":"add");
       setRows(old=>[bill,...old.filter(x=>x.id!==bill.id)].sort((x,y)=>y.date.localeCompare(x.date)||y.updated-x.updated));
       setPaper(await nextPaper(db));set(bill);setEdit(false);paste("");window.scrollTo(0,0);
       say("حُفظت في «فواتيري» على هذا الجهاز. اكتب "+paperLabel(bill)+" على الورقة وضعها في "+(bill.folder||"الملف بترتيب الأرقام")+".");
@@ -179,7 +184,8 @@ export default function Bills({owner,close,events=[],current,initialFiles,seed,s
   </section>;
   return <main onFocus={e=>{const x=e.target;if(x instanceof HTMLInputElement&&x.type==="search")setTimeout(()=>{if(document.activeElement===x)x.scrollIntoView({block:"start"})},250)}} onKeyDown={e=>{if(e.key==="Enter"&&e.target instanceof HTMLInputElement&&e.target.type==="search"&&!e.target.form)e.target.blur()}} style={{paddingBottom:"8rem"}} className="bill-book mx-auto min-h-dvh max-w-3xl px-4 pb-24 safe-top">
     <header><button type="button" onClick={back} disabled={busy}>{edit?"إلغاء":"رجوع"}</button><h1>{edit?"إدخال فاتورة":"الفواتير"}</h1></header>
-    <p className="text-sm">{syncLabel}</p>
+    <p className="text-sm" role="status">{syncLabel}</p>
+    {syncLabel?.startsWith("المزامنة معلّقة")&&<button disabled={!db||busy} onClick={()=>window.dispatchEvent(new CustomEvent("bills-written",{detail:db?.name}))}>إعادة المزامنة الآن</button>}
     {syncLabel?.startsWith("بانتظار")&&<button className="main w-full" onClick={()=>{localStorage.setItem("sync-bills:"+owner,"1");window.dispatchEvent(new CustomEvent("bills-written",{detail:db?.name}))}}>تفعيل المزامنة التلقائية للفواتير والمرفقات مع حسابي</button>}
     <div role="status" className="bill-msg" style={{position:"static"}}>{busy?(msg||"جارٍ التنفيذ…"):msg}</div>
     <fieldset disabled={busy||!db} className="min-w-0">

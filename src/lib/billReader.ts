@@ -1,4 +1,5 @@
 import {parseBill} from "./billParse";
+const texts=new WeakMap<Blob,string>();
 const base="/bill-reader/";
 async function scan(canvas:HTMLCanvasElement,report:(v:string)=>void,online:boolean){
  const c=canvas,ctx=c.getContext("2d")!;
@@ -68,7 +69,8 @@ export async function readBill(file:Blob,name:string,report:(v:string)=>void,onl
   task.onPassword=()=>{void task.destroy()};
   try{
    const doc=await task.promise;
-   let text="";
+   let text=texts.get(file)??"";
+   if(!texts.has(file)){
    for(let i=1;i<=Math.min(8,doc.numPages);i++){
     const page=await doc.getPage(i);
     const rows=new Map<number,{x:number;s:string}[]>();
@@ -105,8 +107,10 @@ export async function readBill(file:Blob,name:string,report:(v:string)=>void,onl
     }
     text+="\n"+Array.from(rows).sort((a,b)=>b[0]-a[0]).map(([,r])=>r.sort((a,b)=>a.x-b.x).map(a=>a.s).join(" ")).join("\n");
    }
+   texts.set(file,text);
+   }
    const r=parseBill(text,name);
-   if(!online&&r.amount!=null&&r.date&&r.vendor&&r.products.length&&r.products.every(p=>p.price))return r;
+   if(!deep&&!online&&r.amount!=null&&r.date&&r.vendor&&r.products.length&&r.products.every(p=>p.price))return r;
    report(online||deep?"جارٍ تجهيز صورة الصفحة الأولى…":"جارٍ البحث عن رمز الفاتورة…");
    const page=await doc.getPage(1),v=page.getViewport({scale:1});
    const viewport=page.getViewport({scale:Math.min(deep||online?3.5:2,2200/v.width,3400/v.height)});

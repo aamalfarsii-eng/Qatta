@@ -8,3 +8,12 @@ export function receiptSummary(rows:{amount:number;phaseId?:string|null}[],curre
  const phases=new Set(rows.map(r=>r.phaseId??defaultPhase));
  return {sum:sum/factor,gap:total==null?null:(units(total)-sum)/factor,mixed:phases.size>1,phase:rows.length?(rows[0].phaseId??defaultPhase):defaultPhase};
 }
+
+export function receiptLimit(items:{notes?:string|null;currency:string;actualAmount:number|null}[],marker:string,currency:string,total:number,amounts:number[]){
+ const scale=10**digitsFor(currency);
+ const units=(n:number)=>Math.round((n+Number.EPSILON)*scale);
+ const linked=items.filter(i=>i.notes===marker&&i.currency===currency);
+ const prior=linked.reduce((s,i)=>s+units(i.actualAmount??0),0);
+ const added=amounts.reduce((s,n)=>s+units(n),0);
+ return {prior:prior/scale,exceeds:linked.length>0&&total>0&&prior+added>units(total),remaining:Math.max(0,units(total)-prior)/scale};
+}

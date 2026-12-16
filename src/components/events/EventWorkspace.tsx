@@ -1,4 +1,5 @@
 "use client";
+import {receiptLimit} from "@/lib/receiptReview";
 
 import { useEffect, useState } from "react";
 import type { TalkFocus } from "@/lib/talkCore";
@@ -231,6 +232,8 @@ export function EventWorkspace({ taskFocus,onTaskSaved, openBills,incoming,clear
             onAdd={(rows, meta) => {
               if(!incoming||!rows.length)return;
               const marker="فاتورة · "+incoming.id;
+              const check=receiptLimit(bundle.items,marker,meta.currency,Number(incoming.amount),rows.map(r=>r.amount));
+              if(check.exceeds)return notify("سبق تسجيل "+check.prior+" والمتبقي "+check.remaining+" "+meta.currency+" من الفاتورة.");
               if(bundle.items.some(i=>i.notes===marker)&&!confirm("سبق إضافة بنود من هذه الفاتورة. هل تريد إضافة المزيد؟"))return;
               const rate=meta.rate;
               clearIncoming();

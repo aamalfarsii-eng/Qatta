@@ -13,3 +13,10 @@ test("currency precision for invoice basket",()=>{
  assert.equal(receiptSummary([{amount:150},{amount:220}],"JPY",370).sum,370);
  assert.equal(receiptSummary([{amount:.1},{amount:.2}],"SAR",.3).gap,0);
 });
+import {receiptLimit} from "../src/lib/receiptReview.ts";
+test("existing receipt amounts limit re-import in the same destination",()=>{
+ const items=[{currency:"SAR",notes:"x",actualAmount:139}];
+ assert.equal(receiptLimit(items,"x","SAR",238,[99]).exceeds,false);
+ assert.equal(receiptLimit(items,"x","SAR",238,[139]).exceeds,true);
+ assert.equal(receiptLimit(items,"y","SAR",238,[238]).exceeds,false);
+});

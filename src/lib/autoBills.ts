@@ -48,7 +48,7 @@ async function synchronize(owner:string,db:IDBDatabase,active:()=>boolean){
     if(bill){
      const latest=(await list(db)).find(b=>b.id===id);
      if(!latest||latest.updated!==ts)continue;
-     await commit(db,[{bill:{...bill,updated:v.updated}}],"remove",false,true)
+     await commit(db,[{bill:{...bill,updated:v.updated},expected:ts}],"remove",false,true)
     }
    }else{
     const file=await storage.download(dir+"/"+v.name);
@@ -88,8 +88,17 @@ export function listenBills(owner:string,status:(msg:string)=>void){
     }
     await synchronize(owner,db,()=>!stopped)
    }finally{db.close()}
-   if(!stopped)status("تمت المزامنة مع حسابك");
-  }catch{if(!stopped)status("المزامنة معلّقة · ستُعاد المحاولة تلقائيًا")}
+   if(!stopped){
+     const stamp=Date.now();
+     try{localStorage.setItem("bills-last:"+owner,String(stamp))}catch{}
+     status("تمت المزامنة مع حسابك · "+new Date(stamp).toLocaleTimeString("ar-SA",{hour:"2-digit",minute:"2-digit"}));
+   }
+  }catch{
+   if(!stopped){
+    let last=0;try{last=Number(localStorage.getItem("bills-last:"+owner))}catch{}
+    status("المزامنة معلّقة · ستُعاد المحاولة تلقائيًا"+(last?" · آخر نجاح "+new Date(last).toLocaleString("ar-SA-u-ca-gregory"):""))
+   }
+  }
   finally{running=false;if(queued&&!stopped){queued=false;void run()}}
  };
  const write=(e:Event)=>{if((e as CustomEvent).detail==="hasba-bills-v1:"+owner)void run()};
