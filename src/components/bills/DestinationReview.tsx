@@ -1,5 +1,5 @@
 "use client";
-import {receiptLimit} from "@/lib/receiptReview";
+import {receiptLimit,receiptMarker,sameReceipt} from "@/lib/receiptReview";
 import {useState} from "react";
 import type {EventBundle} from "@/types/budget";
 import type {Bill} from "@/lib/bills";
@@ -12,7 +12,7 @@ export default function DestinationReview({bill,group,save,close}:{bill:Bill;gro
  const b=group[index],event=b.event;
  const key=isMonthly(b)?latestMonthKey(b):undefined;
  const people=key?activeParticipants(b,key):b.participants;
- const marker="فاتورة · "+bill.id;
+
  return <main className="mx-auto max-w-xl space-y-4 p-4 pb-28" dir="rtl">
  <h1 className="text-xl font-bold">{event.name} · {index+1} من {group.length}</h1>
  <p>سيضاف المبلغ كاملًا أو البنود التي تختارها لهذه الوجهة فقط. لا يُشارك المرفق.</p>
@@ -24,11 +24,12 @@ export default function DestinationReview({bill,group,save,close}:{bill:Bill;gro
  <ReceiptImport incoming={bill} event={event} openBills={()=>{}} cancel={close} categories={b.categories.length?b.categories.map(c=>({key:c.key,label:c.name})):[{key:"supplies",label:"أخرى"}]} onAdd={async(rows,meta)=>{
  if(busy||!rows.length)return;
  if(people.length&&!people.some(p=>p.id===payer))return warn("اختر من دفع أولًا");
- const check=receiptLimit(b.items,marker,meta.currency,Number(bill.amount),rows.map(r=>r.amount));
- if(check.exceeds)return warn("أُضيف سابقًا "+check.prior+" والمتبقي "+check.remaining+" "+meta.currency+". اختر البنود المتبقية فقط أو عدّل المصروف السابق.");
- if(b.items.some(i=>i.notes===marker)&&!confirm("أضيفت هذه الفاتورة سابقًا. هل تريد إضافة بنود أخرى؟"))return;
  lock(true);warn("");
  try{
+ const marker=await receiptMarker(bill,event.id);
+ const check=receiptLimit(b.items,marker,meta.currency,Number(bill.amount),rows.map(r=>r.amount));
+ if(check.exceeds)return warn("أُضيف سابقًا "+check.prior+" والمتبقي "+check.remaining+" "+meta.currency+". اختر البنود المتبقية فقط أو عدّل المصروف السابق.");
+ if(b.items.some(i=>sameReceipt(i.notes,marker))&&!confirm("أضيفت هذه الفاتورة سابقًا. هل تريد إضافة بنود أخرى؟"))return;
  const items=rows.map(r=>createItem(event,{title:r.title,...(r.phaseId?{phaseId:r.phaseId}:{}),categoryKey:r.categoryKey,vendor:meta.vendor,currency:meta.currency,exchangeRate:meta.rate,plannedAmount:r.amount,actualAmount:r.amount,status:"paid",paidByParticipantId:payer||null,dueDate:meta.date,notes:marker,...(key?{monthKey:key}:{})}));
  await save(touch({...b,items:[...b.items,...items]}));
  if(index+1===group.length)close();else{next(index+1);pick("");window.scrollTo(0,0)}

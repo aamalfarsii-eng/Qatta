@@ -13,8 +13,25 @@ export function receiptSummary(rows:{amount:number;phaseId?:string|null}[],curre
 export function receiptLimit(items:{notes?:string|null;currency:string;actualAmount:number|null}[],marker:string,currency:string,total:number,amounts:number[]){
  const scale=10**digitsFor(currency);
  const units=(n:number)=>minorUnits(n,scale);
- const linked=items.filter(i=>i.notes===marker&&i.currency===currency);
+ const linked=items.filter(i=>sameReceipt(i.notes,marker)&&i.currency===currency);
  const prior=linked.reduce((s,i)=>s+units(i.actualAmount??0),0);
  const added=amounts.reduce((s,n)=>s+units(n),0);
  return {prior:prior/scale,exceeds:linked.length>0&&total>0&&prior+added>units(total),remaining:Math.max(0,units(total)-prior)/scale};
+}
+
+import {normalize,type Bill} from "./bills.ts";
+// Never put the merchant's invoice number into a shared expense note.
+export async function receiptMarker(b:Pick<Bill,"id"|"vendor"|"ref"|"date"|"receipt">,destination:string){
+ const prefix="فاتورة · "+b.id;
+ const ref=normalize(b.ref)||normalize(b.receipt||"");
+ if(!ref||!normalize(b.vendor)||!b.date)return prefix;
+ const bytes=new TextEncoder().encode(JSON.stringify([destination,normalize(b.vendor),b.date,ref]));
+ const hash=new Uint8Array(await crypto.subtle.digest("SHA-256",bytes));
+ return prefix+" #"+Array.from(hash.slice(0,12),v=>v.toString(16).padStart(2,"0")).join("");
+}
+export function sameReceipt(notes:string|null|undefined,marker:string){
+ if(!notes)return false;
+ const [id,key]=marker.split(" #");
+ const [prior,priorKey]=notes.split(" #");
+ return prior===id||!!key&&key===priorKey;
 }

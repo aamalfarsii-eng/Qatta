@@ -172,6 +172,8 @@ export default function Bills({owner,close,events=[],current,initialFiles,seed,s
   }
   const hits=(p:Product,i:number)=>{const n=remaining(p.until);return i===0|| (n===null?i===4:i===1?n>=0:i===2?n>=0&&n<=30:n<0)};
   const matches=(b:Bill,i:number)=>i===0||(!b.products.length&&i===4)||b.products.some(p=>hits(p,i));
+  const todayKey=localDay();
+  const alerts=draft?[]:rows.flatMap(b=>b.products.map(p=>({b,p,days:remaining(p.until,todayKey)}))).filter(a=>a.days!==null&&a.days>=0&&a.days<=30).sort((a,b)=>a.days!-b.days!);
   const found=rows.filter(b=>matches(b,filter)&&[paperLabel(b),b.id,b.vendor,b.receipt||"",b.ref,b.amount,b.currency,b.folder,b.notes,b.date,...b.products.flatMap(p=>[p.name,p.printed||"",productLabel(p.name,p.sku),p.serial,p.until,p.sku||""])].some(s=>normalize(s).includes(normalize(q))));
   function open(b:Bill){
     choose(current?[current]:[]);void run(async()=>{const blob=b.filename?await original(db!,b.id):undefined;setFile(blob);set({...b,products:b.products.map(localize)});window.scrollTo(0,0)});
@@ -200,6 +202,12 @@ export default function Bills({owner,close,events=[],current,initialFiles,seed,s
         <button className="main" onClick={()=>camera.current?.click()}>تصوير فاتورة</button>
         <button onClick={()=>upload.current?.click()}>{draft?"تغيير المرفق":"رفع صور أو PDF"}</button>
       </div>}
+      {!draft&&alerts.length>0&&<details className="my-3 rounded-2xl border p-3">
+        <summary className="cursor-pointer font-bold">ضمانات تنتهي خلال ٣٠ يومًا ({alerts.length}) · أقربها {alerts[0].days===0?"اليوم":"بعد "+alerts[0].days+" يوم"}</summary>
+        {alerts.map(({b,p,days},i)=><button type="button" key={i} className="mt-2 block w-full break-words text-right" onClick={()=>open(b)}>
+          <strong>{p.name}</strong> · {b.vendor} · {paperLabel(b)}<br/>{days===0?"ينتهي اليوم":days===1?"ينتهي غدًا":"متبقي "+days+" يوم"} · <bdi>{p.until}</bdi>
+        </button>)}
+      </details>}
       {!draft?<><input type="search" aria-label="بحث الفواتير" placeholder="المتجر، المنتج، الرقم، مكان الورقة…" value={q} onChange={e=>search(e.target.value)}/>
         <div className="my-3 grid grid-cols-2 gap-2 text-sm sm:grid-cols-3">{filters.map((f,i)=><button key={i} aria-pressed={filter===i} onClick={()=>select(i)}>{f} · {rows.filter(b=>matches(b,i)).length}</button>)}</div>
         {rows.length>0&&<BillReport rows={rows} open={open}/>}
