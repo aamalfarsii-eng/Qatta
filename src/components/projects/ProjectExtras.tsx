@@ -52,8 +52,23 @@ export function ProjectPrint({bundle,r}:Props){
   return rows.length?<><h3>{title}</h3><table><thead><tr>{labels.map(l=><th key={l}>{l}</th>)}</tr></thead>
   <tbody>{rows.map((row,i)=><tr key={i}>{row.map((v,j)=><td key={j}><bdi>{v}</bdi></td>)}</tr>)}</tbody></table></>:null
  }
+ const [exporting,setExporting]=useState(false);
+ async function excel(){
+  setExporting(true);
+  try{
+   const {projectWorkbook}=await import("@/lib/projectWorkbook");
+   const blob=new Blob([new Uint8Array(projectWorkbook(bundle,r))],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});
+   const link=document.createElement("a");
+   link.href=URL.createObjectURL(blob);
+   link.download="حسبة-"+r.day+".xlsx";
+   link.click();
+   setTimeout(()=>URL.revokeObjectURL(link.href),30000);
+  }catch{alert("تعذر إنشاء ملف Excel. تحقق من الاتصال وأعد المحاولة.")}
+  finally{setExporting(false)}
+ }
  const cost=(x:{planned:number;spent:number;due:number})=>[money(x.planned),money(x.spent),money(x.due)];
  return <><button className="rounded-xl bg-teal-800 px-3 py-2 font-bold text-white" onClick={()=>setOpen(true)}>تقرير PDF</button>
+ <button type="button" disabled={exporting} className="rounded-xl border border-teal-800 px-3 py-2 font-bold" onClick={excel}>{exporting?"جارٍ التجهيز…":"تقرير Excel"}</button>
  {open&&createPortal(<div id="project-paper" role="dialog" aria-modal="true" aria-label="معاينة تقرير المشروع" dir="rtl">
  <style>{`
  #project-paper{position:fixed;inset:0;z-index:2147483646;overflow:auto;background:#eaf0f4;color:#16324b;font:14px/1.7 Arial,sans-serif;overscroll-behavior:contain}
