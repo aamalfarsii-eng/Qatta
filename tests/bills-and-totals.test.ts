@@ -24,3 +24,14 @@ test("four transfers and conservation",()=>{
  const shares=splitCentsByWeight(n,Array.from({length:n%9+1},(_,i)=>({id:String(i),weight:i%4+1})));
  assert.equal([...shares.values()].reduce((a,b)=>a+b,0),n)}
 });
+import {parseBill} from "../src/lib/billParse.ts";
+import {paperNumber} from "../src/lib/bills.ts";
+test("use paid amount and product lines, ignore unrelated digits",()=>{
+ const b=parseBill("JARIR BOOKSTORE\nReceipt No: 1234 Date: 20-07-2025\nCABLE USB-C 1 139.00\nADAPTER POWER 1 99.00\nTotal (SAR) 2 0.00 238.00\nTotal Paid 238.00\nChange 0.00");
+ assert.deepEqual([b.vendor,b.invoiceNumber,b.amount,b.currency,b.date,b.products.length],["مكتبة جرير","1234",238,"SAR","2025-07-20",2]);
+ const unknown=parseBill("9TWE5JI44X6D\n6");
+ assert.equal(unknown.vendor,null);assert.equal(unknown.amount,null);assert.equal(unknown.date,null);
+ assert.equal(parseBill("Total 15.00\nTotal 30.00").amount,null);
+ assert.equal(parseBill("Total Paid\n238.00\nVAT 31.04", "",true).amount,238);
+ assert.deepEqual([1,2,999,1000].map(paperNumber),["001","002","999","1000"]);
+});

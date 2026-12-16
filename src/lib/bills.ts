@@ -2,7 +2,7 @@ import { toLatinDigits } from "./phone.ts";
 
 export type Product = { name:string; serial:string; until:string };
 export type Bill = {
-  id:string; vendor:string; ref:string; date:string; amount:string; currency:string;
+  paper?:string; id:string; vendor:string; ref:string; date:string; amount:string; currency:string;
   folder:string; notes:string; products:Product[]; filename:string; updated:number;
 };
 export function localDay(d=new Date()) {
@@ -25,6 +25,15 @@ export function numberForBill() {
   const chars="23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
   const code=Array.from(crypto.getRandomValues(new Uint8Array(7)), b=>chars[b%chars.length]).join("");
   return new Date().getFullYear()+"-"+code;
+}
+export function paperNumber(n:number){return String(n).padStart(3,"0")}
+export function paperLabel(b:Bill){return b.paper||b.id}
+export function nextPaper(db:IDBDatabase):Promise<string>{
+ return new Promise((resolve,reject)=>{
+  const request=db.transaction("files").objectStore("files").get("paperCounter");
+  request.onsuccess=()=>resolve(paperNumber((request.result||0)+1));
+  request.onerror=()=>reject(request.error);
+ })
 }
 export const files=["application/pdf","image/jpeg","image/png","image/webp","image/gif"];
 export const limit=10*1024*1024;
@@ -52,12 +61,20 @@ export function original(db:IDBDatabase,id:string):Promise<Blob> {
   });
 }
 type Row={bill:Bill; file?:Blob};
-export function commit(db:IDBDatabase,rows:Row[],mode:"add"|"edit"|"remove"):Promise<void> {
+export function commit(db:IDBDatabase,rows:Row[],mode:"add"|"edit"|"remove",restoring=false):Promise<void> {
   return new Promise((resolve,reject)=>{
     const tx=db.transaction(["list","files"],"readwrite");
     tx.oncomplete=()=>resolve();tx.onabort=()=>reject(tx.error);
     const meta=tx.objectStore("list"),docs=tx.objectStore("files");
+    // Allocate at save time under the same IndexedDB write lock as the documents.
+    const saveRows=(last:number,used=new Set<string>())=>{
     for(const {bill,file} of rows) {
+      if(mode==="add"&&bill.paper){
+        const wanted=Number(bill.paper);
+        if(restoring&&!used.has(bill.paper)) last=Math.max(last,wanted);
+        else {last++;bill.paper=paperNumber(last)}
+        used.add(bill.paper);
+      }
       if(mode==="remove"){meta.delete(bill.id);docs.delete(bill.id);continue}
       if(mode==="add") meta.add(bill);
       else {
@@ -66,6 +83,16 @@ export function commit(db:IDBDatabase,rows:Row[],mode:"add"|"edit"|"remove"):Pro
       }
       if(file) docs.put(file,bill.id);
     }
+    if(mode==="add")docs.put(last,"paperCounter");
+    };
+    if(mode==="add"){
+      const counter=docs.get("paperCounter");
+      counter.onsuccess=()=>{
+        if(!restoring)return saveRows(counter.result||0);
+        const prior=meta.getAll();
+        prior.onsuccess=()=>saveRows(Math.max(counter.result||0,rows.reduce((n,x)=>Math.max(n,Number(x.bill.paper||0)),0)),new Set(prior.result.map(x=>x.paper)));
+      };
+    }else saveRows(0);
   });
 }
 // Encrypted portable backup. Keep binary originals outside the JSON manifest.
@@ -96,12 +123,15 @@ export async function restore(db:IDBDatabase,file:Blob,pass:string) {
   if(!Array.isArray(meta)) throw Error();
   for(const {bill,size,type} of meta) {
     if(!Number.isSafeInteger(size)||size<0||size>limit||start+size>data.byteLength||!!bill.filename!==!!size||(size&&!files.includes(type))||
-      !/^\d{4}-[A-Z0-9]{7}$/.test(bill.id)||!Array.isArray(bill.products)||!Number.isFinite(bill.updated)||
+      !/^\d{4}-[A-Z0-9]{7}$/.test(bill.id)||(bill.paper!==undefined&&(typeof bill.paper!=="string"||!/^\d{3,10}$/.test(bill.paper)||Number(bill.paper)<1))||!Array.isArray(bill.products)||!Number.isFinite(bill.updated)||
       ![bill.vendor,bill.ref,bill.folder,bill.amount,bill.currency,bill.date,bill.notes,bill.filename,...bill.products.flatMap((p:Product)=>[p.name,p.serial,p.until])].every(x=>typeof x==="string")) throw Error();
     if(!existing.has(bill.id)) rows.push({bill,file:size?new Blob([data.slice(start,start+size)],{type}):undefined});
     start+=size;
   }
   if(start!==data.byteLength) throw Error();
-  if(rows.length) await commit(db,rows,"add");
-  return [rows.length,meta.length-rows.length];
+  rows.sort((a,b)=>Number(a.bill.paper||0)-Number(b.bill.paper||0));
+  const prev=rows.map(r=>r.bill.paper);
+  if(rows.length) await commit(db,rows,"add",true);
+  const changed=rows.flatMap((r,i)=>r.bill.paper!==prev[i]?[prev[i]+" ← "+r.bill.paper]:[]);
+  return [rows.length,meta.length-rows.length,changed.join("، ")] as const;
 }

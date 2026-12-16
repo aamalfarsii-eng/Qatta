@@ -3,11 +3,11 @@
 import { useEffect, useRef, useState } from "react";
 import { SUPPORTED_CURRENCIES } from "@/types/budget";
 import { toLatinDigits } from "@/lib/phone";
-import { parseExpenseText } from "@/lib/parseExpense";
-import { backup, restore, openArchive, commit, original, list, numberForBill, normalize, remaining, localDay, expiry, files, limit, type Bill, type Product } from "@/lib/bills";
+import { parseBill } from "@/lib/billParse";
+import { backup, restore, openArchive, commit, original, list, numberForBill, paperLabel, nextPaper, normalize, remaining, localDay, expiry, files, limit, type Bill, type Product } from "@/lib/bills";
 
 const blank=():Product=>({name:"",serial:"",until:""});
-const fresh=():Bill=>({id:numberForBill(),vendor:"",ref:"",date:localDay(),amount:"",currency:"SAR",folder:"",notes:"",products:[blank()],filename:"",updated:0});
+const fresh=(paper:string):Bill=>({paper,id:numberForBill(),vendor:"",ref:"",date:localDay(),amount:"",currency:"SAR",folder:"",notes:"",products:[blank()],filename:"",updated:0});
 const download=(blob:Blob,name:string)=>{
   const a=document.createElement("a");
   a.download=name;a.href=URL.createObjectURL(blob);a.click();
@@ -19,10 +19,10 @@ function badge(until:string) {
 }
 function reminder(b:Bill,p:Product,index:number) {
   const day=p.until.replaceAll("-","");
-  const summary=("انتهاء ضمان "+p.name+" · "+b.id).replace(/[\r\n,;\\]/g," ");
+  const summary=("انتهاء ضمان "+p.name+" · "+paperLabel(b)).replace(/[\r\n,;\\]/g," ");
   const stamp=new Date().toISOString().replace(/[-:]/g,"").split(".")[0]+"Z";
   const data=["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//Hasba//Bills//AR","BEGIN:VEVENT","UID:"+b.id+"-"+index+"@qatta.allinlingo.com","DTSTAMP:"+stamp,"DTSTART;VALUE=DATE:"+day,"SUMMARY:"+summary,"BEGIN:VALARM","TRIGGER:-P7D","ACTION:DISPLAY","DESCRIPTION:"+summary,"END:VALARM","END:VEVENT","END:VCALENDAR",""].join("\r\n");
-  download(new Blob([data],{type:"text/calendar"}),b.id+"-"+index+".ics");
+  download(new Blob([data],{type:"text/calendar"}),paperLabel(b)+"-"+index+".ics");
 }
 function Preview({file}:{file:Blob}) {
   const [url,set]=useState("");
@@ -33,6 +33,7 @@ function Preview({file}:{file:Blob}) {
 const filters=["الكل","ضمان سارٍ","ينتهي خلال ٣٠ يومًا","منتهي","غير محدد"];
 export default function Bills({owner,close}:{owner:string;close:()=>void}) {
   const [db,setDb]=useState<IDBDatabase>();
+  const [paper,setPaper]=useState("001");
   const [rows,setRows]=useState<Bill[]>([]);
   const [draft,set]=useState<Bill|null>(null);
   const [file,setFile]=useState<Blob>();
@@ -45,7 +46,7 @@ export default function Bills({owner,close}:{owner:string;close:()=>void}) {
   const camera=useRef<HTMLInputElement>(null),upload=useRef<HTMLInputElement>(null);
   useEffect(()=>{
     let off=false,connection:IDBDatabase|undefined;
-    openArchive(owner).then(async d=>{if(off){d.close();return}connection=d;const data=await list(d);if(!off){setDb(d);setRows(data)}}).catch(()=>say("التخزين غير متاح. جرّب متصفحًا عاديًا يسمح بحفظ البيانات."));
+    openArchive(owner).then(async d=>{if(off){d.close();return}connection=d;const data=await list(d);const next=await nextPaper(d);if(!off)setPaper(next);if(!off){setDb(d);setRows(data)}}).catch(()=>say("التخزين غير متاح. جرّب متصفحًا عاديًا يسمح بحفظ البيانات."));
     return ()=>{off=true;connection?.close()};
   },[owner]);
   useEffect(()=>{
@@ -65,22 +66,24 @@ export default function Bills({owner,close}:{owner:string;close:()=>void}) {
   function attach(f?:File){
     if(!f)return;
     if(!files.includes(f.type)||!f.size||f.size>limit){say("اختر صورة JPEG أو PNG أو WebP أو ملف PDF حتى ١٠ ميجابايت.");return}
-    if(!draft){reset();set({...fresh(),filename:f.name})}else change({filename:f.name});
-    setFile(f);setEdit(true);say("أرفقنا الأصل. اختر قراءة الفاتورة أو أدخل التفاصيل يدويًا.");
+    if(!draft){reset();set({...fresh(paper),date:"",currency:"",filename:f.name})}else change({filename:f.name});
+    setFile(f);setEdit(true);say("اختر «قراءة على الجهاز». الصور تعتمد على وضوح النص الإنجليزي والأرقام، وملف PDF الأصلي أدق.");
   }
-  function read(local=false){
+  function read(local=false,online=false){
     if(!draft)return;
-    if(!local&&(!file||!confirm("سيُرسل الملف لخدمة حسبة وقد يعالجه مزوّد الذكاء الاصطناعي لاستخراج البيانات. متابعة؟")))return;
+    if(online&&(!file||!confirm("سيُرسل الملف لخدمة حسبة وقد يعالجه مزوّد الذكاء الاصطناعي لاستخراج البيانات. متابعة؟")))return;
     if((draft.vendor||draft.amount||draft.products.some(p=>p.name||p.serial||p.until))&&!confirm("استبدال الحقول التي يتعرّف عليها المحلّل؟"))return;
     void run(async()=>{
       const form=new FormData();if(file)form.append("file",file,draft.filename);form.append("archive","1");
-      const response=local?null:await fetch("/api/parse-expense",{method:"POST",body:form,signal:AbortSignal.timeout(55000)});
-      if(response&&!response.ok)throw Error();
-      const r=local?parseExpenseText(text):await response!.json();
+      const response=online?await fetch("/api/parse-expense",{method:"POST",body:form,signal:AbortSignal.timeout(55000)}):null;
+      if(response&&!response.ok){say("القراءة السحابية غير متاحة. استخدم القراءة على الجهاز أو أكمل يدويًا.");return}
+      const r=local?parseBill(text):response?await response.json():await (await import("@/lib/billReader")).readBill(file!,draft.filename,say);
+      if(response&&r.source!=="ai"){say("خدمة القراءة السحابية غير متاحة. جرّب القراءة على الجهاز.");return}
+      if(!r.vendor&&!r.date&&!r.amount&&!r.invoiceNumber&&!r.products?.length){say("ما قدرنا نقرأ بيانات موثوقة. جرّب ملف PDF الأصلي أو صورة أوضح.");return}
       const ps:Product[]=Array.isArray(r.products)?r.products.filter((p:Product)=>p.name).map((p:Product)=>({name:p.name,serial:p.serial||"",until:p.until||""})):[];
       change({vendor:r.vendor||draft.vendor,ref:r.invoiceNumber||draft.ref,date:r.date||draft.date,amount:r.amount!=null?String(r.amount):draft.amount,
         currency:SUPPORTED_CURRENCIES.includes(r.currency)?r.currency:draft.currency,products:ps.length?ps:draft.products});
-      say("هذه اقتراحات فقط. راجع المبلغ والعملة والتاريخ والمنتجات والضمان قبل الحفظ." + (!r.date?" لم يتضح تاريخ الشراء.":"")+(!r.currency?" لم تتضح العملة.":""));
+      say("راجع البيانات وعدد المنتجات مع الأصل قبل الحفظ." + (r.amount==null?" الإجمالي غير واضح.":"")+(!ps.length?" أضف المنتجات يدويًا.":"") + (!r.date?" لم يتضح تاريخ الشراء.":"")+(!r.currency?" لم تتضح العملة.":""));
     },"تعذّرت القراءة التلقائية. الأصل ما زال مرفقًا. الصق نص الفاتورة أو أكمل يدويًا.");
   }
   function save(){
@@ -93,33 +96,33 @@ export default function Bills({owner,close}:{owner:string;close:()=>void}) {
     if((amount.split(".")[1]?.length||0)>digits)return say("عدد المنازل العشرية المسموح لهذه العملة "+digits);
     if(draft.ref.trim() && rows.some(r=>r.id!==draft.id&&normalize(r.vendor)===normalize(draft.vendor)&&normalize(r.ref)===normalize(draft.ref))&&!confirm("يوجد رقم فاتورة مطابق لهذا المتجر. حفظ نسخة أخرى؟"))return;
     const products=draft.products.filter(p=>p.name.trim()||p.until||p.serial);
-    if(!draft.vendor.trim()||!draft.date||products.some(p=>!p.name.trim()||(p.until&&p.until<draft.date)))return say("أكمل المتجر والتاريخ واسم كل منتج. تأكد أن الضمان لا ينتهي قبل الشراء.");
+    if(!draft.vendor.trim()||!draft.currency||!draft.date||products.some(p=>!p.name.trim()||(p.until&&p.until<draft.date)))return say("أكمل المتجر والعملة والتاريخ واسم كل منتج. تأكد أن الضمان لا ينتهي قبل الشراء.");
     const bill={...draft,amount,products,updated:Date.now()};
     void run(async()=>{
       await commit(db,[{bill,file}],draft.updated?"edit":"add");
       setRows(old=>[bill,...old.filter(x=>x.id!==bill.id)].sort((x,y)=>y.date.localeCompare(x.date)||y.updated-x.updated));
-      set(bill);setEdit(false);paste("");window.scrollTo(0,0);
-      say("تم الحفظ. اكتب "+bill.id+" على الورقة وضعها في "+(bill.folder||"ملف السنة بالترتيب الأبجدي للرقم")+".");
+      setPaper(await nextPaper(db));set(bill);setEdit(false);paste("");window.scrollTo(0,0);
+      say("تم الحفظ. اكتب "+paperLabel(bill)+" على الورقة وضعها في "+(bill.folder||"الملف بترتيب الأرقام")+".");
       void navigator.storage?.persist?.().catch(()=>{});
     });
   }
   const hits=(p:Product,i:number)=>{const n=remaining(p.until);return i===0|| (n===null?i===4:i===1?n>=0:i===2?n>=0&&n<=30:n<0)};
   const matches=(b:Bill,i:number)=>i===0||(!b.products.length&&i===4)||b.products.some(p=>hits(p,i));
-  const found=rows.filter(b=>matches(b,filter)&&[b.id,b.vendor,b.ref,b.amount,b.currency,b.folder,b.notes,b.date,...b.products.flatMap(p=>[p.name,p.serial,p.until])].some(s=>normalize(s).includes(normalize(q))));
+  const found=rows.filter(b=>matches(b,filter)&&[paperLabel(b),b.id,b.vendor,b.ref,b.amount,b.currency,b.folder,b.notes,b.date,...b.products.flatMap(p=>[p.name,p.serial,p.until])].some(s=>normalize(s).includes(normalize(q))));
   function open(b:Bill){
     void run(async()=>{const blob=b.filename?await original(db!,b.id):undefined;setFile(blob);set(b);window.scrollTo(0,0)});
   }
   return <main className="bill-book mx-auto min-h-dvh max-w-3xl px-4 pb-24 safe-top">
     <header><button type="button" onClick={back} disabled={busy}>{edit?"إلغاء":"رجوع"}</button><h1>فواتير عامة</h1></header>
     <p className="text-sm">أرشيف مستقل على هذا الجهاز لهذا الحساب. حذف بيانات المتصفح يزيله. احتفظ بنسخة احتياطية للانتقال أو الاستعادة.</p>
-    <div role="status" className="bill-msg">{busy?"جارٍ التنفيذ…":msg}</div>
+    <div role="status" className="bill-msg">{busy?(msg||"جارٍ التنفيذ…"):msg}</div>
     <fieldset disabled={busy||!db} className="min-w-0">
       <input hidden ref={camera} type="file" accept="image/*" capture="environment" aria-label="كاميرا" onChange={e=>{attach(e.target.files?.[0]);e.target.value=""}}/>
       <input hidden ref={upload} type="file" accept="image/jpeg,image/png,image/webp,image/gif,application/pdf" aria-label="ملف الفاتورة" onChange={e=>{attach(e.target.files?.[0]);e.target.value=""}}/>
       {(!draft||edit)&&<div className="bill-row">
         <button className="main" onClick={()=>camera.current?.click()}>تصوير فاتورة</button>
         <button onClick={()=>upload.current?.click()}>رفع صورة أو PDF</button>
-        {!draft&&<button onClick={()=>{reset();set(fresh());setEdit(true)}}>إدخال يدوي</button>}
+        {!draft&&<button onClick={()=>{reset();set(fresh(paper));setEdit(true)}}>إدخال يدوي</button>}
       </div>}
       {!draft?<><input type="search" aria-label="بحث الفواتير" placeholder="المتجر، المنتج، الرقم، مكان الورقة…" value={q} onChange={e=>search(e.target.value)}/>
         <div className="bill-row">{filters.map((f,i)=><button key={i} aria-pressed={filter===i} onClick={()=>select(i)}>{f} · {rows.filter(b=>matches(b,i)).length}</button>)}</div>
@@ -128,23 +131,23 @@ export default function Bills({owner,close}:{owner:string;close:()=>void}) {
           <label>كلمة مرور مستقلة للنسخة<input type="password" autoComplete="new-password" value={pass} onChange={e=>password(e.target.value)}/></label>
           <label>تأكيد كلمة المرور عند التصدير<input type="password" autoComplete="new-password" value={again} onChange={e=>confirmPass(e.target.value)}/></label>
           <button disabled={!rows.length} onClick={()=>{if(pass.length<10||pass!==again)return say("اكتب ١٠ أحرف على الأقل وأكّد كلمة المرور.");void run(async()=>{download(await backup(db!,rows,pass),"Hasba-"+localDay()+".hsb");password("");confirmPass("");say("تم تجهيز النسخة. تأكد من حفظ الملف.")})}}>تصدير نسخة مشفّرة</button>
-          <label>استعادة ملف HSB<input type="file" accept=".hsb" onChange={e=>{const f=e.target.files?.[0];e.target.value="";if(!f||!pass)return say("أدخل كلمة مرور النسخة أولًا.");void run(async()=>{const [added,skipped]=await restore(db!,f,pass);setRows(await list(db!));password("");confirmPass("");say("تمت إضافة "+added+" وتجاوز "+skipped+" من الأرقام الموجودة.")},"تعذّرت الاستعادة. تحقّق من الملف وكلمة المرور ومساحة التخزين.")}}/></label>
+          <label>استعادة ملف HSB<input type="file" accept=".hsb" onChange={e=>{const f=e.target.files?.[0];e.target.value="";if(!f||!pass)return say("أدخل كلمة مرور النسخة أولًا.");void run(async()=>{const [added,skipped,changed]=await restore(db!,f,pass);setPaper(await nextPaper(db!));setRows(await list(db!));password("");confirmPass("");say("تمت إضافة "+added+" وتجاوز "+skipped+" من الأرقام الموجودة."+(changed?" أرقام أعيد تخصيصها: "+changed:""))},"تعذّرت الاستعادة. تحقّق من الملف وكلمة المرور ومساحة التخزين.")}}/></label>
         </details>
         {!found.length&&<p className="py-6 text-center">{!db?"":rows.length?"لا توجد نتائج مطابقة.":"أضف أول فاتورة ليظهر رقمها ومكانها وضمان منتجاتها هنا."}</p>}
         {found.map(b=><button className="bill-item" key={b.id} onClick={()=>open(b)}>
-          <b>{b.vendor} · <bdi>{b.id}</bdi></b><span>{b.date} {b.amount&&" · "+b.amount+" "+b.currency}</span>
+          <b>{b.vendor} · <bdi>{paperLabel(b)}</bdi></b><span>{b.date} {b.amount&&" · "+b.amount+" "+b.currency}</span>
           {b.folder&&<small>المكان · {b.folder}</small>}
           {b.products.filter(p=>hits(p,filter)).map((p,i)=><span key={i}>{p.name} · {p.until||"ضمان غير محدد"} {p.until&&badge(p.until)}</span>)}
         </button>)}</>:<>
-        <article><h2>رقم الأرشيف <bdi>{draft.id}</bdi></h2>
-        {file&&<><Preview file={file}/><div className="bill-row"><button onClick={()=>download(file,draft.id+"-"+draft.filename)}>تنزيل الأصل</button>{edit&&<button className="main" onClick={()=>read()}>قراءة الفاتورة</button>}</div></>}
+        <article><h2>رقم الأرشيف <bdi>{paperLabel(draft)}</bdi></h2>
+        {file&&<><Preview file={file}/><div className="bill-row"><button onClick={()=>download(file,paperLabel(draft)+"-"+draft.filename)}>تنزيل الأصل</button>{edit&&<button className="main" onClick={()=>read()}>قراءة على الجهاز</button>}</div>{edit&&<details><summary>قراءة سحابية اختيارية</summary><button onClick={()=>read(false,true)}>إرسال للتحليل</button></details>}</>}
         {edit?<>
           <details><summary>تحليل نص منسوخ على الجهاز</summary><textarea aria-label="نص الفاتورة" value={text} onChange={e=>paste(e.target.value)}/><button disabled={!text.trim()} onClick={()=>read(true)}>استخراج البيانات</button></details>
           <label>المتجر أو الجهة<input value={draft.vendor} onChange={e=>change({vendor:e.target.value})}/></label>
           <label>رقم فاتورة المتجر<input value={draft.ref} onChange={e=>change({ref:e.target.value})}/></label>
           <label>تاريخ الشراء<input type="date" value={draft.date} onChange={e=>change({date:e.target.value})}/></label>
           <div className="bill-row"><label>الإجمالي<input inputMode="decimal" value={draft.amount} onChange={e=>change({amount:e.target.value})}/></label>
-          <label>العملة<select value={draft.currency} onChange={e=>change({currency:e.target.value})}>{SUPPORTED_CURRENCIES.map(c=><option key={c}>{c}</option>)}</select></label></div>
+          <label>العملة<select value={draft.currency} onChange={e=>change({currency:e.target.value})}><option value="">اختر العملة</option>{SUPPORTED_CURRENCIES.map(c=><option key={c}>{c}</option>)}</select></label></div>
           <label>مكان النسخة الورقية<input placeholder="الدولاب ١ · الملف الأزرق · الجيب ٤" value={draft.folder} onChange={e=>change({folder:e.target.value})}/></label>
           <label>ملاحظات<input value={draft.notes} onChange={e=>change({notes:e.target.value})}/></label>
           <h2>المنتجات والضمان</h2>
@@ -163,7 +166,7 @@ export default function Bills({owner,close}:{owner:string;close:()=>void}) {
           {draft.products.map((p,i)=><section key={i}><b>{p.name} <bdi>{p.serial}</bdi></b><p>الضمان · {p.until} {badge(p.until)}</p>
           {p.until&&p.until>=localDay()&&<button onClick={()=>reminder(draft,p,i)}>إضافة الضمان للتقويم</button>}</section>)}
           <div className="bill-row"><button className="main" onClick={()=>setEdit(true)}>تعديل</button>
-          <button onClick={()=>window.print()}>طباعة بطاقة الملف</button><button onClick={()=>void navigator.clipboard.writeText(draft.id).then(()=>say("نُسخ رقم الأرشيف"),()=>say(draft.id))}>نسخ الرقم</button>
+          <button onClick={()=>window.print()}>طباعة بطاقة الملف</button><button onClick={()=>void navigator.clipboard.writeText(paperLabel(draft)).then(()=>say("نُسخ رقم الأرشيف"),()=>say(paperLabel(draft)))}>نسخ الرقم</button>
           <button onClick={()=>{if(confirm("حذف الفاتورة وأصلها من الجهاز؟"))void run(async()=>{await commit(db!,[{bill:draft}],"remove");setRows(rows.filter(x=>x.id!==draft.id));reset()})}}>حذف</button></div>
         </>}
         </article></>}
