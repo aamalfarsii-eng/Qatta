@@ -15,7 +15,7 @@ export async function transferArchive(owner:string,db:IDBDatabase,mode:"sync"|"r
  const storage=client.storage.from("hasba-archive"),path=owner+"/bills.hsb";
  if(mode==="remove"){
   const r=await storage.remove([path]);if(r.error)throw r.error;
-  return "حُذفت النسخة السحابية فقط.";
+  return "حُذفت النسخة اليدوية القديمة فقط.";
  }
  async function revision(){
   const r=await storage.list(owner,{search:"bills.hsb"});
@@ -31,12 +31,5 @@ export async function transferArchive(owner:string,db:IDBDatabase,mode:"sync"|"r
   const result=await restore(db,r.data,pass);
   added=result[0];changed=result[2];
  }
- const bills=await list(db);
- if(!bills.length)return "لا توجد فواتير للمزامنة.";
- const encrypted=await backup(db,bills,pass);
- if(encrypted.size>48*1024*1024)return "تجاوزت النسخة ٤٨ ميجابايت. احتفظ بنسخة محلية.";
- if(before!==await revision())throw Error("changed");
- const result=await storage.upload(path,encrypted,{upsert:!!before,cacheControl:"0",contentType:"application/octet-stream"});
- if(result.error)throw result.error;
- return "تم رفع "+bills.length+" فاتورة مشفّرة وإضافة "+added+" من السحابة."+(changed?" الأرقام المتعارضة تغيّرت: "+changed:"");
+ return before?"استُعيدت "+added+" من النسخة القديمة. "+changed:"لا توجد نسخة قديمة.";
 }

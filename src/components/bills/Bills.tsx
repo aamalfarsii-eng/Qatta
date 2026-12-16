@@ -39,7 +39,11 @@ function Preview({file}:{file:Blob}) {
   return <a href={url} target="_blank" rel="noopener noreferrer" className="text-center">عرض الفاتورة ↗</a>;
 }
 const filters=["الكل","ضمان سارٍ","ينتهي خلال ٣٠ يومًا","منتهي","غير محدد"];
-export default function Bills({owner,close}:{owner:string;close:()=>void}) {
+import type {EventSummary} from "@/types/budget";
+import {IconChip} from "../Icon";
+export default function Bills({owner,close,events=[],current,initialFiles,seed,syncLabel,send}:{owner:string;close:()=>void;events?:EventSummary[];current?:string;initialFiles?:File[];seed?:Partial<Bill>;syncLabel?:string;send?:(id:string,bill:Bill)=>Promise<void>}) {
+  const [target,choose]=useState(current||"");
+  const started=useRef(false),auto=useRef(false);
   const [cloud,enable]=useState(false);
   useEffect(()=>{let off=false;cloudAvailable(owner).then(ok=>{if(!off)enable(ok)}).catch(()=>{});return ()=>{off=true}},[owner]);
   const [db,setDb]=useState<IDBDatabase>();
@@ -73,10 +77,28 @@ export default function Bills({owner,close}:{owner:string;close:()=>void}) {
     work(true);say("");
     try{await fn()}catch{say(error)}finally{work(false)}
   }
+  useEffect(()=>{
+    if(!db)return;
+    const reload=(e:Event)=>{if((e as CustomEvent).detail===owner){void list(db).then(setRows);void nextPaper(db).then(setPaper)}};
+    window.addEventListener("bills-reload",reload);
+    return ()=>window.removeEventListener("bills-reload",reload);
+  },[db,owner]);
+  useEffect(()=>{
+    if(!db||started.current)return;
+    started.current=true;
+    if(seed){set({...fresh(paper),...seed});setEdit(true)}
+    if(initialFiles?.length)pick(initialFiles,true);
+  },[db]);
+  useEffect(()=>{if(auto.current&&file&&draft&&!busy){auto.current=false;read()}},[file,draft,busy]);
+  function pick(group:File[],start=false){
+    if(!group.length)return;
+    if(group.length===1){auto.current=start;attach(group[0]);return}
+    void run(async()=>{const f=await (await import("@/lib/unifiedReader")).combine(group);auto.current=start;attach(f)},"اختر ملف PDF واحدًا أو حتى خمس صور");
+  }
   function syncCloud(mode:"sync"|"remove"){
     if(!db)return;
     if(mode==="sync"&&(pass.length<10||pass!==again))return say("اكتب كلمة مرور النسخة وأكّدها، ١٠ أحرف على الأقل.");
-    if(!confirm(mode==="remove"?"حذف النسخة السحابية بكاملها؟ ستبقى الفواتير المحفوظة هنا.":"دمج الفواتير الجديدة ورفع الأرشيف المشفّر؟ عند تعارض نفس الفاتورة تعتمد نسخة هذا الجهاز، وقد تعود الفواتير المحذوفة محليًا."))return;
+    if(!confirm(mode==="remove"?"حذف النسخة اليدوية القديمة؟ ستبقى الفواتير المحفوظة هنا.":"استعادة الفواتير الناقصة من النسخة القديمة؟ قد تعود الفواتير المحذوفة."))return;
     void run(async()=>{
       try{say(await transferArchive(owner,db,mode,pass))}
       finally{setRows(await list(db));setPaper(await nextPaper(db));password("");confirmPass("")}
@@ -86,23 +108,19 @@ export default function Bills({owner,close}:{owner:string;close:()=>void}) {
     if(!f)return;
     if(!files.includes(f.type)||!f.size||f.size>limit){say("اختر صورة JPEG أو PNG أو WebP أو ملف PDF حتى ١٠ ميجابايت.");return}
     if(!draft){reset();set({...fresh(paper),date:"",currency:"",filename:f.name})}else change({filename:f.name});
-    setFile(f);setEdit(true);say("الملف جاهز. اختر طريقة القراءة أدناه.");
+    setFile(f);setEdit(true);say("الملف جاهز. اضغط «اقرأ الفاتورة».");
   }
-  function read(local=false,online=false,deep=false){
+  function read(local=false){
     if(!draft)return;
-    if(online&&(!file||!confirm("ستُرسل صورة الصفحة الأولى لخادم حسبة لقراءة النص. متابعة؟")))return;
     if((draft.vendor||draft.amount||draft.products.some(p=>p.name||p.serial||p.until))&&!confirm("استبدال الحقول التي يتعرّف عليها المحلّل؟"))return;
     void run(async()=>{
       say("جارٍ تجهيز الفاتورة…");
-      const r=local?parseBill(text):await (await import("@/lib/billReader")).readBill(file!,draft.filename,say,online,deep).catch(e=>{
-        say(e.message==="login"?"سجّل الدخول من جديد للقراءة السحابية.":e.message==="size"?"الصورة كبيرة للسحابة. اختر القراءة على الجهاز.":online?"تعذّرت قراءة الخادم. جرّب القراءة على الجهاز.":"تعذّر فتح الملف. جرّب نسخة أوضح.");return null;
-      });
-      if(!r)return;
-      if(!r.vendor&&!r.date&&!r.amount&&!r.invoiceNumber&&!r.products?.length){say(!online&&!deep&&!local?"لم نجد نصًا أو رمز فاتورة مقروءًا. اختر «فحص الصورة على الجهاز» لاستخراج التفاصيل.":"لم تتضح البيانات. جرّب ملف PDF الأصلي أو صورة أوضح.");return}
+      const {r,info}=local?{r:parseBill(text),info:"من النص"}:await (await import("@/lib/unifiedReader")).unifiedReader(file!,draft.filename,say);
+      if(!r.vendor&&!r.date&&!r.amount&&!r.invoiceNumber&&!r.products?.length){say(info+" · لم تتضح البيانات. جرّب ملف PDF الأصلي أو صورة أوضح.");return}
       const ps:Product[]=Array.isArray(r.products)?r.products.filter((p:Product)=>p.name).map((p:Product)=>localize({name:p.name,sku:p.sku||"",price:p.price||"",serial:p.serial||"",until:p.until||""})):[];
       change({receipt:r.receipt||draft.receipt,vendor:r.vendor||draft.vendor,ref:r.invoiceNumber||(!local&&r.vendor==="مكتبة جرير"&&/^\d{4}$/.test(draft.ref)?"":draft.ref),date:r.date||draft.date,amount:r.amount!=null?String(r.amount):draft.amount,
         currency:SUPPORTED_CURRENCIES.find(c=>c===r.currency)||draft.currency,products:ps.length?ps:draft.products});
-      say("راجع البيانات وعدد المنتجات مع الأصل قبل الحفظ." + (!r.invoiceNumber?" لم يتضح الرقم الكامل.":"")+ (r.amount==null?" الإجمالي غير واضح.":"")+(!ps.length?" جرّب فحص الصورة أو أضف المنتجات يدويًا.":"") + (!r.date?" لم يتضح تاريخ الشراء.":"")+(!r.currency?" لم تتضح العملة.":""));
+      say(info+" · راجع البيانات وعدد المنتجات مع الأصل قبل الحفظ." + (!r.invoiceNumber?" لم يتضح الرقم الكامل.":"")+ (r.amount==null?" الإجمالي غير واضح.":"")+(!ps.length?" أضف المنتجات يدويًا.":"") + (!r.date?" لم يتضح تاريخ الشراء.":"")+(!r.currency?" لم تتضح العملة.":""));
     },"تعذّرت القراءة التلقائية. الأصل ما زال مرفقًا. الصق نص الفاتورة أو أكمل يدويًا.");
   }
   function save(){
@@ -121,7 +139,7 @@ export default function Bills({owner,close}:{owner:string;close:()=>void}) {
       await commit(db,[{bill,file}],draft.updated?"edit":"add");
       setRows(old=>[bill,...old.filter(x=>x.id!==bill.id)].sort((x,y)=>y.date.localeCompare(x.date)||y.updated-x.updated));
       setPaper(await nextPaper(db));set(bill);setEdit(false);paste("");window.scrollTo(0,0);
-      say("حُفظت في «فواتير عامة» على هذا الجهاز. اكتب "+paperLabel(bill)+" على الورقة وضعها في "+(bill.folder||"الملف بترتيب الأرقام")+".");
+      say("حُفظت في «فواتيري» على هذا الجهاز. اكتب "+paperLabel(bill)+" على الورقة وضعها في "+(bill.folder||"الملف بترتيب الأرقام")+".");
       void navigator.storage?.persist?.().catch(()=>{});
     });
   }
@@ -132,30 +150,32 @@ export default function Bills({owner,close}:{owner:string;close:()=>void}) {
     void run(async()=>{const blob=b.filename?await original(db!,b.id):undefined;setFile(blob);set({...b,products:b.products.map(localize)});window.scrollTo(0,0)});
   }
   return <main className="bill-book mx-auto min-h-dvh max-w-3xl px-4 pb-24 safe-top">
-    <header><button type="button" onClick={back} disabled={busy}>{edit?"إلغاء":"رجوع"}</button><h1>فواتير عامة</h1></header>
-    <p className="text-sm">تجد فواتيرك المحفوظة في «فواتير عامة» على نفس الجهاز والمتصفح والحساب.</p>
+    <header><button type="button" onClick={back} disabled={busy}>{edit?"إلغاء":"رجوع"}</button><h1>فواتيري</h1></header>
+    <p className="text-sm">{syncLabel}</p>
+    {syncLabel?.startsWith("بانتظار")&&<button className="main w-full" onClick={()=>{localStorage.setItem("sync-bills:"+owner,"1");window.dispatchEvent(new CustomEvent("bills-written",{detail:db?.name}))}}>تفعيل المزامنة التلقائية للفواتير والمرفقات مع حسابي</button>}
     <details><summary>أين تُحفظ فواتيري؟</summary>
-      <p>يحفظ زر «حفظ الفاتورة» البيانات والمرفق داخل هذا المتصفح. حذف بيانات الموقع قد يمسح الأرشيف.</p>
+      <p>يحفظ زر «حفظ في فواتيري» البيانات والمرفق داخل هذا المتصفح. حذف بيانات الموقع قد يمسح الأرشيف.</p>
       <p>زر «تحميل الفاتورة» يحفظ ملفًا واحدًا في تنزيلات جهازك. لحفظ الأرشيف كاملًا، ارجع لقائمة الفواتير وافتح «النسخ الاحتياطي والاستعادة».</p>
-      <p>المزامنة يدوية. عند توفرها، اضغط «مزامنة الآن» لرفع نسخة مشفّرة ودمج الفواتير الجديدة. القراءة السحابية وحدها لا تحفظ نسخة في حسابك.</p>
+      <p>للحساب المتصل، تتزامن الفواتير ومرفقاتها المشفّرة تلقائيًا مع حسابك، بما في ذلك الحذف. انتظر ظهور «تمت المزامنة» قبل تغيير الجهاز.</p>
     </details>
     <div role="status" className="bill-msg" style={{position:"static"}}>{busy?(msg||"جارٍ التنفيذ…"):msg}</div>
     <fieldset disabled={busy||!db} className="min-w-0">
       <input hidden ref={camera} type="file" accept="image/*" capture="environment" aria-label="كاميرا" onChange={e=>{attach(e.target.files?.[0]);e.target.value=""}}/>
-      <input hidden ref={upload} type="file" accept="image/jpeg,image/png,image/webp,image/gif,application/pdf" aria-label="ملف الفاتورة" onChange={e=>{attach(e.target.files?.[0]);e.target.value=""}}/>
+      <input hidden ref={upload} multiple type="file" accept="image/jpeg,image/png,image/webp,image/gif,application/pdf" aria-label="ملف الفاتورة" onChange={e=>{pick(Array.from(e.target.files||[]));e.target.value=""}}/>
+      {!draft&&<button className="my-3 flex w-full flex-col items-center gap-2" style={{border:"2px dashed #99adbf",padding:24}} onClick={()=>upload.current?.click()}><IconChip name="receipt" size={24}/><b>اختر صور الفاتورة أو ملف PDF</b><small>تُدمج حتى ٥ صور في صورة واحدة</small></button>}
       {(!draft||edit)&&<div className="bill-row">
         <button className="main" onClick={()=>camera.current?.click()}>تصوير فاتورة</button>
-        <button onClick={()=>upload.current?.click()}>رفع صورة أو PDF</button>
+        {draft&&<button onClick={()=>upload.current?.click()}>تغيير المرفق</button>}
         {!draft&&<button onClick={()=>{reset();set(fresh(paper));setEdit(true)}}>إدخال يدوي</button>}
       </div>}
       {!draft&&rows.length>0&&<section className="my-3 rounded-2xl bg-sky-950 p-4 text-white"><div className="text-sm">ملف الضمانات · {rows.length} فاتورة</div><div className="mt-3 grid grid-cols-3 gap-2">{[1,2,3].map(i=><button key={i} style={{background:"#ffffff18",color:"white",padding:"10px 2px",fontSize:12,borderRadius:12}} aria-pressed={filter===i} onClick={()=>{select(filter===i?0:i);search("")}}><strong className="block text-xl">{rows.flatMap(r=>r.products).filter(p=>hits(p,i)).length}</strong>{["","منتج بضمان","خلال ٣٠ يومًا","انتهى ضمانه"][i]}</button>)}</div></section>}
       {!draft?<><input type="search" aria-label="بحث الفواتير" placeholder="المتجر، المنتج، الرقم، مكان الورقة…" value={q} onChange={e=>search(e.target.value)}/>
         <div className="bill-row">{filters.map((f,i)=><button key={i} aria-pressed={filter===i} onClick={()=>select(i)}>{f} · {rows.filter(b=>matches(b,i)).length}</button>)}</div>
-        <details><summary>النسخ الاحتياطي والاستعادة{cloud?" والمزامنة":""}</summary>
+        <details><summary>النسخ الاحتياطي والاستعادة</summary>
           <p>النسخة تشمل الأصول والمنتجات. احفظ كلمة مرور النسخة في مكان آمن، لا يمكن استعادتها. الاستيراد يتجاوز الأرقام الموجودة.</p>
           <label>كلمة مرور مستقلة للنسخة<input type="password" autoComplete="new-password" value={pass} onChange={e=>password(e.target.value)}/></label>
           <label>تأكيد كلمة المرور عند التصدير<input type="password" autoComplete="new-password" value={again} onChange={e=>confirmPass(e.target.value)}/></label>
-          {cloud&&<section><h2>مزامنة يدوية مشفّرة</h2><p>تُدمج الفواتير الجديدة عند الضغط فقط. نسخة هذا الجهاز لها الأولوية عند التعارض. لا تنتقل عمليات الحذف وقد تعود الفاتورة من جهاز آخر. الحد ٤٨ ميجابايت.</p><div className="bill-row"><button className="main" onClick={()=>syncCloud("sync")}>مزامنة الآن</button><button onClick={()=>syncCloud("remove")}>حذف نسخة السحابة</button></div></section>}
+          {cloud&&<section><h2>نسخة سابقة بكلمة مرور</h2><div className="bill-row"><button onClick={()=>syncCloud("sync")}>استعادة النسخة القديمة</button><button onClick={()=>syncCloud("remove")}>حذف النسخة القديمة</button></div></section>}
           <button disabled={!rows.length} onClick={()=>{if(pass.length<10||pass!==again)return say("اكتب ١٠ أحرف على الأقل وأكّد كلمة المرور.");void run(async()=>{download(await backup(db!,rows,pass),"Hasba-"+localDay()+".hsb");password("");confirmPass("");say("تم تجهيز النسخة. تأكد من حفظ الملف.")})}}>تصدير نسخة مشفّرة</button>
           <label>استعادة ملف HSB<input type="file" accept=".hsb" onChange={e=>{const f=e.target.files?.[0];e.target.value="";if(!f||!pass)return say("أدخل كلمة مرور النسخة أولًا.");void run(async()=>{const [added,skipped,changed]=await restore(db!,f,pass);setPaper(await nextPaper(db!));setRows(await list(db!));password("");confirmPass("");say("تمت إضافة "+added+" وتجاوز "+skipped+" من الأرقام الموجودة."+(changed?" أرقام أعيد تخصيصها: "+changed:""))},"تعذّرت الاستعادة. تحقّق من الملف وكلمة المرور ومساحة التخزين.")}}/></label>
         </details>
@@ -166,17 +186,19 @@ export default function Bills({owner,close}:{owner:string;close:()=>void}) {
           {b.products.filter(p=>hits(p,filter)).map((p,i)=><span key={i}>{productLabel(p.name,p.sku)} · {p.until||"ضمان غير محدد"} {p.until&&badge(p.until)}</span>)}
         </button>)}</>:<>
         <article><h2>رقم الأرشيف <bdi>{paperLabel(draft)}</bdi></h2>
+        {!edit&&send&&<section>
+          <label>نسخ إلى حدث أو مشروع<select value={target} onChange={e=>choose(e.target.value)}>
+            <option value="">اختر الوجهة</option>
+            {events.filter(e=>!e.archivedAt).map(e=><option key={e.id} value={e.id}>{e.type==="project"?"مشروع":"حدث"} · {e.name}</option>)}
+          </select></label>
+          <p className="text-sm">راجع البنود قبل إضافتها. يبقى المرفق والضمان في حسابك فقط.</p>
+          <button className="main w-full" disabled={!target} onClick={()=>void run(()=>send(target,draft),"تعذّر فتح الوجهة. تحقق من الاتصال وصلاحية الإضافة.")}>مراجعة البنود في الوجهة</button>
+        </section>}
         {file&&<>
           <div className="grid grid-cols-2 gap-2"><Preview file={file}/><button onClick={()=>download(file,paperLabel(draft)+"-"+draft.filename)}>تحميل الفاتورة</button></div>
           {edit&&<>
-            <button className="main w-full" onClick={()=>read()}>قراءة سريعة</button>
-            <p className="text-sm">تقرأ نص PDF أو رمز الفاتورة QR على جهازك. قد لا يحتوي الرمز على أسماء المنتجات.</p>
-            <details><summary>خيارات أخرى لقراءة الصور</summary>
-              <button onClick={()=>read(false,false,true)}>فحص الصورة على الجهاز · أبطأ</button>
-              <p className="text-sm">يقرأ الحروف والأرقام من الصورة أو أول صفحة. يستغرق وقتًا أطول ولا يرفع الملف.</p>
-              <button onClick={()=>read(false,true)}>قراءة سحابية</button>
-              <p className="text-sm">يرسل صورة الصفحة الأولى بعد موافقتك إلى خادم حسبة لقراءة النص فقط. يتطلب تسجيل الدخول والإنترنت، ولا يفعّل المزامنة.</p>
-            </details>
+            <button className="main w-full" onClick={()=>read()}>اقرأ الفاتورة</button>
+            <p className="text-sm">تبدأ القراءة على جهازك. عند الحاجة نطلب موافقتك قبل إرسال الملف للذكاء الاصطناعي.</p>
           </>}
         </>}
         {edit?<>
@@ -201,7 +223,7 @@ export default function Bills({owner,close}:{owner:string;close:()=>void}) {
           </section>)}
           <button onClick={()=>change({products:[...draft.products,blank()]})}>+ منتج آخر</button>
           <p>اختصارات المدة تحسب من تاريخ الشراء. راجع تاريخ كل ضمان حسب شروط البائع.</p>
-          <button className="main w-full" onClick={save}>حفظ الفاتورة</button>
+          <button className="main w-full" onClick={save}>حفظ في فواتيري</button>
         </>:<>
           <h2>{draft.vendor}</h2><p>{draft.date} · <bdi>{draft.ref}</bdi>{draft.receipt&&" · إيصال "+draft.receipt} {draft.amount&&" · "+money(draft.amount,draft.currency)}</p>
           <p>مكان الورقة · {draft.folder||"غير محدد"}</p><p>{draft.notes}</p>
@@ -213,7 +235,7 @@ export default function Bills({owner,close}:{owner:string;close:()=>void}) {
           {p.until&&p.until>=localDay()&&<button onClick={()=>reminder(draft,p,i)}>إضافة الضمان للتقويم</button>}</section>)}
           <div className="bill-row"><button className="main" onClick={()=>setEdit(true)}>تعديل</button>
           <button onClick={()=>window.print()}>طباعة بطاقة الملف</button><button onClick={()=>void navigator.clipboard.writeText(paperLabel(draft)).then(()=>say("نُسخ رقم الأرشيف"),()=>say(paperLabel(draft)))}>نسخ الرقم</button>
-          <button onClick={()=>{if(confirm("حذف الفاتورة وأصلها من الجهاز؟"))void run(async()=>{await commit(db!,[{bill:draft}],"remove");setRows(rows.filter(x=>x.id!==draft.id));reset()})}}>حذف</button></div>
+          <button onClick={()=>{if(confirm("حذف الفاتورة وأصلها؟ ينتقل الحذف إلى كل الأجهزة المرتبطة عند المزامنة."))void run(async()=>{await commit(db!,[{bill:draft}],"remove");setRows(rows.filter(x=>x.id!==draft.id));reset()})}}>حذف</button></div>
         </>}
         </article></>}
     </fieldset>

@@ -1,0 +1,44 @@
+import {parseBill} from "./billParse";
+import {expiry,type Product} from "./bills";
+import {readBill} from "./billReader";
+import {getSupabase} from "./supabase";
+
+export async function combine(files:File[]){
+ if(files.length===1)return files[0];
+ if(!files.length||files.length>5||files.some(f=>!f.type.startsWith("image/")||f.size>10485760))throw Error();
+ const dims=[];
+ for(const f of files){const b=await createImageBitmap(f);dims.push(b.height/b.width);b.close()}
+ const ratio=dims.reduce((a,b)=>a+b,0);
+ const c=document.createElement("canvas");c.width=Math.floor(Math.min(1600,8000/ratio,Math.sqrt(10000000/ratio)));c.height=Math.ceil(c.width*ratio);
+ const ctx=c.getContext("2d")!;ctx.fillStyle="white";ctx.fillRect(0,0,c.width,c.height);
+ let y=0;
+ for(const [i,f] of files.entries()){
+  const b=await createImageBitmap(f);
+  ctx.drawImage(b,0,y,c.width,c.width*dims[i]);b.close();y+=c.width*dims[i];
+ }
+ const blob=await new Promise<Blob|null>(r=>c.toBlob(r,"image/jpeg",.89));
+ if(!blob)throw Error();
+ return new File([blob],"receipt.jpg",{type:"image/jpeg"});
+}
+export async function unifiedReader(file:Blob,name:string,report:(s:string)=>void){
+ const fast=await readBill(file,name,report).catch(()=>parseBill("",name));
+ const sum=fast.products.reduce((a,p)=>a+Number(p.price),0);
+ if(fast.vendor&&fast.date&&fast.currency&&fast.amount&&fast.products.length&&Math.abs(sum-fast.amount)<.01)return {r:fast,info:"قراءة مباشرة"};
+ const token=(await getSupabase()?.auth.getSession().catch(()=>null))?.data.session?.access_token;
+ let info=file.size>=4200000?"الملف كبير للقارئ الذكي، استُخدمت قراءة الجهاز":"قراءة على الجهاز";
+ if(token&&file.size<4200000&&navigator.onLine&&confirm("البيانات ناقصة. هل تسمح بإرسال هذه الفاتورة إلى Claude عبر حسبة لاستخراج البنود؟ إلغاء يُكمل القراءة على الجهاز.")){
+  try{
+   report("يقرأ الذكاء الاصطناعي الفاتورة…");
+   const body=new FormData();body.append("files",file,"bill."+(file.type.split("/")[1]||"pdf"));
+   const res=await fetch("/api/parse-receipt",{method:"POST",headers:{Authorization:"Bearer "+token},body,signal:AbortSignal.timeout(52000)});
+   if(!res.ok)throw Error();
+   const a=await res.json(),date=fast.date||a.date;
+   const products:Product[]=a.products.map((p:Product&{months:number})=>({name:p.name,sku:p.sku||"",serial:p.serial||"",price:p.price,until:date&&Number.isInteger(p.months)&&p.months>0&&p.months<=240?expiry(date,p.months):""}));
+   if(!products.length)throw Error();
+   return {r:{vendor:fast.vendor||a.vendor,date,currency:fast.currency||a.currency,amount:fast.amount??a.total,invoiceNumber:fast.invoiceNumber||a.invoiceNumber,receipt:fast.receipt||a.receipt,products},info:"قراءة بالذكاء الاصطناعي"};
+  }catch{info="تعذّر القارئ الذكي، استُخدمت قراءة الجهاز"}
+ }
+ report(info+"…");
+ const deep=await readBill(file,name,report,false,true).catch(()=>fast);
+ return {r:{...deep,vendor:fast.vendor||deep.vendor,amount:fast.amount??deep.amount,date:fast.date||deep.date,invoiceNumber:fast.invoiceNumber||deep.invoiceNumber,receipt:fast.receipt||deep.receipt,currency:fast.currency||deep.currency,products:deep.products.length?deep.products:fast.products},info};
+}

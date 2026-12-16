@@ -61,10 +61,10 @@ export function original(db:IDBDatabase,id:string):Promise<Blob> {
   });
 }
 type Row={bill:Bill; file?:Blob};
-export function commit(db:IDBDatabase,rows:Row[],mode:"add"|"edit"|"remove",restoring=false):Promise<void> {
+export function commit(db:IDBDatabase,rows:Row[],mode:"add"|"edit"|"remove",restoring=false,remote=false):Promise<void> {
   return new Promise((resolve,reject)=>{
     const tx=db.transaction(["list","files"],"readwrite");
-    tx.oncomplete=()=>resolve();tx.onabort=()=>reject(tx.error);
+    tx.oncomplete=()=>{resolve();if(!remote&&typeof window!=="undefined")window.dispatchEvent(new CustomEvent("bills-written",{detail:db.name}))};tx.onabort=()=>reject(tx.error);
     const meta=tx.objectStore("list"),docs=tx.objectStore("files");
     // Allocate at save time under the same IndexedDB write lock as the documents.
     const saveRows=(last:number,used=new Set<string>())=>{
@@ -75,11 +75,11 @@ export function commit(db:IDBDatabase,rows:Row[],mode:"add"|"edit"|"remove",rest
         else {last++;bill.paper=paperNumber(last)}
         used.add(bill.paper);
       }
-      if(mode==="remove"){meta.delete(bill.id);docs.delete(bill.id);continue}
-      if(mode==="add") meta.add(bill);
+      if(mode==="remove"){meta.delete(bill.id);docs.delete(bill.id);docs.put(remote?bill.updated:Math.max(Date.now(),bill.updated+1),"removed:"+bill.id);continue}
+      if(mode==="add"){meta.add(bill);docs.delete("removed:"+bill.id);}
       else {
         const check=meta.get(bill.id);
-        check.onsuccess=()=>{if(!check.result) tx.abort();else meta.put(bill)};
+        check.onsuccess=()=>{if(!check.result||check.result.updated>bill.updated) tx.abort();else meta.put(bill)};
       }
       if(file) docs.put(file,bill.id);
     }
@@ -113,25 +113,31 @@ export async function backup(db:IDBDatabase,bills:Bill[],pass:string) {
   const ciphertext=await crypto.subtle.encrypt({name:"AES-GCM",iv},await key(pass,salt),await new Blob([len,meta,...blobs]).arrayBuffer());
   return new Blob(["HSB1",salt,iv,ciphertext],{type:"application/octet-stream"});
 }
-export async function restore(db:IDBDatabase,file:Blob,pass:string) {
+export async function restore(db:IDBDatabase,file:Blob,pass:string,sync?:{id:string;updated:number}) {
   if(await file.slice(0,4).text()!=="HSB1") throw Error();
   const raw=await file.arrayBuffer();
   const data=await crypto.subtle.decrypt({name:"AES-GCM",iv:new Uint8Array(raw.slice(20,32))},await key(pass,new Uint8Array(raw.slice(4,20))),raw.slice(32));
   let start=4+new DataView(data).getUint32(0);
   const meta=JSON.parse(new TextDecoder().decode(data.slice(4,start)));
-  const existing=new Set((await list(db)).map(b=>b.id)), rows:Row[]=[];
+  const existing=new Map((await list(db)).map(b=>[b.id,b])), rows:Row[]=[];
   if(!Array.isArray(meta)) throw Error();
   for(const {bill,size,type} of meta) {
     if(!Number.isSafeInteger(size)||size<0||size>limit||start+size>data.byteLength||!!bill.filename!==!!size||(size&&!files.includes(type))||
       !/^\d{4}-[A-Z0-9]{7}$/.test(bill.id)||(bill.paper!==undefined&&(typeof bill.paper!=="string"||!/^\d{3,10}$/.test(bill.paper)||Number(bill.paper)<1))||!Array.isArray(bill.products)||!Number.isFinite(bill.updated)||
       ![bill.receipt??"",bill.vendor,bill.ref,bill.folder,bill.amount,bill.currency,bill.date,bill.notes,bill.filename,...bill.products.flatMap((p:Product)=>[p.name,p.printed??"",p.serial,p.until,p.price??"",p.sku??""])].every(x=>typeof x==="string")) throw Error();
-    if(!existing.has(bill.id)) rows.push({bill,file:size?new Blob([data.slice(start,start+size)],{type}):undefined});
+    if(sync){
+      if(meta.length!==1||bill.id!==sync.id||bill.updated!==sync.updated)throw Error("version");
+      const prior=existing.get(bill.id);
+      if(prior&&prior.updated>=sync.updated){start+=size;continue;}
+      if(prior)bill.paper=prior.paper;
+    }else if(!existing.has(bill.id)){bill.updated=Date.now()}
+    if(sync||!existing.has(bill.id)) rows.push({bill,file:size?new Blob([data.slice(start,start+size)],{type}):undefined});
     start+=size;
   }
   if(start!==data.byteLength) throw Error();
   rows.sort((a,b)=>Number(a.bill.paper||0)-Number(b.bill.paper||0));
   const prev=rows.map(r=>r.bill.paper);
-  if(rows.length) await commit(db,rows,"add",true);
+  if(rows.length) await commit(db,rows,sync&&existing.has(sync.id)?"edit":"add",true,!!sync);
   const changed=rows.flatMap((r,i)=>r.bill.paper!==prev[i]?[prev[i]+" ← "+r.bill.paper]:[]);
   return [rows.length,meta.length-rows.length,changed.join("، ")] as const;
 }

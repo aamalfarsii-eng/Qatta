@@ -20,6 +20,11 @@ import { clearPlanSnapshot, warmPlan } from "@/lib/planCache";
 import { getPlanStore } from "@/lib/planStorage";
 import { prefetchEventTools } from "@/components/events/lazyTools";
 
+import dynamic from "next/dynamic";
+import type { Bill } from "@/lib/bills";
+import {listenBills} from "@/lib/autoBills";
+import {myRole,seesAll} from "@/lib/project";
+const Bills=dynamic(()=>import("@/components/bills/Bills"),{ssr:false,loading:()=> <p>جارٍ فتح فواتيري…</p>});
 type SyncState = "idle" | "saving" | "saved" | "error";
 
 export default function Home() {
@@ -34,6 +39,17 @@ export default function Home() {
   const [events, setEvents] = useState<EventSummary[]>([]);
   const [loadingEvents, setLoadingEvents] = useState(false);
   const [bundle, setBundle] = useState<EventBundle | null>(null);
+  const [archive,showArchive]=useState<{files?:File[],seed?:Partial<Bill>}|null>(null);
+  const [incoming,receive]=useState<{id:string,bill:Bill}|null>(null);
+  const [syncLabel,label]=useState("");
+  const uid=profile?.id;
+  useEffect(()=>{
+    label("");
+    if(uid&&storage.mode==="cloud")return listenBills(uid,label);
+  },[uid,storage]);
+  function openBills(files?:File[],seed?:Partial<Bill>){
+    showArchive({files,seed});window.scrollTo(0,0);
+  }
   const [sync, setSync] = useState<SyncState>("idle");
   const [isAdmin, setIsAdmin] = useState(false);
   // وين نفتح الحدث لما يجي من إشعار (المحادثة، الاقتراحات، تعليقات بند)
@@ -194,7 +210,7 @@ export default function Home() {
 
   // الرجوع للقائمة فوراً، والحفظ الأخير وتحديث القائمة يكملون بالخلفية
   const closeEvent = () => {
-    const saved = flush();
+    receive(null);const saved = flush();
     setBundle(null);
     window.history.replaceState(null, "", window.location.pathname);
     void saved.then(() => profile && refreshEvents(profile));
@@ -240,7 +256,7 @@ export default function Home() {
     await flush();
     await storage.signOut();
     clearPlanSnapshot();
-    setProfile(null);
+    showArchive(null);receive(null);setProfile(null);
     setEvents([]);
     setBundle(null);
   };
@@ -257,8 +273,16 @@ export default function Home() {
 
   return (
     <>
-      {bundle ? (
-        <EventWorkspace
+      {archive?<Bills key={profile.id} owner={profile.id} close={()=>showArchive(null)} events={events} current={bundle?.event.id} initialFiles={archive.files} seed={archive.seed} syncLabel={storage.mode==="cloud"?syncLabel||"جارٍ التحقق من المزامنة…":"محفوظ على هذا الجهاز فقط"} send={async(id,bill)=>{
+        await flush();
+        const b=bundle?.event.id===id?bundle:await storage.getBundle(id);
+        if(!b||b.event.archivedAt)throw Error("غير متاح");
+        const member=b.participants.find(p=>p.profileId===profile.id||!!profile.phoneNormalized&&p.phoneNormalized===profile.phoneNormalized);
+        if((b.event.ownerId!==profile.id&&member?.access==="view")||(b.event.type==="project"&&!seesAll(myRole(b,profile))))throw Error("غير مسموح");
+        ++openSeq.current;setFocus(null);setBundle(b);receive({id,bill});showArchive(null);
+        window.history.replaceState(null,"","?event="+encodeURIComponent(id));window.scrollTo(0,0);
+      }}/>:bundle ? (
+        <EventWorkspace openBills={openBills} incoming={incoming?.id===bundle.event.id?incoming.bill:undefined} clearIncoming={()=>receive(null)}
           key={bundle.event.id}
           bundle={bundle}
           focus={focus}
@@ -271,7 +295,7 @@ export default function Home() {
           notify={notify}
         />
       ) : (
-        <EventsDashboard
+        <EventsDashboard openBills={()=>openBills()}
           profile={profile}
           section={dashboardSection}
           onSectionChange={(s) => {

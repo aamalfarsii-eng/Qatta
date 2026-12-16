@@ -40,7 +40,8 @@ const TABS: { key: Tab; label: string; icon: IconName }[] = [
   { key: "share", label: "مشاركة وإعدادات", icon: "link" },
 ];
 
-export function EventWorkspace({
+import type {Bill} from "@/lib/bills";
+export function EventWorkspace({ openBills,incoming,clearIncoming,
   bundle: full,
   focus,
   profile,
@@ -51,6 +52,7 @@ export function EventWorkspace({
   onDelete,
   notify,
 }: {
+  incoming?:Bill;clearIncoming:()=>void;openBills:(files?:File[],seed?:Partial<Bill>)=>void;
   bundle: EventBundle;
   focus?: (TalkFocus & { n: number }) | null;
   profile: Profile;
@@ -62,7 +64,7 @@ export function EventWorkspace({
   notify: (msg: string) => void;
 }) {
   const [budgetSettings, setBudgetSettings] = useState(false);
-  const [tab, setTab] = useState<Tab>(full.event.type === "project" ? "work" : "budget");
+  const [tab, setTab] = useState<Tab>(incoming?"import":full.event.type === "project" ? "work" : "budget");
   const [editing, setEditing] = useState<{ draft: ItemDraft; isNew: boolean } | null>(null);
   const [startingMonth, setStartingMonth] = useState(false);
   const [commenting, setCommenting] = useState<ExpenseItem | null>(null);
@@ -207,7 +209,14 @@ export function EventWorkspace({
         {tab === "people" && <ParticipantsManager bundle={full} profile={profile} storage={storage} onChange={onFullChange} notify={notify} monthKey={monthKey} locked={locked} readOnly={viewOnly} canSetAccess={isOwner && !project} />}
         {tab === "qatta" && <SettlementView bundle={bundle} readOnly={ro} onChange={onChange} highlightParticipantId={me?.id} />}
         {tab === "import" && !ro && (
-          <ReceiptImport
+          <>
+          {!incoming&&bundle.items.length>0&&<details className="my-3 rounded-xl bg-surface p-4"><summary>نسخ بند سابق إلى فواتيري</summary>
+          <select aria-label="اختر بندًا" className="w-full p-3" value="" onChange={e=>{
+            const x=bundle.items.find(i=>i.id===e.target.value);if(!x)return;
+            const amount=String(x.actualAmount??x.plannedAmount??"");
+            openBills(undefined,{vendor:x.vendor||x.title,amount,date:"",currency:x.currency,products:[{name:x.title,price:amount,serial:"",until:""}]});
+          }}><option value="">اختر بندًا وراجع تاريخ الشراء</option>{bundle.items.map(x=><option key={x.id} value={x.id}>{x.title} · {x.actualAmount??x.plannedAmount} {x.currency}</option>)}</select></details>}
+          <ReceiptImport key={incoming?.id||"new"} incoming={incoming} openBills={openBills} cancel={clearIncoming}
             event={event}
             categories={
               bundle.categories.length
@@ -215,19 +224,28 @@ export function EventWorkspace({
                 : (["transport", "lodging", "activities", "food", "supplies"] as CategoryKey[]).map((k) => ({ key: k, label: CATEGORY_LABELS[k] }))
             }
             onAdd={(rows, meta) => {
+              if(!incoming||!rows.length)return;
+              const marker="فاتورة · "+incoming.id;
+              if(bundle.items.some(i=>i.notes===marker)&&!confirm("سبق إضافة بنود من هذه الفاتورة. هل تريد إضافة المزيد؟"))return;
+              let rate=1;
+              if(meta.currency!==event.baseCurrency){
+                rate=Number(prompt("قيمة وحدة "+meta.currency+" بعملة "+event.baseCurrency,String(defaultRate(meta.currency,event.baseCurrency))));
+                if(!Number.isFinite(rate)||rate<=0)return notify("لم تتم الإضافة. أدخل سعر تحويل صحيحًا.");
+              }
+              clearIncoming();
               const items = rows.map((r) =>
                 createItem(event, {
                   title: r.title,
                   categoryKey: r.categoryKey,
                   vendor: meta.vendor,
                   currency: meta.currency,
-                  exchangeRate: defaultRate(meta.currency, event.baseCurrency),
+                  exchangeRate: rate,
                   plannedAmount: r.amount,
                   actualAmount: r.amount,
                   status: "paid",
                   paidByParticipantId: me?.id ?? null,
                   dueDate: meta.date,
-                  notes: "من صورة فاتورة",
+                  notes: marker,
                   ...(monthly && monthKey ? { monthKey } : {}),
                 }),
               );
@@ -235,9 +253,10 @@ export function EventWorkspace({
               notify(items.length === 1 ? "أُضيف البند من الفاتورة" : `أُضيف ${items.length} بنود من الفاتورة`);
               setTab("budget");
             }}
-          />
+          /></>
         )}
-        {tab === "import" && <SmartImport event={event} onUse={(draft) => openNew(project ? bundle.categories[0]?.key : draft.categoryKey ?? "supplies", project ? { ...draft, categoryKey: undefined } : draft)} />}
+        {tab==="import"&&ro&&<p>الإضافة غير متاحة في هذا القسم أو الشهر المغلق.</p>}
+        {tab === "import" && !ro && !incoming && <SmartImport event={event} onUse={(draft) => openNew(project ? bundle.categories[0]?.key : draft.categoryKey ?? "supplies", project ? { ...draft, categoryKey: undefined } : draft)} />}
         {tab === "planner" && event.type === "trip" && (
           <div className="space-y-6">
           <TravelAssistant
@@ -378,3 +397,4 @@ export function EventWorkspace({
     </div>
   );
 }
+
