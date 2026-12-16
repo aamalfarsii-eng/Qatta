@@ -15,3 +15,14 @@ test("JPY, SAR and KWD use different minor units",()=>{
  assert.equal(money("SAR").toCents(101),10100);
  assert.equal(money("KWD").toCents(101.001),101001);
 });
+import {toBase} from "../src/lib/accounting.ts";
+import {defaultRate} from "../src/lib/factory.ts";
+test("exact decimal currency conversion and small cross rates",()=>{
+ assert.equal(toBase(0.58,3.75,"SAR"),2.18);
+ assert.equal(toBase(-0.58,3.75,"SAR"),-2.18);
+ assert.equal(toBase(0.813,2.5,"KWD"),2.033);
+ assert.equal(toBase(1.0049999999999997,1,"SAR"),1);
+ assert.equal(toBase(1.005,1,"SAR"),1.01);
+ assert.equal(toBase(0.5,1,"JPY"),1);
+ assert.ok(Math.abs(defaultRate("JPY","KWD")-0.0020492)<0.0000001);
+});

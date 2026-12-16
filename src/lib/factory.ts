@@ -127,7 +127,7 @@ export function defaultRate(from: string, base: string): number {
   const f = DEFAULT_RATES_TO_SAR[from];
   const b = DEFAULT_RATES_TO_SAR[base];
   if (!f || !b) return 1;
-  return Math.round((f / b) * 10000) / 10000;
+  return Number((f / b).toFixed(8));
 }
 
 export function createItem(

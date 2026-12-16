@@ -1,3 +1,4 @@
+import {minorUnits} from "./minorUnits.ts";
 // ============================================================
 // المحرك المحاسبي: العملات، الإجماليات، الانحراف، الحصص بالأوزان،
 // الاستبعاد، الدفعات المجدولة، وتقليل التحويلات (Min-Cash-Flow)
@@ -20,22 +21,23 @@ import { CATEGORY_KEYS, CATEGORY_LABELS } from "../types/budget.ts";
 
 // ---------- أدوات رقمية ----------
 
-export const toCents = (v: number): number => Math.round((Number.isFinite(v) ? v : 0) * 100);
+export const toCents = (v: number): number => minorUnits(v,100);
 export const fromCents = (c: number): number => c / 100;
 export const round2 = (v: number): number => fromCents(toCents(v));
 
 /** تحويل مبلغ من عملة البند إلى العملة الأساسية باستخدام سعر الصرف وقت الدفع */
 export function money(currency:string) {
   const scale=currency==="JPY"?1:["BHD","KWD","OMR"].includes(currency)?1000:100;
-  const toCents=(n:number)=>Number.isFinite(n)?Math.sign(n)*Math.round((Math.abs(n)+Number.EPSILON)*scale):0;
+  const toCents=(n:number)=>minorUnits(n,scale);
   const fromCents=(n:number)=>n/scale;
   const round2=(n:number)=>fromCents(toCents(n));
   const sum=(values:number[])=>fromCents(values.reduce((n,x)=>n+toCents(x),0));
-  return {toCents,fromCents,round2,sum};
+  return {toCents,fromCents,round2,sum,scale};
 }
 export function toBase(amount: number, exchangeRate: number, currency="SAR"): number {
   const rate = Number.isFinite(exchangeRate) && exchangeRate > 0 ? exchangeRate : 1;
-  return money(currency).round2(amount * rate);
+  const {scale}=money(currency);
+  return minorUnits(amount,scale,rate)/scale;
 }
 
 export function itemPlannedBase(item: ExpenseItem,currency="SAR"): number {
