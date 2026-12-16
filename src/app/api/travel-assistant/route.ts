@@ -18,7 +18,8 @@ export const runtime = "nodejs";
 export const maxDuration = 300;
 
 const DAILY_LIMIT = 8;
-const MAX_RESUMES = 4;
+const MAX_RESUMES = 2;
+const MAX_SEARCHES = 4;
 
 const RequestSchema = z.object({
   destination: z.string().trim().min(2).max(120),
@@ -192,10 +193,7 @@ export async function POST(req: Request) {
       const send = (obj: unknown) => controller.enqueue(enc.encode(JSON.stringify(obj) + "\n"));
       try {
         const client = new Anthropic();
-        const tools = [
-          { type: "web_search_20260318", name: "web_search", max_uses: 8 },
-          SUBMIT_PLAN_TOOL,
-        ] as unknown as Anthropic.Beta.BetaToolUnion[];
+        let searchesUsed = 0;
         const messages: Anthropic.Beta.BetaMessageParam[] = [
           { role: "user", content: `اليوم ${today}.\n${userPrompt(q)}` },
         ];
@@ -203,9 +201,16 @@ export async function POST(req: Request) {
         let raw: unknown = null;
 
         for (let round = 0; round <= MAX_RESUMES + 1 && raw == null; round++) {
+          const searchesLeft = MAX_SEARCHES - searchesUsed;
+          const tools = [
+            ...(searchesLeft > 0
+              ? [{ type: "web_search_20260318", name: "web_search", max_uses: searchesLeft }]
+              : []),
+            SUBMIT_PLAN_TOOL,
+          ] as unknown as Anthropic.Beta.BetaToolUnion[];
           const stream = client.beta.messages.stream({
-            model: "claude-opus-5-5",
-            max_tokens: 32000,
+            model: "claude-sonnet-5-5",
+            max_tokens: 16000,
             betas: ["server-side-fallback-2026-07-01"],
             fallbacks: "default",
             system: SYSTEM_PROMPT,
@@ -216,6 +221,7 @@ export async function POST(req: Request) {
           });
           stream.on("contentBlock", (block) => {
             if (block.type === "server_tool_use" && block.name === "web_search") {
+              searchesUsed++;
               const query = (block.input as { query?: unknown } | null)?.query;
               if (typeof query === "string") send({ type: "search", query });
             }
