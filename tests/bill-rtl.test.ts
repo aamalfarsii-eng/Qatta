@@ -10,3 +10,7 @@ test("RTL table product",()=>{
  assert.equal(r.products[0]?.name,"شاورما");
  assert.equal(r.products[0]?.price,"36.00");
 });
+test("OCR preserves a clear Arabic shop heading",()=>{
+ assert.equal(parseBill("مطعم التجربة\nالإجمالي: 41.40 ريال","",true).vendor,"مطعم التجربة");
+ assert.equal(parseBill("فاتورة ضريبية\nالإجمالي: 41.40 ريال","",true).vendor,null);
+});

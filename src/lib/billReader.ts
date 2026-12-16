@@ -20,9 +20,9 @@ ctx.putImageData(imgData,0,0);
    if(!res.ok)throw Error(res.status===401?"login":"server");
    return String((await res.json()).text||"");
   }
- report("جارٍ تحميل قارئ الصور على جهازك…");
+ report("جارٍ تحميل قارئ الصور العربي والإنجليزي على جهازك…");
  const {createWorker,PSM}=await import("tesseract.js");
- const w=await createWorker("eng",1,{workerPath:base+"worker.min.js",corePath:location.origin+base+"core.wasm.js",langPath:location.origin+base.slice(0,-1),logger:m=>{if(m.status==="recognizing text")report("قراءة الصورة "+Math.round(100*m.progress)+"٪")}});
+ const w=await createWorker(["ara","eng"],1,{workerPath:base+"worker.min.js",corePath:location.origin+base+"core.wasm.js",langPath:location.origin+base.slice(0,-1),logger:m=>{if(m.status==="recognizing text")report("قراءة الصورة "+Math.round(100*m.progress)+"٪")}});
  try{
   await w.setParameters({tessedit_pageseg_mode:PSM.SPARSE_TEXT});
   return (await w.recognize(c)).data.text;

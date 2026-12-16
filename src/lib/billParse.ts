@@ -11,7 +11,8 @@ export function parseBill(input:string,filename="",ocr=false){
  ).filter(Boolean);
  const jarir=/\bjarir\b|مكتبة\s*جرير/i.test(text);
  const candidate=extractVendor(text);
- const vendor=jarir?"مكتبة جرير":candidate&&!/\d{2}|[^\p{L}\p{N} .&'’-]|invoice|receipt|فاتورة|ضريبية|^PDF /iu.test(candidate)&&/[\p{L}]{3}/u.test(candidate)&&(!ocr||/merchant|seller|المتجر/i.test(text))?candidate:null;
+ const header=lines.slice(0,2).find(l=>/^(?:مطعم|مؤسسة|شركة|مكتبة|صيدلية|مخبز|متجر|أسواق|مقهى)\s+[ء-ي][ء-ي\s]{2,55}$/.test(l)&&!/فاتورة|ضريبة|إجمالي/.test(l));
+ const vendor=jarir?"مكتبة جرير":header?header:candidate&&!/\d{2}|[^\p{L}\p{N} .&'’-]|invoice|receipt|فاتورة|ضريبية|^PDF /iu.test(candidate)&&/[\p{L}]{3}/u.test(candidate)&&(!ocr||/merchant|seller|المتجر/i.test(text))?candidate:null;
  let date=extractDate(text.match(/(?:date|التاريخ)\s*[:：]?\s*(\d{1,4}[-/.]\d{1,2}[-/.]\d{2,4})/i)?.[1]||text);
  let invoiceNumber=text.match(/(?:receipt|invoice|رقم\s*(?:الفاتورة|الإيصال))\s*(?:number|no\.?|#)?\s*[:：#]?\s*([a-z0-9/-]*\d[a-z0-9/-]*)/i)?.[1]||null;
  const barcode=jarir?(text.match(/\b\d{18}\b/)?.[0]||filename.match(/^(\d{18})(?!\d)/)?.[1]):null;

@@ -44,7 +44,22 @@ async function synchronize(owner:string,db:IDBDatabase,active:()=>boolean){
   if(v&&v.updated===ts&&v.deleted===!bill)continue;
   if(v&&(v.updated>ts||(v.updated===ts&&v.deleted))){
    if(v.deleted){
-    if(!bill)continue;
+    if(!bill){
+     // Persist a newer remote deletion even on a device without the original.
+     await new Promise<void>((resolve,reject)=>{
+      const tx=db.transaction(["list","files"],"readwrite");
+      const files=tx.objectStore("files"),key="removed:"+id;
+      tx.oncomplete=()=>resolve();
+      tx.onabort=()=>reject(tx.error);
+      const current=tx.objectStore("list").get(id);
+      current.onsuccess=()=>{
+       if(current.result)return;
+       const old=files.get(key);
+       old.onsuccess=()=>{if((old.result??0)<v.updated)files.put(v.updated,key)};
+      };
+     });
+     continue;
+    }
     if(bill){
      const latest=(await list(db)).find(b=>b.id===id);
      if(!latest||latest.updated!==ts)continue;
