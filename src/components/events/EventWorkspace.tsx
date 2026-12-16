@@ -6,6 +6,7 @@ import type { TalkFocus } from "@/lib/talkCore";
 import type { CategoryKey, EventBundle, ExpenseItem, Profile } from "@/types/budget";
 import { CATEGORY_LABELS, EVENT_TYPE_ICONS, EVENT_TYPE_LABELS } from "@/types/budget";
 import { createItem } from "@/lib/factory";
+import {EventSummaryPanel} from "./EventSummaryPanel";
 import { computeTotals } from "@/lib/accounting";
 import { formatDate } from "@/lib/format";
 import { activeParticipants, closeMonth, formatMonth, isMonthly, latestMonthKey, mergeMonthView, monthView, monthsOf, reopenMonth, startNextMonth } from "@/lib/monthly";
@@ -196,6 +197,7 @@ export function EventWorkspace({ taskFocus,onTaskSaved, openBills,incoming,clear
         {tab === "work" && project && <ProjectBoard paymentAction={ro?undefined:(item,vendor)=>item?setEditing({draft:item,isNew:false}):openNew(undefined,{vendor:vendor??null,status:"planned"})} taskFocus={initialTask} onTaskSaved={onTaskSaved} bundle={full} profile={profile} storage={storage} onChange={onFullChange} notify={notify} />}
         {tab === "budget" && (
           <>
+            {!project&&!monthly&&<EventSummaryPanel bundle={bundle}/>}
             <MyBalanceCard bundle={bundle} meId={me?.id} onOpenSettlement={() => setTab("qatta")} />
             <UpcomingPayments bundle={bundle} onOpenItem={(item) => !ro && setEditing({ draft: item, isNew: false })} />
             {event.budgetMode === "top_down" && !viewOnly && <CategoryAllocation bundle={bundle} onChange={(categories) => onChange({ ...bundle, categories })} />}

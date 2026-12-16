@@ -1,0 +1,29 @@
+"use client";
+import {computeTotals,eventDays,itemActualBase,computeTransfers} from "@/lib/accounting";
+import {formatMoney} from "@/lib/format";
+import {today} from "@/lib/project";
+import type {EventBundle} from "@/types/budget";
+export function EventSummaryPanel({bundle:b}:{bundle:EventBundle}){
+ const e=b.event,t=computeTotals(b),cur=e.baseCurrency,fmt=(n:number)=>formatMoney(n,cur);
+ const dated=e.type==="trip"&&e.startDate&&e.endDate&&e.startDate<=e.endDate;
+ const days=dated?eventDays(e.startDate,e.endDate):0;
+ const now=today();
+ const left=days&&now<=e.endDate!?eventDays(now>e.startDate!?now:e.startDate,e.endDate):0;
+ const currencies=[...new Set(b.items.filter(i=>i.actualAmount!=null).map(i=>i.currency))];
+ const summary=["الميزانية مع الاحتياطي · "+fmt(t.plannedWithContingency),"الفعلي · "+fmt(t.actualTotal),(t.remainingBudget<0?"التجاوز · ":"المتبقي · ")+fmt(Math.abs(t.remainingBudget))];
+ if(days)summary.push("متوسط الميزانية اليومية · "+fmt(t.plannedWithContingency/days));
+ if(left&&t.remainingBudget>0)summary.push("المتاح يوميًا حتى نهاية الرحلة · "+fmt(t.remainingBudget/left));
+ for(const c of currencies.filter(c=>c!==cur)){
+  const rows=b.items.filter(i=>i.currency===c);
+  summary.push(formatMoney(rows.reduce((s,x)=>s+(x.actualAmount??0),0),c)+" ≈ "+fmt(rows.reduce((s,x)=>s+(itemActualBase(x,cur)??0),0)));
+ }
+ function download(){
+  const name=(id:string)=>b.participants.find(p=>p.id===id)?.displayName||"—";
+  const rows=[e.name,now,...summary,"البنود · المخطط · الفعلي · الدافع",...b.items.map(i=>[i.title,formatMoney(i.plannedAmount,i.currency),i.actualAmount==null?"غير مدفوع":formatMoney(i.actualAmount,i.currency),name(i.paidByParticipantId||"")].join(" | ")),"التحويلات المقترحة",...computeTransfers(b).map(x=>name(x.fromParticipantId)+" إلى "+name(x.toParticipantId)+" · "+fmt(x.amount))];
+  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["\uFEFF"+rows.join("\n")],{type:"text/plain;charset=utf-8"}));a.download="ملخص "+e.name+".txt";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+ }
+ return <details className="rounded-2xl bg-surface p-4 text-sm"><summary className="cursor-pointer font-bold">{e.type==="trip"?"ملخص الرحلة والميزانية اليومية":"تقرير الحدث"}</summary>
+ <div className="space-y-2 pt-3">{summary.map((row,i)=><p key={i}>{row}</p>)}
+ {e.type==="trip"&&!days&&<p>حدّد تاريخ البداية والنهاية لحساب الميزانية اليومية.</p>}
+ <button className="rounded-xl bg-teal-800 px-3 py-2 text-white" onClick={download}>تنزيل ملخص البنود والتسويات</button></div></details>
+}

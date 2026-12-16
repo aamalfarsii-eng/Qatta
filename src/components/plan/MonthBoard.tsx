@@ -19,7 +19,7 @@ import {
   isYearClosed,
 } from "@/lib/plan";
 import { participantSummary } from "@/lib/accounting";
-import { formatMonth, monthView } from "@/lib/monthly";
+import { formatMonth, monthView, prevMonthKey } from "@/lib/monthly";
 import { ArtMoonTides, ArtShell, WaveRule } from "../art/SeaArt";
 import { AmountInput, Badge, Button, canAutoFocus, Card, EmptyState, Field, Segmented, Select, Sheet, TextInput, cx } from "../ui";
 import type { PlanCtx } from "./PlanHome";
@@ -42,6 +42,9 @@ export function MonthBoard({ ctx, lastKnown }: { ctx: PlanCtx; lastKnown: string
   const { plan, monthKey: key, money } = ctx;
   const closed = isClosed(plan, key);
   const t = monthTotals(plan, key);
+  const priorKey=prevMonthKey(key);
+  const prior=plan.months.some(m=>m.key===priorKey)||plan.lines.some(l=>l.monthKey===priorKey)||plan.hidden.some(l=>l.monthKey===priorKey)?monthTotals(plan,priorKey):null;
+  const diff=prior?Math.round((t.spent-prior.spent)*100)/100:0;
   const lines = plan.lines.filter((l) => l.monthKey === key);
   const [editing, setEditing] = useState<{ line: MoneyLine; isNew: boolean } | null>(null);
   const [paying, setPaying] = useState<MoneyLine | null>(null);
@@ -98,6 +101,16 @@ export function MonthBoard({ ctx, lastKnown }: { ctx: PlanCtx; lastKnown: string
 
   return (
     <div className="space-y-4">
+      {!needsStart&&lines.length>0&&<details className="rounded-2xl bg-surface p-4 text-sm">
+       <summary className="cursor-pointer font-bold">{t.plannedRemaining<0?"عجز في الخطة · "+money(-t.plannedRemaining):"مراجعة الخطة ومقارنة المصروف"}</summary>
+       <div className="mt-3 space-y-2">
+       <p>المتبقي المخطط بعد المصروفات والادخار · {money(t.plannedRemaining)}</p>
+       <p>المصروف المسجل حتى الآن · {money(t.spent)}</p>
+       {prior?<><p>مصروف {formatMonth(priorKey)} · {money(prior.spent)}</p>
+       <p>{diff===0?"المصروف متساوٍ":(diff>0?"زيادة ":"انخفاض ")+money(Math.abs(diff))}</p>
+       <small>المقارنة بين المبالغ المسجلة، وقد يكون أحد الشهرين غير مكتمل.</small>
+       <button onClick={()=>ctx.setMonthKey(priorKey)} className="block font-bold text-teal-700">عرض الشهر السابق</button></>:<p>لا توجد بيانات للشهر السابق.</p>}
+       </div></details>}
       {needsStart && !ctx.canEdit && (
         <Card className="overflow-hidden">
           <div className="flex items-center gap-4 p-4">
@@ -728,3 +741,4 @@ function ClosedCard({ ctx }: { ctx: PlanCtx }) {
     </Card>
   );
 }
+

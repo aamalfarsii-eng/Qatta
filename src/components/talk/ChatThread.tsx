@@ -29,6 +29,10 @@ export function ChatThread({
   /** وقت إشعار: نوصل لأقرب رسالة له ونبرزها لحظة */
   highlightAt?: string;
 }) {
+  const [search,find]=useState("");
+  const [more,hasMore]=useState(false),[paging,page]=useState(false);
+  const generation=useRef(0);
+  const beforeHeight=useRef(0);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -44,8 +48,9 @@ export function ChatThread({
 
   useEffect(() => {
     let alive = true;
+    generation.current++;page(false);find("");setLoading(true);setMessages([]);hasMore(false);beforeHeight.current=0;
     listMessages(eventId, itemId)
-      .then((list) => alive && setMessages(list))
+      .then(list=>{if(alive){hasMore(list.length===300);setMessages(old=>Array.from(new Map([...list,...old].map(m=>[m.id,m])).values()).sort((a,b)=>a.createdAt.localeCompare(b.createdAt)))}})
       .catch((e) => alive && setError(e instanceof Error ? e.message : "تعذّر التحميل"))
       .finally(() => alive && setLoading(false));
     const off = subscribeMessages(eventId, (change) => {
@@ -64,6 +69,11 @@ export function ChatThread({
 
   useEffect(() => {
     // أول ما تجهز الرسائل وفيه إشعار: ننزل لرسالته بدل آخر المحادثة
+    if(beforeHeight.current&&listRef.current){
+     listRef.current.scrollTop=listRef.current.scrollHeight-beforeHeight.current;
+     beforeHeight.current=0;return;
+    }
+    if(search.trim())return;
     if (target.current && !loading) {
       const hit = nearestMessage(messages, target.current);
       target.current = undefined;
@@ -79,6 +89,8 @@ export function ChatThread({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [messages.length, loading]);
 
+  const norm=(v:string)=>v.toLowerCase().replace(/[أإآ]/g,"ا").replace(/[ً-ٟـ]/g,"").trim();
+  const matches=search.trim()?messages.filter(m=>norm(m.authorName+" "+m.body).includes(norm(search))):messages;
   const pinned = itemId ? null : latestPinned(messages);
 
   const send = async (attachment: ChatAttachment | null = null) => {
@@ -148,12 +160,25 @@ export function ChatThread({
         </div>
       )}
 
+      {!!messages.length&&<div className="space-y-2">
+       <input className="w-full rounded-xl border border-sand-200 bg-surface p-3 text-base" type="search" placeholder="البحث في الرسائل المحمّلة أو باسم المرسل" aria-label="بحث المحادثة" value={search} onChange={e=>{find(e.target.value);if(listRef.current)listRef.current.scrollTop=0}}/>
+       {!!search.trim()&&<p className="text-xs">النتائج · {matches.length}</p>}
+       {more&&<button className="p-2 text-sm font-bold text-teal-700" disabled={paging} onClick={async()=>{
+        const current=generation.current;page(true);
+        try{
+         const older=await listMessages(eventId,itemId,messages[0]);
+         if(current!==generation.current||!listRef.current)return;
+         if(older.length&&!search.trim())beforeHeight.current=listRef.current.scrollHeight-listRef.current.scrollTop;
+         setMessages(prev=>[...older,...prev]);hasMore(older.length===300);
+        }catch{setError("تعذّر تحميل الرسائل الأقدم")}finally{if(current===generation.current)page(false)}
+       }}>{paging?"جارٍ التحميل…":"تحميل الرسائل الأقدم"}</button>}
+      </div>}
       <div ref={listRef} className={cx("space-y-2 overflow-y-auto", compact ? "max-h-[45dvh]" : "max-h-[60dvh] min-h-[30dvh]")}>
         {loading && <p className="py-6 text-center text-xs text-ink-500">لحظة…</p>}
         {!loading && !messages.length && (
           <p className="py-8 text-center text-sm text-ink-500">{itemId ? "ما فيه تعليقات على هذا البند بعد." : "ابدأ الكلام مع المشاركين. اكتب @ واسم الشخص عشان يوصله تنبيه."}</p>
         )}
-        {messages.map((m) => {
+        {matches.map((m) => {
           const mine = m.authorId === profile.id;
           return (
             <div key={m.id} data-msg={m.id} className={cx("flex", mine ? "justify-start" : "justify-end")}>
@@ -265,3 +290,4 @@ export function ChatThread({
     </div>
   );
 }
+

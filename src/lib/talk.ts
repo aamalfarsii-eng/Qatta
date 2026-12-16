@@ -137,10 +137,14 @@ function check<T>(res: { data: T | null; error: { message: string } | null }): T
 export const talkAvailable = (): boolean => !!getSupabase();
 
 // الرسائل -----------------------------------------------------
-export async function listMessages(eventId: string, itemId: string | null = null): Promise<ChatMessage[]> {
-  let q = db().from("event_messages").select("*").eq("event_id", eventId).order("created_at", { ascending: true }).limit(300);
+export async function listMessages(eventId: string, itemId: string | null = null, before?:Pick<ChatMessage,"id"|"createdAt">): Promise<ChatMessage[]> {
+  let q = db().from("event_messages").select("*").eq("event_id", eventId).order("created_at", { ascending: false }).order("id",{ascending:false}).limit(300);
+  if(before){
+    if(!/^[0-9a-f-]{36}$/i.test(before.id)||!/^[0-9TZ+:.\-]+$/.test(before.createdAt))throw Error("invalid cursor");
+    q=q.or("created_at.lt."+before.createdAt+",and(created_at.eq."+before.createdAt+",id.lt."+before.id+")");
+  }
   q = itemId ? q.eq("item_id", itemId) : q.is("item_id", null);
-  return (check(await q) as Row[]).map(toMessage);
+  return (check(await q) as Row[]).map(toMessage).reverse();
 }
 export async function sendMessage(input: { eventId: string; itemId?: string | null; body: string; mentions: string[]; pinned?: boolean; attachment?: ChatAttachment | null }): Promise<ChatMessage> {
   const a = input.attachment;
@@ -261,3 +265,4 @@ export function subscribeNotifications(userId: string, on: (n: AppNotification) 
     c.removeChannel(ch);
   };
 }
+

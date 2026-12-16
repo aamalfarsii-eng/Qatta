@@ -13,7 +13,7 @@ import { MyTasks } from "@/components/projects/MyTasks";
 import { EventWorkspace } from "@/components/events/EventWorkspace";
 import type { TalkFocus } from "@/lib/talkCore";
 import { useToast } from "@/components/ui";
-import { createEventBundle, touch, type NewEventInput } from "@/lib/factory";
+import { copyEventPlan,createEventBundle, touch, type NewEventInput } from "@/lib/factory";
 import { getStorage, summarize } from "@/lib/storage";
 import { runHousekeeping } from "@/lib/housekeeping";
 import { clearPlanSnapshot, warmPlan } from "@/lib/planCache";
@@ -341,6 +341,20 @@ export default function Home() {
           onOpen={openEvent}
           onArchive={archiveEvent}
           onDeleteEvent={deleteFromList}
+          onDuplicate={async (id,name)=>{
+            try{
+              await flush();
+              const source=await storage.getBundle(id);
+              if(!source)throw Error("تعذر فتح الحدث الأصلي");
+              const copy=copyEventPlan(profile,source,name);
+              await storage.saveBundle(copy);
+              setEvents(xs=>[summarize(copy,profile),...xs]);
+              setTaskFocus(undefined);setBundle(copy);
+              window.history.replaceState(null,"","?event="+copy.event.id);
+              window.scrollTo(0,0);
+              notify("نُسخت الخطة فقط. راجع التواريخ وأسعار الصرف قبل الاستخدام.");
+            }catch(e){notify(e instanceof Error?e.message:"تعذّر نسخ الخطة")}
+          }}
           onCreate={createEvent}
           onSignOut={signOut}
           isAdmin={isAdmin}

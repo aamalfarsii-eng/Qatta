@@ -19,6 +19,7 @@ const ICON: Record<AppNotification["kind"], string> = {
 export function NotificationsBell({ userId, onOpenEvent }: { userId: string; onOpenEvent: (id: string, focus?: TalkFocus) => void }) {
   const [list, setList] = useState<AppNotification[]>([]);
   const [open, setOpen] = useState(false);
+  const [onlyUnread,filter]=useState(false);
   const unread = unreadCount(list);
 
   useEffect(() => {
@@ -51,6 +52,8 @@ export function NotificationsBell({ userId, onOpenEvent }: { userId: string; onO
       </button>
       <Sheet open={open} onClose={() => setOpen(false)} title="الإشعارات">
         <div className="space-y-3">
+          {!!list.length&&<button className="rounded-xl bg-teal-50 p-2 text-sm font-bold text-teal-900" aria-pressed={onlyUnread} onClick={()=>filter(v=>!v)}>{onlyUnread?"عرض الكل":"غير المقروءة فقط ("+unread+")"}</button>}
+          {onlyUnread&&list.length>0&&!unread&&<p>قرأت كل الإشعارات.</p>}
           {!list.length && <p className="py-8 text-center text-sm text-ink-500">ما فيه إشعارات. لما أحد يشير لك أو يرد على اقتراحك، يوصلك هنا.</p>}
           {unread > 0 && (
             <Button size="sm" variant="ghost" onClick={readAll}>
@@ -58,7 +61,7 @@ export function NotificationsBell({ userId, onOpenEvent }: { userId: string; onO
             </Button>
           )}
           <ul className="divide-y divide-sand-100">
-            {list.map((n) => (
+            {list.filter(n=>!onlyUnread||!n.readAt).map((n) => (
               <li key={n.id}>
                 <button
                   className={cx("flex w-full items-start gap-3 py-3 text-right", n.readAt && "opacity-60")}
@@ -100,3 +103,4 @@ function BellIcon() {
     </svg>
   );
 }
+
