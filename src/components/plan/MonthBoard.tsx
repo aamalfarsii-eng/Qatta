@@ -1,5 +1,6 @@
 "use client";
 
+import {spendingAlerts} from "@/lib/plan";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { LineKind, MoneyLine } from "@/types/plan";
 import { LINE_KIND_LABELS } from "@/types/plan";
@@ -46,6 +47,7 @@ export function MonthBoard({ ctx, lastKnown }: { ctx: PlanCtx; lastKnown: string
   const day=now.getDate(),days=new Date(now.getFullYear(),now.getMonth()+1,0).getDate();
   const current=key===String(now.getFullYear())+"-"+String(now.getMonth()+1).padStart(2,"0");
   const forecast=t.variable.actual*days/day;
+  const alerts=spendingAlerts(plan.lines,key,plan.household.id);
   const priorKey=prevMonthKey(key);
   const prior=plan.months.some(m=>m.key===priorKey)||plan.lines.some(l=>l.monthKey===priorKey)||plan.hidden.some(l=>l.monthKey===priorKey)?monthTotals(plan,priorKey):null;
   const diff=prior?Math.round((t.spent-prior.spent)*100)/100:0;
@@ -105,6 +107,11 @@ export function MonthBoard({ ctx, lastKnown }: { ctx: PlanCtx; lastKnown: string
 
   return (
     <div className="space-y-4">
+      {!needsStart&&alerts.length>0&&<details className="rounded-2xl bg-surface p-4 text-sm">
+        <summary className="cursor-pointer font-bold">مصروفات أعلى من المعتاد · {alerts.length}</summary>
+        <p className="my-2">مصروفات غير خاصة زادت ٥٠٪ على الأقل عن وسيط الأشهر الثلاثة السابقة لنفس الاسم والنوع. قد تكون الزيادة مقصودة.</p>
+        {alerts.map((a,i)=><p key={i} className="border-t py-2 break-words"><bdi>{a.title}</bdi> · {money(a.current)} مقارنةً بـ {money(a.typical)} · زيادة {money(a.increase)}</p>)}
+      </details>}
       {!needsStart&&lines.length>0&&<details className="rounded-2xl bg-surface p-4 text-sm">
        <summary className="cursor-pointer font-bold">{t.plannedRemaining<0?"عجز في الخطة · "+money(-t.plannedRemaining):"مراجعة الخطة ومقارنة المصروف"}</summary>
        <div className="mt-3 space-y-2">

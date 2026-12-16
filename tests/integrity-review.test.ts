@@ -58,3 +58,9 @@ test("Cross-device duplicate review preserves both records and ignores weak matc
  assert.deepEqual(duplicateGroups([b,copy,{...copy,id:"c",currency:"SAR"}]),[[b,copy]]);
  assert.deepEqual(duplicateGroups([{...b,ref:""},{...copy,ref:""}]),[]);
 });
+
+test("Unreadable PDF glyph IDs cannot become a seller or a total",()=>{
+ const r=parseBill("D\\u0000e\\u0000mo Store Kuwait\nTotal: 400\\u0000\nTotal: 10 SAR".replaceAll("\\u0000",String.fromCharCode(0)));
+ assert.notEqual(r.vendor,"Demo Store Kuwait");
+ assert.equal(r.amount,10);
+});
