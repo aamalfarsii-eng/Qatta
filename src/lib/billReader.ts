@@ -37,6 +37,7 @@ export async function readBill(file:Blob,name:string,report:(v:string)=>void,onl
     const parsed=parseBill(hint,name);
     return {...parsed,vendor:base?.vendor||parsed.vendor||qr.vendor,invoiceNumber:base?.invoiceNumber||parsed.invoiceNumber,amount:qr.amount,date:qr.date,currency:base?.currency||parsed.currency,products:base?.products||[]};
   }
+  if(!online&&!deep)return base||parseBill("",name);
   // In a tabular receipt, restrict recognition to the header and transaction grid.
   if(!deep){
     const w=canvas.width,h=canvas.height,px=ctx.getImageData(0,0,w,h).data;
@@ -104,10 +105,10 @@ export async function readBill(file:Blob,name:string,report:(v:string)=>void,onl
     text+="\n"+Array.from(rows).sort((a,b)=>b[0]-a[0]).map(([,r])=>r.sort((a,b)=>a.x-b.x).map(a=>a.s).join(" ")).join("\n");
    }
    const r=parseBill(text,name);
-   if(!deep&&!online&&r.date&&r.vendor&&r.amount!=null)return r;
-   report("نص PDF غير مكتمل. جارٍ فحص صورة الصفحة الأولى…");
+   if(!deep&&!online&&r.amount!=null&&r.date)return r;
+   report(online||deep?"جارٍ تجهيز صورة الصفحة الأولى…":"جارٍ البحث عن رمز الفاتورة…");
    const page=await doc.getPage(1),v=page.getViewport({scale:1});
-   const viewport=page.getViewport({scale:Math.min(3.5,2200/v.width,3400/v.height)});
+   const viewport=page.getViewport({scale:Math.min(deep||online?3.5:2,2200/v.width,3400/v.height)});
    canvas.width=viewport.width;canvas.height=viewport.height;
    try{
     await page.render({canvas,viewport}).promise;
@@ -117,7 +118,7 @@ export async function readBill(file:Blob,name:string,report:(v:string)=>void,onl
   }finally{await task.destroy()}
  }
  const img=await createImageBitmap(file);
- const scale=Math.min(3,2200/img.width,4700/img.height,Math.sqrt(10000000/(img.width*img.height)));
+ const scale=Math.min(deep||online?3:1450/Math.max(img.width,img.height),2200/img.width,4700/img.height,Math.sqrt(10000000/(img.width*img.height)));
  canvas.width=img.width*scale;canvas.height=img.height*scale;
  ctx.filter="grayscale(1) contrast(1.5)";ctx.drawImage(img,0,0,canvas.width,canvas.height);img.close();
  return imageResult();

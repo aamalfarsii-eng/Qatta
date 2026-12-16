@@ -54,3 +54,10 @@ test("bilingual warranty rows do not include the total or returns clauses",()=>{
  assert.equal(b.amount,50);assert.equal(b.receipt,"5678");
  assert.deepEqual(b.products.map(p=>[p.sku,p.serial,p.price,p.until]),[["12-TEST001","","35.00","2026-07-20"],["12-TEST002","EXAMPLE018","15.00","2026-07-20"]]);
 });
+import {productLabel} from "../src/lib/productLabel.ts";
+test("Arabic labels retain model specifications",()=>{
+ assert.equal(productLabel("CABLE USB-C TO C 240W 2M WH"),"كيبل USB-C إلى USB-C 240 واط 2 متر أبيض");
+ assert.equal(productLabel("ADAPTER POWER 20W USB-C"),"شاحن 20 واط USB-C");
+ assert.equal(productLabel("ADAPTER POWER 20W USB-C","MUVT3ZEA"),"شاحن آبل 20 واط USB-C");
+ assert.equal(productLabel("Custom SKU-44"),"Custom SKU-44");
+});
