@@ -1,0 +1,40 @@
+import type {EventBundle,ExpenseItem} from "../types/budget.ts";
+import {itemActualBase,itemPlannedBase,toBase,computeTotals} from "./accounting.ts";
+import {phaseProgress,today,isOverdue} from "./project.ts";
+
+export function projectReport(b:EventBundle, day=today()){
+  const phases=b.event.phases??[],tasks=b.tasks??[],currency=b.event.baseCurrency;
+  const round=(n:number)=>toBase(n,1,currency);
+  const phaseIds=new Set(phases.map(p=>p.id));
+  const phaseItems=new Map<string,ExpenseItem[]>(), vendors=new Map<string,ExpenseItem[]>();
+  const group=(map:Map<string,ExpenseItem[]>,key:string,item:ExpenseItem)=>{
+    if(!map.has(key))map.set(key,[]);
+    map.get(key)!.push(item);
+  };
+  const planned=(i:ExpenseItem)=>itemPlannedBase(i,currency);
+  const spent=(i:ExpenseItem)=>itemActualBase(i,currency)??0;
+  const due=(i:ExpenseItem)=>i.status==="paid"?0:Math.max(0,round(planned(i)-spent(i)));
+  for(const i of b.items){
+    group(phaseItems,i.phaseId&&phaseIds.has(i.phaseId)?i.phaseId:"",i);
+    group(vendors,i.vendor?.trim().replace(/\s+/g," ")??"",i);
+  }
+  const sum=(items:ExpenseItem[],get:(i:ExpenseItem)=>number)=>round(items.reduce((n,i)=>n+get(i),0));
+  const amounts=(items:ExpenseItem[])=>({planned:sum(items,planned),spent:sum(items,spent),due:sum(items,due)});
+  const timeline=phases.map(p=>({
+    ...p,...amounts(phaseItems.get(p.id)??[]),
+    progress:Math.round(100*phaseProgress(p,tasks)),
+    late:!!p.endDate&&p.endDate<day&&p.status!=="done",
+  })).sort((a,b)=>(a.startDate||a.endDate||"9999").localeCompare(b.startDate||b.endDate||"9999","en",{ignorePunctuation:false}));
+  const payments=b.items.filter(i=>due(i)>0).sort((a,b)=>(a.dueDate||"9999").localeCompare(b.dueDate||"9999"));
+  const latePayments=payments.filter(i=>i.dueDate&&i.dueDate<day);
+  const totals=computeTotals(b);
+  const forecast=round(totals.actualTotal+sum(payments,due));
+  const gap=round(forecast-totals.plannedWithContingency);
+  const lateTasks=tasks.filter(t=>isOverdue(t,day)).sort((a,b)=>a.dueDate!.localeCompare(b.dueDate!));
+  const review=tasks.filter(t=>t.status==="review");
+  return {day,timeline,lateTasks,review,payments,latePayments,due,spent,forecast,gap,totals,
+    remaining:sum(payments,due),lateAmount:sum(latePayments,due),
+    unassigned:phaseItems.has("")?amounts(phaseItems.get("")!):null,
+    vendors:Array.from(vendors,([name,items])=>({name,items,...amounts(items)})).sort((a,b)=>b.due-a.due)
+  };
+}

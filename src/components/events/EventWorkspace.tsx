@@ -192,7 +192,7 @@ export function EventWorkspace({ taskFocus,onTaskSaved, openBills,incoming,clear
             />
           </div>
         )}
-        {tab === "work" && project && <ProjectBoard taskFocus={initialTask} onTaskSaved={onTaskSaved} bundle={full} profile={profile} storage={storage} onChange={onFullChange} notify={notify} />}
+        {tab === "work" && project && <ProjectBoard paymentAction={ro?undefined:(item,vendor)=>item?setEditing({draft:item,isNew:false}):openNew(undefined,{vendor:vendor??null,status:"planned"})} taskFocus={initialTask} onTaskSaved={onTaskSaved} bundle={full} profile={profile} storage={storage} onChange={onFullChange} notify={notify} />}
         {tab === "budget" && (
           <>
             <MyBalanceCard bundle={bundle} meId={me?.id} onOpenSettlement={() => setTab("qatta")} />

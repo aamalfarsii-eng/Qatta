@@ -1,6 +1,7 @@
 "use client";
 
 // لوحة المشروع: دائرة الإنجاز، المراحل كدوائر متصلة، الأقسام والمهام، والفريق بأدواره
+import {ProjectOverview,type PaymentAction} from "./ProjectOverview";
 import { useRef, useMemo, useState, type ReactNode } from "react";
 import type { EventBundle, Participant, Profile, ProjectPhase } from "@/types/budget";
 import type { ProjectRole, ProjectSection, ProjectTask, WorkStatus } from "@/types/project";
@@ -84,13 +85,14 @@ function Ring({ value, size, stroke, color, children }: { value: number; size: n
 
 const pct = (v: number) => `${Math.round(v * 100)}٪`;
 
-export function ProjectBoard({ taskFocus,onTaskSaved,
+export function ProjectBoard({ paymentAction,taskFocus,onTaskSaved,
   bundle,
   profile,
   storage,
   onChange,
   notify,
 }: {
+  paymentAction?:PaymentAction;
   taskFocus?:string;
   onTaskSaved:(task:ProjectTask,deleted:boolean)=>void;
   bundle: EventBundle;
@@ -109,6 +111,7 @@ export function ProjectBoard({ taskFocus,onTaskSaved,
   const mine = myParticipantIds(bundle, profile);
   const shown = visibleTasks(bundle, profile);
   const [order, setOrder] = useState<"asc" | "desc">("asc");
+  const [expanded,setExpanded]=useState(false);
   const [picked, setPicked] = useState<string | null>(shown.find(t=>t.id===taskFocus)?.phaseId??null);
   const [editing, setEditing] = useState<string | null>(taskFocus??null);
   const [newPhase, setNewPhase] = useState("");
@@ -116,7 +119,7 @@ export function ProjectBoard({ taskFocus,onTaskSaved,
   const totals = computeTotals(bundle);
   const progress = projectProgress(phases, tasks);
   const left = daysLeft(event.endDate);
-  const alerts = useMemo(() => projectAlerts(phases, all ? tasks : shown), [phases, tasks, shown, all]);
+  const alerts = useMemo(() => projectAlerts(phases, []), [phases, tasks, shown, all]);
   const editingTask = tasks.find((t) => t.id === editing) ?? null;
 
   const updatePhases = (next: ProjectPhase[]) => onChange({ ...bundle, event: { ...event, phases: next } });
@@ -224,7 +227,7 @@ export function ProjectBoard({ taskFocus,onTaskSaved,
         </div>
         {alerts.length > 0 && (
           <ul className="mt-4 space-y-1.5 rounded-2xl bg-white/10 p-3 text-sm">
-            {alerts.slice(0, 4).map((a, i) => (
+            {(expanded?alerts:alerts.slice(0, 4)).map((a, i) => (
               <li key={i} className="flex items-start gap-2">
                 <Icon name={a.kind === "overdue" ? "clock" : a.kind === "review" ? "hand" : "pause"} size={15} />
                 {a.taskId ? (
@@ -236,11 +239,16 @@ export function ProjectBoard({ taskFocus,onTaskSaved,
                 )}
               </li>
             ))}
-            {alerts.length > 4 && <li className="text-teal-100">و{alerts.length - 4} تنبيهات أخرى</li>}
+            {alerts.length > 4 && <li className="text-teal-100"><button onClick={()=>setExpanded(!expanded)}>{expanded?"عرض أقل":"عرض بقية التنبيهات ("+(alerts.length-4)+")"}</button></li>}
           </ul>
         )}
       </Card>
 
+      <ProjectOverview bundle={bundle} edit={lead?paymentAction:undefined} openTask={setEditing} openPhase={id=>{
+        setPicked(id);
+        requestAnimationFrame(()=>document.getElementById("project-phase-details")?.scrollIntoView({block:"start"}));
+      }}/>
+      <div id="project-phase-details" className="scroll-mt-24"/>
       {/* القوالب لما يكون المشروع فاضي */}
       {phases.length === 0 && (
         <Card className="space-y-4 p-5">

@@ -46,3 +46,30 @@ test("unstarted phases count, weighted progress is not task count",()=>{
  assert.equal(projectProgress([],[]),0);
  assert.equal(projectProgress([],[task]),1);
 });
+
+import {projectReport} from "../src/lib/projectReport.ts";
+test("settled below plan is closed, undated items last, foreign partial counted once",()=>{
+ const b=create();
+ b.event.phases=[{id:"a",title:"a",status:"active",endDate:"2026-01-01"},{id:"b",title:"b",status:"pending"}];
+ const i=b.items[0];
+ b.items=[{...i,actualAmount:750,vendor:" A ",phaseId:"a"},
+ {...i,id:"2",vendor:"A",phaseId:"removed",status:"planned",plannedAmount:50,actualAmount:null,dueDate:null},
+ {...i,id:"3",vendor:"B",phaseId:"a",currency:"USD",exchangeRate:3.75,status:"booked",plannedAmount:100,actualAmount:20,dueDate:"2026-01-02"}];
+ const r=projectReport(b,"2026-01-03");
+ assert.deepEqual(r.payments.map(i=>i.id),["3","2"]);
+ assert.equal(r.lateAmount,300);
+ assert.equal(r.forecast,1175);
+ assert.equal(r.timeline[0].late,true);
+ assert.equal(r.timeline[0].spent,825);
+ assert.equal(r.unassigned?.due,50);
+ assert.equal(r.vendors.length,2);
+ assert.equal(r.vendors.find(v=>v.name==="A")?.due,50);
+});
+test("empty project, same-day deadlines and review queue",()=>{
+ const b=create();b.items=[];
+ assert.equal(projectReport(b).forecast,0);
+ b.tasks=[newTask(b.event.id,{title:"approval",status:"review",dueDate:"2025-01-01"}),newTask(b.event.id,{title:"today",dueDate:"2026-01-01"})];
+ const r=projectReport(b,"2026-01-01");
+ assert.equal(r.lateTasks.length,0);
+ assert.equal(r.review.length,1);
+});

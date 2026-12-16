@@ -54,7 +54,8 @@ export function ItemForm({
   const keptPlan = editing && !wasPaid && (initial?.plannedAmount ?? 0) > 0 ? initial!.plannedAmount! : null;
 
   const [title, setTitle] = useState(initial?.title ?? "");
-  const [paid, setPaid] = useState(editing ? wasPaid : initial?.actualAmount != null || (initial?.plannedAmount == null && startedAlready(event)));
+  const [paid, setPaid] = useState(editing ? wasPaid : initial?.actualAmount != null || (initial?.status!=="planned" && initial?.plannedAmount == null && startedAlready(event)));
+  const [partial,setPartial]=useState(event.type==="project" && wasPaid && initial?.status!=="paid");
   const [amount, setAmount] = useState<number | null>(wasPaid ? initial!.actualAmount! : initial?.plannedAmount ?? null);
   // المبلغ المخطط يظهر منفصلاً فقط إن اختلف عن المدفوع
   const [planOverride, setPlanOverride] = useState<number | null>(
@@ -73,7 +74,7 @@ export function ItemForm({
   const [dueDate, setDueDate] = useState(initial?.dueDate ?? "");
   const [phaseId, setPhaseId] = useState(initial?.phaseId ?? "");
   const [notes, setNotes] = useState(initial?.notes ?? "");
-  const [details, setDetails] = useState(false);
+  const [details, setDetails] = useState(event.type==="project");
 
   const precision=currency==="JPY"?0:["OMR","KWD","BHD"].includes(currency)?3:2;
   const foreign = currency !== event.baseCurrency;
@@ -87,7 +88,9 @@ export function ItemForm({
   const payerName = participants.find((p) => p.id === paidBy)?.displayName;
   const categoryName = categories?.find((c) => c.key === categoryKey)?.name ?? CATEGORY_LABELS[categoryKey] ?? "مصروف";
 
+  const invalidPartial=paid&&partial&&(!(amount&&amount>0)||(planOverride??keptPlan??0)<=amount);
   const save = () => {
+    if(invalidPartial){setDetails(true);return;}
     if (foreign && (!rate || rate <= 0 || !Number.isFinite(rate))) { setDetails(true); return; }
     if (needsPayer) {
       setDetails(true);
@@ -103,7 +106,7 @@ export function ItemForm({
       ...(monthly ? { recurring } : {}),
       vendor: vendor.trim() || null,
       categoryKey,
-      status: paid ? "paid" : initial?.status === "booked" ? "booked" : "planned",
+      status: paid ? (partial?"booked":"paid") : initial?.status === "booked" ? "booked" : "planned",
       currency,
       exchangeRate: foreign ? rate! : 1,
       plannedAmount: planned,
@@ -142,6 +145,11 @@ export function ItemForm({
         </button>
       </div>
 
+      {event.type==="project"&&paid&&<div className="rounded-xl bg-teal-50 p-3 text-sm">
+        <label className="flex items-center gap-2"><input type="checkbox" checked={partial} onChange={e=>{setPartial(e.target.checked);setDetails(true)}}/>سداد جزئي</label>
+        {partial&&<p className="mt-1">أدخل إجمالي ما دفعه هذا الدافع حتى الآن، وسجّل كامل قيمة البند في المبلغ المخطط. إذا اختلف الدافع، قسّم التكلفة إلى بنود منفصلة.</p>}
+        {invalidPartial&&<p className="n-down">يجب أن يكون المدفوع أكبر من صفر وأقل من المخطط. عند اكتمال الدفع ألغِ السداد الجزئي.</p>}
+      </div>}
       {monthly && (
         <label className="flex cursor-pointer items-center gap-2 text-sm font-semibold text-ink-700">
           <input type="checkbox" checked={recurring} onChange={(e) => setRecurring(e.target.checked)} className="h-5 w-5 accent-teal-700" />
@@ -265,8 +273,9 @@ export function ItemForm({
                 <TextInput type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
               </Field>
             )}
-            <Field label="الجهة" className={paid === foreign ? "col-span-2" : ""}>
-              <TextInput value={vendor} onChange={(e) => setVendor(e.target.value)} placeholder="متجر، شركة…" />
+            <Field label={event.type==="project"?"المقاول أو الجهة":"الجهة"} className={paid === foreign ? "col-span-2" : ""}>
+              {event.type==="project"&&<datalist id="project-vendors">{participants.filter(p=>p.projectRole==="contractor").map(p=><option key={p.id} value={p.displayName}/>)}</datalist>}
+              <TextInput list={event.type==="project"?"project-vendors":undefined} value={vendor} onChange={(e) => setVendor(e.target.value)} placeholder="متجر، شركة…" />
             </Field>
           </div>
 

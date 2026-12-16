@@ -1,0 +1,68 @@
+"use client";
+import {useMemo,useState} from "react";
+import type {EventBundle,ExpenseItem} from "@/types/budget";
+import {projectReport} from "@/lib/projectReport";
+import {formatMoney,formatDate} from "@/lib/format";
+
+export type PaymentAction=(item?:ExpenseItem,vendor?:string)=>void;
+export function ProjectOverview({bundle,edit,openTask,openPhase}:{bundle:EventBundle;edit?:PaymentAction;openTask:(id:string)=>void;openPhase:(id:string)=>void}){
+ const [tab,setTab]=useState(0);
+ const [question,setQuestion]=useState(0);
+ const r=useMemo(()=>projectReport(bundle),[bundle]);
+ const money=(n:number)=>formatMoney(n,bundle.event.baseCurrency);
+ const biggest=r.timeline.filter(p=>p.spent>p.planned).sort((a,b)=>(b.spent-b.planned)-(a.spent-a.planned))[0];
+ const next=r.payments.find(i=>i.dueDate&&i.dueDate>=r.day);
+ const advice=[
+   r.lateTasks.length?"راجع أقدم مهمة متأخرة «"+r.lateTasks[0].title+"» مع المسؤول عنها.":r.review.length?"راجع «"+r.review[0].title+"» قبل اعتماد الإنجاز.":r.timeline.find(p=>p.late)?"راجع موعد المرحلة المتأخرة «"+r.timeline.find(p=>p.late)?.title+"».":"لا توجد مهام متأخرة أو معلقة للاعتماد.",
+   biggest?"أكبر تجاوز في «"+biggest.title+"» بمقدار "+money(biggest.spent-biggest.planned):r.unassigned?"راجع البنود غير المرتبطة بمرحلة قبل مقارنة التكاليف.":"لا توجد مرحلة تجاوز فعليها المخطط.",
+   next?"أقرب دفعة غير متأخرة «"+next.title+"» بمقدار "+money(r.due(next))+" يوم "+formatDate(next.dueDate):r.payments.some(i=>!i.dueDate)?"توجد دفعات بلا تاريخ. حدّد مواعيدها من تبويب الدفعات.":"لا توجد دفعة قادمة بموعد مسجل."
+ ];
+ const tabs=["المتابعة","المراحل","الدفعات","الجهات"];
+ const row="flex w-full items-center justify-between gap-2 border-b border-sand-100 py-3 text-start";
+ const link="rounded-xl bg-teal-50 px-3 py-2 text-sm font-bold text-teal-800";
+ const breakdown=(a:{planned:number;spent:number;due:number})=><div className="mt-2 grid grid-cols-3 gap-1 text-xs text-ink-500">
+ {["المخطط","الفعلي","المتبقي للدفع"].map((label,i)=><div key={label}>{label}<bdi className="mt-1 block break-words font-bold text-ink-900">{money([a.planned,a.spent,a.due][i])}</bdi></div>)}</div>;
+ const payment=(i:ExpenseItem)=><button type="button" key={i.id} disabled={!edit} className={row} onClick={()=>edit?.(i)}>
+ <span className="min-w-0 break-words">{i.title}<small className="block text-ink-500">{i.vendor} · {i.dueDate?formatDate(i.dueDate):"بدون موعد"}</small></span>
+ <span className="shrink-0 text-end"><bdi>{money(r.due(i)||r.spent(i))}</bdi><small className="block">{i.status==="paid"?"مدفوع":i.dueDate&&i.dueDate<r.day?"تجاوز الموعد":"مخطط"}{edit?" · تعديل":""}</small></span></button>;
+ function download(){
+  const lines=[bundle.event.name,r.day,"الميزانية "+money(r.totals.plannedWithContingency),"الفعلي "+money(r.totals.actualTotal),"المتبقي المخطط "+money(r.remaining),"التكلفة المتوقعة "+money(r.forecast),
+  "المرحلة | الإنجاز | البداية | النهاية | المخطط | الفعلي | المتبقي للدفع",
+  ...r.timeline.map(p=>[p.title,p.progress+"٪",p.startDate||"—",p.endDate||"—",money(p.planned),money(p.spent),money(p.due)].join(" | ")),
+  ...(r.unassigned?[["بدون مرحلة",money(r.unassigned.planned),money(r.unassigned.spent),money(r.unassigned.due)].join(" | ")]:[]),
+  "مهام متأخرة",...r.lateTasks.map(t=>t.title+" · "+t.dueDate),"بانتظار الاعتماد",...r.review.map(t=>t.title),
+  "الجهات والدفعات",...r.vendors.flatMap(v=>[v.name||"بدون جهة",...v.items.map(i=>[i.title,i.dueDate||"—","الفعلي "+money(r.spent(i)),"المتبقي "+money(r.due(i))].join(" | "))])];
+  const url=URL.createObjectURL(new Blob(["\uFEFF"+lines.join("\n")],{type:"text/plain;charset=utf-8"}));
+  const a=document.createElement("a");a.href=url;a.download="تقرير المشروع "+r.day+".txt";a.click();setTimeout(()=>URL.revokeObjectURL(url),3000);
+ }
+ return <section className="min-w-0 rounded-3xl border border-sand-200 bg-white p-3 text-sm text-ink-900">
+ <div className="mb-3 flex items-center justify-between"><h2 className="text-base font-bold">متابعة المشروع</h2><button className={link} onClick={download}>تنزيل التقرير</button></div>
+ <div className="grid grid-cols-4 rounded-2xl bg-sand-100 p-1 text-xs">{tabs.map((t,i)=><button key={t} aria-pressed={tab===i} onClick={()=>setTab(i)} className={"rounded-xl py-3 font-bold "+(tab===i?"bg-teal-800 text-white":"")}>{t}</button>)}</div>
+ {tab===0&&<>
+ <div className="my-3 grid grid-cols-2 gap-2">{[["التكلفة المتوقعة",r.forecast],["متبقي الدفعات",r.remaining]].map(([title,n])=><div key={title} className="rounded-2xl bg-teal-50 p-3">{title}<bdi className="block font-bold">{money(Number(n))}</bdi></div>)}</div>
+ <p className="text-xs text-ink-500">التوقع يجمع الفعلي والمتبقي من البنود المفتوحة. البنود المخططة تقديرية.</p>
+ {r.gap>0&&<p className="n-down mt-2">تجاوز متوقع للميزانية بمقدار {money(r.gap)}</p>}
+ {!!r.latePayments.length&&<button className={row} onClick={()=>setTab(2)}>دفعات تجاوزت موعدها ({r.latePayments.length})<bdi className="n-down">{money(r.lateAmount)}</bdi></button>}
+ {r.timeline.some(p=>p.late)&&<button className={row} onClick={()=>setTab(1)}>مراحل تجاوزت موعدها <b>{r.timeline.filter(p=>p.late).length}</b></button>}
+ {[...r.lateTasks,...r.review].map(t=><button className={row} key={t.id} onClick={()=>openTask(t.id)}><span className="min-w-0 break-words">{t.title}</span><small className="shrink-0">{t.status==="review"?"بانتظار الاعتماد":"متأخرة · "+formatDate(t.dueDate)}</small></button>)}
+ <details className="mt-3 rounded-2xl bg-sand-100 p-3">
+ <summary className="cursor-pointer font-bold">مساعد المشروع · تحليل محلي</summary>
+ <div className="my-2 flex flex-wrap gap-1">{["بماذا أبدأ؟","وين التجاوز؟","متى أدفع؟"].map((q,i)=><button key={q} className={question===i?"rounded-xl bg-teal-800 p-2 text-xs text-white":link} aria-pressed={question===i} onClick={()=>setQuestion(i)}>{q}</button>)}</div>
+ <p aria-live="polite">{advice[question]}</p></details></>}
+ {tab===1&&<>
+ {!r.timeline.length&&<p className="py-4">أضف مرحلة من قسم المراحل أدناه.</p>}
+ {r.timeline.map(p=><button key={p.id} className="block w-full border-b border-sand-100 py-4 text-start" onClick={()=>openPhase(p.id)}>
+ <span className="flex justify-between gap-2 font-bold"><span>{p.title}</span><b>{p.progress}٪</b></span>
+ <span className="text-xs">{p.startDate?formatDate(p.startDate):"بداية غير محددة"} — {p.endDate?formatDate(p.endDate):"نهاية غير محددة"} {p.late?" · متأخرة":""}</span>
+ <span className="mt-2 block h-1.5 overflow-hidden rounded-full bg-sand-100"><span className="block h-full bg-teal-700" style={{width:p.progress+"%"}}/></span>
+ {breakdown(p)}{p.spent>p.planned&&<span className="n-down text-xs">فوق المخطط بمقدار {money(p.spent-p.planned)}</span>}</button>)}
+ {r.unassigned&&<div className="pt-3">بنود بدون مرحلة{breakdown(r.unassigned)}</div>}</>}
+ {tab===2&&<div className="pt-3">{edit&&<button className={link} onClick={()=>edit()}>+ جدولة دفعة</button>}
+ {!r.payments.length&&<p className="py-4">لا توجد دفعات مفتوحة بمبلغ متبقٍ.</p>}{r.payments.map(payment)}</div>}
+ {tab===3&&<div className="pt-3"><p className="text-xs text-ink-500">تُجمع البنود حسب اسم الجهة المسجل في المصروف.</p>
+ {bundle.participants.filter(p=>p.projectRole==="contractor"&&edit).map(p=><button className={link+" mt-2 me-1"} key={p.id} onClick={()=>edit?.(undefined,p.displayName)}>+ دفعة إلى {p.displayName}</button>)}
+ {!r.vendors.length&&<p className="py-3">تظهر الجهات بعد تسجيل أول بند.</p>}
+ {r.vendors.map(v=><details key={v.name} className="border-b border-sand-100 py-3"><summary className="cursor-pointer font-bold">{v.name||"بدون جهة"} ({v.items.length}){breakdown(v)}</summary>
+ {v.items.map(payment)}{edit&&v.name&&<button className={link} onClick={()=>edit(undefined,v.name)}>+ جدولة دفعة</button>}</details>)}</div>}
+ </section>
+}
