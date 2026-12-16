@@ -52,11 +52,11 @@ const sum = (xs: number[]): number => fromCents(xs.reduce((a, x) => a + toCents(
 
 // ---------- الحصص بالأوزان والاستبعاد ----------
 
-/** المشاركون المشمولون في بند (بعد الاستبعاد). إذا استُبعد الجميع نعود لكل المشاركين */
+/** المشاركون المشمولون في بند (بعد الاستبعاد). الاستبعاد الكامل يمنع التسوية */
 export function includedParticipants(item: ExpenseItem, participants: Participant[]): Participant[] {
   const excluded = new Set(item.excludedParticipantIds);
   const inc = participants.filter((p) => !excluded.has(p.id) && p.weight > 0);
-  return inc.length > 0 ? inc : participants.filter((p) => p.weight > 0);
+  return inc;
 }
 
 /**
@@ -183,7 +183,8 @@ export const DEFAULT_ALLOCATION_RATIOS: Record<CategoryKey, number> = {
   supplies: 0.05,
 };
 
-export function suggestAllocations(total: number, ratios: Record<CategoryKey, number> = DEFAULT_ALLOCATION_RATIOS): Record<CategoryKey, number> {
+export function suggestAllocations(total: number, ratios: Record<CategoryKey, number> = DEFAULT_ALLOCATION_RATIOS,currency="SAR"): Record<CategoryKey, number> {
+  const {toCents,fromCents}=money(currency);
   const cents = splitCentsByWeight(
     toCents(total),
     CATEGORY_KEYS.map((k) => ({ id: k, weight: ratios[k] })),
@@ -216,8 +217,9 @@ export function computeBalances(bundle: EventBundle): ParticipantBalance[] {
     const payer = item.paidByParticipantId!;
     if (!ids.has(payer)) continue;
     const actualCents = toCents(itemActualBase(item,currency) ?? 0);
-    add(paid, payer, actualCents);
     const inc = includedParticipants(item, participants);
+    if(!inc.length)continue;
+    add(paid, payer, actualCents);
     const shares = splitCentsByWeight(actualCents, inc.map((p) => ({ id: p.id, weight: p.weight })));
     for (const [pid, c] of shares) add(owed, pid, c);
   }
@@ -315,6 +317,7 @@ export function simplifyDebts(balances: { participantId: string; net: number }[]
 }
 
 export function computeTransfers(bundle: EventBundle): Transfer[] {
+  if(invalidSettlementItems(bundle).length)return [];
   const balances = computeBalances(bundle);
   if (bundle.event.type === "monthly") {
     const organizer = organizerOf(bundle);
@@ -369,12 +372,12 @@ export function participantSummary(bundle: EventBundle, participantId: string): 
   }
   // الاحتياطي يُوزّع بالأوزان أيضاً
   const totals = computeTotals(bundle);
-  const contingencyShare = totals.totalWeight > 0 ? (totals.contingencyAmount * participant.weight) / totals.totalWeight : 0;
+  const contingencyUnits = splitCentsByWeight(toCents(totals.contingencyAmount),bundle.participants).get(participantId) ?? 0;
   const balance = computeBalances(bundle).find((b) => b.participantId === participantId);
   const transfers = computeTransfers(bundle);
   return {
     participant,
-    plannedShare: round2(fromCents(plannedCents) + contingencyShare),
+    plannedShare: fromCents(plannedCents + contingencyUnits),
     actualShare: fromCents(actualCents),
     paid: balance?.paid ?? 0,
     net: balance?.net ?? 0,

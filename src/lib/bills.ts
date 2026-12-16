@@ -157,3 +157,17 @@ export async function restore(db:IDBDatabase,file:Blob,pass:string,sync?:{id:str
   const changed=rows.flatMap((r,i)=>r.bill.paper!==prev[i]?[prev[i]+" ← "+r.bill.paper]:[]);
   return [rows.length,meta.length-rows.length,changed.join("، ")] as const;
 }
+
+/** Group possible cross-device duplicates for human review, never discard originals. */
+export function duplicateGroups(rows:Bill[]):Bill[][]{
+ const groups=new Map<string,Bill[]>();
+ for(const row of rows){
+  const reference=normalize(row.ref)||normalize(row.receipt||"");
+  const merchant=normalize(row.vendor);
+  if(!reference||!merchant||!row.date||!row.currency||!(Number(row.amount)>0))continue;
+  const key=JSON.stringify([merchant,reference,row.date,row.currency,Number(row.amount)]);
+  const group=groups.get(key);
+  if(group)group.push(row);else groups.set(key,[row]);
+ }
+ return [...groups.values()].filter(group=>group.length>1);
+}

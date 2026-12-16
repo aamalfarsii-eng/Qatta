@@ -20,7 +20,7 @@ const CURRENCY_PATTERNS: [string, RegExp][] = [
   ["OMR", /\bOMR\b|ريال\s*عماني/i],
   ["EGP", /\bEGP\b|ج\.?\s?م|جنيه\s*مصري/i],
   ["TRY", /\bTRY\b|₺|ليرة/i],
-  ["JPY", /\bJPY\b|¥|ين\b/i],
+  ["JPY", /\bJPY\b|¥|ين/i],
 ];
 
 const CATEGORY_KEYWORDS: [CategoryKey, RegExp][] = [
@@ -172,7 +172,7 @@ const CATEGORY_TITLE: Record<CategoryKey, string> = {
 
 /** المستخرج المحلي الكامل */
 export function parseExpenseText(rawText: string): ParsedExpense {
-  const text = toLatinDigits(rawText || "").replace(/ /g, " ");
+  const text = toLatinDigits(rawText || "").replace(/\u00a0/g, " ");
   const amount = extractAmount(text);
   const currency = extractCurrency(text);
   const date = extractDate(text);

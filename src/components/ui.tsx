@@ -121,6 +121,11 @@ export function AmountInput({
   const commit = () => {
     const parsed = parseAmountInput(text);
     if (parsed == null) {
+      if (text.trim()) {
+        setText(value == null ? "" : String(value));
+        alert("لم يتغير المبلغ. اكتب الآلاف دون فواصل واستخدم النقطة للكسور، مثل 12345 أو 12.345");
+        return;
+      }
       if (nullable) onCommit(null);
       else {
         setText(value == null ? "" : String(value));

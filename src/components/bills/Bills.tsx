@@ -2,13 +2,13 @@
 
 import {IconChip} from "../Icon";
 import BillReport from "./BillReport";
-import { useEffect, useRef, useState } from "react";
+import { useMemo, useEffect, useRef, useState } from "react";
 import { SUPPORTED_CURRENCIES } from "@/types/budget";
 import { toLatinDigits } from "@/lib/phone";
 import { cloudAvailable,transferArchive } from "@/lib/billCloud";
 import {productLabel} from "@/lib/productLabel";
 import { parseBill } from "@/lib/billParse";
-import { backup, restore, openArchive, commit, original, list, numberForBill, paperLabel, nextPaper, normalize, remaining, localDay, expiry, files, limit, type Bill, type Product } from "@/lib/bills";
+import { duplicateGroups, backup, restore, openArchive, commit, original, list, numberForBill, paperLabel, nextPaper, normalize, remaining, localDay, expiry, files, limit, type Bill, type Product } from "@/lib/bills";
 
 function localize(p:Product):Product{
   if(p.printed)return p;
@@ -150,7 +150,7 @@ export default function Bills({owner,close,events=[],current,initialFiles,seed,s
     const duplicate=rows.find(r=>r.id!==draft.id&&normalize(r.vendor)===normalize(draft.vendor)&&(
       (draft.ref.trim()&&normalize(r.ref)===normalize(draft.ref))||
       (r.date===draft.date&&r.currency===draft.currency&&Number(amount)>0&&Number(r.amount)===Number(amount)&&(!r.ref||!draft.ref||!!draft.receipt&&draft.receipt===r.receipt))));
-    if((personal||draft.updated)&&duplicate&&!confirm("قد تتكرر الفاتورة مع رقم الأرشيف "+paperLabel(duplicate)+" لدى "+duplicate.vendor+". حفظ نسخة أخرى؟"))return;
+    if(duplicate&&!confirm("قد تتكرر الفاتورة مع رقم الأرشيف "+paperLabel(duplicate)+" لدى "+duplicate.vendor+". هل تريد المتابعة؟"))return;
     const products=draft.products.filter(p=>p.name.trim()||p.until||p.serial);
     if(!draft.vendor.trim()||!draft.currency||!draft.date||products.some(p=>!p.name.trim()||(p.until&&p.until<draft.date)))return say("أكمل المتجر والعملة والتاريخ واسم كل منتج. تأكد أن الضمان لا ينتهي قبل الشراء.");
     const bill={...draft,amount,products,updated:Math.max(Date.now(),draft.updated+1)};
@@ -173,6 +173,7 @@ export default function Bills({owner,close,events=[],current,initialFiles,seed,s
   const hits=(p:Product,i:number)=>{const n=remaining(p.until);return i===0|| (n===null?i===4:i===1?n>=0:i===2?n>=0&&n<=30:n<0)};
   const matches=(b:Bill,i:number)=>i===0||(!b.products.length&&i===4)||b.products.some(p=>hits(p,i));
   const todayKey=localDay();
+  const duplicates=useMemo(()=>duplicateGroups(rows),[rows]);
   const alerts=draft?[]:rows.flatMap(b=>b.products.map(p=>({b,p,days:remaining(p.until,todayKey)}))).filter(a=>a.days!==null&&a.days>=0&&a.days<=30).sort((a,b)=>a.days!-b.days!);
   const found=rows.filter(b=>matches(b,filter)&&[paperLabel(b),b.id,b.vendor,b.receipt||"",b.ref,b.amount,b.currency,b.folder,b.notes,b.date,...b.products.flatMap(p=>[p.name,p.printed||"",productLabel(p.name,p.sku),p.serial,p.until,p.sku||""])].some(s=>normalize(s).includes(normalize(q))));
   function open(b:Bill){
@@ -202,6 +203,14 @@ export default function Bills({owner,close,events=[],current,initialFiles,seed,s
         <button className="main" onClick={()=>camera.current?.click()}>تصوير فاتورة</button>
         <button onClick={()=>upload.current?.click()}>{draft?"تغيير المرفق":"رفع صور أو PDF"}</button>
       </div>}
+      {!draft&&duplicates.length>0&&<details className="my-3 rounded-2xl border p-3">
+        <summary>فواتير قد تكون مكررة · {duplicates.length} مجموعات</summary>
+        <p>تطابق المتجر والرقم والتاريخ والقيمة. راجع النسخ قبل الاعتماد على الإجماليات، فكل نسخة محسوبة.</p>
+        {duplicates.map(group=><div key={group[0].id} className="my-2 border-t py-2 break-words">
+          <b>{group[0].vendor} · {group[0].date}</b>
+          {group.map(b=><button type="button" key={b.id} className="block w-full p-2 text-start" onClick={()=>open(b)}>مراجعة {paperLabel(b)} · {b.amount} {b.currency} · {b.id}</button>)}
+        </div>)}
+      </details>}
       {!draft&&alerts.length>0&&<details className="my-3 rounded-2xl border p-3">
         <summary className="cursor-pointer font-bold">ضمانات تنتهي خلال ٣٠ يومًا ({alerts.length}) · أقربها {alerts[0].days===0?"اليوم":"بعد "+alerts[0].days+" يوم"}</summary>
         {alerts.map(({b,p,days},i)=><button type="button" key={i} className="mt-2 block w-full break-words text-right" onClick={()=>open(b)}>

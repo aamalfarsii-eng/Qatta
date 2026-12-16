@@ -10,7 +10,8 @@ export function parseBill(input:string,filename="",ocr=false){
   .replace(/^(\d+(?:[.,٫٬]\d+)*)\s*(?:ر\.?س\.?|SAR)?\s*[:：]?\s*((?:الإجمالي|الاجمالي|المجموع)(?: النهائي)?)\s*$/i,"$2 $1")
  ).filter(Boolean);
  const jarir=/\bjarir\b|مكتبة\s*جرير/i.test(text);
- const candidate=extractVendor(text);
+ const storeLine=!ocr&&/^[a-z][a-z &’'.-]{1,45} (?:store|market|supermarket|pharmacy|bakery|shop)(?: [a-z]{2,20}){0,2}$/i.test(lines[0]||"")&&!/invoice|receipt|welcome|thank you|visit/i.test(lines[0]);
+ const candidate=storeLine?lines[0]:extractVendor(text);
  const header=lines.slice(0,2).find(l=>/^(?:مطعم|مؤسسة|شركة|مكتبة|صيدلية|مخبز|متجر|أسواق|مقهى)\s+[ء-ي][ء-ي\s]{2,55}$/.test(l)&&!/فاتورة|ضريبة|إجمالي/.test(l));
  const vendor=jarir?"مكتبة جرير":header?header:candidate&&!/\d{2}|[^\p{L}\p{N} .&'’-]|invoice|receipt|فاتورة|ضريبية|^PDF /iu.test(candidate)&&/[\p{L}]{3}/u.test(candidate)&&(!ocr||/merchant|seller|المتجر/i.test(text))?candidate:null;
  let date=extractDate(text.match(/(?:date|التاريخ)\s*[:：]?\s*(\d{1,4}[-/.]\d{1,2}[-/.]\d{2,4})/i)?.[1]||text);

@@ -78,7 +78,7 @@ export function ProjectPrint({bundle,r}:Props){
  }`}</style>
  <nav><button autoFocus onClick={()=>window.print()}>طباعة أو حفظ بصيغة PDF</button><button onClick={()=>setOpen(false)}>إغلاق ×</button></nav>
  <article>
- <p>حسبة　 /　 تقرير المشروع　 ·　 {r.day}</p>
+ <p>حسبة  /  تقرير المشروع  ·  {r.day}</p>
  <h2>{bundle.event.name}</h2>
  <section>{[["الميزانية مع الاحتياطي",money(r.totals.plannedWithContingency)],["المصروف الفعلي",money(r.totals.actualTotal)],["المتبقي المخطط",money(r.remaining)],["التكلفة المتوقعة",money(r.forecast)],["نسبة الإنجاز",progress(bundle)+"٪"],[r.gap>0?"التجاوز المتوقع":"المتاح بعد المتوقع",money(Math.abs(r.gap))]].map(([k,v])=><div key={k}>{k}<b><bdi>{v}</bdi></b></div>)}</section>
  <p>التكلفة المتوقعة تشمل الفعلي والمتبقي المخطط. الدفعات التي تجاوزت الموعد جزء من المتبقي وقيمتها {money(r.lateAmount)}.</p>

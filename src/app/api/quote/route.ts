@@ -5,7 +5,7 @@ export async function GET(req:Request){
  try{
   const r=await fetch("https://api.frankfurter.dev/v2/rates?base="+base+"&quotes="+quote,{signal:AbortSignal.timeout(4500),next:{revalidate:3600}});
   const [q]=await r.json();
-  if(!r.ok||q.base!==base||q.quote!==quote||!Number.isFinite(q.rate)||q.rate<=0||!/^\d{4}-\d{2}-\d{2}$/.test(q.date)||Math.abs(Date.now()-Date.parse(q.date))>7*86400000)throw Error();
+  if(!r.ok||q.base!==base||q.quote!==quote||!Number.isFinite(q.rate)||q.rate<=0||!/^\d{4}-\d{2}-\d{2}$/.test(q.date)||!Number.isFinite(Date.parse(q.date))||new Date(q.date).toISOString().slice(0,10)!==q.date||Date.parse(q.date)>Date.now()||Date.now()-Date.parse(q.date)>7*86400000)throw Error();
   return Response.json(q,{headers:{"Cache-Control":"public,max-age=1800"}});
  }catch{return Response.json({},{status:503})}
 }
