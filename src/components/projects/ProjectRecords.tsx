@@ -1,4 +1,6 @@
 "use client";
+import {contractTotals} from "@/lib/contract";
+import {money,itemPlannedBase,itemActualBase} from "@/lib/accounting";
 import {ContractPanel} from "./ContractPanel";
 import type {ExpenseItem} from "@/types/budget";
 import {ProjectAttachment} from "./ProjectAttachment";
@@ -68,17 +70,54 @@ export function ProjectRecords({updateItems,editItem,bundle,seed,clear,add}:{upd
  const day=today(),soon=new Date(Date.parse(day)+30*86400000).toISOString().slice(0,10);
  const status=(w:string|null)=>!w?"":w<day?"منتهٍ":w===day?"ينتهي اليوم":w<=soon?"ينتهي خلال ٣٠ يومًا":"ساري";
  const norm=(s:string)=>s.toLowerCase().replace(/[أإآ]/g,"ا").replace(/[ً-ٟـ]/g,"").trim();
- const list=records.filter(r=>r.kind===tab&&norm([r.title,r.contractor,r.body,bundle.event.phases?.find(p=>p.id===r.phase)?.title].join(" ")).includes(norm(query))&&
+ const [supplier,selectSupplier]=useState("");
+ const suppliers=new Map<string,Entry[]>();
+ for(const r of records){
+  const name=r.contractor?.trim();
+  if(r.kind==="contract"&&name)suppliers.set(name,[...(suppliers.get(name)??[]),r]);
+ }
+ const selected=tab==="contract"&&suppliers.has(supplier)?supplier:"";
+ const cur=bundle.event.baseCurrency;
+ const fmt=(n:number)=>formatMoney(n,cur);
+ const sum=money(cur).sum;
+ const list=records.filter(r=>(!selected||r.contractor?.trim()===selected)&&r.kind===tab&&norm([r.title,r.contractor,r.body,bundle.event.phases?.find(p=>p.id===r.phase)?.title].join(" ")).includes(norm(query))&&
   (tab!=="contract"||!filter||(filter==="expired"?!!r.warranty&&r.warranty<day:!!r.warranty&&r.warranty>=day&&r.warranty<=soon)));
  return <details id="project-files" className="scroll-mt-24 rounded-2xl border border-sand-200 bg-white p-3 text-sm" open={open} onToggle={e=>show(e.currentTarget.open)}>
  <summary className="cursor-pointer py-2 font-bold">ملف المشروع · العقود والتوثيق والتوصيات والسجل</summary>
  {!db?<p>يتطلب ملف المشروع تسجيل الدخول السحابي.</p>:<>
- <div className="my-2 flex flex-wrap gap-1">{(["contract","proof","plan","history"] as const).map((k,i)=><button key={k} disabled={busy} aria-pressed={tab===k} className={tab===k?"rounded-xl bg-teal-800 p-2 text-white":btn} onClick={()=>{if(draft&&!confirm("ترك التعديلات غير المحفوظة؟"))return;setDraft(null);setFile(null);search("");choose("");setTab(k);say("");reload(n=>n+1)}}>{["العقود","التوثيق","التوصيات","السجل"][i]}</button>)}</div>
+ <div className="my-2 flex flex-wrap gap-1">{(["contract","proof","plan","history"] as const).map((k,i)=><button key={k} disabled={busy} aria-pressed={tab===k} className={tab===k?"rounded-xl bg-teal-800 p-2 text-white":btn} onClick={()=>{if(draft&&!confirm("ترك التعديلات غير المحفوظة؟"))return;setDraft(null);setFile(null);search("");choose("");selectSupplier("");setTab(k);say("");reload(n=>n+1)}}>{["العقود","التوثيق","التوصيات","السجل"][i]}</button>)}</div>
  <p role="status">{msg}</p>
  {tab==="history"?<><p>آخر ١٠٠ عملية على المهام والمصاريف وملف المشروع منذ تفعيل السجل</p>
  {ready&&logs.map(l=><p key={l.id} className="border-b border-sand-100 py-2">{l.actor_name||"غير محدد"} · {actions[l.action]} {names[l.source]} · {l.label}<small className="block">{new Date(l.created_at).toLocaleString("ar-SA-u-ca-gregory")}</small></p>)}
  {ready&&!logs.length&&<p>لا توجد عمليات بعد.</p>}</>:<>
  {tab==="contract"&&<p className="my-2">احفظ العقد ثم وزّع قيمته على المراحل أو اربط دفعات مسجّلة. تدخل البنود الموزّعة فقط في الميزانية.</p>}
+ {ready&&!draft&&tab==="contract"&&suppliers.size>0&&<section className="my-3 space-y-2">
+ <label className="block font-bold">كشف المقاول أو المورد
+ <select className={field} value={selected} onChange={e=>{selectSupplier(e.target.value);search("");choose("")}}>
+ <option value="">كل الجهات ({suppliers.size})</option>
+ {[...suppliers.keys()].sort((a,b)=>a.localeCompare(b,"ar")).map(n=><option key={n}>{n}</option>)}
+ </select></label>
+ {(selected?[selected]:[...suppliers.keys()]).map(n=>{
+  const contracts=suppliers.get(n)!;
+  const totals=contracts.map(c=>contractTotals(bundle,c));
+  const paid=sum(totals.map(t=>t.paid));
+  const value=contracts.every(c=>c.amount!=null)?sum(contracts.map(c=>c.amount!)):null;
+  const payments=totals.flatMap(t=>t.items);
+  const overdue=payments.filter(i=>i.dueDate&&i.dueDate<day&&i.status!=="paid"&&itemPlannedBase(i,cur)>(itemActualBase(i,cur)??0));
+  const warranties=contracts.filter(c=>c.warranty&&c.warranty>=day&&c.warranty<=soon);
+  const balance=value===null?null:sum([value,-paid]);
+  return <article key={n} className="rounded-xl bg-teal-50 p-3 break-words">
+   <button className="w-full text-start font-bold text-teal-900" onClick={()=>{selectSupplier(selected?"":n);search("");choose("")}}>{n} · {contracts.length} عقود · {selected?"عرض الكل":"كشف الحساب"}</button>
+   <p>قيمة العقود {value===null?"غير مكتملة":fmt(value)} · المدفوع {fmt(paid)}</p>
+   {balance!==null&&<p>{balance<0?"زيادة مدفوعة ":"المتبقي "}{fmt(Math.abs(balance))}</p>}
+   {overdue.length>0&&<p className="font-bold text-red-800">دفعات متأخرة ({overdue.length}) · {fmt(sum(overdue.map(i=>itemPlannedBase(i,cur)-(itemActualBase(i,cur)??0))))}</p>}
+   {warranties.length>0&&<p>ضمانات تنتهي خلال ٣٠ يومًا · {warranties.length}</p>}
+   {selected&&<><small>الملخص يشمل كل عقود الجهة بصرف النظر عن فلاتر القائمة.</small>
+   {overdue.map(i=><button className="block w-full border-t py-2 text-start" key={i.id} onClick={()=>editItem(i)}>{bundle.event.phases?.find(p=>p.id===i.phaseId)?.title||"بدون مرحلة"} · {i.title} · {formatDate(i.dueDate)} · مراجعة الدفعة</button>)}
+   {warranties.map(c=><p key={c.id}>{c.title} · نهاية الضمان {formatDate(c.warranty)}</p>)}</>}
+  </article>
+ })}
+ </section>}
  {!draft&&<div className="my-3 space-y-2">
  <input type="search" className={field} aria-label="بحث في القسم" placeholder="ابحث بالعنوان أو التفاصيل أو المرحلة" value={query} onChange={e=>search(e.target.value)}/>
  {tab==="contract"&&<select className={field} aria-label="تصفية الضمان" value={filter} onChange={e=>choose(e.target.value)}><option value="">كل العقود</option><option value="soon">ضمان ينتهي خلال ٣٠ يومًا</option><option value="expired">ضمان منتهٍ</option></select>}
