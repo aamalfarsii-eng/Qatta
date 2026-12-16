@@ -180,6 +180,8 @@ export interface EventBundle {
    * موجب = له، سالب = عليه.
    */
   carry?: Record<string, number>;
+  /** View only. Never persist prior expenses in a later month. */
+  carryIssues?: {id:string;title:string}[];
 }
 
 /** لوحة الأدمن (الوضع السحابي فقط) */

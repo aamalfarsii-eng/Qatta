@@ -447,8 +447,8 @@ export function eventDays(start: string | null, end: string | null): number {
 export function invalidSettlementItems(bundle:EventBundle) {
   const ids=new Set(bundle.participants.map(p=>p.id));
   const active=bundle.participants.filter(p=>p.weight>0);
-  return bundle.items.filter(i=>isQattaItem(i)&&(
+  return [...(bundle.carryIssues??[]),...bundle.items.filter(i=>isQattaItem(i)&&(
     !ids.has(i.paidByParticipantId!) ||
     !active.some(p=>!i.excludedParticipantIds?.includes(p.id))
-  ));
+  ))];
 }
