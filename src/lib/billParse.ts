@@ -4,7 +4,8 @@ import {expiry,localDay,type Product} from "./bills.ts";
 
 export function parseBill(input:string,filename="",ocr=false){
  const text=toLatinDigits(input).normalize("NFKC").replace(/[\u200e\u200f\u202a-\u202e]/g,"").replace(/[ \t]+/g," ").slice(0,80000);
- const lines=text.split(/[\n\r]+/).map(x=>x.trim()).filter(Boolean);
+ const body=text.split(/(?:Terms and Conditions|الشروط والأحكام|شروط وأحكام|Thank you for shopping)/i)[0];
+ const lines=body.split(/[\n\r]+/).map(x=>x.trim()).filter(Boolean);
  const jarir=/\bjarir\b|مكتبة\s*جرير/i.test(text);
  const candidate=extractVendor(text);
  const vendor=jarir?"مكتبة جرير":candidate&&!/\d{2}|[^\p{L}\p{N} .&'’-]|invoice|receipt|فاتورة|ضريبية|^PDF /iu.test(candidate)&&/[\p{L}]{3}/u.test(candidate)&&(!ocr||/merchant|seller|المتجر/i.test(text))?candidate:null;
@@ -26,6 +27,7 @@ export function parseBill(input:string,filename="",ocr=false){
  const currency=extractCurrency(text);
  const totals:{rank:number;value:number}[]=[];
  lines.forEach((l,i)=>{
+  if(l.length>190||/^\d+[.)]\s/.test(l))return;
   if(/sub\s*total|المجموع الفرعي|unit price|discount|tax total|total tax|ضريبة/i.test(l))return;
   const rank=/total\s*paid|grand\s*total|amount\s*paid|المبلغ المدفوع|الإجمالي النهائي/i.test(l)?3:/الإجمالي|الاجمالي|total\s*due|amount due|المجموع/i.test(l)?2:/\btotal\b/i.test(l)?1:0;
   if(!rank)return;
@@ -59,6 +61,7 @@ export function parseBill(input:string,filename="",ocr=false){
  }
  const products:Product[]=[];
  const productName=(l:string)=>{
+  if(/\btotal\b|الاجمالي|الإجمالي/i.test(l))return "";
   if(/^(total|vat|tax|discount|subtotal|change|payment|amount|الإجمالي|المجموع|الضريبة|ضمان|warranty|serial|رقم)/i.test(l))return "";
   const row=l.match(/^(.{3,85}?)\s+\d{1,3}\s+\d+[.٫]\d{2}(?:\s+\d+[.٫]\d{2})+/);
   if(row&&/\p{L}{2}/u.test(row[1]))return row[1];
@@ -75,11 +78,14 @@ export function parseBill(input:string,filename="",ocr=false){
    detail+="\n"+line;
   }
   const end=detail.match(/(?:warranty (?:until|expires?|end)|انتهاء الضمان)\s*[:：]?\s*(\d{1,4}[-/.]\d{1,2}[-/.]\d{2,4})/i)?.[1];
-  const months=detail.match(/(?:الضمان|ضمان|warranty)\s*[:：]?\s*(\d{1,2})\s*(?:شهر|month)/i)?.[1]||detail.match(/(\d{1,2})[- ]*months? warranty/i)?.[1];
+  const months=detail.match(/(?:^|\s)(\d{1,2})\s*شهر(?:اً|ًا|ا)?\s*[-–]?\s*ضمان/)?.[1]||detail.match(/(?:الضمان|ضمان|warranty)\s*[:：]?\s*(\d{1,2})\s*(?:شهر|month)/i)?.[1]||detail.match(/(\d{1,2})[- ]*months? warranty/i)?.[1];
   const years=detail.match(/(?:الضمان|ضمان|warranty)\s*[:：]?\s*(\d{1,2})\s*(?:سنة|سنوات|year)/i)?.[1];
   const duration=months?+months:years?+years*12:0;
-  const serial=ocr?"":detail.match(/(?:Serial\s*#|S\/N|الرقم التسلسلي)\s*[:：]?\s*([A-Z0-9-]{4,})/i)?.[1]||"";
-  products.push({name:name.split(/\s+\d+\s+\d+[.٫]/)[0].trim(),serial,until:end?extractDate(end)||"":date&&duration?expiry(date,duration):""});
+  const sku=jarir?detail.match(/(?:^|\n)(\d{2}-[A-Z0-9]{4,})\b/i)?.[1]:"";
+  const price=l.match(/\s+\d{1,3}\s+\d+\.\d{2}(?:\s+\d+\.\d{2})*\s+(\d+\.\d{2})(?:\s+[A-Z])?$/i)?.[1];
+  const serial=ocr||/Serial\s*#\s*[\w-]+\dشهر|Serial\s*#\s*[\w-]+\d\s+شهر/i.test(detail)?"":detail.match(/(?:Serial\s*#|S\/N|الرقم التسلسلي)\s*[:：]?\s*([A-Z0-9-]{4,})/i)?.[1]||"";
+  products.push({sku,price,name:name.split(/\s+\d+\s+\d+[.٫]/)[0].trim(),serial,until:end?extractDate(end)||"":date&&duration?expiry(date,duration):""});
  }
- return {vendor,date,amount,currency,invoiceNumber,products};
+ const receipt=jarir&&!ocr?text.match(/Receipt No\.?\s*:\s*(\d+)\b/i)?.[1]:"";
+ return {vendor,date,amount,currency,invoiceNumber,receipt,products};
 }

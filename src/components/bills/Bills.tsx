@@ -92,8 +92,8 @@ export default function Bills({owner,close}:{owner:string;close:()=>void}) {
       });
       if(!r)return;
       if(!r.vendor&&!r.date&&!r.amount&&!r.invoiceNumber&&!r.products?.length){say("ما قدرنا نقرأ بيانات موثوقة. جرّب ملف PDF الأصلي أو صورة أوضح.");return}
-      const ps:Product[]=Array.isArray(r.products)?r.products.filter((p:Product)=>p.name).map((p:Product)=>({name:p.name,serial:p.serial||"",until:p.until||""})):[];
-      change({vendor:r.vendor||draft.vendor,ref:r.invoiceNumber||(!local&&r.vendor==="مكتبة جرير"&&/^\d{4}$/.test(draft.ref)?"":draft.ref),date:r.date||draft.date,amount:r.amount!=null?String(r.amount):draft.amount,
+      const ps:Product[]=Array.isArray(r.products)?r.products.filter((p:Product)=>p.name).map((p:Product)=>({name:p.name,sku:p.sku||"",price:p.price||"",serial:p.serial||"",until:p.until||""})):[];
+      change({receipt:r.receipt||draft.receipt,vendor:r.vendor||draft.vendor,ref:r.invoiceNumber||(!local&&r.vendor==="مكتبة جرير"&&/^\d{4}$/.test(draft.ref)?"":draft.ref),date:r.date||draft.date,amount:r.amount!=null?String(r.amount):draft.amount,
         currency:SUPPORTED_CURRENCIES.find(c=>c===r.currency)||draft.currency,products:ps.length?ps:draft.products});
       say("راجع البيانات وعدد المنتجات مع الأصل قبل الحفظ." + (!r.invoiceNumber?" لم يتضح الرقم الكامل.":"")+ (r.amount==null?" الإجمالي غير واضح.":"")+(!ps.length?" جرّب الفحص الكامل لاستخراج المنتجات.":"") + (!r.date?" لم يتضح تاريخ الشراء.":"")+(!r.currency?" لم تتضح العملة.":""));
     },"تعذّرت القراءة التلقائية. الأصل ما زال مرفقًا. الصق نص الفاتورة أو أكمل يدويًا.");
@@ -120,7 +120,7 @@ export default function Bills({owner,close}:{owner:string;close:()=>void}) {
   }
   const hits=(p:Product,i:number)=>{const n=remaining(p.until);return i===0|| (n===null?i===4:i===1?n>=0:i===2?n>=0&&n<=30:n<0)};
   const matches=(b:Bill,i:number)=>i===0||(!b.products.length&&i===4)||b.products.some(p=>hits(p,i));
-  const found=rows.filter(b=>matches(b,filter)&&[paperLabel(b),b.id,b.vendor,b.ref,b.amount,b.currency,b.folder,b.notes,b.date,...b.products.flatMap(p=>[p.name,p.serial,p.until])].some(s=>normalize(s).includes(normalize(q))));
+  const found=rows.filter(b=>matches(b,filter)&&[paperLabel(b),b.id,b.vendor,b.receipt||"",b.ref,b.amount,b.currency,b.folder,b.notes,b.date,...b.products.flatMap(p=>[p.name,p.serial,p.until,p.sku||""])].some(s=>normalize(s).includes(normalize(q))));
   function open(b:Bill){
     void run(async()=>{const blob=b.filename?await original(db!,b.id):undefined;setFile(blob);set(b);window.scrollTo(0,0)});
   }
@@ -159,6 +159,7 @@ export default function Bills({owner,close}:{owner:string;close:()=>void}) {
           <details><summary>تحليل نص منسوخ على الجهاز</summary><textarea aria-label="نص الفاتورة" value={text} onChange={e=>paste(e.target.value)}/><button disabled={!text.trim()} onClick={()=>read(true)}>استخراج البيانات</button></details>
           <label>المتجر أو الجهة<input value={draft.vendor} onChange={e=>change({vendor:e.target.value})}/></label>
           <label>رقم الفاتورة الكامل أو الباركود<input dir="ltr" value={draft.ref} onChange={e=>change({ref:e.target.value})}/></label>
+          {draft.receipt&&<label>رقم الإيصال المختصر<input dir="ltr" value={draft.receipt} onChange={e=>change({receipt:e.target.value})}/></label>}
           <label>تاريخ الشراء<input type="date" value={draft.date} onChange={e=>change({date:e.target.value})}/></label>
           <div className="bill-row"><label>الإجمالي<input inputMode="decimal" value={draft.amount} onChange={e=>change({amount:e.target.value})}/></label>
           <label>العملة<select value={draft.currency} onChange={e=>change({currency:e.target.value})}><option value="">اختر العملة</option>{SUPPORTED_CURRENCIES.map(c=><option key={c}>{c}</option>)}</select></label></div>
@@ -167,6 +168,8 @@ export default function Bills({owner,close}:{owner:string;close:()=>void}) {
           <h2>المنتجات والضمان</h2>
           {draft.products.map((p,i)=><section key={i}>
             <label>المنتج {i+1}<input value={p.name} onChange={e=>product(i,{name:e.target.value})}/></label>
+            <div className="bill-row"><label>رقم الصنف<input dir="ltr" value={p.sku||""} onChange={e=>product(i,{sku:e.target.value})}/></label>
+            <label>إجمالي الصنف<input inputMode="decimal" value={p.price||""} onChange={e=>product(i,{price:e.target.value})}/></label></div>
             <label>الرقم التسلسلي<input value={p.serial} onChange={e=>product(i,{serial:e.target.value})}/></label>
             <label>انتهاء الضمان<input type="date" value={p.until} onChange={e=>product(i,{until:e.target.value})}/></label>
             <div className="bill-row">{[6,12,24].map(n=><button key={n} disabled={!draft.date} onClick={()=>product(i,{until:expiry(draft.date,n)})}>{n} شهر</button>)}<button onClick={()=>change({products:draft.products.filter((_,k)=>k!==i)})}>إزالة المنتج</button></div>
@@ -175,9 +178,9 @@ export default function Bills({owner,close}:{owner:string;close:()=>void}) {
           <p>اختصارات المدة تحسب من تاريخ الشراء. راجع تاريخ كل ضمان حسب شروط البائع.</p>
           <button className="main w-full" onClick={save}>حفظ الفاتورة</button>
         </>:<>
-          <h2>{draft.vendor}</h2><p>{draft.date} · {draft.ref} {draft.amount&&" · "+draft.amount+" "+draft.currency}</p>
+          <h2>{draft.vendor}</h2><p>{draft.date} · <bdi>{draft.ref}</bdi>{draft.receipt&&" · إيصال "+draft.receipt} {draft.amount&&" · "+draft.amount+" "+draft.currency}</p>
           <p>مكان الورقة · {draft.folder||"غير محدد"}</p><p>{draft.notes}</p>
-          {draft.products.map((p,i)=><section key={i}><b>{p.name} <bdi>{p.serial}</bdi></b><p>الضمان · {p.until} {badge(p.until)}</p>
+          {draft.products.map((p,i)=><section key={i}><b>{p.name} {p.price&&<bdi>{p.price} {draft.currency}</bdi>} <bdi>{p.sku}</bdi> <bdi>{p.serial}</bdi></b><p>الضمان · {p.until} {badge(p.until)}</p>
           {p.until&&p.until>=localDay()&&<button onClick={()=>reminder(draft,p,i)}>إضافة الضمان للتقويم</button>}</section>)}
           <div className="bill-row"><button className="main" onClick={()=>setEdit(true)}>تعديل</button>
           <button onClick={()=>window.print()}>طباعة بطاقة الملف</button><button onClick={()=>void navigator.clipboard.writeText(paperLabel(draft)).then(()=>say("نُسخ رقم الأرشيف"),()=>say(paperLabel(draft)))}>نسخ الرقم</button>

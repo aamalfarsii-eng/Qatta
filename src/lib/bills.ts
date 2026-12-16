@@ -1,8 +1,8 @@
 import { toLatinDigits } from "./phone.ts";
 
-export type Product = { name:string; serial:string; until:string };
+export type Product = { sku?:string; price?:string; name:string; serial:string; until:string };
 export type Bill = {
-  paper?:string; id:string; vendor:string; ref:string; date:string; amount:string; currency:string;
+  receipt?:string; paper?:string; id:string; vendor:string; ref:string; date:string; amount:string; currency:string;
   folder:string; notes:string; products:Product[]; filename:string; updated:number;
 };
 export function localDay(d=new Date()) {
@@ -124,7 +124,7 @@ export async function restore(db:IDBDatabase,file:Blob,pass:string) {
   for(const {bill,size,type} of meta) {
     if(!Number.isSafeInteger(size)||size<0||size>limit||start+size>data.byteLength||!!bill.filename!==!!size||(size&&!files.includes(type))||
       !/^\d{4}-[A-Z0-9]{7}$/.test(bill.id)||(bill.paper!==undefined&&(typeof bill.paper!=="string"||!/^\d{3,10}$/.test(bill.paper)||Number(bill.paper)<1))||!Array.isArray(bill.products)||!Number.isFinite(bill.updated)||
-      ![bill.vendor,bill.ref,bill.folder,bill.amount,bill.currency,bill.date,bill.notes,bill.filename,...bill.products.flatMap((p:Product)=>[p.name,p.serial,p.until])].every(x=>typeof x==="string")) throw Error();
+      ![bill.receipt??"",bill.vendor,bill.ref,bill.folder,bill.amount,bill.currency,bill.date,bill.notes,bill.filename,...bill.products.flatMap((p:Product)=>[p.name,p.serial,p.until,p.price??"",p.sku??""])].every(x=>typeof x==="string")) throw Error();
     if(!existing.has(bill.id)) rows.push({bill,file:size?new Blob([data.slice(start,start+size)],{type}):undefined});
     start+=size;
   }

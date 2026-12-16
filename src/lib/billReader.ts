@@ -76,6 +76,31 @@ export async function readBill(file:Blob,name:string,report:(v:string)=>void,onl
      if(!rows.has(key))rows.set(key,[]);
      rows.get(key)!.push({x:item.transform[4],s:item.str.trim()});
     }
+    // For mixed RTL/LTR product rows PDF.js may reorder a model and
+    // concatenate the warranty duration to the serial. Recover the original
+    // glyph sequence only when all Latin letters and digits match that row.
+    const signature=(x:string)=>x.replace(/[^A-Za-z0-9]/g,"").split("").sort().join("");
+    const pageText=Array.from(rows.values()).flat().map(a=>a.s).join(" ").normalize("NFKC");
+    if(/جرير|jarir/i.test(pageText)&&/ضمان|warranty/i.test(pageText)){
+     try{
+      const ops=await page.getOperatorList();
+      const originals=new Map<string,string>();
+      ops.fnArray.forEach((op:number,k:number)=>{
+       if(op!==pdf.OPS.showText)return;
+       const glyphs=ops.argsArray[k]?.[0];
+       if(!Array.isArray(glyphs))return;
+       const raw=glyphs.map(g=>g?.unicode||"").join("").normalize("NFKC").trim();
+       if(!/[؀-ۿ]/.test(raw))return;
+       const key=signature(raw);
+       if(key.length<6)return;
+       if(/^\d{2}-[A-Z0-9]+/i.test(raw)&&/(رهش|شهر)/.test(raw)){
+        const months=raw.match(/رهش\s*(\d{1,2})|(\d{1,2})\s*شهر/);
+        if(months)originals.set(key,raw.split(/[؀-ۿ]/)[0].trim()+" Warranty: "+(months[1]||months[2])+" months");
+       }else if(/^[A-Z].*#WP@/i.test(raw))originals.set(key,raw.split(/[؀-ۿ]/)[0].trim().replace(/#WP@\d+$/i,""));
+      });
+      for(const row of rows.values())for(const item of row)item.s=originals.get(signature(item.s))||item.s;
+     }catch{/* Keep the text layer if font data is unavailable. */}
+    }
     text+="\n"+Array.from(rows).sort((a,b)=>b[0]-a[0]).map(([,r])=>r.sort((a,b)=>a.x-b.x).map(a=>a.s).join(" ")).join("\n");
    }
    const r=parseBill(text,name);
@@ -87,7 +112,7 @@ export async function readBill(file:Blob,name:string,report:(v:string)=>void,onl
    try{
     await page.render({canvas,viewport}).promise;
     const o=await imageResult(r);
-    return {vendor:r.vendor||o.vendor,date:r.date||o.date,currency:r.currency||o.currency,amount:r.amount??o.amount,invoiceNumber:r.invoiceNumber||o.invoiceNumber,products:r.products.length?r.products:o.products};
+    return {receipt:r.receipt,vendor:r.vendor||o.vendor,date:r.date||o.date,currency:r.currency||o.currency,amount:r.amount??o.amount,invoiceNumber:r.invoiceNumber||o.invoiceNumber,products:r.products.length?r.products:o.products};
    }catch(e){if(online)throw e;return r}
   }finally{await task.destroy()}
  }

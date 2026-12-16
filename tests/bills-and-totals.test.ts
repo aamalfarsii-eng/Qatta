@@ -49,3 +49,8 @@ test("corroborate OCR and decode tax QR without guessing amounts",()=>{
  const code=Buffer.concat(["Store","300000000000003","2025-07-20T12:00:00","115.00","15.00"].map((s,i)=>Buffer.concat([Buffer.from([i+1,Buffer.byteLength(s)]),Buffer.from(s)]))).toString("base64");
  assert.equal(taxFields(code)?.amount,115);assert.equal(taxFields("noise"),null)
 });
+test("bilingual warranty rows do not include the total or returns clauses",()=>{
+ const b=parseBill("JARIR BOOKSTORE\nStore ID: 00099 Register No.: 007 Receipt No.: 5678 Date: 20-07-2025\n000990075678250720\nCABLE USB 1 35.00 35.00 0.00 35.00 S\n12-TEST001 - 12 شهر ضمان جرير\nADAPTER 20W 1 15.00 15.00 0.00 15.00 S\n12-TEST002 - Serial # EXAMPLE018 Warranty: 12 months ضمان جرير\n)SAR( الاجمالي Total 2 0.00 50.00\nTotal Paid 50.00\nTerms and Conditions\nAmount paid within 3");
+ assert.equal(b.amount,50);assert.equal(b.receipt,"5678");
+ assert.deepEqual(b.products.map(p=>[p.sku,p.serial,p.price,p.until]),[["12-TEST001","","35.00","2026-07-20"],["12-TEST002","EXAMPLE018","15.00","2026-07-20"]]);
+});
