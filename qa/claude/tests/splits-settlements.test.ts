@@ -58,7 +58,7 @@ test("SPL-04 الدفع بعملة أجنبية يُحوّل لعملة الحد
   assert.equal(bal[1].net,-188.1);
 });
 
-test("SPL-05 [BUG-SPL-01] استبعاد كل المشاركين يقسم البند على الجميع بصمت",{todo:"BUG-SPL-01"},()=>{
+test("SPL-05 [BUG-SPL-01 مُصلح في 4bc1c1d] استبعاد كل المشاركين يقسم البند على الجميع بصمت",()=>{
   const ps=[person("a"),person("b")];
   const s=computeItemSplits(item({actualAmount:100,paidByParticipantId:"a",excludedParticipantIds:["a","b"]}),ps);
   // المتوقع: لا تقسيم أو تنبيه؛ الفعلي: كل واحد 50
@@ -73,7 +73,7 @@ test("SPL-06 [BUG-SPL-02] بند دافعه غير موجود في المشار�
   assert.equal(owed,100);
 });
 
-test("SPL-07 [BUG-SPL-03] حصة الاحتياطي في ملخص المشارك تُحسب بكسور ثم تُقرّب وحدها",{todo:"BUG-SPL-03"},()=>{
+test("SPL-07 [BUG-SPL-03 مُصلح في 4bc1c1d] حصة الاحتياطي في ملخص المشارك تُحسب بكسور ثم تُقرّب وحدها",()=>{
   const ps=[person("a"),person("b"),person("c")];
   const b=bundle("SAR",ps,[item({actualAmount:null,plannedAmount:100})]);
   b.event.contingencyPercent=10; // 10 ريال احتياطي ÷ 3

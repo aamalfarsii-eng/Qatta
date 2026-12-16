@@ -6,6 +6,7 @@ import {parseBill} from "../../../src/lib/billParse.ts";
 import {taxFields} from "../../../src/lib/qrBill.ts";
 import {productLabel} from "../../../src/lib/productLabel.ts";
 import {numberForBill} from "../../../src/lib/bills.ts";
+import {receiptMarker,receiptLimit,sameReceipt} from "../../../src/lib/receiptReview.ts";
 import {pdfText} from "./pdfText.ts";
 
 const pdf=(f:string)=>fileURLToPath(new URL("../fixtures/pdf/"+f,import.meta.url));
@@ -41,23 +42,23 @@ test("BIL-05 الدينار الكويتي بثلاث خانات والين بل
   const j=await read("jpy.pdf");assert.equal(j.amount,1500);assert.equal(j.currency,"JPY");
 });
 
-test("BIL-06 [BUG-BIL-01] سطر الإجمالي بعده نقطتان (Total: أو الإجمالي:) يضيع المبلغ",{todo:"BUG-BIL-01"},()=>{
+test("BIL-06 [BUG-BIL-01 مُصلح في 4bc1c1d] سطر الإجمالي بعده نقطتان (Total: أو الإجمالي:) يضيع المبلغ",()=>{
   assert.equal(parseBill("Shop A\nDate: 2026-11-10\nTotal: 48.30 SAR").amount,48.3);
 });
 
-test("BIL-07 [BUG-BIL-01] PDF عربي بسطر «الإجمالي: 41.40 ر.س» يرجع بلا مبلغ",{todo:"BUG-BIL-01"},async()=>{
+test("BIL-07 [BUG-BIL-01 مُصلح في 4bc1c1d] PDF عربي بسطر «الإجمالي: 41.40 ر.س» يرجع بلا مبلغ",async()=>{
   const r=await read("ar_inline.pdf");
   assert.equal(r.vendor,"مطعم التجربة");assert.equal(r.invoiceNumber,"7782");
   assert.equal(r.amount,41.4);
 });
 
-test("BIL-08 [BUG-BIL-02] PDF عربي بتنسيق يمين لليسار (العنوان يمين والمبلغ يسار) يرجع بلا مبلغ ولا منتجات",{todo:"BUG-BIL-02"},async()=>{
+test("BIL-08 [BUG-BIL-02 مُصلح في 4bc1c1d] PDF عربي بتنسيق يمين لليسار (العنوان يمين والمبلغ يسار) يرجع بلا مبلغ ولا منتجات",async()=>{
   const r=await read("ar_rtl.pdf");
   assert.equal(r.amount,41.4,"المبلغ");
   assert.ok(r.products.some(p=>p.name==="شاورما"),"المنتجات: "+JSON.stringify(r.products));
 });
 
-test("BIL-09 [BUG-BIL-03] «الإجمالي شامل الضريبة» يُستبعد لأن السطر فيه كلمة ضريبة",{todo:"BUG-BIL-03"},()=>{
+test("BIL-09 [BUG-BIL-03 مُصلح في 4bc1c1d] «الإجمالي شامل الضريبة» يُستبعد لأن السطر فيه كلمة ضريبة",()=>{
   assert.equal(parseBill("مطعم التجربة\nالإجمالي شامل الضريبة 41.40 ر.س").amount,41.4);
 });
 
@@ -66,7 +67,7 @@ test("BIL-10 الأرقام الهندية العربية في التاريخ ت
   assert.equal(r.date,"2026-11-10");assert.equal(r.currency,"SAR");
 });
 
-test("BIL-11 [BUG-BIL-04] اسم متجر من كلمتين بعده دولة يُقرأ كاسم الدولة فقط",{todo:"BUG-BIL-04"},async()=>{
+test("BIL-11 [BUG-BIL-04 مُصلح في 4bc1c1d] اسم متجر من كلمتين بعده دولة يُقرأ كاسم الدولة فقط",async()=>{
   const r=await read("kwd.pdf");
   assert.equal(r.vendor,"Demo Store Kuwait");
 });
@@ -86,13 +87,17 @@ test("BIL-13 ترجمة أسماء المنتجات", ()=>{
   assert.equal(productLabel("APPLE IPAD AIR 11"),"APPLE IPAD AIR 11","أنواع خارج القائمة تبقى بالإنجليزي");
 });
 
-test("BIL-14 [BUG-BIL-05] رفع نفس الفاتورة مرتين لنفس الحدث لا يُكتشف (نسخة من منطق DestinationReview.tsx:14,27)",{todo:"BUG-BIL-05"},async()=>{
-  const items:{notes:string}[]=[];
-  for(const f of ["en_basic.pdf","en_basic_copy.pdf"]){
-    await read(f);
-    const marker="فاتورة · "+numberForBill(); // كل رفع جديد يأخذ رقمًا عشوائيًا جديدًا
-    const warned=items.some(i=>i.notes===marker);
-    if(f==="en_basic_copy.pdf")assert.equal(warned,true,"لم يظهر تنبيه التكرار");
-    items.push({notes:marker});
-  }
+test("BIL-14 [BUG-BIL-05 مُصلح جزئيًا في 4bc1c1d] نفس الفاتورة برقم فاتورة تُكتشف لنفس الحدث", async()=>{
+  const a=await read("en_basic.pdf"),b=await read("en_basic_copy.pdf");
+  const bill=(r:typeof a)=>({id:numberForBill(),vendor:r.vendor!,ref:r.invoiceNumber||"",date:r.date!,receipt:r.receipt||""});
+  const first=await receiptMarker(bill(a),"ev-1"),second=await receiptMarker(bill(b),"ev-1");
+  assert.equal(sameReceipt(first,second),true);
+  const limit=receiptLimit([{notes:first,currency:"SAR",actualAmount:48.3}],second,"SAR",48.3,[48.3]);
+  assert.equal(limit.exceeds,true,"يمنع إضافة المبلغ مرة ثانية");
+});
+
+test("BIL-15 [BUG-BIL-05] فاتورة بلا رقم فاتورة أو إيصال ما زالت تتكرر بلا تنبيه",{todo:"BUG-BIL-05"},async()=>{
+  const r=await read("ar_inline.pdf");
+  const bill=()=>({id:numberForBill(),vendor:r.vendor!,ref:"",date:r.date!,receipt:""});
+  assert.equal(sameReceipt(await receiptMarker(bill(),"ev-1"),await receiptMarker(bill(),"ev-1")),true);
 });
