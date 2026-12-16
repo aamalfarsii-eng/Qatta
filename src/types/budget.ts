@@ -65,6 +65,7 @@ export interface BudgetCategory {
 }
 
 export interface ExpenseItem {
+  contractId?: string | null;
   phaseId?: string | null;
   /** القطة الشهرية: الشهر الذي ينتمي له البند (YYYY-MM) */
   monthKey?: string | null;

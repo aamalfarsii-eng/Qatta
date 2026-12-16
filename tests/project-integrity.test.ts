@@ -80,3 +80,12 @@ test("timeline includes same-day phases, leap days, excludes invalid ranges",()=
  assert.equal(d.rows.length,2);assert.equal(d.rows[1].width,50);assert.equal(d.marker,75);
  assert.equal(projectDates([{...p,startDate:"2024-02-30"}],"2024-02-28"),null);
 });
+
+import {contractTotals} from "../src/lib/contract.ts";
+test("contract installments across phases count existing expenses once",()=>{
+ const b=create(),c={id:"c",title:"a",amount:100000,phase:null};
+ b.items=[40000,35000,25000].map((n,i)=>({...b.items[0],id:String(i),phaseId:String(i),contractId:c.id,plannedAmount:n,actualAmount:i===0?15000:null}));
+ b.items.push({...b.items[0],id:"extra",contractId:null});
+ const r=contractTotals(b,c);
+ assert.equal(r.planned,100000);assert.equal(r.balance,85000);assert.equal(r.unallocated,0);assert.equal(r.items.length,3);
+});

@@ -151,6 +151,7 @@ export function createItem(
     dueDate: data.dueDate ?? null,
     excludedParticipantIds: data.excludedParticipantIds ?? [],
     notes: data.notes ?? null,
+    ...(data.contractId ? {contractId:data.contractId}:{}),
     ...(data.phaseId !== undefined ? { phaseId: data.phaseId } : {}),
     ...(data.monthKey ? { monthKey: data.monthKey } : {}),
     ...(data.recurring ? { recurring: true } : {}),

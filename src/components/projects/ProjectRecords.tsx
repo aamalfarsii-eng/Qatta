@@ -1,4 +1,6 @@
 "use client";
+import {ContractPanel} from "./ContractPanel";
+import type {ExpenseItem} from "@/types/budget";
 import {ProjectAttachment} from "./ProjectAttachment";
 import {useState,useEffect} from "react";
 import {getSupabase} from "@/lib/supabase";
@@ -8,14 +10,14 @@ import {formatMoney,formatDate} from "@/lib/format";
 import type {EventBundle} from "@/types/budget";
 
 type Kind="contract"|"plan"|"proof";
-type Entry={id:string;kind:Kind;title:string;body:string;amount:number|null;warranty:string|null;phase:string|null;attachment:string|null;updated_at:string};
+type Entry={contractor?:string|null;id:string;kind:Kind;title:string;body:string;amount:number|null;warranty:string|null;phase:string|null;attachment:string|null;updated_at:string};
 type Log={id:string;actor_name:string|null;source:string;label:string;action:string;created_at:string};
 const names:Record<string,string>={contract:"عقد",plan:"توصية",proof:"توثيق",project_tasks:"مهمة",expense_items:"مصروف"};
 const actions:Record<string,string>={INSERT:"أضاف",UPDATE:"عدّل",DELETE:"حذف"};
 const btn="rounded-xl bg-teal-50 px-3 py-2 text-sm font-bold text-teal-900";
 const field="w-full min-w-0 rounded-xl border border-sand-200 bg-white p-2 text-base";
 export type SaveTask=(title:string,notes:string,phaseId:string|null)=>Promise<boolean>;
-export function ProjectRecords({bundle,seed,clear,add}:{bundle:EventBundle;seed:string;clear:()=>void;add:SaveTask}){
+export function ProjectRecords({updateItems,editItem,bundle,seed,clear,add}:{updateItems:(items:ExpenseItem[])=>void;editItem:(item:ExpenseItem)=>void;bundle:EventBundle;seed:string;clear:()=>void;add:SaveTask}){
  const db=getSupabase(),event_id=bundle.event.id;
  const [tab,setTab]=useState<Kind|"history">("contract");
  const [records,setRecords]=useState<Entry[]>([]),[logs,setLogs]=useState<Log[]>([]);
@@ -66,7 +68,7 @@ export function ProjectRecords({bundle,seed,clear,add}:{bundle:EventBundle;seed:
  const day=today(),soon=new Date(Date.parse(day)+30*86400000).toISOString().slice(0,10);
  const status=(w:string|null)=>!w?"":w<day?"منتهٍ":w===day?"ينتهي اليوم":w<=soon?"ينتهي خلال ٣٠ يومًا":"ساري";
  const norm=(s:string)=>s.toLowerCase().replace(/[أإآ]/g,"ا").replace(/[ً-ٟـ]/g,"").trim();
- const list=records.filter(r=>r.kind===tab&&norm([r.title,r.body,bundle.event.phases?.find(p=>p.id===r.phase)?.title].join(" ")).includes(norm(query))&&
+ const list=records.filter(r=>r.kind===tab&&norm([r.title,r.contractor,r.body,bundle.event.phases?.find(p=>p.id===r.phase)?.title].join(" ")).includes(norm(query))&&
   (tab!=="contract"||!filter||(filter==="expired"?!!r.warranty&&r.warranty<day:!!r.warranty&&r.warranty>=day&&r.warranty<=soon)));
  return <details id="project-files" className="scroll-mt-24 rounded-2xl border border-sand-200 bg-white p-3 text-sm" open={open} onToggle={e=>show(e.currentTarget.open)}>
  <summary className="cursor-pointer py-2 font-bold">ملف المشروع · العقود والتوثيق والتوصيات والسجل</summary>
@@ -76,7 +78,7 @@ export function ProjectRecords({bundle,seed,clear,add}:{bundle:EventBundle;seed:
  {tab==="history"?<><p>آخر ١٠٠ عملية على المهام والمصاريف وملف المشروع منذ تفعيل السجل</p>
  {ready&&logs.map(l=><p key={l.id} className="border-b border-sand-100 py-2">{l.actor_name||"غير محدد"} · {actions[l.action]} {names[l.source]} · {l.label}<small className="block">{new Date(l.created_at).toLocaleString("ar-SA-u-ca-gregory")}</small></p>)}
  {ready&&!logs.length&&<p>لا توجد عمليات بعد.</p>}</>:<>
- {tab==="contract"&&<p className="my-2">قيمة العقد للتوثيق. سجّل الدفعات من تبويب الدفعات حتى تدخل في الميزانية.</p>}
+ {tab==="contract"&&<p className="my-2">احفظ العقد ثم وزّع قيمته على المراحل أو اربط دفعات مسجّلة. تدخل البنود الموزّعة فقط في الميزانية.</p>}
  {!draft&&<div className="my-3 space-y-2">
  <input type="search" className={field} aria-label="بحث في القسم" placeholder="ابحث بالعنوان أو التفاصيل أو المرحلة" value={query} onChange={e=>search(e.target.value)}/>
  {tab==="contract"&&<select className={field} aria-label="تصفية الضمان" value={filter} onChange={e=>choose(e.target.value)}><option value="">كل العقود</option><option value="soon">ضمان ينتهي خلال ٣٠ يومًا</option><option value="expired">ضمان منتهٍ</option></select>}
@@ -86,7 +88,7 @@ export function ProjectRecords({bundle,seed,clear,add}:{bundle:EventBundle;seed:
  <label className="block">العنوان<input className={field} maxLength={180} value={draft.title} onChange={e=>patch({title:e.target.value})}/></label>
  <label className="block">التفاصيل<textarea rows={4} className={field} maxLength={8000} value={draft.body} onChange={e=>patch({body:e.target.value})}/></label>
  <label className="block">المرحلة<select className={field} value={draft.phase||""} onChange={e=>patch({phase:e.target.value||null})}><option value="">بدون مرحلة</option>{bundle.event.phases?.map(p=><option key={p.id} value={p.id}>{p.title}</option>)}</select></label>
- {tab==="contract"&&<><label className="block">قيمة العقد ({bundle.event.baseCurrency})<input className={field} type="number" min="0" step="any" value={draft.amount??""} onChange={e=>patch({amount:e.target.value?Number(e.target.value):null})}/></label>
+ {tab==="contract"&&<><label className="block">المقاول أو المورد<input className={field} list="contractors-list" placeholder="الاسم فقط، لا يلزم حساب" maxLength={160} value={draft.contractor??""} onChange={e=>patch({contractor:e.target.value})}/><datalist id="contractors-list">{Array.from(new Set([...records.map(r=>r.contractor),...bundle.participants.filter(p=>p.projectRole==="contractor").map(p=>p.displayName)].filter(Boolean))).map(n=><option key={n} value={n!}/>)}</datalist></label><label className="block">قيمة العقد ({bundle.event.baseCurrency})<input className={field} type="number" min="0" step="any" value={draft.amount??""} onChange={e=>patch({amount:e.target.value?Number(e.target.value):null})}/></label>
  <label className="block">انتهاء الضمان<input className={field} type="date" value={draft.warranty||""} onChange={e=>patch({warranty:e.target.value||null})}/></label></>}
  {draft.attachment&&<p>المرفق محفوظ في التخزين. لا حاجة لإعادة رفعه.</p>}
  {!draft.attachment&&<label className="block">صورة أو PDF حتى ١٠ ميجابايت<input className={field} type="file" accept="image/jpeg,image/png,image/webp,application/pdf" onChange={e=>setFile(e.target.files?.[0]||null)}/></label>}
@@ -96,7 +98,8 @@ export function ProjectRecords({bundle,seed,clear,add}:{bundle:EventBundle;seed:
  {ready&&!list.length&&!draft&&<p className="py-2">{query||filter?"لا توجد نتائج مطابقة.":"لا توجد سجلات في هذا القسم."}</p>}
  {ready&&list.map(x=><div key={x.id} className="space-y-2 break-words border-t border-sand-200 py-3">
  <b>{x.title}</b> {bundle.event.phases?.find(p=>p.id===x.phase)?.title}
- {x.amount!=null&&<p>{formatMoney(x.amount,bundle.event.baseCurrency)}</p>}
+ {x.kind==="contract"&&<ContractPanel b={bundle} contract={x} update={updateItems} edit={editItem}/>}
+ {x.kind!=="contract"&&x.amount!=null&&<p>{formatMoney(x.amount,bundle.event.baseCurrency)}</p>}
  {x.warranty&&<p>الضمان · {formatDate(x.warranty)} {"· "+status(x.warranty)}</p>}
  <p className="whitespace-pre-wrap">{x.body}</p>
  <div className="flex flex-wrap gap-1">

@@ -8,7 +8,7 @@ import {projectReport} from "@/lib/projectReport";
 import {formatMoney,formatDate} from "@/lib/format";
 
 export type PaymentAction=(item?:ExpenseItem,vendor?:string)=>void;
-export function ProjectOverview({add,bundle,edit,openTask,openPhase}:{add:SaveTask;bundle:EventBundle;edit?:PaymentAction;openTask:(id:string)=>void;openPhase:(id:string)=>void}){
+export function ProjectOverview({updateItems,add,bundle,edit,openTask,openPhase}:{updateItems:(items:ExpenseItem[])=>void;add:SaveTask;bundle:EventBundle;edit?:PaymentAction;openTask:(id:string)=>void;openPhase:(id:string)=>void}){
  const [seed,setSeed]=useState("");
  const [tab,setTab]=useState(0);
  const [question,setQuestion]=useState(0);
@@ -41,7 +41,7 @@ export function ProjectOverview({add,bundle,edit,openTask,openPhase}:{add:SaveTa
   const a=document.createElement("a");a.href=url;a.download="تقرير المشروع "+r.day+".txt";a.click();setTimeout(()=>URL.revokeObjectURL(url),3000);
  }
  return <section className="min-w-0 rounded-3xl border border-sand-200 bg-white p-3 text-sm text-ink-900">
- {edit&&<ProjectRecords bundle={bundle} add={add} seed={seed} clear={()=>setSeed("")}/>}
+ {edit&&<ProjectRecords updateItems={updateItems} editItem={edit} bundle={bundle} add={add} seed={seed} clear={()=>setSeed("")}/>}
  <div className="mt-3 mb-3 flex flex-wrap gap-2 items-center justify-between"><h2 className="text-base font-bold">متابعة المشروع</h2><ProjectPrint bundle={bundle} r={r}/><button className={link} onClick={download}>نص</button></div>
  <div className="grid grid-cols-4 rounded-2xl bg-sand-100 p-1 text-xs">{tabs.map((t,i)=><button key={t} aria-pressed={tab===i} onClick={()=>setTab(i)} className={"rounded-xl py-3 font-bold "+(tab===i?"bg-teal-800 text-white":"")}>{t}</button>)}</div>
  {tab===0&&<>
@@ -82,3 +82,4 @@ export function ProjectOverview({add,bundle,edit,openTask,openPhase}:{add:SaveTa
  {v.items.map(payment)}{edit&&v.name&&<button className={link} onClick={()=>edit(undefined,v.name)}>+ جدولة دفعة</button>}</details>)}</div>}
  </section>
 }
+

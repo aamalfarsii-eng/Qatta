@@ -244,7 +244,7 @@ export function ProjectBoard({ paymentAction,taskFocus,onTaskSaved,
         )}
       </Card>
 
-      <ProjectOverview key={event.id} add={(title,notes,phaseId)=>commitTask(newTask(event.id,{title,notes,phaseId:phases.some(p=>p.id===phaseId)?phaseId:null},nextSort(tasks)))} bundle={bundle} edit={lead?paymentAction:undefined} openTask={setEditing} openPhase={id=>{
+      <ProjectOverview updateItems={items=>onChange({...bundle,items})} key={event.id} add={(title,notes,phaseId)=>commitTask(newTask(event.id,{title,notes,phaseId:phases.some(p=>p.id===phaseId)?phaseId:null},nextSort(tasks)))} bundle={bundle} edit={lead?paymentAction:undefined} openTask={setEditing} openPhase={id=>{
         setPicked(id);
         requestAnimationFrame(()=>document.getElementById("project-phase-details")?.scrollIntoView({block:"start"}));
       }}/>
