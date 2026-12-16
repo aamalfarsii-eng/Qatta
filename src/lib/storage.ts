@@ -21,7 +21,7 @@ import type {
 import type { MyTask, ProjectRole, ProjectTask } from "../types/project.ts";
 import { computeTotals } from "./accounting.ts";
 import { myTasksFromBundles,visibleTasks,myRole,seesAll,projectProgress,isOverdue } from "./project.ts";
-import { latestMonthKey, monthView } from "./monthly.ts";
+import { latestMonthKey, activeParticipants, itemMonthKey } from "./monthly.ts";
 import { nowIso, uuid } from "./ids.ts";
 import { looksLikePhone, normalizePhone } from "./phone.ts";
 import { sha256Hex, toPublicBundle } from "./privacy.ts";
@@ -103,7 +103,9 @@ export interface StorageAdapter {
 
 export function summarize(bundle: EventBundle, profile: Profile | null): EventSummary {
   // القطة الشهرية: البطاقة تعرض آخر شهر فقط
-  const t = computeTotals(bundle.event.type === "monthly" ? monthView(bundle, latestMonthKey(bundle)) : bundle);
+  // Carry affects balances only. Skip recomputing past months for dashboard totals.
+  const month = bundle.event.type === "monthly" ? latestMonthKey(bundle) : null;
+  const t = computeTotals(month ? { ...bundle, participants: activeParticipants(bundle,month), items: bundle.items.filter(item => itemMonthKey(item,month) === month) } : bundle);
   let projectStats:EventSummary["projectStats"];
   if(profile && bundle.event.type==="project"){
     const shown=visibleTasks(bundle,profile);

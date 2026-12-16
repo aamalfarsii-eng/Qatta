@@ -34,7 +34,8 @@ export const ROLE_HINTS: Record<ProjectRole, string> = {
 
 export const ASSIGNABLE_ROLES: ProjectRole[] = ["manager", "supervisor", "contractor", "worker", "viewer"];
 
-export const today = (): string => new Intl.DateTimeFormat("sv-SE",{timeZone:"Asia/Riyadh"}).format(new Date());
+const dayFormat = new Intl.DateTimeFormat("sv-SE",{timeZone:"Asia/Riyadh"});
+export const today = (): string => dayFormat.format(new Date());
 
 // ---------- الأدوار ----------
 

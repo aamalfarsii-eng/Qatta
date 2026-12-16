@@ -1,6 +1,7 @@
 "use client";
 import {computeTotals,eventDays,itemActualBase,computeTransfers} from "@/lib/accounting";
 import {formatMoney} from "@/lib/format";
+import {exportCsv} from "@/lib/exportCsv";
 import {today} from "@/lib/project";
 import type {EventBundle} from "@/types/budget";
 export function EventSummaryPanel({bundle:b}:{bundle:EventBundle}){
@@ -17,6 +18,18 @@ export function EventSummaryPanel({bundle:b}:{bundle:EventBundle}){
   const rows=b.items.filter(i=>i.currency===c);
   summary.push(formatMoney(rows.reduce((s,x)=>s+(x.actualAmount??0),0),c)+" ≈ "+fmt(rows.reduce((s,x)=>s+(itemActualBase(x,cur)??0),0)));
  }
+ function spreadsheet(){
+  const names=new Map(b.participants.map(p=>[p.id,p.displayName]));
+  const csv=exportCsv([
+   ["الحدث / Event","البند / Item","العملة / Currency","المخطط / Planned","الفعلي / Actual","الدافع / Paid by","عملة الحدث / Base currency","الفعلي بعملة الحدث / Base actual"],
+   ...b.items.map(i=>[e.name,i.title,i.currency,i.plannedAmount,i.actualAmount??"",names.get(i.paidByParticipantId??"")??"",cur,itemActualBase(i,cur)??""])
+  ]);
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));
+  a.download=e.name+".csv";
+  a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+ }
  function download(){
   const name=(id:string)=>b.participants.find(p=>p.id===id)?.displayName||"—";
   const rows=[e.name,now,...summary,"البنود · المخطط · الفعلي · الدافع",...b.items.map(i=>[i.title,formatMoney(i.plannedAmount,i.currency),i.actualAmount==null?"غير مدفوع":formatMoney(i.actualAmount,i.currency),name(i.paidByParticipantId||"")].join(" | ")),"التحويلات المقترحة",...computeTransfers(b).map(x=>name(x.fromParticipantId)+" إلى "+name(x.toParticipantId)+" · "+fmt(x.amount))];
@@ -25,5 +38,6 @@ export function EventSummaryPanel({bundle:b}:{bundle:EventBundle}){
  return <details className="rounded-2xl bg-surface p-4 text-sm"><summary className="cursor-pointer font-bold">{e.type==="trip"?"ملخص الرحلة والميزانية اليومية":"تقرير الحدث"}</summary>
  <div className="space-y-2 pt-3">{summary.map((row,i)=><p key={i}>{row}</p>)}
  {e.type==="trip"&&!days&&<p>حدّد تاريخ البداية والنهاية لحساب الميزانية اليومية.</p>}
- <button className="rounded-xl bg-teal-800 px-3 py-2 text-white" onClick={download}>تنزيل ملخص البنود والتسويات</button></div></details>
+ <button className="rounded-xl bg-teal-800 px-3 py-2 text-white" onClick={download}>تنزيل ملخص البنود والتسويات</button>
+ <button type="button" className="block rounded-xl border px-3 py-2" onClick={spreadsheet}>تنزيل البنود بعناوين عربية وإنجليزية (CSV)</button></div></details>
 }
