@@ -48,12 +48,12 @@ function bundle(): EventBundle {
   return b;
 }
 
-test("الأدوار: المالك، والمشارك بلا دور مدير، والعامل يرى مهامه فقط", () => {
+test("الأدوار: المالك، والمشارك بلا دور مشاهد، والعامل يرى مهامه فقط", () => {
   const b = bundle();
   assert.equal(myRole(b, owner), "owner");
   assert.equal(myRole(b, worker), "worker");
   b.participants[1].projectRole = null;
-  assert.equal(myRole(b, worker), "manager");
+  assert.equal(myRole(b, worker), "viewer");
   b.participants[1].projectRole = "worker";
   assert.deepEqual(visibleTasks(b, worker).map((t) => t.title), ["البلوك"]);
   assert.equal(visibleTasks(b, owner).length, 3);
@@ -77,7 +77,7 @@ test("التقدم من المهام، ومن حالة المرحلة إن لم 
   const [p1, p2] = b.event.phases!;
   assert.equal(phaseProgress(p1, b.tasks!), 0.5);
   assert.equal(phaseProgress(p2, b.tasks!), 0);
-  assert.equal(projectProgress(b.event.phases!, b.tasks!), 1 / 3);
+  assert.equal(projectProgress(b.event.phases!, b.tasks!), 0.25);
   assert.equal(projectProgress([{ ...p1, status: "done" }, p2], []), 0.5);
   assert.equal(phaseProgress({ ...p2, status: "done" }, []), 1);
 });
@@ -113,3 +113,4 @@ test("مهامي: من كل المشاريع، المتأخرة أولاً", () 
   assert.deepEqual(mine.map((m) => m.task.title), ["البلوك", "البلاط"]);
   assert.equal(mine[0].eventName, "بيت");
 });
+
