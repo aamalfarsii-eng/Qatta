@@ -33,7 +33,7 @@ export async function unifiedReader(file:Blob,name:string,report:(s:string)=>voi
    const res=await fetch("/api/parse-receipt",{method:"POST",headers:{Authorization:"Bearer "+token},body,signal:AbortSignal.timeout(52000)});
    if(!res.ok)throw Error();
    const a=await res.json(),date=fast.date||a.date;
-   const products:Product[]=a.products.map((p:Product&{months:number})=>({name:p.name,sku:p.sku||"",serial:p.serial||"",price:p.price,until:date&&Number.isInteger(p.months)&&p.months>0&&p.months<=240?expiry(date,p.months):""}));
+   const products:Product[]=a.products.map((p:Product&{months:number})=>({name:p.name,printed:p.printed,sku:p.sku||"",serial:p.serial||"",price:p.price,until:date&&Number.isInteger(p.months)&&p.months>0&&p.months<=240?expiry(date,p.months):""}));
    if(!products.length)throw Error();
    return {r:{vendor:fast.vendor||a.vendor,date,currency:fast.currency||a.currency,amount:fast.amount??a.total,invoiceNumber:fast.invoiceNumber||a.invoiceNumber,receipt:fast.receipt||a.receipt,products},info:"قراءة بالذكاء الاصطناعي"};
   }catch{info="تعذّر القارئ الذكي، استُخدمت قراءة الجهاز"}

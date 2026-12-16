@@ -30,6 +30,7 @@ const ReceiptSchema = z.object({
   lines: z
     .array(
       z.object({
+        printed:z.string().describe("اسم الصنف كما طبع في الفاتورة حرفيا بلغته الأصلية"),
         title:z.string().describe("اسم المنتج بالعربية، ترجم الوصف فقط وحافظ على العلامة والموديل والمقاسات"),
         sku:z.string().nullable().describe("رقم الصنف كما طبع"),
         serial:z.string().nullable().describe("الرقم التسلسلي الصريح فقط"),
@@ -113,7 +114,7 @@ export async function POST(req: Request) {
     const parsed = normalizeReceipt(response.parsed_output);
     if (!parsed.lines.length) return NextResponse.json({ error: "ما لقيت أسطر في الصورة، جرّب صورة أوضح" }, { status: 422 });
     const raw=response.parsed_output;
-    return NextResponse.json({...parsed,receipt:raw.receipt,invoiceNumber:raw.invoiceNumber,products:raw.lines.filter(x=>x.amount>0&&x.title.trim()).map(x=>({name:x.title.trim(),price:String(x.amount),sku:x.sku,serial:x.serial,months:x.months}))});
+    return NextResponse.json({...parsed,receipt:raw.receipt,invoiceNumber:raw.invoiceNumber,products:raw.lines.filter(x=>x.amount>0&&x.title.trim()).map(x=>({name:x.title.trim(),printed:x.printed,price:String(x.amount),sku:x.sku,serial:x.serial,months:x.months}))});
   } catch (err) {
     const msg =
       err instanceof Anthropic.AuthenticationError
@@ -126,4 +127,5 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: msg }, { status: 502 });
   }
 }
+
 

@@ -84,7 +84,7 @@ export function ReceiptImport({
         <Button className="mt-3 w-full" onClick={()=>openBills(files)} disabled={!files.length}>اقرأ الفاتورة</Button>
         <Button className="mt-2 w-full" variant="secondary" onClick={()=>openBills()}>اختيار من فواتيري</Button>
       </Card>}
-      {incoming&&<div className="p-3"><b>مراجعة الإضافة إلى {event.name}</b><p>ستُسجّل كمصروف مدفوع باسمك. يبقى الملف في فواتيرك الخاصة.</p><button onClick={cancel}>إلغاء الإضافة</button></div>}
+      {incoming&&<div className="p-3"><b>مراجعة الإضافة إلى {event.name}</b><p>راجع الأسعار قبل تسجيل المصروف.</p><button onClick={cancel}>إلغاء والعودة للفاتورة</button></div>}
       {result && (
         <Card className="p-4">
           <div className="grid grid-cols-2 gap-2">

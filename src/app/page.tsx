@@ -25,6 +25,8 @@ import type { Bill } from "@/lib/bills";
 import {listenBills} from "@/lib/autoBills";
 import {myRole,seesAll} from "@/lib/project";
 const Bills=dynamic(()=>import("@/components/bills/Bills"),{ssr:false,loading:()=> <p>جارٍ فتح فواتيري…</p>});
+import {isMonthly,latestMonthKey} from "@/lib/monthly";
+const DestinationReview=dynamic(()=>import("@/components/bills/DestinationReview"),{ssr:false});
 type SyncState = "idle" | "saving" | "saved" | "error";
 
 export default function Home() {
@@ -40,6 +42,7 @@ export default function Home() {
   const [loadingEvents, setLoadingEvents] = useState(false);
   const [bundle, setBundle] = useState<EventBundle | null>(null);
   const [archive,showArchive]=useState<{files?:File[],seed?:Partial<Bill>}|null>(null);
+  const [review,reviewBill]=useState<{bill:Bill;group:EventBundle[]}|null>(null);
   const [incoming,receive]=useState<{id:string,bill:Bill}|null>(null);
   const [syncLabel,label]=useState("");
   const uid=profile?.id;
@@ -275,15 +278,30 @@ export default function Home() {
 
   return (
     <>
-      {archive?<Bills key={profile.id} owner={profile.id} close={()=>showArchive(null)} events={events} current={bundle?.event.id} initialFiles={archive.files} seed={archive.seed} syncLabel={storage.mode==="cloud"?syncLabel||"جارٍ التحقق من المزامنة…":"محفوظ على هذا الجهاز فقط"} send={async(id,bill)=>{
+      {review&&<DestinationReview {...review} close={()=>{reviewBill(null);void refreshEvents(profile);window.scrollTo(0,0)}} save={async b=>{
+        const before=review.group.find(x=>x.event.id===b.event.id);
+        const latest=await storage.getBundle(b.event.id);
+        if(!latest||latest.event.archivedAt||JSON.stringify(latest.items.map(x=>[x.id,x.updatedAt]).sort())!==JSON.stringify(before?.items.map(x=>[x.id,x.updatedAt]).sort())||!before||latest.event.baseCurrency!==before.event.baseCurrency||JSON.stringify(latest.event.months)!==JSON.stringify(before.event.months))throw Error("تغيّرت بيانات الوجهة. ألغِ المراجعة وأعد فتحها.");
+        const additions=b.items.slice(before.items.length);
+        if(additions.some(i=>i.paidByParticipantId&&!latest.participants.some(p=>p.id===i.paidByParticipantId)))throw Error("تغيّر المشاركون. راجع الدافع.");
+        const updated=touch({...latest,items:[...latest.items,...additions]});
+        await storage.saveBundle(updated);
+        if(bundle?.event.id===b.event.id)setBundle(updated);
+        if(b.event.id===review.group.at(-1)?.event.id)showArchive(null);
+        notify("حُفظت البنود في "+b.event.name);
+      }}/>}
+      {archive?<div hidden={!!review}><Bills key={profile.id} owner={profile.id} close={()=>showArchive(null)} events={events} current={bundle?.event.id} initialFiles={archive.files} seed={archive.seed} syncLabel={storage.mode==="cloud"?syncLabel||"جارٍ التحقق من المزامنة…":"محفوظ على هذا الجهاز فقط"} send={async(ids,bill)=>{
         await flush();
-        const b=bundle?.event.id===id?bundle:await storage.getBundle(id);
+        const group=await Promise.all(ids.map(async id=>{
+        const b=await storage.getBundle(id);
+        if(b&&isMonthly(b)&&b.event.months?.find(m=>m.key===latestMonthKey(b))?.status==="closed")throw Error("مغلق");
         if(!b||b.event.archivedAt)throw Error("غير متاح");
         const member=b.participants.find(p=>p.profileId===profile.id||!!profile.phoneNormalized&&p.phoneNormalized===profile.phoneNormalized);
         if((b.event.ownerId!==profile.id&&member?.access==="view")||(b.event.type==="project"&&!seesAll(myRole(b,profile))))throw Error("غير مسموح");
-        ++openSeq.current;setFocus(null);setBundle(b);receive({id,bill});showArchive(null);
-        window.history.replaceState(null,"","?event="+encodeURIComponent(id));window.scrollTo(0,0);
-      }}/>:bundle ? (
+        return b;
+        }));
+        reviewBill({group,bill});window.scrollTo(0,0);
+      }}/></div>:bundle ? (
         <EventWorkspace openBills={openBills} incoming={incoming?.id===bundle.event.id?incoming.bill:undefined} clearIncoming={()=>receive(null)}
           key={bundle.event.id}
           bundle={bundle}
