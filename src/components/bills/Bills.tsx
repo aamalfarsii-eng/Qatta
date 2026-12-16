@@ -36,7 +36,7 @@ function Preview({file}:{file:Blob}) {
   const [url,set]=useState("");
   useEffect(()=>{const u=URL.createObjectURL(file);set(u);return ()=>URL.revokeObjectURL(u)},[file]);
   if(!url)return null;
-  return <div>{file.type==="application/pdf"?<a href={url} target="_blank" rel="noopener noreferrer">معاينة الفاتورة ↗</a>:<a href={url} target="_blank" rel="noopener noreferrer"><img src={url} alt="صورة الفاتورة" className="mx-auto max-h-72 rounded-xl" /></a>}</div>;
+  return <a href={url} target="_blank" rel="noopener noreferrer" className="text-center">عرض الفاتورة ↗</a>;
 }
 const filters=["الكل","ضمان سارٍ","ينتهي خلال ٣٠ يومًا","منتهي","غير محدد"];
 export default function Bills({owner,close}:{owner:string;close:()=>void}) {
@@ -121,7 +121,7 @@ export default function Bills({owner,close}:{owner:string;close:()=>void}) {
       await commit(db,[{bill,file}],draft.updated?"edit":"add");
       setRows(old=>[bill,...old.filter(x=>x.id!==bill.id)].sort((x,y)=>y.date.localeCompare(x.date)||y.updated-x.updated));
       setPaper(await nextPaper(db));set(bill);setEdit(false);paste("");window.scrollTo(0,0);
-      say("تم الحفظ. اكتب "+paperLabel(bill)+" على الورقة وضعها في "+(bill.folder||"الملف بترتيب الأرقام")+".");
+      say("حُفظت في «فواتير عامة» على هذا الجهاز. اكتب "+paperLabel(bill)+" على الورقة وضعها في "+(bill.folder||"الملف بترتيب الأرقام")+".");
       void navigator.storage?.persist?.().catch(()=>{});
     });
   }
@@ -133,7 +133,12 @@ export default function Bills({owner,close}:{owner:string;close:()=>void}) {
   }
   return <main className="bill-book mx-auto min-h-dvh max-w-3xl px-4 pb-24 safe-top">
     <header><button type="button" onClick={back} disabled={busy}>{edit?"إلغاء":"رجوع"}</button><h1>فواتير عامة</h1></header>
-    <p className="text-sm">أرشيف مستقل على هذا الجهاز لهذا الحساب. حذف بيانات المتصفح يزيله. احتفظ بنسخة احتياطية للانتقال أو الاستعادة.</p>
+    <p className="text-sm">تجد فواتيرك المحفوظة في «فواتير عامة» على نفس الجهاز والمتصفح والحساب.</p>
+    <details><summary>أين تُحفظ فواتيري؟</summary>
+      <p>يحفظ زر «حفظ الفاتورة» البيانات والمرفق داخل هذا المتصفح. حذف بيانات الموقع قد يمسح الأرشيف.</p>
+      <p>زر «تحميل الفاتورة» يحفظ ملفًا واحدًا في تنزيلات جهازك. لحفظ الأرشيف كاملًا، ارجع لقائمة الفواتير وافتح «النسخ الاحتياطي والاستعادة».</p>
+      <p>المزامنة يدوية. عند توفرها، اضغط «مزامنة الآن» لرفع نسخة مشفّرة ودمج الفواتير الجديدة. القراءة السحابية وحدها لا تحفظ نسخة في حسابك.</p>
+    </details>
     <div role="status" className="bill-msg" style={{position:"static"}}>{busy?(msg||"جارٍ التنفيذ…"):msg}</div>
     <fieldset disabled={busy||!db} className="min-w-0">
       <input hidden ref={camera} type="file" accept="image/*" capture="environment" aria-label="كاميرا" onChange={e=>{attach(e.target.files?.[0]);e.target.value=""}}/>
@@ -162,15 +167,15 @@ export default function Bills({owner,close}:{owner:string;close:()=>void}) {
         </button>)}</>:<>
         <article><h2>رقم الأرشيف <bdi>{paperLabel(draft)}</bdi></h2>
         {file&&<>
-          <div className="bill-row"><Preview file={file}/><button onClick={()=>download(file,paperLabel(draft)+"-"+draft.filename)}>تنزيل نسخة للجهاز</button></div>
+          <div className="grid grid-cols-2 gap-2"><Preview file={file}/><button onClick={()=>download(file,paperLabel(draft)+"-"+draft.filename)}>تحميل الفاتورة</button></div>
           {edit&&<>
             <button className="main w-full" onClick={()=>read()}>قراءة سريعة</button>
             <p className="text-sm">تقرأ نص PDF أو رمز الفاتورة QR على جهازك. قد لا يحتوي الرمز على أسماء المنتجات.</p>
-            <details><summary>تفاصيل ناقصة؟ جرّب قراءة الصورة</summary>
-              <button onClick={()=>read(false,false,true)}>فحص الصورة على الجهاز</button>
+            <details><summary>خيارات أخرى لقراءة الصور</summary>
+              <button onClick={()=>read(false,false,true)}>فحص الصورة على الجهاز · أبطأ</button>
               <p className="text-sm">يقرأ الحروف والأرقام من الصورة أو أول صفحة. يستغرق وقتًا أطول ولا يرفع الملف.</p>
               <button onClick={()=>read(false,true)}>قراءة سحابية</button>
-              <p className="text-sm">تُرسل صورة الصفحة الأولى بعد موافقتك إلى خادم حسبة. يتطلب تسجيل الدخول والإنترنت.</p>
+              <p className="text-sm">يرسل صورة الصفحة الأولى بعد موافقتك إلى خادم حسبة لقراءة النص فقط. يتطلب تسجيل الدخول والإنترنت، ولا يفعّل المزامنة.</p>
             </details>
           </>}
         </>}
