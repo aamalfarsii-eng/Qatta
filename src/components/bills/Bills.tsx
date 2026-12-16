@@ -1,5 +1,6 @@
 "use client";
 
+import BillReport from "./BillReport";
 import { useEffect, useRef, useState } from "react";
 import { SUPPORTED_CURRENCIES } from "@/types/budget";
 import { toLatinDigits } from "@/lib/phone";
@@ -131,7 +132,10 @@ export default function Bills({owner,close,events=[],current,initialFiles,seed,s
     if(amount&&(!/^\d+(\.\d{1,3})?$/.test(amount)||!Number.isFinite(Number(amount))))return say("اكتب المبلغ بدون فواصل آلاف، مثل 1250.50");
     const digits=draft.currency==="JPY"?0:["KWD","BHD","OMR"].includes(draft.currency)?3:2;
     if((amount.split(".")[1]?.length||0)>digits)return say("عدد المنازل العشرية المسموح لهذه العملة "+digits);
-    if(draft.ref.trim() && rows.some(r=>r.id!==draft.id&&normalize(r.vendor)===normalize(draft.vendor)&&normalize(r.ref)===normalize(draft.ref))&&!confirm("يوجد رقم فاتورة مطابق لهذا المتجر. حفظ نسخة أخرى؟"))return;
+    const duplicate=rows.find(r=>r.id!==draft.id&&normalize(r.vendor)===normalize(draft.vendor)&&(
+      (draft.ref.trim()&&normalize(r.ref)===normalize(draft.ref))||
+      (r.date===draft.date&&r.currency===draft.currency&&Number(amount)>0&&Number(r.amount)===Number(amount)&&(!r.ref||!draft.ref||!!draft.receipt&&draft.receipt===r.receipt))));
+    if(duplicate&&!confirm("قد تتكرر الفاتورة مع رقم الأرشيف "+paperLabel(duplicate)+" لدى "+duplicate.vendor+". حفظ نسخة أخرى؟"))return;
     const products=draft.products.filter(p=>p.name.trim()||p.until||p.serial);
     if(!draft.vendor.trim()||!draft.currency||!draft.date||products.some(p=>!p.name.trim()||(p.until&&p.until<draft.date)))return say("أكمل المتجر والعملة والتاريخ واسم كل منتج. تأكد أن الضمان لا ينتهي قبل الشراء.");
     const bill={...draft,amount,products,updated:Date.now()};
@@ -168,6 +172,7 @@ export default function Bills({owner,close,events=[],current,initialFiles,seed,s
         {draft&&<button onClick={()=>upload.current?.click()}>تغيير المرفق</button>}
         {!draft&&<button onClick={()=>{reset();set(fresh(paper));setEdit(true)}}>إدخال يدوي</button>}
       </div>}
+      {!draft&&rows.length>0&&<BillReport rows={rows} open={open}/>}
       {!draft&&rows.length>0&&<section className="my-3 rounded-2xl bg-sky-950 p-4 text-white"><div className="text-sm">ملف الضمانات · {rows.length} فاتورة</div><div className="mt-3 grid grid-cols-3 gap-2">{[1,2,3].map(i=><button key={i} style={{background:"#ffffff18",color:"white",padding:"10px 2px",fontSize:12,borderRadius:12}} aria-pressed={filter===i} onClick={()=>{select(filter===i?0:i);search("")}}><strong className="block text-xl">{rows.flatMap(r=>r.products).filter(p=>hits(p,i)).length}</strong>{["","منتج بضمان","خلال ٣٠ يومًا","انتهى ضمانه"][i]}</button>)}</div></section>}
       {!draft?<><input type="search" aria-label="بحث الفواتير" placeholder="المتجر، المنتج، الرقم، مكان الورقة…" value={q} onChange={e=>search(e.target.value)}/>
         <div className="bill-row">{filters.map((f,i)=><button key={i} aria-pressed={filter===i} onClick={()=>select(i)}>{f} · {rows.filter(b=>matches(b,i)).length}</button>)}</div>

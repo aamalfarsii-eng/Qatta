@@ -4,7 +4,8 @@ import { useState } from "react";
 import type { BudgetCategory, BudgetEvent, CategoryKey, ExpenseItem, Participant } from "@/types/budget";
 import { CATEGORY_ICONS, CATEGORY_KEYS, CATEGORY_LABELS, SUPPORTED_CURRENCIES } from "@/types/budget";
 import { toBase } from "@/lib/accounting";
-import { createItem, defaultRate } from "@/lib/factory";
+import {useRate} from "./useRate";
+import { createItem } from "@/lib/factory";
 import { formatMoney } from "@/lib/format";
 import { AmountInput, Button, canAutoFocus, Field, Select, TextInput, cx } from "../ui";
 import { Glyph } from "../Icon";
@@ -67,7 +68,7 @@ export function ItemForm({
   const [categoryKey, setCategoryKey] = useState<CategoryKey>(initial?.categoryKey ?? categories?.[0]?.key ?? "supplies");
   const [excluded, setExcluded] = useState<string[]>(initial?.excludedParticipantIds ?? []);
   const [currency, setCurrency] = useState(initial?.currency ?? event.baseCurrency);
-  const [rate, setRate] = useState<number | null>(initial?.exchangeRate ?? defaultRate(initial?.currency ?? event.baseCurrency, event.baseCurrency));
+  const {rate,setRate,hint,resetRate}=useRate(currency,event.baseCurrency,editing?initial?.exchangeRate:null);
   const [vendor, setVendor] = useState(initial?.vendor ?? "");
   const [dueDate, setDueDate] = useState(initial?.dueDate ?? "");
   const [phaseId, setPhaseId] = useState(initial?.phaseId ?? "");
@@ -78,7 +79,7 @@ export function ItemForm({
   const foreign = currency !== event.baseCurrency;
   const changeCurrency = (c: string) => {
     setCurrency(c);
-    setRate(defaultRate(c, event.baseCurrency));
+    resetRate();
   };
 
   const needsPayer = paid && (amount ?? 0) > 0 && participants.length > 0 && !paidBy;
@@ -246,7 +247,7 @@ export function ItemForm({
               </Select>
             </Field>
             {foreign ? (
-              <Field label={`1 ${currency} = ? ${event.baseCurrency}`} hint={rate && rate>0 ? "سعر تقريبي، عدّله إن لزم" : "أدخل سعر صرف أكبر من صفر للحفظ"}>
+              <Field label={`1 ${currency} = ? ${event.baseCurrency}`} hint={hint}>
                 <AmountInput precision={8} value={rate} onCommit={setRate} nullable />
               </Field>
             ) : (
@@ -288,6 +289,7 @@ export function ItemForm({
         </div>
       )}
 
+      {foreign&&!details&&<button type="button" onClick={()=>setDetails(true)}>{hint} · تعديل سعر الصرف</button>}
       <div className="flex gap-2 pt-1">
         <Button size="lg" className="h-14 flex-1 text-lg" onClick={save}>
           {needsPayer ? "حدد من دفع" : "حفظ"}

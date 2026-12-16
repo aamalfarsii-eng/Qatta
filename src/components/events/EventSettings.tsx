@@ -2,7 +2,8 @@
 
 import type { BudgetEvent, EventBundle, EventType } from "@/types/budget";
 import { EVENT_TYPE_ICONS, EVENT_TYPE_LABELS, SUPPORTED_CURRENCIES } from "@/types/budget";
-import { defaultRate } from "@/lib/factory";
+import {toBase} from "@/lib/accounting";
+import {parseAmountInput} from "@/lib/format";
 import { AmountInput, Button, Card, Field, SectionTitle, Segmented, Select, TextInput } from "../ui";
 
 export function EventSettings({
@@ -22,11 +23,15 @@ export function EventSettings({
 
   const changeBase = (base: string) => {
     if (base === event.baseCurrency) return;
-    if (!confirm(`تغيير العملة الأساسية إلى ${base} سيعيد ضبط أسعار الصرف للبنود على القيم الافتراضية. متابعة؟`)) return;
+    const factor=parseAmountInput(prompt("قيمة وحدة "+event.baseCurrency+" بعملة "+base+" لإعادة حساب الميزانية والبنود، استخدم نقطة للكسر")||"");
+    if(!factor||factor<=0||!Number.isFinite(factor))return;
+    if(!confirm("سيتم تحويل الميزانية والتصنيفات والتسويات بما فيها الشهور المغلقة، وتحديث أسعار صرف البنود. متابعة؟"))return;
     onChange({
       ...bundle,
-      event: { ...event, baseCurrency: base },
-      items: bundle.items.map((i) => ({ ...i, exchangeRate: defaultRate(i.currency, base) })),
+      event: { ...event, baseCurrency: base,totalBudget:toBase(event.totalBudget,factor,base) },
+      settlements:bundle.settlements.map(t=>({...t,amount:toBase(t.amount,factor,base)})),
+      categories:bundle.categories.map(c=>({...c,allocatedAmount:toBase(c.allocatedAmount,factor,base)})),
+      items: bundle.items.map((i) => ({ ...i, exchangeRate: i.currency===base?1:i.exchangeRate*factor })),
     });
   };
 
@@ -97,3 +102,4 @@ export function EventSettings({
     </Card>
   );
 }
+

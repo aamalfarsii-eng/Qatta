@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import type { TalkFocus } from "@/lib/talkCore";
 import type { CategoryKey, EventBundle, ExpenseItem, Profile } from "@/types/budget";
 import { CATEGORY_LABELS, EVENT_TYPE_ICONS, EVENT_TYPE_LABELS } from "@/types/budget";
-import { createItem, defaultRate } from "@/lib/factory";
+import { createItem } from "@/lib/factory";
 import { computeTotals } from "@/lib/accounting";
 import { formatDate } from "@/lib/format";
 import { activeParticipants, closeMonth, formatMonth, isMonthly, latestMonthKey, mergeMonthView, monthView, monthsOf, reopenMonth, startNextMonth } from "@/lib/monthly";
@@ -227,11 +227,7 @@ export function EventWorkspace({ openBills,incoming,clearIncoming,
               if(!incoming||!rows.length)return;
               const marker="فاتورة · "+incoming.id;
               if(bundle.items.some(i=>i.notes===marker)&&!confirm("سبق إضافة بنود من هذه الفاتورة. هل تريد إضافة المزيد؟"))return;
-              let rate=1;
-              if(meta.currency!==event.baseCurrency){
-                rate=Number(prompt("قيمة وحدة "+meta.currency+" بعملة "+event.baseCurrency,String(defaultRate(meta.currency,event.baseCurrency))));
-                if(!Number.isFinite(rate)||rate<=0)return notify("لم تتم الإضافة. أدخل سعر تحويل صحيحًا.");
-              }
+              const rate=meta.rate;
               clearIncoming();
               const items = rows.map((r) =>
                 createItem(event, {

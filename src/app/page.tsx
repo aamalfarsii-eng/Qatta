@@ -91,8 +91,10 @@ export default function Home() {
     if (!profile) return;
     refreshEvents(profile);
     // بعد الدخول وبوقت الفراغ: تجهيز أدوات الحدث، وتنظيف بقايا التخزين مرة باليوم
-    prefetchEventTools();
     runHousekeeping();
+    const net=(navigator as Navigator & {connection?:{saveData?:boolean;effectiveType?:string}}).connection;
+    if(net?.saveData||["slow-2g","2g","3g"].includes(net?.effectiveType||""))return;
+    prefetchEventTools();
     // مصروف البيت يتجهز بالخلفية، عشان أول ما تفتحه يطلع على طول
     if (window.localStorage.getItem("qatta-section") !== "home") {
       const warm = () => void warmPlan(profile, getPlanStore());

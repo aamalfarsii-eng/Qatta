@@ -7,6 +7,7 @@ import type {Bill} from "@/lib/bills";
 import { linesSum, totalGap, type ParsedReceipt } from "@/lib/receipt";
 
 import { AmountInput, Button, Card, SectionTitle, Select, TextInput, cx } from "../ui";
+import {useRate} from "../budget/useRate";
 import { IconChip } from "../Icon";
 
 export interface ReceiptRow {
@@ -23,7 +24,7 @@ export function ReceiptImport({
 }: {
   incoming?:Bill;openBills:(files?:File[])=>void;cancel:()=>void;event: BudgetEvent;
   categories: { key: CategoryKey; label: string }[];
-  onAdd: (rows: ReceiptRow[], meta: { vendor: string | null; date: string | null; currency: string }) => void;
+  onAdd: (rows: ReceiptRow[], meta: { vendor: string | null; date: string | null; currency: string;rate:number }) => void;
 }) {
   const [files, setFiles] = useState<File[]>([]);
   const fallback=categories[0]?.key??"supplies";
@@ -41,13 +42,15 @@ export function ReceiptImport({
     setFiles(all);
   };
   const currency = result?.currency || event.baseCurrency;
+  const {rate,hint,setRate}=useRate(currency,event.baseCurrency);
   const chosen = rows.filter((r) => r.on && r.amount > 0 && r.title.trim());
   const sum = linesSum(chosen);
   const gap = result ? totalGap(rows, result.total) : null;
   const patch = (i: number, p: Partial<ReceiptRow & { on: boolean }>) => setRows((list) => list.map((r, j) => (j === i ? { ...r, ...p } : r)));
 
   const save = (asOne: boolean) => {
-    const meta = { vendor: vendor.trim() || null, date: result?.date ?? null, currency };
+    if(!rate||rate<=0)return;
+    const meta = {rate, vendor: vendor.trim() || null, date: result?.date ?? null, currency };
     if (asOne) onAdd([{ title: vendor.trim() || "فاتورة", amount: result?.total ?? sum, categoryKey: chosen[0]?.categoryKey ?? fallback }], meta);
     else onAdd(chosen.map(({ title, amount, categoryKey }) => ({ title: title.trim(), amount, categoryKey })), meta);
   };
@@ -88,6 +91,7 @@ export function ReceiptImport({
             <TextInput value={vendor} onChange={(e) => setVendor(e.target.value)} placeholder="الجهة" aria-label="الجهة" />
             <p className="self-center text-xs text-ink-500">{result.date ?? "بدون تاريخ"} · {currency}</p>
           </div>
+          {currency!==event.baseCurrency&&<label>قيمة وحدة {currency} بعملة {event.baseCurrency}<AmountInput value={rate} onCommit={setRate} precision={8} nullable/><small>{hint}</small></label>}
           <ul className="mt-3 divide-y divide-sand-100">
             {rows.map((r, i) => (
               <li key={i} className={cx("grid grid-cols-[auto_1fr_6.5rem] items-center gap-2 py-2", !r.on && "opacity-45")}>
@@ -119,10 +123,10 @@ export function ReceiptImport({
           )}
           {result.confidence === "low" && <p className="mt-1 text-xs text-over-600">الصورة مو واضحة مرة، راجع المبالغ زين.</p>}
           <div className="mt-4 grid gap-2 sm:grid-cols-2">
-            <Button onClick={() => save(false)} disabled={!chosen.length}>
+            <Button onClick={() => save(false)} disabled={!rate||rate<=0||!chosen.length}>
               أضف {chosen.length} {chosen.length === 1 ? "بند" : "بنود"}
             </Button>
-            <Button variant="secondary" onClick={() => save(true)} disabled={!result.total&&!chosen.length}>
+            <Button variant="secondary" onClick={() => save(true)} disabled={!rate||rate<=0||(!result.total&&!chosen.length)}>
               أضف كامل الفاتورة · {formatMoney(result.total??sum,currency)}
             </Button>
           </div>
