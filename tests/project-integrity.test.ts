@@ -73,3 +73,10 @@ test("empty project, same-day deadlines and review queue",()=>{
  assert.equal(r.lateTasks.length,0);
  assert.equal(r.review.length,1);
 });
+import {projectDates} from "../src/lib/projectDates.ts";
+test("timeline includes same-day phases, leap days, excludes invalid ranges",()=>{
+ const p:ProjectPhase={id:"x",title:"x",status:"pending",startDate:"2024-02-29",endDate:"2024-02-29"};
+ const d=projectDates([p,{...p,startDate:"2024-02-28"},{...p,endDate:"2024-02-26"}],"2024-02-29")!;
+ assert.equal(d.rows.length,2);assert.equal(d.rows[1].width,50);assert.equal(d.marker,75);
+ assert.equal(projectDates([{...p,startDate:"2024-02-30"}],"2024-02-28"),null);
+});

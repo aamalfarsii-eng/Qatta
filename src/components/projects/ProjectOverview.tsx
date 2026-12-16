@@ -1,4 +1,6 @@
 "use client";
+import {ProjectRecords,type SaveTask} from "./ProjectRecords";
+import {projectDates} from "@/lib/projectDates";
 import {ProjectPrint,Analysis} from "./ProjectExtras";
 import {useMemo,useState} from "react";
 import type {EventBundle,ExpenseItem} from "@/types/budget";
@@ -6,10 +8,12 @@ import {projectReport} from "@/lib/projectReport";
 import {formatMoney,formatDate} from "@/lib/format";
 
 export type PaymentAction=(item?:ExpenseItem,vendor?:string)=>void;
-export function ProjectOverview({bundle,edit,openTask,openPhase}:{bundle:EventBundle;edit?:PaymentAction;openTask:(id:string)=>void;openPhase:(id:string)=>void}){
+export function ProjectOverview({add,bundle,edit,openTask,openPhase}:{add:SaveTask;bundle:EventBundle;edit?:PaymentAction;openTask:(id:string)=>void;openPhase:(id:string)=>void}){
+ const [seed,setSeed]=useState("");
  const [tab,setTab]=useState(0);
  const [question,setQuestion]=useState(0);
  const r=useMemo(()=>projectReport(bundle),[bundle]);
+ const dates=projectDates(r.timeline,r.day);
  const money=(n:number)=>formatMoney(n,bundle.event.baseCurrency);
  const biggest=r.timeline.filter(p=>p.spent>p.planned).sort((a,b)=>(b.spent-b.planned)-(a.spent-a.planned))[0];
  const next=r.payments.find(i=>i.dueDate&&i.dueDate>=r.day);
@@ -37,7 +41,8 @@ export function ProjectOverview({bundle,edit,openTask,openPhase}:{bundle:EventBu
   const a=document.createElement("a");a.href=url;a.download="تقرير المشروع "+r.day+".txt";a.click();setTimeout(()=>URL.revokeObjectURL(url),3000);
  }
  return <section className="min-w-0 rounded-3xl border border-sand-200 bg-white p-3 text-sm text-ink-900">
- <div className="mb-3 flex flex-wrap gap-2 items-center justify-between"><h2 className="text-base font-bold">متابعة المشروع</h2><ProjectPrint bundle={bundle} r={r}/><button className={link} onClick={download}>نص</button></div>
+ {edit&&<ProjectRecords bundle={bundle} add={add} seed={seed} clear={()=>setSeed("")}/>}
+ <div className="mt-3 mb-3 flex flex-wrap gap-2 items-center justify-between"><h2 className="text-base font-bold">متابعة المشروع</h2><ProjectPrint bundle={bundle} r={r}/><button className={link} onClick={download}>نص</button></div>
  <div className="grid grid-cols-4 rounded-2xl bg-sand-100 p-1 text-xs">{tabs.map((t,i)=><button key={t} aria-pressed={tab===i} onClick={()=>setTab(i)} className={"rounded-xl py-3 font-bold "+(tab===i?"bg-teal-800 text-white":"")}>{t}</button>)}</div>
  {tab===0&&<>
  <div className="my-3 grid grid-cols-2 gap-2">{[["التكلفة المتوقعة",r.forecast],["متبقي الدفعات",r.remaining]].map(([title,n])=><div key={title} className="rounded-2xl bg-teal-50 p-3">{title}<bdi className="block font-bold">{money(Number(n))}</bdi></div>)}</div>
@@ -49,8 +54,18 @@ export function ProjectOverview({bundle,edit,openTask,openPhase}:{bundle:EventBu
  <details className="mt-3 rounded-2xl bg-sand-100 p-3">
  <summary className="cursor-pointer font-bold">مساعد المشروع</summary>
  <div className="my-2 flex flex-wrap gap-1">{["بماذا أبدأ؟","وين التجاوز؟","متى أدفع؟"].map((q,i)=><button key={q} className={question===i?"rounded-xl bg-teal-800 p-2 text-xs text-white":link} aria-pressed={question===i} onClick={()=>setQuestion(i)}>{q}</button>)}</div>
- <p aria-live="polite">{advice[question]}</p>{edit&&<Analysis bundle={bundle} r={r} topic={question}/>}</details></>}
+ <p aria-live="polite">{advice[question]}</p>{edit&&<><button className="py-2 font-bold text-teal-800" onClick={()=>setSeed(advice[question])}>مراجعة وحفظ الاقتراح</button><Analysis keep={setSeed} bundle={bundle} r={r} topic={question}/></>}</details></>}
  {tab===1&&<>
+ {dates?<div className="my-3 rounded-2xl bg-sand-100 p-3">
+ <strong>الجدول الزمني</strong>
+ <div className="my-2 flex justify-between text-xs"><bdi>{formatDate(dates.start)}</bdi><bdi>{formatDate(dates.end)}</bdi></div>
+ {dates.rows.map(p=><button className="block w-full py-1 text-start text-xs" key={p.id} onClick={()=>openPhase(p.id)}>
+ {p.title} · {p.progress}٪ {p.late?"· متأخرة":""}
+ <span className="relative my-1 block h-3 overflow-hidden rounded-full bg-white">
+ <span style={{right:p.offset+"%",width:p.width+"%"}} className="absolute inset-y-0 min-w-px overflow-hidden rounded-full bg-teal-100"><span style={{width:p.progress+"%"}} className="block h-full bg-teal-700"/></span>
+ {dates.marker!==null&&<span className="absolute inset-y-0 w-0.5 bg-orange-600" style={{right:dates.marker+"%"}}/>}</span></button>)}
+ <p className="text-xs">الفاتح مدة المرحلة والداكن نسبة الإنجاز{dates.marker!==null?" والخط البرتقالي يمثل اليوم":""}.</p>
+ {dates.rows.length<r.timeline.length&&<p>توجد مراحل تحتاج لتاريخ بداية ونهاية صحيحين.</p>}</div>:<p className="pt-3">حدّد بداية ونهاية مرحلة لعرض الجدول الزمني.</p>}
  {!r.timeline.length&&<p className="py-4">أضف مرحلة من قسم المراحل أدناه.</p>}
  {r.timeline.map(p=><button key={p.id} className="block w-full border-b border-sand-100 py-4 text-start" onClick={()=>openPhase(p.id)}>
  <span className="flex justify-between gap-2 font-bold"><span>{p.title}</span><b>{p.progress}٪</b></span>

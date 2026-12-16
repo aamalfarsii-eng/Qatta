@@ -8,16 +8,17 @@ import {formatMoney} from "@/lib/format";
 import {projectProgress} from "@/lib/project";
 type Props={bundle:EventBundle;r:ReturnType<typeof projectReport>};
 const progress=(b:EventBundle)=>Math.round(100*projectProgress(b.event.phases??[],b.tasks??[]));
-export function Analysis({bundle,r,topic}:Props&{topic:number}){
+export function Analysis({bundle,r,topic,keep}:Props&{topic:number;keep:(v:string)=>void}){
+ const [ok,setOk]=useState(false);
  const [busy,setBusy]=useState(false),[answer,setAnswer]=useState("");
  const active=useRef<AbortController|null>(null);
  const body=JSON.stringify({id:bundle.event.id,currency:bundle.event.baseCurrency,topic,stats:{
   budget:r.totals.plannedWithContingency,actual:r.totals.actualTotal,forecast:r.forecast,remaining:r.remaining,overdueAmount:r.lateAmount,lateTasks:r.lateTasks.length,review:r.review.length,latePhases:r.timeline.filter(p=>p.late).length,undatedPayments:r.payments.filter(p=>!p.dueDate).length,progress:progress(bundle)
  }});
- useEffect(()=>{setBusy(false);setAnswer("");return ()=>{active.current?.abort();active.current=null}},[body]);
+ useEffect(()=>{setOk(false);setBusy(false);setAnswer("");return ()=>{active.current?.abort();active.current=null}},[body]);
  async function analyze(){
   const ctl=new AbortController();active.current=ctl;
-  setBusy(true);setAnswer("");
+  setOk(false);setBusy(true);setAnswer("");
   const timer=setTimeout(()=>ctl.abort(),25000);
   try{
    const token=(await getSupabase()?.auth.getSession())?.data.session?.access_token;
@@ -25,6 +26,7 @@ export function Analysis({bundle,r,topic}:Props&{topic:number}){
    if(!token){setAnswer("سجّل الدخول بحسابك السحابي لاستخدام التحليل.");return}
    const res=await fetch("/api/project-analysis",{method:"POST",body,signal:ctl.signal,headers:{"Content-Type":"application/json",Authorization:"Bearer "+token}});
    const data=await res.json();
+   if(!ctl.signal.aborted)setOk(res.ok);
    if(!ctl.signal.aborted)setAnswer(res.ok?data.answer:res.status===429?"انتظر ١٢ ثانية ثم أعد المحاولة.":res.status===403?"التحليل متاح لمالك المشروع ومديره.":res.status===401?"أعد تسجيل الدخول.":"تعذر التحليل السحابي. التوصية المحلية متاحة أعلاه.");
   }catch{if(!ctl.signal.aborted)setAnswer("تعذر الاتصال. حاول مجددًا.")}
   finally{clearTimeout(timer);if(active.current===ctl){setBusy(false);if(ctl.signal.aborted)setAnswer("انتهت مهلة الاتصال.")}}
@@ -32,7 +34,7 @@ export function Analysis({bundle,r,topic}:Props&{topic:number}){
  return <div className="mt-3 border-t border-sand-200 pt-3">
  <p className="text-xs">عند الطلب تُرسل مؤشرات المشروع المالية والتنفيذية للذكاء الاصطناعي دون الأسماء أو ملفات الفواتير.</p>
  <button disabled={busy} onClick={analyze} className="my-2 rounded-xl bg-teal-800 px-3 py-2 text-white">{busy?"جارٍ التحليل…":"تحليل بالذكاء الاصطناعي"}</button>
- <p role="status" className="whitespace-pre-wrap break-words">{answer}</p></div>
+ <p role="status" className="whitespace-pre-wrap break-words">{answer}</p>{ok&&answer&&<button className="py-2 font-bold text-teal-800" onClick={()=>keep(answer)}>مراجعة وحفظ التوصية</button>}</div>
 }
 
 export function ProjectPrint({bundle,r}:Props){
