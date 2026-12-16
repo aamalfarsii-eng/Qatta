@@ -10,16 +10,19 @@ export function parseBill(input:string,filename="",ocr=false){
  const vendor=jarir?"مكتبة جرير":candidate&&!/\d{2}|[^\p{L}\p{N} .&'’-]|invoice|receipt|فاتورة|ضريبية|^PDF /iu.test(candidate)&&/[\p{L}]{3}/u.test(candidate)&&(!ocr||/merchant|seller|المتجر/i.test(text))?candidate:null;
  let date=extractDate(text.match(/(?:date|التاريخ)\s*[:：]?\s*(\d{1,4}[-/.]\d{1,2}[-/.]\d{2,4})/i)?.[1]||text);
  let invoiceNumber=text.match(/(?:receipt|invoice|رقم\s*(?:الفاتورة|الإيصال))\s*(?:number|no\.?|#)?\s*[:：#]?\s*([a-z0-9/-]*\d[a-z0-9/-]*)/i)?.[1]||null;
- const barcode=jarir&&((filename.match(/^(\d{18})(?!\d)/)||text.match(/\b(\d{18})\b/))?.[1]);
- if(barcode){
-  const day=extractDate("20"+barcode.slice(12,14)+"-"+barcode.slice(14,16)+"-"+barcode.slice(16));
-  const store=text.match(/Store ID\s*:\s*(\d+)/i)?.[1],reg=text.match(/Register No\.?\s*:\s*(\d+)/i)?.[1];
-  if(day&&store===barcode.slice(0,5)&&reg===barcode.slice(5,8)&&(!date||day===date)){
-   date=day;invoiceNumber=barcode.slice(8,12);
+ const barcode=jarir?(text.match(/\b\d{18}\b/)?.[0]||filename.match(/^(\d{18})(?!\d)/)?.[1]):null;
+ if(date&&date>localDay())date=null;
+ if(jarir){
+  const ref=invoiceNumber;
+  invoiceNumber=null;
+  if(barcode){
+   const day=extractDate("20"+barcode.slice(12,14)+"-"+barcode.slice(14,16)+"-"+barcode.slice(16));
+   const store=text.match(/Store ID\s*:\s*(\d+)/i)?.[1],reg=text.match(/Register No\.?\s*:\s*(\d+)/i)?.[1];
+   if(day&&day<=localDay()&&(!date||day===date)&&(!store||store===barcode.slice(0,5))&&(!reg||reg===barcode.slice(5,8))&&(day===date||ref===barcode.slice(8,12)||!!(store&&reg))){
+    date=day;invoiceNumber=barcode;
+   }
   }
  }
- if(date&&date>localDay())date=null;
- if(ocr&&invoiceNumber&&!barcode&&/\d{10,}\.{2,}/.test(text)&&!text.split(/\n/).some(l=>/\d{10,}/.test(l)&&l.includes(invoiceNumber!)))invoiceNumber=null;
  const currency=extractCurrency(text);
  const totals:{rank:number;value:number}[]=[];
  lines.forEach((l,i)=>{
@@ -29,6 +32,8 @@ export function parseBill(input:string,filename="",ocr=false){
   let tail=l.replace(/^.*(?:total\s*paid|grand\s*total|total\s*due|amount\s*paid|amount due|total|الإجمالي|الاجمالي|المجموع|المبلغ المدفوع)/i,"");
   if(!/\d/.test(tail))tail=lines.slice(i+1,i+4).find(v=>/^(?:[A-Z]{3} )?\d+(?:[.,٫٬]\d+)*(?: [A-Z]{3})?$/.test(v))||"";
   if(!tail||/[%:/]/.test(tail))return;
+  tail=tail.replace(/(\d)\s*[.٫]\s*(\d{2})(?!\d)/g,"$1.$2");
+  if(ocr&&rank===3)tail=tail.replace(/^(\d{1,6}) (\d{2})$/,"$1.$2");
   const nums=tail.match(/\d+(?:[.,٫٬]\d+)*/g)||[];
   const last=nums.at(-1);
   if(!last||((ocr||nums.length>1)&&!/[.,٫]\d{2,3}$/.test(last)))return;
@@ -36,17 +41,45 @@ export function parseBill(input:string,filename="",ocr=false){
   if(value!==null)totals.push({rank,value});
  });
  const best=totals.sort((a,b)=>b.rank-a.rank)[0];
- const amount=best&&!totals.some(t=>t.rank===best.rank&&t.value!==best.value)?best.value:null;
+ let amount=best&&!totals.some(t=>t.rank===best.rank&&t.value!==best.value)?best.value:null;
+ if(ocr&&jarir&&!amount){
+  const start=lines.findIndex(l=>/VAT Summary/i.test(l));
+  if(start>=0){
+   const cents=lines.slice(start,start+42).flatMap(l=>{
+    const m=l.match(/^(\d{1,7})[. ](\d{2})$/);
+    return m?[Number(m[1])*100+Number(m[2])]:[];
+   }).filter(x=>x>0);
+   const confirmed=new Set<number>();
+   for(let i=0;i+1<cents.length;i++){
+    const net=cents[i],tax=cents[i+1],sum=net+tax;
+    if(tax<net&&cents.filter(v=>v===sum).length>=2)confirmed.add(sum);
+   }
+   if(confirmed.size===1)amount=Array.from(confirmed)[0]/100;
+  }
+ }
  const products:Product[]=[];
+ const productName=(l:string)=>{
+  if(/^(total|vat|tax|discount|subtotal|change|payment|amount|الإجمالي|المجموع|الضريبة|ضمان|warranty|serial|رقم)/i.test(l))return "";
+  const row=l.match(/^(.{3,85}?)\s+\d{1,3}\s+\d+[.٫]\d{2}(?:\s+\d+[.٫]\d{2})+/);
+  if(row&&/\p{L}{2}/u.test(row[1]))return row[1];
+  return l.match(/^(?:product|item|المنتج|اسم المنتج)\s*[:：]\s*(.{2,90})/i)?.[1]||
+   (jarir?l.match(/^(?:\d+ )?((?:CABLE|ADAPTER|CHARGER|APPLE|SAMSUNG|LAPTOP|HEADSET|IPHONE|IPAD|MACBOOK|USB|MONITOR|PRINTER|KEYBOARD|MOUSE|BOOK|TABLET|WATCH)\b[^؀-ۿ]{2,85})/i)?.[1]:"");
+ };
  for(let i=0;i<lines.length&&products.length<80;i++){
   const l=lines[i];
-  const name=l.match(/^(?:product|item|المنتج|اسم المنتج)\s*[:：]\s*(.{2,90})/i)?.[1]||
-   (jarir?l.match(/^(?:\d+ )?((?:CABLE|ADAPTER|CHARGER|APPLE|SAMSUNG|LAPTOP|HEADSET|IPHONE|IPAD|MACBOOK|USB|MONITOR|PRINTER|KEYBOARD|MOUSE|BOOK|TABLET|WATCH)\b[^؀-ۿ]{2,85})/i)?.[1]:null);
+  const name=productName(l);
   if(!name)continue;
-  const detail=[l,...lines.slice(i+1,i+7)].join("\n").split(/\n(?=Product:|Item:|المنتج:|CABLE |ADAPTER |Total )/i)[0];
-  const months=detail.match(/(?:ضمان|warranty)\s*[:：]?\s*(\d{1,2})\s*(?:شهر|month)/i)?.[1];
+  let detail=l;
+  for(const line of lines.slice(i+1,i+7)){
+   if(productName(line)||/^(?:Total|VAT|الإجمالي|Payment)/i.test(line))break;
+   detail+="\n"+line;
+  }
+  const end=detail.match(/(?:warranty (?:until|expires?|end)|انتهاء الضمان)\s*[:：]?\s*(\d{1,4}[-/.]\d{1,2}[-/.]\d{2,4})/i)?.[1];
+  const months=detail.match(/(?:الضمان|ضمان|warranty)\s*[:：]?\s*(\d{1,2})\s*(?:شهر|month)/i)?.[1]||detail.match(/(\d{1,2})[- ]*months? warranty/i)?.[1];
+  const years=detail.match(/(?:الضمان|ضمان|warranty)\s*[:：]?\s*(\d{1,2})\s*(?:سنة|سنوات|year)/i)?.[1];
+  const duration=months?+months:years?+years*12:0;
   const serial=ocr?"":detail.match(/(?:Serial\s*#|S\/N|الرقم التسلسلي)\s*[:：]?\s*([A-Z0-9-]{4,})/i)?.[1]||"";
-  products.push({name:name.split(/\s+\d+\s+\d+[.٫]/)[0].trim(),serial,until:date&&months?expiry(date,+months):""});
+  products.push({name:name.split(/\s+\d+\s+\d+[.٫]/)[0].trim(),serial,until:end?extractDate(end)||"":date&&duration?expiry(date,duration):""});
  }
  return {vendor,date,amount,currency,invoiceNumber,products};
 }

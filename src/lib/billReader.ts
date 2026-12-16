@@ -1,23 +1,63 @@
 import {parseBill} from "./billParse";
 const base="/bill-reader/";
-async function scan(canvas:HTMLCanvasElement,report:(v:string)=>void){
- report("جارٍ تحميل قارئ الصور على جهازك…");
- const {createWorker,PSM}=await import("tesseract.js");
- const w=await createWorker("eng",1,{workerPath:base+"worker.min.js",corePath:location.origin+base+"core.wasm.js",langPath:location.origin+base.slice(0,-1),logger:m=>{if(m.status==="recognizing text")report("قراءة الصورة "+Math.round(100*m.progress)+"٪")}});
- try{
-  const c=canvas,ctx=c.getContext("2d")!;
+async function scan(canvas:HTMLCanvasElement,report:(v:string)=>void,online:boolean){
+ const c=canvas,ctx=c.getContext("2d")!;
+
 let {width:W,height:H}=c;const imgData=ctx.getImageData(0,0,W,H),data=imgData.data;
 function clean(start:number,step:number,n:number,min:number){let run=0;for(let j=0;j<=n;j++){let v=start+j*step;if(j<n&&data[v]<191){run++;continue}if(run>=min)for(let k=v-run*step;k<v;k+=step)data[k]=data[k+1]=data[k+2]=255;run=0}}
 for(let y=0;y<H;y++)clean(y*W*4,4,W,W*.09);
 for(let x=0;x<W;x++)clean(x*4,4*W,H,W*.054);
 ctx.putImageData(imgData,0,0);
+  if(online){
+   report("جارٍ تحليل صورة الفاتورة على خادم حسبة…");
+   const db=(await import("./supabase")).getSupabase();
+   const token=(await db?.auth.getSession())?.data.session?.access_token;
+   if(!token)throw Error("login");
+   const png=await new Promise<Blob|null>(resolve=>c.toBlob(resolve,"image/png"));
+   if(!png||png.size>4000000)throw Error("size");
+   const res=await fetch("/api/read-bill",{method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"image/png"},body:png,signal:AbortSignal.timeout(44000)});
+   if(!res.ok)throw Error(res.status===401?"login":"server");
+   return String((await res.json()).text||"");
+  }
+ report("جارٍ تحميل قارئ الصور على جهازك…");
+ const {createWorker,PSM}=await import("tesseract.js");
+ const w=await createWorker("eng",1,{workerPath:base+"worker.min.js",corePath:location.origin+base+"core.wasm.js",langPath:location.origin+base.slice(0,-1),logger:m=>{if(m.status==="recognizing text")report("قراءة الصورة "+Math.round(100*m.progress)+"٪")}});
+ try{
   await w.setParameters({tessedit_pageseg_mode:PSM.SPARSE_TEXT});
   return (await w.recognize(c)).data.text;
  }finally{await w.terminate()}
 }
-export async function readBill(file:Blob,name:string,report:(v:string)=>void){
+export async function readBill(file:Blob,name:string,report:(v:string)=>void,online=false,deep=false){
  const canvas=document.createElement("canvas");
  const ctx=canvas.getContext("2d")!;
+ async function imageResult(base?:ReturnType<typeof parseBill>){
+  const qr=await (await import("./qrBill")).readTaxCode(canvas).catch(()=>null);
+  const hint=qr?qr.vendor+"\nDate: "+qr.date+"\n":"";
+  if(qr&&!online&&!deep){
+    const parsed=parseBill(hint,name);
+    return {...parsed,vendor:base?.vendor||parsed.vendor||qr.vendor,invoiceNumber:base?.invoiceNumber||parsed.invoiceNumber,amount:qr.amount,date:qr.date,currency:base?.currency||parsed.currency,products:base?.products||[]};
+  }
+  // In a tabular receipt, restrict recognition to the header and transaction grid.
+  if(!deep){
+    const w=canvas.width,h=canvas.height,px=ctx.getImageData(0,0,w,h).data;
+    const bands:number[]=[];
+    for(let y=0;y<h;y++){
+     let n=0;for(let x=0;x<w;x+=4)if(px[4*(y*w+x)]<145)n++;
+     if(n>w*.16&&(!bands.length||y-bands[bands.length-1]>5))bands.push(y);
+    }
+    if(bands.length>=6){
+     const first=bands.findIndex((y,i)=>bands[i+5]-y<w*.43);
+     if(first>=0){
+      const start=Math.max(0,bands[first]-Math.round(w*.14));
+      const end=Math.min(h,bands[first]+Math.round(w*.54));
+      if(end-start<h*.78){const part=ctx.getImageData(0,start,w,end-start);canvas.height=part.height;ctx.putImageData(part,0,0)}
+     }
+    }
+  }
+  const parsed=parseBill(hint+await scan(canvas,report,online),name,true);
+  if(qr){parsed.amount=qr.amount;parsed.vendor=parsed.vendor||qr.vendor;parsed.date=qr.date}
+  return parsed;
+ }
  if(file.type==="application/pdf"){
   report("جارٍ قراءة نص الفاتورة على جهازك…");
   const pdf=await import("pdfjs-dist/legacy/build/pdf.mjs");
@@ -39,21 +79,21 @@ export async function readBill(file:Blob,name:string,report:(v:string)=>void){
     text+="\n"+Array.from(rows).sort((a,b)=>b[0]-a[0]).map(([,r])=>r.sort((a,b)=>a.x-b.x).map(a=>a.s).join(" ")).join("\n");
    }
    const r=parseBill(text,name);
-   if(r.amount!=null&&r.date&&r.vendor)return r;
+   if(!deep&&!online&&r.date&&r.vendor&&r.amount!=null)return r;
    report("نص PDF غير مكتمل. جارٍ فحص صورة الصفحة الأولى…");
    const page=await doc.getPage(1),v=page.getViewport({scale:1});
    const viewport=page.getViewport({scale:Math.min(3.5,2200/v.width,3400/v.height)});
    canvas.width=viewport.width;canvas.height=viewport.height;
    try{
     await page.render({canvas,viewport}).promise;
-    const o=parseBill(await scan(canvas,report),name,true);
+    const o=await imageResult(r);
     return {vendor:r.vendor||o.vendor,date:r.date||o.date,currency:r.currency||o.currency,amount:r.amount??o.amount,invoiceNumber:r.invoiceNumber||o.invoiceNumber,products:r.products.length?r.products:o.products};
-   }catch{return r}
+   }catch(e){if(online)throw e;return r}
   }finally{await task.destroy()}
  }
  const img=await createImageBitmap(file);
  const scale=Math.min(3,2200/img.width,4700/img.height,Math.sqrt(10000000/(img.width*img.height)));
  canvas.width=img.width*scale;canvas.height=img.height*scale;
  ctx.filter="grayscale(1) contrast(1.5)";ctx.drawImage(img,0,0,canvas.width,canvas.height);img.close();
- return parseBill(await scan(canvas,report),name,true);
+ return imageResult();
 }

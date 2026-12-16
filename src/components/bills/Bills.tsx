@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { SUPPORTED_CURRENCIES } from "@/types/budget";
 import { toLatinDigits } from "@/lib/phone";
+import { cloudAvailable,transferArchive } from "@/lib/billCloud";
 import { parseBill } from "@/lib/billParse";
 import { backup, restore, openArchive, commit, original, list, numberForBill, paperLabel, nextPaper, normalize, remaining, localDay, expiry, files, limit, type Bill, type Product } from "@/lib/bills";
 
@@ -32,6 +33,8 @@ function Preview({file}:{file:Blob}) {
 }
 const filters=["الكل","ضمان سارٍ","ينتهي خلال ٣٠ يومًا","منتهي","غير محدد"];
 export default function Bills({owner,close}:{owner:string;close:()=>void}) {
+  const [cloud,enable]=useState(false);
+  useEffect(()=>{let off=false;cloudAvailable(owner).then(ok=>{if(!off)enable(ok)}).catch(()=>{});return ()=>{off=true}},[owner]);
   const [db,setDb]=useState<IDBDatabase>();
   const [paper,setPaper]=useState("001");
   const [rows,setRows]=useState<Bill[]>([]);
@@ -63,27 +66,36 @@ export default function Bills({owner,close}:{owner:string;close:()=>void}) {
     work(true);say("");
     try{await fn()}catch{say(error)}finally{work(false)}
   }
+  function syncCloud(mode:"sync"|"remove"){
+    if(!db)return;
+    if(mode==="sync"&&(pass.length<10||pass!==again))return say("اكتب كلمة مرور النسخة وأكّدها، ١٠ أحرف على الأقل.");
+    if(!confirm(mode==="remove"?"حذف النسخة السحابية بكاملها؟ ستبقى الفواتير المحفوظة هنا.":"دمج الفواتير الجديدة ورفع الأرشيف المشفّر؟ عند تعارض نفس الفاتورة تعتمد نسخة هذا الجهاز، وقد تعود الفواتير المحذوفة محليًا."))return;
+    void run(async()=>{
+      try{say(await transferArchive(owner,db,mode,pass))}
+      finally{setRows(await list(db));setPaper(await nextPaper(db));password("");confirmPass("")}
+    },"لم تكتمل المزامنة. تأكد من الاتصال وكلمة المرور وأعد المحاولة.");
+  }
   function attach(f?:File){
     if(!f)return;
     if(!files.includes(f.type)||!f.size||f.size>limit){say("اختر صورة JPEG أو PNG أو WebP أو ملف PDF حتى ١٠ ميجابايت.");return}
     if(!draft){reset();set({...fresh(paper),date:"",currency:"",filename:f.name})}else change({filename:f.name});
-    setFile(f);setEdit(true);say("اختر «قراءة على الجهاز». الصور تعتمد على وضوح النص الإنجليزي والأرقام، وملف PDF الأصلي أدق.");
+    setFile(f);setEdit(true);say("اختر «قراءة سريعة». الصور تعتمد على وضوح النص الإنجليزي والأرقام، وملف PDF الأصلي أدق.");
   }
-  function read(local=false,online=false){
+  function read(local=false,online=false,deep=false){
     if(!draft)return;
-    if(online&&(!file||!confirm("سيُرسل الملف لخدمة حسبة وقد يعالجه مزوّد الذكاء الاصطناعي لاستخراج البيانات. متابعة؟")))return;
+    if(online&&(!file||!confirm("ستُرسل صورة الصفحة الأولى لخادم حسبة لقراءة النص. متابعة؟")))return;
     if((draft.vendor||draft.amount||draft.products.some(p=>p.name||p.serial||p.until))&&!confirm("استبدال الحقول التي يتعرّف عليها المحلّل؟"))return;
     void run(async()=>{
-      const form=new FormData();if(file)form.append("file",file,draft.filename);form.append("archive","1");
-      const response=online?await fetch("/api/parse-expense",{method:"POST",body:form,signal:AbortSignal.timeout(55000)}):null;
-      if(response&&!response.ok){say("القراءة السحابية غير متاحة. استخدم القراءة على الجهاز أو أكمل يدويًا.");return}
-      const r=local?parseBill(text):response?await response.json():await (await import("@/lib/billReader")).readBill(file!,draft.filename,say);
-      if(response&&r.source!=="ai"){say("خدمة القراءة السحابية غير متاحة. جرّب القراءة على الجهاز.");return}
+      say("جارٍ تجهيز الفاتورة…");
+      const r=local?parseBill(text):await (await import("@/lib/billReader")).readBill(file!,draft.filename,say,online,deep).catch(e=>{
+        say(e.message==="login"?"سجّل الدخول من جديد للقراءة السحابية.":e.message==="size"?"الصورة كبيرة للسحابة. اختر القراءة على الجهاز.":online?"تعذّرت قراءة الخادم. جرّب القراءة على الجهاز.":"تعذّر فتح الملف. جرّب نسخة أوضح.");return null;
+      });
+      if(!r)return;
       if(!r.vendor&&!r.date&&!r.amount&&!r.invoiceNumber&&!r.products?.length){say("ما قدرنا نقرأ بيانات موثوقة. جرّب ملف PDF الأصلي أو صورة أوضح.");return}
       const ps:Product[]=Array.isArray(r.products)?r.products.filter((p:Product)=>p.name).map((p:Product)=>({name:p.name,serial:p.serial||"",until:p.until||""})):[];
-      change({vendor:r.vendor||draft.vendor,ref:r.invoiceNumber||draft.ref,date:r.date||draft.date,amount:r.amount!=null?String(r.amount):draft.amount,
-        currency:SUPPORTED_CURRENCIES.includes(r.currency)?r.currency:draft.currency,products:ps.length?ps:draft.products});
-      say("راجع البيانات وعدد المنتجات مع الأصل قبل الحفظ." + (r.amount==null?" الإجمالي غير واضح.":"")+(!ps.length?" أضف المنتجات يدويًا.":"") + (!r.date?" لم يتضح تاريخ الشراء.":"")+(!r.currency?" لم تتضح العملة.":""));
+      change({vendor:r.vendor||draft.vendor,ref:r.invoiceNumber||(!local&&r.vendor==="مكتبة جرير"&&/^\d{4}$/.test(draft.ref)?"":draft.ref),date:r.date||draft.date,amount:r.amount!=null?String(r.amount):draft.amount,
+        currency:SUPPORTED_CURRENCIES.find(c=>c===r.currency)||draft.currency,products:ps.length?ps:draft.products});
+      say("راجع البيانات وعدد المنتجات مع الأصل قبل الحفظ." + (!r.invoiceNumber?" لم يتضح الرقم الكامل.":"")+ (r.amount==null?" الإجمالي غير واضح.":"")+(!ps.length?" جرّب الفحص الكامل لاستخراج المنتجات.":"") + (!r.date?" لم يتضح تاريخ الشراء.":"")+(!r.currency?" لم تتضح العملة.":""));
     },"تعذّرت القراءة التلقائية. الأصل ما زال مرفقًا. الصق نص الفاتورة أو أكمل يدويًا.");
   }
   function save(){
@@ -124,12 +136,14 @@ export default function Bills({owner,close}:{owner:string;close:()=>void}) {
         <button onClick={()=>upload.current?.click()}>رفع صورة أو PDF</button>
         {!draft&&<button onClick={()=>{reset();set(fresh(paper));setEdit(true)}}>إدخال يدوي</button>}
       </div>}
+      {!draft&&rows.length>0&&<section className="my-3 rounded-2xl bg-sky-950 p-4 text-white"><div className="text-sm">ملف الضمانات · {rows.length} فاتورة</div><div className="mt-3 grid grid-cols-3 gap-2">{[1,2,3].map(i=><button key={i} style={{background:"#ffffff18",color:"white",padding:"10px 2px",fontSize:12,borderRadius:12}} aria-pressed={filter===i} onClick={()=>{select(filter===i?0:i);search("")}}><strong className="block text-xl">{rows.flatMap(r=>r.products).filter(p=>hits(p,i)).length}</strong>{["","منتج بضمان","خلال ٣٠ يومًا","انتهى ضمانه"][i]}</button>)}</div></section>}
       {!draft?<><input type="search" aria-label="بحث الفواتير" placeholder="المتجر، المنتج، الرقم، مكان الورقة…" value={q} onChange={e=>search(e.target.value)}/>
         <div className="bill-row">{filters.map((f,i)=><button key={i} aria-pressed={filter===i} onClick={()=>select(i)}>{f} · {rows.filter(b=>matches(b,i)).length}</button>)}</div>
-        <details><summary>النسخ الاحتياطي والاستعادة</summary>
+        <details><summary>النسخ الاحتياطي والاستعادة{cloud?" والمزامنة":""}</summary>
           <p>النسخة تشمل الأصول والمنتجات. احفظ كلمة مرور النسخة في مكان آمن، لا يمكن استعادتها. الاستيراد يتجاوز الأرقام الموجودة.</p>
           <label>كلمة مرور مستقلة للنسخة<input type="password" autoComplete="new-password" value={pass} onChange={e=>password(e.target.value)}/></label>
           <label>تأكيد كلمة المرور عند التصدير<input type="password" autoComplete="new-password" value={again} onChange={e=>confirmPass(e.target.value)}/></label>
+          {cloud&&<section><h2>مزامنة يدوية مشفّرة</h2><p>تُدمج الفواتير الجديدة عند الضغط فقط. نسخة هذا الجهاز لها الأولوية عند التعارض. لا تنتقل عمليات الحذف وقد تعود الفاتورة من جهاز آخر. الحد ٤٨ ميجابايت.</p><div className="bill-row"><button className="main" onClick={()=>syncCloud("sync")}>مزامنة الآن</button><button onClick={()=>syncCloud("remove")}>حذف نسخة السحابة</button></div></section>}
           <button disabled={!rows.length} onClick={()=>{if(pass.length<10||pass!==again)return say("اكتب ١٠ أحرف على الأقل وأكّد كلمة المرور.");void run(async()=>{download(await backup(db!,rows,pass),"Hasba-"+localDay()+".hsb");password("");confirmPass("");say("تم تجهيز النسخة. تأكد من حفظ الملف.")})}}>تصدير نسخة مشفّرة</button>
           <label>استعادة ملف HSB<input type="file" accept=".hsb" onChange={e=>{const f=e.target.files?.[0];e.target.value="";if(!f||!pass)return say("أدخل كلمة مرور النسخة أولًا.");void run(async()=>{const [added,skipped,changed]=await restore(db!,f,pass);setPaper(await nextPaper(db!));setRows(await list(db!));password("");confirmPass("");say("تمت إضافة "+added+" وتجاوز "+skipped+" من الأرقام الموجودة."+(changed?" أرقام أعيد تخصيصها: "+changed:""))},"تعذّرت الاستعادة. تحقّق من الملف وكلمة المرور ومساحة التخزين.")}}/></label>
         </details>
@@ -140,11 +154,11 @@ export default function Bills({owner,close}:{owner:string;close:()=>void}) {
           {b.products.filter(p=>hits(p,filter)).map((p,i)=><span key={i}>{p.name} · {p.until||"ضمان غير محدد"} {p.until&&badge(p.until)}</span>)}
         </button>)}</>:<>
         <article><h2>رقم الأرشيف <bdi>{paperLabel(draft)}</bdi></h2>
-        {file&&<><Preview file={file}/><div className="bill-row"><button onClick={()=>download(file,paperLabel(draft)+"-"+draft.filename)}>تنزيل الأصل</button>{edit&&<button className="main" onClick={()=>read()}>قراءة على الجهاز</button>}</div>{edit&&<details><summary>قراءة سحابية اختيارية</summary><button onClick={()=>read(false,true)}>إرسال للتحليل</button></details>}</>}
+        {file&&<><Preview file={file}/><div className="bill-row"><button onClick={()=>download(file,paperLabel(draft)+"-"+draft.filename)}>تنزيل الأصل</button>{edit&&<button className="main" onClick={()=>read()}>قراءة سريعة</button>}</div>{edit&&<div className="bill-row"><button onClick={()=>read(false,false,true)}>فحص كامل · أبطأ</button><button onClick={()=>read(false,true)}>قراءة سحابية</button></div>}</>}
         {edit?<>
           <details><summary>تحليل نص منسوخ على الجهاز</summary><textarea aria-label="نص الفاتورة" value={text} onChange={e=>paste(e.target.value)}/><button disabled={!text.trim()} onClick={()=>read(true)}>استخراج البيانات</button></details>
           <label>المتجر أو الجهة<input value={draft.vendor} onChange={e=>change({vendor:e.target.value})}/></label>
-          <label>رقم فاتورة المتجر<input value={draft.ref} onChange={e=>change({ref:e.target.value})}/></label>
+          <label>رقم الفاتورة الكامل أو الباركود<input dir="ltr" value={draft.ref} onChange={e=>change({ref:e.target.value})}/></label>
           <label>تاريخ الشراء<input type="date" value={draft.date} onChange={e=>change({date:e.target.value})}/></label>
           <div className="bill-row"><label>الإجمالي<input inputMode="decimal" value={draft.amount} onChange={e=>change({amount:e.target.value})}/></label>
           <label>العملة<select value={draft.currency} onChange={e=>change({currency:e.target.value})}><option value="">اختر العملة</option>{SUPPORTED_CURRENCIES.map(c=><option key={c}>{c}</option>)}</select></label></div>
