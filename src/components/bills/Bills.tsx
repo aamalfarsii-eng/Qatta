@@ -2,13 +2,13 @@
 
 import {IconChip} from "../Icon";
 import BillReport from "./BillReport";
-import { useEffect, useRef, useState } from "react";
+import { useMemo, useEffect, useRef, useState } from "react";
 import { SUPPORTED_CURRENCIES } from "@/types/budget";
 import { toLatinDigits } from "@/lib/phone";
 import { cloudAvailable,transferArchive } from "@/lib/billCloud";
 import {productLabel} from "@/lib/productLabel";
-import { parseBill } from "@/lib/billParse";
-import { backup, restore, openArchive, commit, original, list, numberForBill, paperLabel, nextPaper, normalize, remaining, localDay, expiry, files, limit, type Bill, type Product } from "@/lib/bills";
+import { parseBill,unreadableLine } from "@/lib/billParse";
+import { duplicateGroups, backup, restore, openArchive, commit, original, list, numberForBill, paperLabel, nextPaper, normalize, remaining, localDay, expiry, files, limit, type Bill, type Product } from "@/lib/bills";
 
 function localize(p:Product):Product{
   if(p.printed)return p;
@@ -51,7 +51,7 @@ export default function Bills({owner,close,events=[],current,initialFiles,seed,s
     const v=window.visualViewport;
     const style=document.createElement("style");style.textContent=".bill-book:has(input[type=search]:focus){padding-bottom:70dvh!important}.bill-book input[type=search]{scroll-margin-top:1rem}.bill-book input[type=checkbox]{flex:none;accent-color:#126b69}";document.head.appendChild(style);
     const move=()=>{const el=document.activeElement;if(el instanceof HTMLInputElement&&el.type==="search"&&el.closest(".bill-book"))el.scrollIntoView({block:"start"})};
-    v?.addEventListener("resize",move);return ()=>v?.removeEventListener("resize",move)
+    v?.addEventListener("resize",move);return ()=>{v?.removeEventListener("resize",move);style.remove()}
   },[]);
   const started=useRef(false),auto=useRef(false);
   const [cloud,enable]=useState(false);
@@ -85,7 +85,12 @@ export default function Bills({owner,close,events=[],current,initialFiles,seed,s
   async function run(fn:()=>Promise<void>,error="تعذّر إتمام العملية. تحقّق من مساحة التخزين.") {
     if(busy)return;
     work(true);say("");
-    try{await fn()}catch{say(error)}finally{work(false)}
+    try{await fn()}catch(e){
+      if(e instanceof Error&&e.message==="bill-conflict"){
+        say("تغيّرت الفاتورة منذ فتحها. لم نحفظ فوق التحديث. انسخ تعديلاتك ثم افتح الفاتورة من جديد.");
+        if(db)void list(db).then(setRows).catch(()=>{});
+      }else say(error)
+    }finally{work(false)}
   }
   useEffect(()=>{
     if(!db)return;
@@ -142,20 +147,21 @@ export default function Bills({owner,close,events=[],current,initialFiles,seed,s
     if(amount&&(!/^\d+(\.\d{1,3})?$/.test(amount)||!Number.isFinite(Number(amount))))return say("اكتب المبلغ بدون فواصل آلاف، مثل 1250.50");
     const digits=draft.currency==="JPY"?0:["KWD","BHD","OMR"].includes(draft.currency)?3:2;
     if((amount.split(".")[1]?.length||0)>digits)return say("عدد المنازل العشرية المسموح لهذه العملة "+digits);
+    if(unreadableLine(draft.vendor))return say("اسم المتجر غير مقروء. اكتب الاسم من أصل الفاتورة قبل الحفظ.");
     const duplicate=rows.find(r=>r.id!==draft.id&&normalize(r.vendor)===normalize(draft.vendor)&&(
       (draft.ref.trim()&&normalize(r.ref)===normalize(draft.ref))||
       (r.date===draft.date&&r.currency===draft.currency&&Number(amount)>0&&Number(r.amount)===Number(amount)&&(!r.ref||!draft.ref||!!draft.receipt&&draft.receipt===r.receipt))));
-    if((personal||draft.updated)&&duplicate&&!confirm("قد تتكرر الفاتورة مع رقم الأرشيف "+paperLabel(duplicate)+" لدى "+duplicate.vendor+". حفظ نسخة أخرى؟"))return;
+    if(duplicate&&!confirm("قد تتكرر الفاتورة مع رقم الأرشيف "+paperLabel(duplicate)+" لدى "+duplicate.vendor+". هل تريد المتابعة؟"))return;
     const products=draft.products.filter(p=>p.name.trim()||p.until||p.serial);
     if(!draft.vendor.trim()||!draft.currency||!draft.date||products.some(p=>!p.name.trim()||(p.until&&p.until<draft.date)))return say("أكمل المتجر والعملة والتاريخ واسم كل منتج. تأكد أن الضمان لا ينتهي قبل الشراء.");
-    const bill={...draft,amount,products,updated:Date.now()};
+    const bill={...draft,amount,products,updated:Math.max(Date.now(),draft.updated+1)};
     void run(async()=>{
       if(!personal&&!draft.updated){
         if(!targets.length||!send)return say("اختر وجهة للحفظ");
         try{await send(targets,bill)}catch{say("تأكد أن الوجهات مفتوحة ولديك صلاحية الإضافة.")}
         return;
       }
-      await commit(db,[{bill,file}],draft.updated?"edit":"add");
+      await commit(db,[{bill,file,expected:draft.updated}],draft.updated?"edit":"add");
       setRows(old=>[bill,...old.filter(x=>x.id!==bill.id)].sort((x,y)=>y.date.localeCompare(x.date)||y.updated-x.updated));
       setPaper(await nextPaper(db));set(bill);setEdit(false);paste("");window.scrollTo(0,0);
       say("حُفظت في «فواتيري» على هذا الجهاز. اكتب "+paperLabel(bill)+" على الورقة وضعها في "+(bill.folder||"الملف بترتيب الأرقام")+".");
@@ -167,6 +173,9 @@ export default function Bills({owner,close,events=[],current,initialFiles,seed,s
   }
   const hits=(p:Product,i:number)=>{const n=remaining(p.until);return i===0|| (n===null?i===4:i===1?n>=0:i===2?n>=0&&n<=30:n<0)};
   const matches=(b:Bill,i:number)=>i===0||(!b.products.length&&i===4)||b.products.some(p=>hits(p,i));
+  const todayKey=localDay();
+  const duplicates=useMemo(()=>duplicateGroups(rows),[rows]);
+  const alerts=draft?[]:rows.flatMap(b=>b.products.map(p=>({b,p,days:remaining(p.until,todayKey)}))).filter(a=>a.days!==null&&a.days>=0&&a.days<=30).sort((a,b)=>a.days!-b.days!);
   const found=rows.filter(b=>matches(b,filter)&&[paperLabel(b),b.id,b.vendor,b.receipt||"",b.ref,b.amount,b.currency,b.folder,b.notes,b.date,...b.products.flatMap(p=>[p.name,p.printed||"",productLabel(p.name,p.sku),p.serial,p.until,p.sku||""])].some(s=>normalize(s).includes(normalize(q))));
   function open(b:Bill){
     choose(current?[current]:[]);void run(async()=>{const blob=b.filename?await original(db!,b.id):undefined;setFile(blob);set({...b,products:b.products.map(localize)});window.scrollTo(0,0)});
@@ -177,9 +186,10 @@ export default function Bills({owner,close,events=[],current,initialFiles,seed,s
     {events.filter(e=>!e.archivedAt).map(e=><label className="flex items-center gap-2" key={e.id}><input type="checkbox" style={{width:20,height:20}} checked={targets.includes(e.id)} onChange={()=>choose(a=>a.includes(e.id)?a.filter(x=>x!==e.id):[...a,e.id])}/>{e.type==="project"?"مشروع":"حدث"} · {e.name}</label>)}
     {targets.length>0&&<small>تراجع البنود وتختار الدافع لكل وجهة. {!personal&&!draft?.updated&&"لن يُحفظ الملف الأصلي."}</small>}
   </section>;
-  return <main onFocus={e=>{const x=e.target;if(x instanceof HTMLInputElement&&x.type==="search")setTimeout(()=>{if(document.activeElement===x)x.scrollIntoView({block:"start"})},250)}} onKeyDown={e=>{if(e.key==="Enter"&&e.target instanceof HTMLInputElement&&e.target.type==="search"&&!e.target.form)e.target.blur()}} style={{paddingBottom:"8rem"}} className="bill-book mx-auto min-h-dvh max-w-3xl px-4 pb-24 safe-top">
+  return <main onFocus={e=>{const x=e.target;if(x instanceof HTMLInputElement&&x.type==="search")setTimeout(()=>{if(document.activeElement===x&&x.getBoundingClientRect().bottom>(window.visualViewport?.height??innerHeight))x.scrollIntoView({block:"center"})},250)}} onKeyDown={e=>{if(e.key==="Enter"&&e.target instanceof HTMLInputElement&&e.target.type==="search"&&!e.target.form)e.target.blur()}} style={{paddingBottom:"8rem"}} className="bill-book mx-auto min-h-dvh max-w-3xl px-4 pb-24 safe-top">
     <header><button type="button" onClick={back} disabled={busy}>{edit?"إلغاء":"رجوع"}</button><h1>{edit?"إدخال فاتورة":"الفواتير"}</h1></header>
-    <p className="text-sm">{syncLabel}</p>
+    <p className="text-sm" role="status">{syncLabel}</p>
+    {syncLabel?.startsWith("المزامنة معلّقة")&&<button disabled={!db||busy} onClick={()=>window.dispatchEvent(new CustomEvent("bills-written",{detail:db?.name}))}>إعادة المزامنة الآن</button>}
     {syncLabel?.startsWith("بانتظار")&&<button className="main w-full" onClick={()=>{localStorage.setItem("sync-bills:"+owner,"1");window.dispatchEvent(new CustomEvent("bills-written",{detail:db?.name}))}}>تفعيل المزامنة التلقائية للفواتير والمرفقات مع حسابي</button>}
     <div role="status" className="bill-msg" style={{position:"static"}}>{busy?(msg||"جارٍ التنفيذ…"):msg}</div>
     <fieldset disabled={busy||!db} className="min-w-0">
@@ -194,6 +204,20 @@ export default function Bills({owner,close,events=[],current,initialFiles,seed,s
         <button className="main" onClick={()=>camera.current?.click()}>تصوير فاتورة</button>
         <button onClick={()=>upload.current?.click()}>{draft?"تغيير المرفق":"رفع صور أو PDF"}</button>
       </div>}
+      {!draft&&duplicates.length>0&&<details className="my-3 rounded-2xl border p-3">
+        <summary>فواتير قد تكون مكررة · {duplicates.length} مجموعات</summary>
+        <p>تطابق المتجر والرقم والتاريخ والقيمة. راجع النسخ قبل الاعتماد على الإجماليات، فكل نسخة محسوبة.</p>
+        {duplicates.map(group=><div key={group[0].id} className="my-2 border-t py-2 break-words">
+          <b>{group[0].vendor} · {group[0].date}</b>
+          {group.map(b=><button type="button" key={b.id} className="block w-full p-2 text-start" onClick={()=>open(b)}>مراجعة {paperLabel(b)} · {b.amount} {b.currency} · {b.id}</button>)}
+        </div>)}
+      </details>}
+      {!draft&&alerts.length>0&&<details className="my-3 rounded-2xl border p-3">
+        <summary className="cursor-pointer font-bold">ضمانات تنتهي خلال ٣٠ يومًا ({alerts.length}) · أقربها {alerts[0].days===0?"اليوم":"بعد "+alerts[0].days+" يوم"}</summary>
+        {alerts.map(({b,p,days},i)=><button type="button" key={i} className="mt-2 block w-full break-words text-right" onClick={()=>open(b)}>
+          <strong>{p.name}</strong> · {b.vendor} · {paperLabel(b)}<br/>{days===0?"ينتهي اليوم":days===1?"ينتهي غدًا":"متبقي "+days+" يوم"} · <bdi>{p.until}</bdi>
+        </button>)}
+      </details>}
       {!draft?<><input type="search" aria-label="بحث الفواتير" placeholder="المتجر، المنتج، الرقم، مكان الورقة…" value={q} onChange={e=>search(e.target.value)}/>
         <div className="my-3 grid grid-cols-2 gap-2 text-sm sm:grid-cols-3">{filters.map((f,i)=><button key={i} aria-pressed={filter===i} onClick={()=>select(i)}>{f} · {rows.filter(b=>matches(b,i)).length}</button>)}</div>
         {rows.length>0&&<BillReport rows={rows} open={open}/>}
@@ -204,7 +228,7 @@ export default function Bills({owner,close,events=[],current,initialFiles,seed,s
           const urgent=due&&Number(remaining(due))<=30;
           const expired=products.some(p=>p.until&&p.until<localDay());
           return <button className="bill-item" style={{padding:"1rem",borderInlineStart:"4px solid "+(urgent?"#d6a044":"#27837e")}} key={b.id} onClick={()=>open(b)}>
-            <span className="flex flex-wrap justify-between gap-2"><b className="text-lg">{b.vendor}</b><b className="text-lg text-teal-800">{b.amount?money(b.amount,b.currency):"—"}</b></span>
+            <span className="flex flex-wrap justify-between gap-2"><b className="text-lg">{unreadableLine(b.vendor)?"راجع اسم المتجر":b.vendor}</b><b className="text-lg text-teal-800">{b.amount?money(b.amount,b.currency):"—"}</b></span>
             <span className="flex items-center justify-between text-sm text-ink-500"><span>{b.date} · {b.products.length===1?"منتج واحد":b.products.length===2?"منتجان":"عدد المنتجات "+b.products.length}</span><span>أرشيف <bdi>{paperLabel(b)}</bdi></span></span>
             {products.length>0&&<span className="truncate text-sm">{products.slice(0,2).map(p=>productLabel(p.name,p.sku)).join(" · ")}</span>}
             <span className="mt-2 flex items-center justify-between border-t border-sand-200 pt-2 text-xs"><span>{due?"أقرب ضمان · "+badge(due):expired?"ضمان منتهٍ":"الضمان غير محدد"}</span><b>التفاصيل ‹</b></span>
@@ -224,7 +248,7 @@ export default function Bills({owner,close,events=[],current,initialFiles,seed,s
       <p>للحساب المتصل، تتزامن الفواتير ومرفقاتها المشفّرة تلقائيًا مع حسابك، بما في ذلك الحذف. انتظر ظهور «تمت المزامنة» قبل تغيير الجهاز.</p>
     </details>
         </>:<>
-        <article>{!edit&&<div className="rounded-2xl bg-teal-900 p-4 text-white"><h2>{draft.vendor}</h2><p className="text-2xl font-bold">{draft.amount&&money(draft.amount,draft.currency)}</p><span>{draft.date}</span></div>}{(personal||draft.updated>0)&&<h2>رقم الأرشيف <bdi>{paperLabel(draft)}</bdi></h2>}
+        <article>{!edit&&<div className="rounded-2xl bg-teal-900 p-4 text-white"><h2>{unreadableLine(draft.vendor)?"اسم غير مقروء · راجع الأصل وعدّل المتجر":draft.vendor}</h2><p className="text-2xl font-bold">{draft.amount&&money(draft.amount,draft.currency)}</p><span>{draft.date}</span></div>}{(personal||draft.updated>0)&&<h2>رقم الأرشيف <bdi>{paperLabel(draft)}</bdi></h2>}
         {!edit&&send&&<details><summary>نسخ إلى حدث أو مشروع</summary>
           {destinations}<button className="main w-full" disabled={!targets.length} onClick={()=>void run(()=>send(targets,draft),"تعذّر فتح الوجهات، راجع صلاحياتك.")}>مراجعة الوجهات</button>
         </details>}

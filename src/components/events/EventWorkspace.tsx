@@ -1,10 +1,12 @@
 "use client";
+import {receiptLimit,receiptMarker,sameReceipt} from "@/lib/receiptReview";
 
 import { useEffect, useState } from "react";
 import type { TalkFocus } from "@/lib/talkCore";
 import type { CategoryKey, EventBundle, ExpenseItem, Profile } from "@/types/budget";
 import { CATEGORY_LABELS, EVENT_TYPE_ICONS, EVENT_TYPE_LABELS } from "@/types/budget";
 import { createItem } from "@/lib/factory";
+import {EventSummaryPanel} from "./EventSummaryPanel";
 import { computeTotals } from "@/lib/accounting";
 import { formatDate } from "@/lib/format";
 import { activeParticipants, closeMonth, formatMonth, isMonthly, latestMonthKey, mergeMonthView, monthView, monthsOf, reopenMonth, startNextMonth } from "@/lib/monthly";
@@ -19,7 +21,7 @@ import { MonthBar, MonthStatus, StartMonthForm, monthSettled } from "../monthly/
 import { MyBalanceCard } from "../qatta/MyBalanceCard";
 import { SettlementView } from "../qatta/SettlementView";
 import { AmountInput, Button, Field, Segmented, Sheet, cx } from "../ui";
-import { computeTransfers } from "@/lib/accounting";
+import { computeTransfers,invalidSettlementItems } from "@/lib/accounting";
 import { ProjectTools } from "./ProjectTools";
 import { ProjectBoard } from "../projects/ProjectBoard";
 import { ChatThread, EventSettings, EventTalk, ReceiptImport, SharePanel, SmartImport, SmartPlanner, TravelAssistant, prefetchEventTools } from "./lazyTools";
@@ -180,6 +182,7 @@ export function EventWorkspace({ taskFocus,onTaskSaved, openBills,incoming,clear
               settled={monthSettled(full, monthKey)}
               pending={pendingTransfers}
               onClose={viewOnly ? undefined : () => {
+                if(invalidSettlementItems(bundle).length)return notify("راجع البنود المعلّقة في التسوية قبل إقفال الشهر");
                 if (pendingTransfers && !confirm(`باقي ${pendingTransfers} تحويل في ${formatMonth(monthKey)}. يُقفل الشهر وينتقل الباقي للشهر التالي كرصيد سابق. متابعة؟`)) return;
                 onFullChange(closeMonth(full, monthKey, profile.displayName));
                 notify(`أُقفل ${formatMonth(monthKey)}`);
@@ -195,6 +198,7 @@ export function EventWorkspace({ taskFocus,onTaskSaved, openBills,incoming,clear
         {tab === "work" && project && <ProjectBoard paymentAction={ro?undefined:(item,vendor)=>item?setEditing({draft:item,isNew:false}):openNew(undefined,{vendor:vendor??null,status:"planned"})} taskFocus={initialTask} onTaskSaved={onTaskSaved} bundle={full} profile={profile} storage={storage} onChange={onFullChange} notify={notify} />}
         {tab === "budget" && (
           <>
+            {!project&&!monthly&&<EventSummaryPanel bundle={bundle}/>}
             <MyBalanceCard bundle={bundle} meId={me?.id} onOpenSettlement={() => setTab("qatta")} />
             <UpcomingPayments bundle={bundle} onOpenItem={(item) => !ro && setEditing({ draft: item, isNew: false })} />
             {event.budgetMode === "top_down" && !viewOnly && <CategoryAllocation bundle={bundle} onChange={(categories) => onChange({ ...bundle, categories })} />}
@@ -228,15 +232,19 @@ export function EventWorkspace({ taskFocus,onTaskSaved, openBills,incoming,clear
                 ? bundle.categories.map((c) => ({ key: c.key, label: c.name }))
                 : (["transport", "lodging", "activities", "food", "supplies"] as CategoryKey[]).map((k) => ({ key: k, label: CATEGORY_LABELS[k] }))
             }
-            onAdd={(rows, meta) => {
+            onAdd={async(rows, meta) => {
               if(!incoming||!rows.length)return;
-              const marker="فاتورة · "+incoming.id;
-              if(bundle.items.some(i=>i.notes===marker)&&!confirm("سبق إضافة بنود من هذه الفاتورة. هل تريد إضافة المزيد؟"))return;
+              const marker=await receiptMarker(incoming,event.id).catch(()=>null);
+              if(!marker)return notify("تعذّر التحقق من الفاتورة. أعد المحاولة.");
+              const check=receiptLimit(bundle.items,marker,meta.currency,Number(incoming.amount),rows.map(r=>r.amount));
+              if(check.exceeds)return notify("سبق تسجيل "+check.prior+" والمتبقي "+check.remaining+" "+meta.currency+" من الفاتورة.");
+              if(bundle.items.some(i=>sameReceipt(i.notes,marker))&&!confirm("سبق إضافة بنود من هذه الفاتورة. هل تريد إضافة المزيد؟"))return;
               const rate=meta.rate;
               clearIncoming();
               const items = rows.map((r) =>
                 createItem(event, {
                   title: r.title,
+                  ...(r.phaseId?{phaseId:r.phaseId}:{}),
                   categoryKey: r.categoryKey,
                   vendor: meta.vendor,
                   currency: meta.currency,

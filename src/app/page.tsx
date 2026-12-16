@@ -13,7 +13,7 @@ import { MyTasks } from "@/components/projects/MyTasks";
 import { EventWorkspace } from "@/components/events/EventWorkspace";
 import type { TalkFocus } from "@/lib/talkCore";
 import { useToast } from "@/components/ui";
-import { createEventBundle, touch, type NewEventInput } from "@/lib/factory";
+import { copyEventPlan,createEventBundle, touch, type NewEventInput } from "@/lib/factory";
 import { getStorage, summarize } from "@/lib/storage";
 import { runHousekeeping } from "@/lib/housekeeping";
 import { clearPlanSnapshot, warmPlan } from "@/lib/planCache";
@@ -285,6 +285,7 @@ export default function Home() {
         const latest=await storage.getBundle(b.event.id);
         if(!latest||latest.event.archivedAt||JSON.stringify(latest.items.map(x=>[x.id,x.updatedAt]).sort())!==JSON.stringify(before?.items.map(x=>[x.id,x.updatedAt]).sort())||!before||latest.event.baseCurrency!==before.event.baseCurrency||JSON.stringify(latest.event.months)!==JSON.stringify(before.event.months))throw Error("تغيّرت بيانات الوجهة. ألغِ المراجعة وأعد فتحها.");
         const additions=b.items.slice(before.items.length);
+        if(additions.some(i=>i.phaseId&&!latest.event.phases?.some(p=>p.id===i.phaseId)))throw Error("تغيّرت مراحل المشروع. أعد فتح المراجعة.");
         if(additions.some(i=>i.paidByParticipantId&&!latest.participants.some(p=>p.id===i.paidByParticipantId)))throw Error("تغيّر المشاركون. راجع الدافع.");
         const updated=touch({...latest,items:[...latest.items,...additions]});
         await storage.saveBundle(updated);
@@ -340,6 +341,20 @@ export default function Home() {
           onOpen={openEvent}
           onArchive={archiveEvent}
           onDeleteEvent={deleteFromList}
+          onDuplicate={async (id,name)=>{
+            try{
+              await flush();
+              const source=await storage.getBundle(id);
+              if(!source)throw Error("تعذر فتح الحدث الأصلي");
+              const copy=copyEventPlan(profile,source,name);
+              await storage.saveBundle(copy);
+              setEvents(xs=>[summarize(copy,profile),...xs]);
+              setTaskFocus(undefined);setBundle(copy);
+              window.history.replaceState(null,"","?event="+copy.event.id);
+              window.scrollTo(0,0);
+              notify("نُسخت الخطة فقط. راجع التواريخ وأسعار الصرف قبل الاستخدام.");
+            }catch(e){notify(e instanceof Error?e.message:"تعذّر نسخ الخطة")}
+          }}
           onCreate={createEvent}
           onSignOut={signOut}
           isAdmin={isAdmin}

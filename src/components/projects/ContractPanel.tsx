@@ -1,7 +1,7 @@
 "use client";
 import {useState} from "react";
 import type {EventBundle,ExpenseItem} from "@/types/budget";
-import {contractTotals,type Agreement} from "@/lib/contract";
+import {contractProgress,contractTotals,type Agreement} from "@/lib/contract";
 import {createItem} from "@/lib/factory";
 import {itemActualBase,itemPlannedBase,toBase} from "@/lib/accounting";
 import {formatMoney} from "@/lib/format";
@@ -34,6 +34,14 @@ export function ContractPanel({b,contract:c,update,edit}:{b:EventBundle;contract
  <b>{vendor}</b>
  <div className="my-2 grid grid-cols-2 gap-2 text-xs">{[["قيمة العقد",c.amount],["الموزع",planned],["المدفوع",paid],[balance!=null&&balance<0?"زيادة مدفوعة":"المتبقي من العقد",balance]].map(([label,n])=><div key={label}>{label}<bdi className="block font-bold">{typeof n==="number"?fmt(Math.abs(n)):"غير محدد"}</bdi></div>)}</div>
  <p className={unallocated!=null&&unallocated<0?"n-down":""}>{unallocated==null?"أدخل قيمة العقد قبل التوزيع":(unallocated<0?"تجاوز التوزيع ":"غير موزّع ")+fmt(Math.abs(unallocated))}</p>
+ {contractProgress(b,c).map(({phase,progress,paidPercent,planned,paid,over})=>
+ <section key={phase.id} className="my-2 rounded-xl border border-sand-200 p-2 text-sm break-words">
+  <strong>{phase.title}</strong>
+  <p>مدفوع {fmt(paid)} من {fmt(planned)} {paidPercent!=null&&<bdi>({paidPercent}%)</bdi>}</p>
+  <p>إنجاز المرحلة حسب المهام · {progress==null?"غير محدد":progress+"%"}</p>
+  {over?<p className="n-down">تجاوز المدفوع مخصص المرحلة في العقد</p>:
+   progress!=null&&paidPercent!=null&&paidPercent>progress&&<p>الدفع يسبق الإنجاز. راجع شروط الدفعة المقدمة.</p>}
+ </section>)}
  {items.map(i=><div key={i.id} className="border-b border-sand-200 py-2">
  <button className="w-full text-start" onClick={()=>edit(i)}>
  <strong>{phases.find(p=>p.id===i.phaseId)?.title||"بدون مرحلة"}</strong> · {i.title}

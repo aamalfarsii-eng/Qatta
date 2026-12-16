@@ -39,6 +39,11 @@ export function YearView({ ctx }: { ctx: PlanCtx }) {
         ))}
       </div>
 
+      {y.rows.length>0&&<button className="w-full rounded-xl bg-teal-800 p-3 font-bold text-white" onClick={()=>{
+       const lines=["حسبة · التقرير السنوي "+year,"الدخل "+money(y.income),"المصروف "+money(y.spent),"للجيوب "+money(y.saved),"الشهر | الدخل | المصروف | للجيوب | المتبقي | الحالة",
+       ...y.rows.map(r=>[formatMonth(r.key),money(r.income),money(r.spent),money(r.saved),money(r.remaining),r.closed?"مقفل":"مفتوح"].join(" | "))];
+       const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["\uFEFF"+lines.join("\n")],{type:"text/plain;charset=utf-8"}));a.download="حسبة-"+year+".txt";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+      }}>تنزيل التقرير السنوي النصي</button>}
       {y.rows.length === 0 ? (
         <Card className="p-6 text-center text-sm text-ink-500">ما فيه شهور مسجلة في {year}.</Card>
       ) : (
@@ -218,3 +223,4 @@ function YearCloseCard({ ctx, year }: { ctx: PlanCtx; year: number }) {
     </Card>
   );
 }
+

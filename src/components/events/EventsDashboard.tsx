@@ -42,7 +42,7 @@ export function EventsDashboard({ openBills,
   onOpen,
   onArchive,
   onDeleteEvent,
-  onCreate,
+  onCreate,onDuplicate,
   onSignOut,
   isAdmin = false,
   onChangePassword,
@@ -67,6 +67,7 @@ export function EventsDashboard({ openBills,
   onArchive?: (id: string, archived: boolean) => void;
   /** حذف نهائي من القائمة (للمالك) */
   onDeleteEvent?: (id: string) => void;
+  onDuplicate?:(id:string,name:string)=>Promise<void>;
   onCreate: (input: NewEventInput) => void;
   onSignOut: () => void;
   isAdmin?: boolean;
@@ -85,7 +86,7 @@ export function EventsDashboard({ openBills,
     setMonthlyTab(t);
     try {
       window.localStorage.setItem("qatta-monthly-tab", t);
-    } catch {}
+    } catch { /* Storage may be disabled. Keep the in-memory tab. */ }
   };
   const shared = isHome && monthlyTab === "shared";
   const listKind: NewKind = projects ? "project" : shared ? "monthly" : "event";
@@ -243,6 +244,10 @@ export function EventsDashboard({ openBills,
       <Sheet open={!!actionsFor} onClose={() => setActionsFor(null)} title={actionsFor?.name ?? ""}>
         {actionsFor && (
           <div className="space-y-3">
+            {onDuplicate&&actionsFor.isOwner&&actionsFor.type!=="monthly"&&actionsFor.type!=="project"&&<Button className="w-full" variant="secondary" onClick={()=>{
+              const name=window.prompt("اسم الحدث الجديد. تُنسخ الميزانية والبنود المخططة بأسعارها السابقة دون المشاركين أو المواعيد أو المدفوعات.","نسخة من "+actionsFor.name)?.trim();
+              if(name){setActionsFor(null);void onDuplicate(actionsFor.id,name)}
+            }}>نسخ خطة الحدث</Button>}
             {onArchive && (
               <Button
                 size="lg"
@@ -438,6 +443,8 @@ function NewEventForm({ onSubmit, kind }: { kind: NewKind; onSubmit: (input: New
       });
     const base = { name, type, ...(participants.length ? { participants } : {}) };
     if (monthly) return onSubmit(base);
+    const amounts=mode==="total"?[total]:rows.map(row=>row.amount);
+    if(amounts.some(raw=>raw.trim()&&parseAmountInput(raw)==null))return alert("راجع المبالغ. اكتب الآلاف دون فواصل والكسور بنقطة.");
     if (mode === "total") {
       const t = amountOf(total);
       return onSubmit({ ...base, ...(t > 0 ? { budgetMode: "top_down" as const, totalBudget: t } : {}) });

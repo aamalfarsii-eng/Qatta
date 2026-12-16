@@ -547,3 +547,27 @@ export function emergencyGoalHint(plan: PlanBundle, months = 3): number {
   const last = keys[keys.length - 1];
   return fromCents(toCents(monthTotals(plan, last).income.planned) * months);
 }
+
+// Compare only visible, non-private expenses. A missing month is not zero spending.
+type TrendLine=Pick<MoneyLine,"kind"|"title"|"actual"|"monthKey"|"isPrivate"|"householdId">;
+export function spendingAlerts(lines:TrendLine[],key:string,householdId:string){
+ const months=[key,...[1,2,3].map(n=>addMonths(key,-n))];
+ const groups=new Map<string,{title:string;totals:number[]}>();
+ for(const line of lines){
+  const index=months.indexOf(line.monthKey);
+  if(index<0||line.householdId!==householdId||line.isPrivate||line.kind==="income"||line.actual==null||line.actual<=0)continue;
+  const title=line.title.trim().replace(/\s+/g," ");
+  if(!title)continue;
+  const id=line.kind+":"+title.toLowerCase();
+  const entry=groups.get(id)??{title,totals:[0,0,0,0]};
+  entry.totals[index]+=toCents(line.actual);
+  groups.set(id,entry);
+ }
+ return [...groups.values()].flatMap(({title,totals})=>{
+  const [current,...previous]=totals;
+  if(previous.some(n=>n===0))return [];
+  const typical=previous.sort((a,b)=>a-b)[1];
+  if(current*2<typical*3)return [];
+  return [{title,current:fromCents(current),typical:fromCents(typical),increase:fromCents(current-typical)}];
+ }).sort((a,b)=>b.increase-a.increase);
+}

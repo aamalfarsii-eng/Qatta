@@ -1,3 +1,4 @@
+import {minorUnits} from "./minorUnits.ts";
 // ============================================================
 // المحرك المحاسبي: العملات، الإجماليات، الانحراف، الحصص بالأوزان،
 // الاستبعاد، الدفعات المجدولة، وتقليل التحويلات (Min-Cash-Flow)
@@ -20,22 +21,23 @@ import { CATEGORY_KEYS, CATEGORY_LABELS } from "../types/budget.ts";
 
 // ---------- أدوات رقمية ----------
 
-export const toCents = (v: number): number => Math.round((Number.isFinite(v) ? v : 0) * 100);
+export const toCents = (v: number): number => minorUnits(v,100);
 export const fromCents = (c: number): number => c / 100;
 export const round2 = (v: number): number => fromCents(toCents(v));
 
 /** تحويل مبلغ من عملة البند إلى العملة الأساسية باستخدام سعر الصرف وقت الدفع */
-function money(currency:string) {
+export function money(currency:string) {
   const scale=currency==="JPY"?1:["BHD","KWD","OMR"].includes(currency)?1000:100;
-  const toCents=(n:number)=>Number.isFinite(n)?Math.sign(n)*Math.round((Math.abs(n)+Number.EPSILON)*scale):0;
+  const toCents=(n:number)=>minorUnits(n,scale);
   const fromCents=(n:number)=>n/scale;
   const round2=(n:number)=>fromCents(toCents(n));
   const sum=(values:number[])=>fromCents(values.reduce((n,x)=>n+toCents(x),0));
-  return {toCents,fromCents,round2,sum};
+  return {toCents,fromCents,round2,sum,scale};
 }
 export function toBase(amount: number, exchangeRate: number, currency="SAR"): number {
   const rate = Number.isFinite(exchangeRate) && exchangeRate > 0 ? exchangeRate : 1;
-  return money(currency).round2(amount * rate);
+  const {scale}=money(currency);
+  return minorUnits(amount,scale,rate)/scale;
 }
 
 export function itemPlannedBase(item: ExpenseItem,currency="SAR"): number {
@@ -50,11 +52,11 @@ const sum = (xs: number[]): number => fromCents(xs.reduce((a, x) => a + toCents(
 
 // ---------- الحصص بالأوزان والاستبعاد ----------
 
-/** المشاركون المشمولون في بند (بعد الاستبعاد). إذا استُبعد الجميع نعود لكل المشاركين */
+/** المشاركون المشمولون في بند (بعد الاستبعاد). الاستبعاد الكامل يمنع التسوية */
 export function includedParticipants(item: ExpenseItem, participants: Participant[]): Participant[] {
   const excluded = new Set(item.excludedParticipantIds);
   const inc = participants.filter((p) => !excluded.has(p.id) && p.weight > 0);
-  return inc.length > 0 ? inc : participants.filter((p) => p.weight > 0);
+  return inc;
 }
 
 /**
@@ -149,7 +151,7 @@ export function computeTotals(bundle: EventBundle): BudgetTotals {
 /** المبلغ غير الموزّع على بنود (مفيد لمساعد التخطيط في نمط الميزانية الكلية) */
 export function unallocatedBudget(bundle: EventBundle): number {
   const t = computeTotals(bundle);
-  return Math.max(0, round2(t.plannedWithContingency - t.itemsPlanned));
+  return Math.max(0, money(bundle.event.baseCurrency).round2(t.plannedWithContingency - t.itemsPlanned));
 }
 
 export function computeCategoryBreakdown(bundle: EventBundle): CategoryBreakdown[] {
@@ -181,7 +183,8 @@ export const DEFAULT_ALLOCATION_RATIOS: Record<CategoryKey, number> = {
   supplies: 0.05,
 };
 
-export function suggestAllocations(total: number, ratios: Record<CategoryKey, number> = DEFAULT_ALLOCATION_RATIOS): Record<CategoryKey, number> {
+export function suggestAllocations(total: number, ratios: Record<CategoryKey, number> = DEFAULT_ALLOCATION_RATIOS,currency="SAR"): Record<CategoryKey, number> {
+  const {toCents,fromCents}=money(currency);
   const cents = splitCentsByWeight(
     toCents(total),
     CATEGORY_KEYS.map((k) => ({ id: k, weight: ratios[k] })),
@@ -214,8 +217,9 @@ export function computeBalances(bundle: EventBundle): ParticipantBalance[] {
     const payer = item.paidByParticipantId!;
     if (!ids.has(payer)) continue;
     const actualCents = toCents(itemActualBase(item,currency) ?? 0);
-    add(paid, payer, actualCents);
     const inc = includedParticipants(item, participants);
+    if(!inc.length)continue;
+    add(paid, payer, actualCents);
     const shares = splitCentsByWeight(actualCents, inc.map((p) => ({ id: p.id, weight: p.weight })));
     for (const [pid, c] of shares) add(owed, pid, c);
   }
@@ -313,6 +317,7 @@ export function simplifyDebts(balances: { participantId: string; net: number }[]
 }
 
 export function computeTransfers(bundle: EventBundle): Transfer[] {
+  if(invalidSettlementItems(bundle).length)return [];
   const balances = computeBalances(bundle);
   if (bundle.event.type === "monthly") {
     const organizer = organizerOf(bundle);
@@ -367,12 +372,12 @@ export function participantSummary(bundle: EventBundle, participantId: string): 
   }
   // الاحتياطي يُوزّع بالأوزان أيضاً
   const totals = computeTotals(bundle);
-  const contingencyShare = totals.totalWeight > 0 ? (totals.contingencyAmount * participant.weight) / totals.totalWeight : 0;
+  const contingencyUnits = splitCentsByWeight(toCents(totals.contingencyAmount),bundle.participants).get(participantId) ?? 0;
   const balance = computeBalances(bundle).find((b) => b.participantId === participantId);
   const transfers = computeTransfers(bundle);
   return {
     participant,
-    plannedShare: round2(fromCents(plannedCents) + contingencyShare),
+    plannedShare: fromCents(plannedCents + contingencyUnits),
     actualShare: fromCents(actualCents),
     paid: balance?.paid ?? 0,
     net: balance?.net ?? 0,
@@ -436,4 +441,14 @@ export function eventDays(start: string | null, end: string | null): number {
   const e = end ? new Date(end + "T00:00:00").getTime() : s;
   if (Number.isNaN(s) || Number.isNaN(e)) return 1;
   return Math.max(1, Math.round((e - s) / 86_400_000) + 1);
+}
+
+/** Never present partial balances as a final settlement. */
+export function invalidSettlementItems(bundle:EventBundle) {
+  const ids=new Set(bundle.participants.map(p=>p.id));
+  const active=bundle.participants.filter(p=>p.weight>0);
+  return [...(bundle.carryIssues??[]),...bundle.items.filter(i=>isQattaItem(i)&&(
+    !ids.has(i.paidByParticipantId!) ||
+    !active.some(p=>!i.excludedParticipantIds?.includes(p.id))
+  ))];
 }

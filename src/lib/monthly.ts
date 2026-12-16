@@ -5,7 +5,7 @@
 // ============================================================
 
 import type { EventBundle, ExpenseItem, Participant, QattaMonth } from "../types/budget.ts";
-import { computeBalances, fromCents, toCents } from "./accounting.ts";
+import { invalidSettlementItems, computeBalances, money } from "./accounting.ts";
 import { nowIso, uuid } from "./ids.ts";
 
 // ---------- مفاتيح الشهور YYYY-MM ----------
@@ -124,12 +124,15 @@ function rawMonthBundle(bundle: EventBundle, key: string, fallback: string): Eve
  * الرصيد المنقول إلى شهر معيّن: صافي كل الشهور السابقة لكل مشارك
  * (ما دفعه − ما عليه ± التحويلات المنفذة). موجب = له، سالب = عليه.
  */
-export function carryInto(bundle: EventBundle, key: string, today: Date = new Date()): Record<string, number> {
+export function carryInto(bundle: EventBundle, key: string, today: Date = new Date(),issues:{id:string;title:string}[]=[]): Record<string, number> {
   const fallback = latestMonthKey(bundle, today);
+  const {toCents,fromCents}=money(bundle.event.baseCurrency);
   const cents = new Map<string, number>();
   for (const m of monthsOf(bundle, today)) {
     if (m.key >= key) break;
-    for (const b of computeBalances(rawMonthBundle(bundle, m.key, fallback))) {
+    const view=rawMonthBundle(bundle,m.key,fallback);
+    for(const item of invalidSettlementItems(view))issues.push({id:item.id,title:m.key+" · "+item.title});
+    for (const b of computeBalances(view)) {
       cents.set(b.participantId, (cents.get(b.participantId) ?? 0) + toCents(b.net));
     }
   }
@@ -145,10 +148,11 @@ export function carryInto(bundle: EventBundle, key: string, today: Date = new Da
 export function monthView(bundle: EventBundle, key: string, today: Date = new Date()): EventBundle {
   const fallback = latestMonthKey(bundle, today);
   const raw = rawMonthBundle(bundle, key, fallback);
-  const carry = carryInto(bundle, key, today);
+  const carryIssues:{id:string;title:string}[]=[];
+  const carry = carryInto(bundle, key, today,carryIssues);
   const activeIds = new Set(raw.participants.map((p) => p.id));
   const carriers = bundle.participants.filter((p) => !activeIds.has(p.id) && carry[p.id]).map((p) => ({ ...p, weight: 0 }));
-  return { ...raw, participants: [...raw.participants, ...carriers], carry };
+  return { ...raw, participants: [...raw.participants, ...carriers], carry,...(carryIssues.length?{carryIssues}:{}) };
 }
 
 /** يدمج تعديلات شهر واحد في الحدث الكامل (البنود والتسويات وإعدادات الحدث) */
@@ -223,6 +227,7 @@ function patchMonth(bundle: EventBundle, key: string, patch: Partial<QattaMonth>
 }
 
 export function closeMonth(bundle: EventBundle, key: string, byName: string, today: Date = new Date()): EventBundle {
+  if(invalidSettlementItems(monthView(bundle,key,today)).length)return bundle;
   return patchMonth(bundle, key, { status: "closed", closedAt: nowIso(), closedBy: byName }, today);
 }
 
@@ -281,3 +286,4 @@ export function monthStatusLabel(m: QattaMonth, settled: boolean): string {
   if (m.status === "closed") return "مقفل";
   return settled ? "مُسوّى" : "مفتوح";
 }
+

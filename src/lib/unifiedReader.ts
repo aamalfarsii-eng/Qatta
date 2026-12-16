@@ -1,3 +1,4 @@
+import {digitsFor} from "./receiptReview";
 import {parseBill} from "./billParse";
 import {expiry,type Product} from "./bills";
 import {readBill} from "./billReader";
@@ -21,9 +22,10 @@ export async function combine(files:File[]){
  return new File([blob],"receipt.jpg",{type:"image/jpeg"});
 }
 export async function unifiedReader(file:Blob,name:string,report:(s:string)=>void){
+ const start=performance.now();
  const fast=await readBill(file,name,report).catch(()=>parseBill("",name));
  const sum=fast.products.reduce((a,p)=>a+Number(p.price),0);
- if(fast.vendor&&fast.date&&fast.currency&&fast.amount&&fast.products.length&&Math.abs(sum-fast.amount)<.01)return {r:fast,info:"قراءة مباشرة"};
+ if(fast.vendor&&fast.date&&fast.currency&&fast.amount&&fast.products.length&&Math.abs(sum-fast.amount)<.5/(10**digitsFor(fast.currency)))return {r:fast,info:"قراءة مباشرة خلال "+((performance.now()-start)/1000).toFixed(1)+" ث"};
  const token=(await getSupabase()?.auth.getSession().catch(()=>null))?.data.session?.access_token;
  let info=file.size>=4200000?"الملف كبير للقارئ الذكي، استُخدمت قراءة الجهاز":"قراءة على الجهاز";
  if(token&&file.size<4200000&&navigator.onLine&&confirm("البيانات ناقصة. هل تسمح بإرسال هذه الفاتورة إلى Claude عبر حسبة لاستخراج البنود؟ إلغاء يُكمل القراءة على الجهاز.")){
@@ -35,7 +37,12 @@ export async function unifiedReader(file:Blob,name:string,report:(s:string)=>voi
    const a=await res.json(),date=fast.date||a.date;
    const products:Product[]=a.products.map((p:Product&{months:number})=>({name:p.name,printed:p.printed,sku:p.sku||"",serial:p.serial||"",price:p.price,until:date&&Number.isInteger(p.months)&&p.months>0&&p.months<=240?expiry(date,p.months):""}));
    if(!products.length)throw Error();
-   return {r:{vendor:fast.vendor||a.vendor,date,currency:fast.currency||a.currency,amount:fast.amount??a.total,invoiceNumber:fast.invoiceNumber||a.invoiceNumber,receipt:fast.receipt||a.receipt,products},info:"قراءة بالذكاء الاصطناعي"};
+   const unit=10**digitsFor(fast.currency||a.currency||"SAR");
+   const sumCloud=products.reduce((s,p)=>s+Number(p.price||0),0);
+   const matched=a.total!=null&&products.every(p=>p.price!=="")&&Math.round(sumCloud*unit)===Math.round(Number(a.total)*unit);
+   const conflict=fast.amount!=null&&a.total!=null&&Math.round(Number(a.total)*unit)!==Math.round(fast.amount*unit);
+   const useCloud=fast.amount==null||(conflict&&matched&&fast.products.length===0&&!fast.date);
+   return {r:{vendor:fast.vendor||a.vendor,date,currency:fast.currency||a.currency,amount:useCloud?a.total:fast.amount,invoiceNumber:fast.invoiceNumber||a.invoiceNumber,receipt:fast.receipt||a.receipt,products},info:conflict?"اختلفت القراءتان في الإجمالي. راجع المبلغ في الأصل قبل الحفظ":"قراءة بالذكاء الاصطناعي"};
   }catch{info="تعذّر القارئ الذكي، استُخدمت قراءة الجهاز"}
  }
  report(info+"…");

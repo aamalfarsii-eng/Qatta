@@ -2,13 +2,27 @@ import {extractAmount,extractCurrency,extractDate,extractVendor} from "./parseEx
 import {toLatinDigits} from "./phone.ts";
 import {expiry,localDay,type Product} from "./bills.ts";
 
+// Some PDFs expose font glyph IDs instead of Unicode. Do not guess their mapping.
+export function unreadableLine(value:string){
+ for(const c of value){
+  const code=c.charCodeAt(0);
+  if(code===0xfffd||(code<32&&code!==9&&code!==10&&code!==13))return true;
+ }
+ return false;
+}
+
 export function parseBill(input:string,filename="",ocr=false){
- const text=toLatinDigits(input).normalize("NFKC").replace(/[\u200e\u200f\u202a-\u202e]/g,"").replace(/[ \t]+/g," ").slice(0,80000);
+ const text=toLatinDigits(input.slice(0,80000).split(/\r?\n/).filter(line=>!unreadableLine(line)).join("\n")).normalize("NFKC").replace(/[\u200e\u200f\u202a-\u202e]/g,"").replace(/[ \t]+/g," ").slice(0,80000);
  const body=text.split(/(?:Terms and Conditions|الشروط والأحكام|شروط وأحكام|Thank you for shopping)/i)[0];
- const lines=body.split(/[\n\r]+/).map(x=>x.trim()).filter(Boolean);
+ const lines=body.split(/[\n\r]+/).map(x=>x.trim()
+  .replace(/^(\d{1,3}\s+\d+[.٫]\d{2}(?:\s+\d+[.٫]\d{2})+)\s+([ء-ي][ء-ي\s]{2,84})$/, "$2 $1")
+  .replace(/^(\d+(?:[.,٫٬]\d+)*)\s*(?:ر\.?س\.?|SAR)?\s*[:：]?\s*((?:الإجمالي|الاجمالي|المجموع)(?: النهائي)?)\s*$/i,"$2 $1")
+ ).filter(Boolean);
  const jarir=/\bjarir\b|مكتبة\s*جرير/i.test(text);
- const candidate=extractVendor(text);
- const vendor=jarir?"مكتبة جرير":candidate&&!/\d{2}|[^\p{L}\p{N} .&'’-]|invoice|receipt|فاتورة|ضريبية|^PDF /iu.test(candidate)&&/[\p{L}]{3}/u.test(candidate)&&(!ocr||/merchant|seller|المتجر/i.test(text))?candidate:null;
+ const storeLine=!ocr&&/^[a-z][a-z &’'.-]{1,45} (?:store|market|supermarket|pharmacy|bakery|shop)(?: [a-z]{2,20}){0,2}$/i.test(lines[0]||"")&&!/invoice|receipt|welcome|thank you|visit/i.test(lines[0]);
+ const candidate=storeLine?lines[0]:extractVendor(text);
+ const header=lines.slice(0,2).find(l=>/^(?:مطعم|مؤسسة|شركة|مكتبة|صيدلية|مخبز|متجر|أسواق|مقهى)\s+[ء-ي][ء-ي\s]{2,55}$/.test(l)&&!/فاتورة|ضريبة|إجمالي/.test(l));
+ const vendor=jarir?"مكتبة جرير":header?header:candidate&&!/\d{2}|[^\p{L}\p{N} .&'’-]|invoice|receipt|فاتورة|ضريبية|^PDF /iu.test(candidate)&&/[\p{L}]{3}/u.test(candidate)&&(!ocr||/merchant|seller|المتجر/i.test(text))?candidate:null;
  let date=extractDate(text.match(/(?:date|التاريخ)\s*[:：]?\s*(\d{1,4}[-/.]\d{1,2}[-/.]\d{2,4})/i)?.[1]||text);
  let invoiceNumber=text.match(/(?:receipt|invoice|رقم\s*(?:الفاتورة|الإيصال))\s*(?:number|no\.?|#)?\s*[:：#]?\s*([a-z0-9/-]*\d[a-z0-9/-]*)/i)?.[1]||null;
  const barcode=jarir?(text.match(/\b\d{18}\b/)?.[0]||filename.match(/^(\d{18})(?!\d)/)?.[1]):null;
@@ -28,10 +42,12 @@ export function parseBill(input:string,filename="",ocr=false){
  const totals:{rank:number;value:number}[]=[];
  lines.forEach((l,i)=>{
   if(l.length>190||/^\d+[.)]\s/.test(l))return;
-  if(/sub\s*total|المجموع الفرعي|unit price|discount|tax total|total tax|ضريبة/i.test(l))return;
+  if(/sub\s*total|المجموع الفرعي|unit price|discount|tax total|total tax/i.test(l))return;
+  if(/ضريبة/.test(l)&&!/(?:الإجمالي|الاجمالي|المجموع)\s+شامل(?:ة)?\s+الضريبة/.test(l))return;
   const rank=/total\s*paid|grand\s*total|amount\s*paid|المبلغ المدفوع|الإجمالي النهائي/i.test(l)?3:/الإجمالي|الاجمالي|total\s*due|amount due|المجموع/i.test(l)?2:/\btotal\b/i.test(l)?1:0;
   if(!rank)return;
   let tail=l.replace(/^.*(?:total\s*paid|grand\s*total|total\s*due|amount\s*paid|amount due|total|الإجمالي|الاجمالي|المجموع|المبلغ المدفوع)/i,"");
+  tail=tail.replace(/^\s*[:：]\s*/,"");
   if(!/\d/.test(tail))tail=lines.slice(i+1,i+4).find(v=>/^(?:[A-Z]{3} )?\d+(?:[.,٫٬]\d+)*(?: [A-Z]{3})?$/.test(v))||"";
   if(!tail||/[%:/]/.test(tail))return;
   tail=tail.replace(/(\d)\s*[.٫]\s*(\d{2})(?!\d)/g,"$1.$2");

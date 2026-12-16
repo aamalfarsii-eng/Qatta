@@ -1,3 +1,14 @@
+const dateFormat = new Intl.DateTimeFormat("ar-SA-u-ca-gregory-nu-latn", { day: "numeric", month: "short", year: "numeric" });
+const formats = new Map<string,Intl.NumberFormat>();
+function numberFormat(min:number,max:number){
+  const key=min+"-"+max;
+  let fmt=formats.get(key);
+  if (!fmt) {
+    fmt=new Intl.NumberFormat("en-US",{minimumFractionDigits:min,maximumFractionDigits:max});
+    formats.set(key,fmt);
+  }
+  return fmt;
+}
 // تنسيق المبالغ والتواريخ والنسب للعرض بالعربية
 
 const CURRENCY_AR: Record<string, string> = {
@@ -15,12 +26,12 @@ export function formatMoney(amount: number, currency = "SAR", opts: { decimals?:
   const precision = currency==="JPY"?0:["KWD","BHD","OMR"].includes(currency)?3:2;
   const hasFraction = !Number.isInteger(v);
   const digits = opts.decimals === false ? 0 : hasFraction ? precision : 0;
-  const s = new Intl.NumberFormat("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(v);
+  const s = numberFormat(digits,digits).format(v);
   return `${s} ${currencySymbol(currency)}`;
 }
 
 export function formatNumber(v: number, maxFraction = 2): string {
-  return new Intl.NumberFormat("en-US", { maximumFractionDigits: maxFraction }).format(Number.isFinite(v) ? v : 0);
+  return numberFormat(0,maxFraction).format(Number.isFinite(v) ? v : 0);
 }
 
 export function formatPercent(v: number | null): string {
@@ -33,7 +44,7 @@ export function formatDate(iso: string | null | undefined): string {
   if (!iso) return "—";
   const d = new Date(iso.length === 10 ? iso + "T00:00:00" : iso);
   if (Number.isNaN(d.getTime())) return iso;
-  return new Intl.DateTimeFormat("ar-SA-u-ca-gregory-nu-latn", { day: "numeric", month: "short", year: "numeric" }).format(d);
+  return dateFormat.format(d);
 }
 
 /** تحويل نص رقمي (قد يحتوي أرقاماً عربية وفواصل) إلى رقم */
@@ -43,6 +54,8 @@ export function parseAmountInput(raw: string): number | null {
     .replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d)))
     .replace(/٫/g, ".")
     .replace(/[،]/g,",").replace(/[٬\s]/g,"");
+  // A lone comma before three digits may mean thousands or thousandths.
+  if (/^-?\d{1,3},\d{3}$/.test(latin)) return null;
   if (/^\d{1,3}(\.\d{3})+,\d{1,3}$/.test(latin)) latin=latin.replaceAll(".","").replace(",",".");
   else if (/^-?\d+,\d{1,2}$/.test(latin)) latin=latin.replace(",",".");
   else if (/^-?\d{1,3}(,\d{3})+(\.\d+)?$/.test(latin)) latin=latin.replaceAll(",","");

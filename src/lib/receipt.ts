@@ -1,3 +1,4 @@
+import {money} from "./accounting.ts";
 // الاستيراد الذكي لفاتورة فيها أكثر من سطر: تنظيف النتيجة ومطابقة المجموع.
 // دوال صافية بدون اتصال، عشان تنفع للخادم والمتصفح والاختبارات.
 
@@ -20,7 +21,7 @@ export interface ParsedReceipt {
 }
 
 const CATS: ReceiptCategory[] = ["transport", "lodging", "activities", "food", "supplies"];
-const round2 = (n: number) => Math.round(n * 100) / 100;
+
 
 /** ينظّف ما يرجعه الذكاء الاصطناعي: يشيل الأسطر الفاضية والصفرية، ويقرّب المبالغ، وحد أقصى 40 سطر */
 export function normalizeReceipt(raw: {
@@ -31,6 +32,7 @@ export function normalizeReceipt(raw: {
   total?: number | null;
   confidence?: string | null;
 }): ParsedReceipt {
+  const {round2}=money(raw.currency?.trim().toUpperCase()||"SAR");
   const lines: ReceiptLine[] = [];
   for (const l of raw.lines ?? []) {
     const amount = typeof l.amount === "number" && Number.isFinite(l.amount) ? round2(l.amount) : 0;
@@ -48,7 +50,8 @@ export function normalizeReceipt(raw: {
 }
 
 /** مجموع الأسطر المختارة */
-export function linesSum(lines: { amount: number }[]): number {
+export function linesSum(lines: { amount: number }[],currency="SAR"): number {
+  const {round2}=money(currency);
   return round2(lines.reduce((s, l) => s + (Number.isFinite(l.amount) ? l.amount : 0), 0));
 }
 
@@ -56,8 +59,8 @@ export function linesSum(lines: { amount: number }[]): number {
  * الفرق بين مجموع الأسطر والمجموع المكتوب في الفاتورة.
  * موجب يعني الفاتورة أكثر (غالباً ضريبة أو خدمة ما انقرت كسطر).
  */
-export function totalGap(lines: { amount: number }[], total: number | null): number | null {
+export function totalGap(lines: { amount: number }[], total: number | null,currency="SAR"): number | null {
   if (total == null) return null;
-  const gap = round2(total - linesSum(lines));
-  return Math.abs(gap) < 0.01 ? 0 : gap;
+  const {fromCents,toCents}=money(currency);
+  return fromCents(toCents(total)-toCents(linesSum(lines,currency)));
 }

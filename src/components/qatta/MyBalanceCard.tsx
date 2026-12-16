@@ -1,7 +1,7 @@
 "use client";
 
 import type { EventBundle } from "@/types/budget";
-import { computeBalances, computeTransfers } from "@/lib/accounting";
+import { invalidSettlementItems, computeBalances, computeTransfers } from "@/lib/accounting";
 import { formatMoney } from "@/lib/format";
 import { Card, cx } from "../ui";
 
@@ -9,14 +9,15 @@ import { Card, cx } from "../ui";
 export function MyBalanceCard({ bundle, meId, onOpenSettlement }: { bundle: EventBundle; meId: string | null | undefined; onOpenSettlement: () => void }) {
   const cur = bundle.event.baseCurrency;
   if (!meId || bundle.participants.length < 2) return null;
+  if (invalidSettlementItems(bundle).length) return <button onClick={onOpenSettlement} className="p-3">راجع بيانات البنود قبل حساب الرصيد</button>;
   const me = computeBalances(bundle).find((b) => b.participantId === meId);
   if (!me || (me.paid === 0 && me.owed === 0 && me.carried === 0)) return null;
   const name = (id: string) => bundle.participants.find((p) => p.id === id)?.displayName ?? "—";
   const transfers = computeTransfers(bundle);
   const out = transfers.filter((t) => t.fromParticipantId === meId);
   const inn = transfers.filter((t) => t.toParticipantId === meId);
-  const owe = me.net < -0.004;
-  const owed = me.net > 0.004;
+  const owe = me.net < -0.0004;
+  const owed = me.net > 0.0004;
 
   return (
     <Card className="p-4">
@@ -34,7 +35,7 @@ export function MyBalanceCard({ bundle, meId, onOpenSettlement }: { bundle: Even
           <p>
             نصيبك <b className="num">{formatMoney(me.owed, cur)}</b>
           </p>
-          {Math.abs(me.carried) > 0.004 && (
+          {Math.abs(me.carried) > 0.0004 && (
             <p>
               رصيد سابق <b className="num">{formatMoney(me.carried, cur)}</b>
             </p>
@@ -58,3 +59,4 @@ export function MyBalanceCard({ bundle, meId, onOpenSettlement }: { bundle: Even
     </Card>
   );
 }
+

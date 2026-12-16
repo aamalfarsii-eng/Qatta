@@ -1,4 +1,5 @@
 import {parseBill} from "./billParse";
+const texts=new WeakMap<Blob,string>();
 const base="/bill-reader/";
 async function scan(canvas:HTMLCanvasElement,report:(v:string)=>void,online:boolean){
  const c=canvas,ctx=c.getContext("2d")!;
@@ -19,9 +20,9 @@ ctx.putImageData(imgData,0,0);
    if(!res.ok)throw Error(res.status===401?"login":"server");
    return String((await res.json()).text||"");
   }
- report("جارٍ تحميل قارئ الصور على جهازك…");
+ report("جارٍ تحميل قارئ الصور العربي والإنجليزي على جهازك…");
  const {createWorker,PSM}=await import("tesseract.js");
- const w=await createWorker("eng",1,{workerPath:base+"worker.min.js",corePath:location.origin+base+"core.wasm.js",langPath:location.origin+base.slice(0,-1),logger:m=>{if(m.status==="recognizing text")report("قراءة الصورة "+Math.round(100*m.progress)+"٪")}});
+ const w=await createWorker(["ara","eng"],1,{workerPath:base+"worker.min.js",corePath:location.origin+base+"core.wasm.js",langPath:location.origin+base.slice(0,-1),logger:m=>{if(m.status==="recognizing text")report("قراءة الصورة "+Math.round(100*m.progress)+"٪")}});
  try{
   await w.setParameters({tessedit_pageseg_mode:PSM.SPARSE_TEXT});
   return (await w.recognize(c)).data.text;
@@ -61,13 +62,15 @@ export async function readBill(file:Blob,name:string,report:(v:string)=>void,onl
  }
  if(file.type==="application/pdf"){
   report("جارٍ قراءة نص الفاتورة على جهازك…");
-  const pdf=await import("pdfjs-dist/legacy/build/pdf.mjs");
+  const url=base+"pdf.min.mjs";
+  const pdf:typeof import("pdfjs-dist/legacy/build/pdf.mjs")=await import(/* webpackIgnore: true */ /* turbopackIgnore: true */ url);
   pdf.GlobalWorkerOptions.workerSrc=base+"pdf.worker.min.mjs";
   const task=pdf.getDocument({data:await file.arrayBuffer(),isEvalSupported:false,maxImageSize:16000000});
   task.onPassword=()=>{void task.destroy()};
   try{
    const doc=await task.promise;
-   let text="";
+   let text=texts.get(file)??"";
+   if(!texts.has(file)){
    for(let i=1;i<=Math.min(8,doc.numPages);i++){
     const page=await doc.getPage(i);
     const rows=new Map<number,{x:number;s:string}[]>();
@@ -104,8 +107,10 @@ export async function readBill(file:Blob,name:string,report:(v:string)=>void,onl
     }
     text+="\n"+Array.from(rows).sort((a,b)=>b[0]-a[0]).map(([,r])=>r.sort((a,b)=>a.x-b.x).map(a=>a.s).join(" ")).join("\n");
    }
+   texts.set(file,text);
+   }
    const r=parseBill(text,name);
-   if(!online&&r.amount!=null&&r.date&&r.vendor&&r.products.length&&r.products.every(p=>p.price))return r;
+   if(!deep&&!online&&r.amount!=null&&r.date&&r.vendor&&r.products.length&&r.products.every(p=>p.price))return r;
    report(online||deep?"جارٍ تجهيز صورة الصفحة الأولى…":"جارٍ البحث عن رمز الفاتورة…");
    const page=await doc.getPage(1),v=page.getViewport({scale:1});
    const viewport=page.getViewport({scale:Math.min(deep||online?3.5:2,2200/v.width,3400/v.height)});

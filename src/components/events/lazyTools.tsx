@@ -32,10 +32,11 @@ export const ChatThread = dynamic(loaders.ChatThread, { ssr: false, loading: Loa
 let prefetched = false;
 /** تجهيز الأدوات في وقت فراغ المتصفح (مرة وحدة) */
 export function prefetchEventTools(): void {
-  if (prefetched || typeof window === "undefined") return;
+  if (prefetched || typeof window === "undefined" || (navigator as Navigator & {connection?:{saveData?:boolean}}).connection?.saveData) return;
   prefetched = true;
-  const run = () => Object.values(loaders).forEach((load) => void load().catch(() => {}));
+  const run = () => [loaders.EventSettings,loaders.SharePanel].forEach((load) => void load().catch(() => {}));
   const w = window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number };
   if (w.requestIdleCallback) w.requestIdleCallback(run, { timeout: 4000 });
   else setTimeout(run, 1500);
 }
+

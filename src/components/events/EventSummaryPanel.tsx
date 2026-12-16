@@ -1,0 +1,52 @@
+"use client";
+import {invalidSettlementItems,computeTotals,eventDays,itemActualBase,computeTransfers} from "@/lib/accounting";
+import {formatMoney} from "@/lib/format";
+import {exportCsv} from "@/lib/exportCsv";
+import {today} from "@/lib/project";
+import type {EventBundle} from "@/types/budget";
+export function EventSummaryPanel({bundle:b}:{bundle:EventBundle}){
+ const e=b.event,t=computeTotals(b),cur=e.baseCurrency,fmt=(n:number)=>formatMoney(n,cur);
+ const dated=e.type==="trip"&&e.startDate&&e.endDate&&e.startDate<=e.endDate;
+ const days=dated?eventDays(e.startDate,e.endDate):0;
+ const now=today();
+ const left=days&&now<=e.endDate!?eventDays(now>e.startDate!?now:e.startDate,e.endDate):0;
+ const currencies=[...new Set(b.items.filter(i=>i.actualAmount!=null).map(i=>i.currency))];
+ const summary=["الميزانية مع الاحتياطي · "+fmt(t.plannedWithContingency),"الفعلي · "+fmt(t.actualTotal),(t.remainingBudget<0?"التجاوز · ":"المتبقي · ")+fmt(Math.abs(t.remainingBudget))];
+ if(days)summary.push("متوسط الميزانية اليومية · "+fmt(t.plannedWithContingency/days));
+ if(left&&t.remainingBudget>0)summary.push("المتاح يوميًا حتى نهاية الرحلة · "+fmt(t.remainingBudget/left));
+ for(const c of currencies.filter(c=>c!==cur)){
+  const rows=b.items.filter(i=>i.currency===c);
+  summary.push(formatMoney(rows.reduce((s,x)=>s+(x.actualAmount??0),0),c)+" ≈ "+fmt(rows.reduce((s,x)=>s+(itemActualBase(x,cur)??0),0)));
+ }
+ const dates=new Map<string,number>();
+ if(days)for(const item of b.items){
+   if(item.actualAmount==null)continue;
+   const key=item.dueDate||"بدون تاريخ";
+   dates.set(key,(dates.get(key)??0)+(itemActualBase(item,cur)??0));
+ }
+ function spreadsheet(){
+  const names=new Map(b.participants.map(p=>[p.id,p.displayName]));
+  const csv=exportCsv([
+   ["الحدث / Event","البند / Item","العملة / Currency","المخطط / Planned","الفعلي / Actual","الدافع / Paid by","عملة الحدث / Base currency","الفعلي بعملة الحدث / Base actual"],
+   ...b.items.map(i=>[e.name,i.title,i.currency,i.plannedAmount,i.actualAmount??"",names.get(i.paidByParticipantId??"")??"",cur,itemActualBase(i,cur)??""])
+  ]);
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));
+  a.download=e.name+".csv";
+  a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+ }
+ function download(){
+  if(invalidSettlementItems(b).length){alert("راجع الدافع والمشاركين في قسم القطة قبل تصدير التسويات.");return;}
+  const name=(id:string)=>b.participants.find(p=>p.id===id)?.displayName||"—";
+  const rows=[e.name,now,...summary,"البنود · المخطط · الفعلي · الدافع",...b.items.map(i=>[i.title,formatMoney(i.plannedAmount,i.currency),i.actualAmount==null?"غير مدفوع":formatMoney(i.actualAmount,i.currency),name(i.paidByParticipantId||"")].join(" | ")),"التحويلات المقترحة",...computeTransfers(b).map(x=>name(x.fromParticipantId)+" إلى "+name(x.toParticipantId)+" · "+fmt(x.amount))];
+  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["\uFEFF"+rows.join("\n")],{type:"text/plain;charset=utf-8"}));a.download="ملخص "+e.name+".txt";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+ }
+ return <details className="rounded-2xl bg-surface p-4 text-sm"><summary className="cursor-pointer font-bold">{e.type==="trip"?"ملخص الرحلة والميزانية اليومية":"تقرير الحدث"}</summary>
+ <div className="space-y-2 pt-3">{summary.map((row,i)=><p key={i}>{row}</p>)}
+ {dates.size>0&&<details><summary>مصروف الرحلة حسب تاريخ البند</summary>
+ {[...dates].sort(([a],[b])=>a.localeCompare(b)).map(([d,v])=><p key={d} className="py-1"><bdi>{d}</bdi> · {fmt(v)} {d>=e.startDate!&&d<=e.endDate!&&v>t.plannedWithContingency/days?" · فوق المتوسط "+fmt(v-t.plannedWithContingency/days):""}</p>)}</details>}
+ {e.type==="trip"&&!days&&<p>حدّد تاريخ البداية والنهاية لحساب الميزانية اليومية.</p>}
+ <button className="rounded-xl bg-teal-800 px-3 py-2 text-white" onClick={download}>تنزيل ملخص البنود والتسويات</button>
+ <button type="button" className="block rounded-xl border px-3 py-2" onClick={spreadsheet}>تنزيل البنود بعناوين عربية وإنجليزية (CSV)</button></div></details>
+}

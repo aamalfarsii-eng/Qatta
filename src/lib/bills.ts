@@ -60,26 +60,42 @@ export function original(db:IDBDatabase,id:string):Promise<Blob> {
     op.onerror=()=>reject(op.error);
   });
 }
-type Row={bill:Bill; file?:Blob};
+type Row={bill:Bill; file?:Blob; expected?:number};
 export function commit(db:IDBDatabase,rows:Row[],mode:"add"|"edit"|"remove",restoring=false,remote=false):Promise<void> {
   return new Promise((resolve,reject)=>{
     const tx=db.transaction(["list","files"],"readwrite");
-    tx.oncomplete=()=>{resolve();if(!remote&&typeof window!=="undefined")window.dispatchEvent(new CustomEvent("bills-written",{detail:db.name}))};tx.onabort=()=>reject(tx.error);
+    let stale=false;
+    const conflict=()=>{stale=true;tx.abort()};
+    tx.oncomplete=()=>{resolve();if(!remote&&typeof window!=="undefined")window.dispatchEvent(new CustomEvent("bills-written",{detail:db.name}))};tx.onabort=()=>reject(stale?Error("bill-conflict"):tx.error);
     const meta=tx.objectStore("list"),docs=tx.objectStore("files");
     // Allocate at save time under the same IndexedDB write lock as the documents.
     const saveRows=(last:number,used=new Set<string>())=>{
-    for(const {bill,file} of rows) {
+    for(const {bill,file,expected} of rows) {
       if(mode==="add"&&bill.paper){
         const wanted=Number(bill.paper);
         if(restoring&&!used.has(bill.paper)) last=Math.max(last,wanted);
         else {last++;bill.paper=paperNumber(last)}
         used.add(bill.paper);
       }
-      if(mode==="remove"){meta.delete(bill.id);docs.delete(bill.id);docs.put(remote?bill.updated:Math.max(Date.now(),bill.updated+1),"removed:"+bill.id);continue}
-      if(mode==="add"){meta.add(bill);docs.delete("removed:"+bill.id);}
+      if(mode==="remove"){
+        const prior=meta.get(bill.id);
+        prior.onsuccess=()=>{
+          if(!prior.result||prior.result.updated!==(expected??bill.updated)){conflict();return}
+          meta.delete(bill.id);docs.delete(bill.id);
+          docs.put(remote?bill.updated:Math.max(Date.now(),bill.updated+1),"removed:"+bill.id);
+        };
+        continue;
+      }
+      if(mode==="add"){
+        if(remote){
+          const deleted=docs.get("removed:"+bill.id);
+          deleted.onsuccess=()=>{if((deleted.result??0)>=bill.updated)conflict()};
+        }
+        meta.add(bill);docs.delete("removed:"+bill.id);
+      }
       else {
         const check=meta.get(bill.id);
-        check.onsuccess=()=>{if(!check.result||check.result.updated>bill.updated) tx.abort();else meta.put(bill)};
+        check.onsuccess=()=>{if(!check.result||(expected!=null&&check.result.updated!==expected)||check.result.updated>=bill.updated) conflict();else meta.put(bill)};
       }
       if(file) docs.put(file,bill.id);
     }
@@ -140,4 +156,18 @@ export async function restore(db:IDBDatabase,file:Blob,pass:string,sync?:{id:str
   if(rows.length) await commit(db,rows,sync&&existing.has(sync.id)?"edit":"add",true,!!sync);
   const changed=rows.flatMap((r,i)=>r.bill.paper!==prev[i]?[prev[i]+" ← "+r.bill.paper]:[]);
   return [rows.length,meta.length-rows.length,changed.join("، ")] as const;
+}
+
+/** Group possible cross-device duplicates for human review, never discard originals. */
+export function duplicateGroups(rows:Bill[]):Bill[][]{
+ const groups=new Map<string,Bill[]>();
+ for(const row of rows){
+  const reference=normalize(row.ref)||normalize(row.receipt||"");
+  const merchant=normalize(row.vendor);
+  if(!reference||!merchant||!row.date||!row.currency||!(Number(row.amount)>0))continue;
+  const key=JSON.stringify([merchant,reference,row.date,row.currency,Number(row.amount)]);
+  const group=groups.get(key);
+  if(group)group.push(row);else groups.set(key,[row]);
+ }
+ return [...groups.values()].filter(group=>group.length>1);
 }

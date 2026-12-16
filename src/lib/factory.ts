@@ -127,7 +127,7 @@ export function defaultRate(from: string, base: string): number {
   const f = DEFAULT_RATES_TO_SAR[from];
   const b = DEFAULT_RATES_TO_SAR[base];
   if (!f || !b) return 1;
-  return Math.round((f / b) * 10000) / 10000;
+  return Number((f / b).toFixed(8));
 }
 
 export function createItem(
@@ -164,3 +164,13 @@ export function touch(bundle: EventBundle): EventBundle {
   return { ...bundle, event: { ...bundle.event, updatedAt: nowIso() } };
 }
 
+
+/** Copy a budget template without access rights, history, files, payments or personal data. */
+export function copyEventPlan(owner:Profile,source:EventBundle,name:string){
+ const e=source.event;
+ if(e.ownerId!==owner.id||e.type==="monthly"||e.type==="project"||!name.trim())throw Error("لا يمكن نسخ هذه الخطة.");
+ const next=createEventBundle(owner,{name,type:e.type,baseCurrency:e.baseCurrency,budgetMode:e.budgetMode,totalBudget:e.totalBudget,contingencyPercent:e.contingencyPercent});
+ next.categories=source.categories.map(c=>({...c,id:uuid(),eventId:next.event.id}));
+ next.items=source.items.map(i=>createItem(next.event,{categoryKey:i.categoryKey,title:i.title,plannedAmount:i.plannedAmount,currency:i.currency,exchangeRate:i.exchangeRate,status:"planned"}));
+ return next;
+}

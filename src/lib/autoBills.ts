@@ -44,11 +44,26 @@ async function synchronize(owner:string,db:IDBDatabase,active:()=>boolean){
   if(v&&v.updated===ts&&v.deleted===!bill)continue;
   if(v&&(v.updated>ts||(v.updated===ts&&v.deleted))){
    if(v.deleted){
-    if(!bill)continue;
+    if(!bill){
+     // Persist a newer remote deletion even on a device without the original.
+     await new Promise<void>((resolve,reject)=>{
+      const tx=db.transaction(["list","files"],"readwrite");
+      const files=tx.objectStore("files"),key="removed:"+id;
+      tx.oncomplete=()=>resolve();
+      tx.onabort=()=>reject(tx.error);
+      const current=tx.objectStore("list").get(id);
+      current.onsuccess=()=>{
+       if(current.result)return;
+       const old=files.get(key);
+       old.onsuccess=()=>{if((old.result??0)<v.updated)files.put(v.updated,key)};
+      };
+     });
+     continue;
+    }
     if(bill){
      const latest=(await list(db)).find(b=>b.id===id);
      if(!latest||latest.updated!==ts)continue;
-     await commit(db,[{bill:{...bill,updated:v.updated}}],"remove",false,true)
+     await commit(db,[{bill:{...bill,updated:v.updated},expected:ts}],"remove",false,true)
     }
    }else{
     const file=await storage.download(dir+"/"+v.name);
@@ -88,8 +103,17 @@ export function listenBills(owner:string,status:(msg:string)=>void){
     }
     await synchronize(owner,db,()=>!stopped)
    }finally{db.close()}
-   if(!stopped)status("تمت المزامنة مع حسابك");
-  }catch{if(!stopped)status("المزامنة معلّقة · ستُعاد المحاولة تلقائيًا")}
+   if(!stopped){
+     const stamp=Date.now();
+     try{localStorage.setItem("bills-last:"+owner,String(stamp))}catch{ /* The optional sync timestamp may be unavailable. */ }
+     status("تمت المزامنة مع حسابك · "+new Date(stamp).toLocaleTimeString("ar-SA",{hour:"2-digit",minute:"2-digit"}));
+   }
+  }catch{
+   if(!stopped){
+    let last=0;try{last=Number(localStorage.getItem("bills-last:"+owner))}catch{ /* The optional sync timestamp may be unavailable. */ }
+    status("المزامنة معلّقة · ستُعاد المحاولة تلقائيًا"+(last?" · آخر نجاح "+new Date(last).toLocaleString("ar-SA-u-ca-gregory"):""))
+   }
+  }
   finally{running=false;if(queued&&!stopped){queued=false;void run()}}
  };
  const write=(e:Event)=>{if((e as CustomEvent).detail==="hasba-bills-v1:"+owner)void run()};
