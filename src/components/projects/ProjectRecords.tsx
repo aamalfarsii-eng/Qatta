@@ -1,4 +1,5 @@
 "use client";
+import {ProjectAttachment} from "./ProjectAttachment";
 import {useState,useEffect} from "react";
 import {getSupabase} from "@/lib/supabase";
 import {uuid} from "@/lib/ids";
@@ -22,7 +23,7 @@ export function ProjectRecords({bundle,seed,clear,add}:{bundle:EventBundle;seed:
  const [msg,say]=useState(""),[busy,setBusy]=useState(false),[refresh,reload]=useState(0);
  const [open,show]=useState(false),[ready,setReady]=useState(false);
  function fresh(kind:Kind,body=""):Entry{return {kind,id:uuid(),title:"",body,amount:null,warranty:null,phase:null,attachment:null,updated_at:""}}
- useEffect(()=>{if(seed){if(draft&&!confirm("استبدال المسودة الحالية بالتوصية؟")){clear();return}show(true);setTab("plan");setDraft(fresh("plan",seed));setFile(null);say("");clear();requestAnimationFrame(()=>document.getElementById("project-files")?.scrollIntoView({block:"start"}))}},[seed]);
+ useEffect(()=>{if(seed){if(draft&&!confirm("استبدال المسودة الحالية بالتوصية؟")){clear();return}show(true);search("");choose("");setTab("plan");setDraft(fresh("plan",seed));setFile(null);say("");clear();requestAnimationFrame(()=>document.getElementById("project-files")?.scrollIntoView({block:"start"}))}},[seed]);
  useEffect(()=>{
   if(!open||!db)return;
   let live=true;setReady(false);
@@ -50,32 +51,36 @@ export function ProjectRecords({bundle,seed,clear,add}:{bundle:EventBundle;seed:
     if(up.error){say("لم يُرفع الملف. تحقق من الاتصال والصلاحيات.");return}
     setDraft({...draft,attachment});setFile(null);
    }
+   if(attachment&&!draft.updated_at)say("رُفع المرفق. جارٍ حفظ السجل…");
    const {updated_at,...fields}=draft;
    const row={...fields,event_id,title:draft.title.trim(),attachment};
    const table=db.from("project_records");
    const op=updated_at?table.update(row).eq("id",draft.id).eq("updated_at",updated_at):table.insert(row);
    const {data,error}=await op.select("id").maybeSingle();
-   if(error||!data){say("تعذّر الحفظ. راجع الصلاحيات أو حدّث السجل للتحقق من تعديل آخر.");return}
-   setDraft(null);reload(n=>n+1);say("تم الحفظ في المشروع");
+   if(error||!data){say(attachment&&!draft.updated_at?"المرفق مرفوع ولم يتأكد حفظ السجل. تحقق من السجل قبل إعادة الحفظ.":"تعذّر الحفظ. راجع الصلاحيات أو حدّث السجل للتحقق من تعديل آخر.");return}
+   search("");choose("");setDraft(null);reload(n=>n+1);say("تم الحفظ في المشروع");
   }catch{say("تعذّر الاتصال. لم يتم تأكيد الحفظ.")}finally{setBusy(false)}
  }
- async function download(path:string){
-  if(!db||!path.startsWith(event_id+"/"))return;
-  const {data,error}=await db.storage.from("project-docs").download(path);
-  if(error||!data){say("تعذّر تنزيل المرفق");return}
-  const a=document.createElement("a");a.href=URL.createObjectURL(data);a.download="مرفق-"+path.split("/").pop();a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
- }
  const patch=(x:Partial<Entry>)=>setDraft(d=>d?{...d,...x}:null);
- const list=records.filter(r=>r.kind===tab);
+ const [query,search]=useState(""),[filter,choose]=useState("");
+ const day=today(),soon=new Date(Date.parse(day)+30*86400000).toISOString().slice(0,10);
+ const status=(w:string|null)=>!w?"":w<day?"منتهٍ":w===day?"ينتهي اليوم":w<=soon?"ينتهي خلال ٣٠ يومًا":"ساري";
+ const norm=(s:string)=>s.toLowerCase().replace(/[أإآ]/g,"ا").replace(/[ً-ٟـ]/g,"").trim();
+ const list=records.filter(r=>r.kind===tab&&norm([r.title,r.body,bundle.event.phases?.find(p=>p.id===r.phase)?.title].join(" ")).includes(norm(query))&&
+  (tab!=="contract"||!filter||(filter==="expired"?!!r.warranty&&r.warranty<day:!!r.warranty&&r.warranty>=day&&r.warranty<=soon)));
  return <details id="project-files" className="scroll-mt-24 rounded-2xl border border-sand-200 bg-white p-3 text-sm" open={open} onToggle={e=>show(e.currentTarget.open)}>
  <summary className="cursor-pointer py-2 font-bold">ملف المشروع · العقود والتوثيق والتوصيات والسجل</summary>
  {!db?<p>يتطلب ملف المشروع تسجيل الدخول السحابي.</p>:<>
- <div className="my-2 flex flex-wrap gap-1">{(["contract","proof","plan","history"] as const).map((k,i)=><button key={k} disabled={busy} aria-pressed={tab===k} className={tab===k?"rounded-xl bg-teal-800 p-2 text-white":btn} onClick={()=>{if(draft&&!confirm("ترك التعديلات غير المحفوظة؟"))return;setDraft(null);setFile(null);setTab(k);say("");reload(n=>n+1)}}>{["العقود","التوثيق","التوصيات","السجل"][i]}</button>)}</div>
+ <div className="my-2 flex flex-wrap gap-1">{(["contract","proof","plan","history"] as const).map((k,i)=><button key={k} disabled={busy} aria-pressed={tab===k} className={tab===k?"rounded-xl bg-teal-800 p-2 text-white":btn} onClick={()=>{if(draft&&!confirm("ترك التعديلات غير المحفوظة؟"))return;setDraft(null);setFile(null);search("");choose("");setTab(k);say("");reload(n=>n+1)}}>{["العقود","التوثيق","التوصيات","السجل"][i]}</button>)}</div>
  <p role="status">{msg}</p>
  {tab==="history"?<><p>آخر ١٠٠ عملية على المهام والمصاريف وملف المشروع منذ تفعيل السجل</p>
  {ready&&logs.map(l=><p key={l.id} className="border-b border-sand-100 py-2">{l.actor_name||"غير محدد"} · {actions[l.action]} {names[l.source]} · {l.label}<small className="block">{new Date(l.created_at).toLocaleString("ar-SA-u-ca-gregory")}</small></p>)}
  {ready&&!logs.length&&<p>لا توجد عمليات بعد.</p>}</>:<>
  {tab==="contract"&&<p className="my-2">قيمة العقد للتوثيق. سجّل الدفعات من تبويب الدفعات حتى تدخل في الميزانية.</p>}
+ {!draft&&<div className="my-3 space-y-2">
+ <input type="search" className={field} aria-label="بحث في القسم" placeholder="ابحث بالعنوان أو التفاصيل أو المرحلة" value={query} onChange={e=>search(e.target.value)}/>
+ {tab==="contract"&&<select className={field} aria-label="تصفية الضمان" value={filter} onChange={e=>choose(e.target.value)}><option value="">كل العقود</option><option value="soon">ضمان ينتهي خلال ٣٠ يومًا</option><option value="expired">ضمان منتهٍ</option></select>}
+ </div>}
  {!draft?<button className={btn} onClick={()=>{setDraft(fresh(tab));say("")}}>+ إضافة {names[tab]}</button>:
  <fieldset disabled={busy} className="min-w-0 space-y-3 py-3">
  <label className="block">العنوان<input className={field} maxLength={180} value={draft.title} onChange={e=>patch({title:e.target.value})}/></label>
@@ -83,20 +88,22 @@ export function ProjectRecords({bundle,seed,clear,add}:{bundle:EventBundle;seed:
  <label className="block">المرحلة<select className={field} value={draft.phase||""} onChange={e=>patch({phase:e.target.value||null})}><option value="">بدون مرحلة</option>{bundle.event.phases?.map(p=><option key={p.id} value={p.id}>{p.title}</option>)}</select></label>
  {tab==="contract"&&<><label className="block">قيمة العقد ({bundle.event.baseCurrency})<input className={field} type="number" min="0" step="any" value={draft.amount??""} onChange={e=>patch({amount:e.target.value?Number(e.target.value):null})}/></label>
  <label className="block">انتهاء الضمان<input className={field} type="date" value={draft.warranty||""} onChange={e=>patch({warranty:e.target.value||null})}/></label></>}
+ {draft.attachment&&<p>المرفق محفوظ في التخزين. لا حاجة لإعادة رفعه.</p>}
  {!draft.attachment&&<label className="block">صورة أو PDF حتى ١٠ ميجابايت<input className={field} type="file" accept="image/jpeg,image/png,image/webp,application/pdf" onChange={e=>setFile(e.target.files?.[0]||null)}/></label>}
  <button className={btn} disabled={!draft.title.trim()||(draft.amount??0)<0} onClick={()=>void save()}>{busy?"جارٍ الحفظ…":"حفظ"}</button>
  <button className="p-2" onClick={()=>{setDraft(null);setFile(null)}}>إلغاء</button>
  </fieldset>}
- {ready&&!list.length&&!draft&&<p className="py-2">لا توجد سجلات في هذا القسم.</p>}
+ {ready&&!list.length&&!draft&&<p className="py-2">{query||filter?"لا توجد نتائج مطابقة.":"لا توجد سجلات في هذا القسم."}</p>}
  {ready&&list.map(x=><div key={x.id} className="space-y-2 break-words border-t border-sand-200 py-3">
  <b>{x.title}</b> {bundle.event.phases?.find(p=>p.id===x.phase)?.title}
  {x.amount!=null&&<p>{formatMoney(x.amount,bundle.event.baseCurrency)}</p>}
- {x.warranty&&<p>الضمان · {formatDate(x.warranty)} {x.warranty<today()?"· منتهٍ":""}</p>}
+ {x.warranty&&<p>الضمان · {formatDate(x.warranty)} {"· "+status(x.warranty)}</p>}
  <p className="whitespace-pre-wrap">{x.body}</p>
  <div className="flex flex-wrap gap-1">
- {x.attachment&&<button className={btn} onClick={()=>void download(x.attachment!)}>تنزيل المرفق</button>}
+ {x.attachment&&<ProjectAttachment key={x.attachment} eventId={event_id} path={x.attachment} title={x.title}/>}
  <button disabled={!!draft||busy} className={btn} onClick={()=>{setDraft(x);say("");document.getElementById("project-files")?.scrollIntoView()}}>تعديل</button>
  {tab==="plan"&&<button disabled={busy||!!draft||bundle.tasks?.some(t=>t.title===x.title&&t.notes===x.body)} className={btn} onClick={async()=>{if(!confirm("ستظهر المهمة وتفاصيلها لمن يستطيع عرضها في الفريق. إضافة؟"))return;setBusy(true);try{if(await add(x.title,x.body,x.phase))say("أُضيفت المهمة")}finally{setBusy(false)}}}>تحويل إلى مهمة</button>}
  </div></div>)}</>}
  </>}</details>
 }
+
