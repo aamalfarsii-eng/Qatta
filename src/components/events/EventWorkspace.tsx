@@ -255,7 +255,7 @@ export function EventWorkspace({ openBills,incoming,clearIncoming,
         {tab === "import" && !ro && !incoming && <SmartImport event={event} onUse={(draft) => openNew(project ? bundle.categories[0]?.key : draft.categoryKey ?? "supplies", project ? { ...draft, categoryKey: undefined } : draft)} />}
         {tab === "planner" && event.type === "trip" && (
           <div className="space-y-6">
-          <TravelAssistant
+          <TravelAssistant key={event.id} owner={profile.id}
             bundle={bundle}
             onAdd={(items) => {
               onChange({ ...bundle, items: [...bundle.items, ...items] });

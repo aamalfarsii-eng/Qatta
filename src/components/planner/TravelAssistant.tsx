@@ -1,5 +1,6 @@
 "use client";
 
+import {PlanEditor} from "./PlanEditor";
 import { useEffect, useState } from "react";
 import type { CategoryKey, EventBundle, ExpenseItem } from "@/types/budget";
 import { CATEGORY_ICONS, CATEGORY_KEYS, CATEGORY_LABELS } from "@/types/budget";
@@ -30,7 +31,7 @@ const hostOf = (url: string): string => {
 };
 
 /** مساعد سفر حقيقي: يبحث أسعار وأماكن حالية ويبني خطة يوم بيوم */
-export function TravelAssistant({ bundle, onAdd }: { bundle: EventBundle; onAdd: (items: ExpenseItem[]) => void }) {
+export function TravelAssistant({ owner,bundle, onAdd }: { owner:string;bundle: EventBundle; onAdd: (items: ExpenseItem[]) => void }) {
   const { event, items, participants } = bundle;
   const cur = event.baseCurrency;
   const totals = computeTotals(bundle);
@@ -61,7 +62,46 @@ export function TravelAssistant({ bundle, onAdd }: { bundle: EventBundle; onAdd:
       .catch(() => setStatus(null));
   }, []);
 
+  type RecordPlan={id:string;revision:string;payload:{plan:TravelPlan;destination:string;startDate:string;endDate:string;travelers:number|null;budget:number|null;notes:string;added:string[];updated:number}};
+  const [saved,store]=useState<RecordPlan[]>([]),[active,choose]=useState<RecordPlan|null>(null);
+  const [editing,edit]=useState(false),[saving,lock]=useState(false),[message,say]=useState("");
+  const db=getSupabase(),local="hasba-trips:"+owner+":"+event.id;
+  useEffect(()=>{
+    let off=false;
+    (async()=>{
+      if(!db){store(JSON.parse(localStorage.getItem(local)||"[]"));return}
+      const {data,error}=await db.from("trip_notebooks").select("id,revision,payload").eq("owner",owner).eq("trip",event.id);
+      if(error)throw error;
+      if(!off)store((data as RecordPlan[]).sort((a,b)=>b.payload.updated-a.payload.updated));
+    })().catch(()=>say("تعذّر تحميل الخطط. أعد فتح المساعد عند عودة الاتصال."));
+    return ()=>{off=true}
+  },[owner,event.id,db,local]);
+  async function keep(p:TravelPlan,copy=false,marked=added){
+    if(allItems(p).some(x=>!x.title.trim()||x.amount<0||!Number.isFinite(x.amount)))return say("راجع أسماء البنود ومبالغها.");
+    lock(true);say("");
+    const old=copy?null:active;
+    const row:RecordPlan={id:old?.id||crypto.randomUUID(),revision:crypto.randomUUID(),payload:{plan:p,destination,startDate,endDate,travelers,budget,notes,added:[...marked],updated:Date.now()}};
+    const next=[row,...saved.filter(r=>r.id!==row.id)];
+    try{
+      if(db){
+        const q=db.from("trip_notebooks");
+        const op=old?q.update({payload:row.payload,revision:row.revision}).eq("owner",owner).eq("trip",event.id).eq("id",old.id).eq("revision",old.revision):q.insert({...row,owner,trip:event.id});
+        const result=await op.select("id").single();
+        if(result.error)throw result.error;
+      }else localStorage.setItem(local,JSON.stringify(next));
+      choose(row);store(next);setPlan(p);edit(false);say(db?"حُفظت الخطة في حسابك":"حُفظت الخطة على هذا الجهاز");
+    }catch{say("لم تُحفظ الخطة. تحقق من الاتصال أو احفظ نسخة جديدة إذا تغيّرت على جهاز آخر.")}
+    finally{lock(false)}
+  }
+  function openPlan(r:RecordPlan){
+    const x=r.payload;
+    
+    choose(r);setDestination(x.destination);setStartDate(x.startDate);setEndDate(x.endDate);setTravelers(x.travelers);setBudget(x.budget);setNotes(x.notes);setPlan(x.plan);setAdded(new Set(x.added));edit(false);say("");setError(null);
+    requestAnimationFrame(()=>document.getElementById("approved-trip")?.scrollIntoView({block:"start"}));
+  }
   const run = async () => {
+    if(editing||saving)return;
+    choose(null);say("");
     setBusy(true);
     setError(null);
     setPlan(null);
@@ -124,31 +164,30 @@ export function TravelAssistant({ bundle, onAdd }: { bundle: EventBundle; onAdd:
   };
 
   const add = (ids: string[]) => {
-    if (!plan) return;
+    if (!plan||saving||editing) return;
+    if(plan.currency!==cur){alert("عملة الخطة مختلفة عن عملة الرحلة. لا يمكن إضافة المبالغ دون تحويلها.");return;}
     const fresh = ids.filter((id) => !added.has(id));
     const rows = planItemsToExpenses(event, plan, fresh);
     if (!rows.length) return;
     onAdd(rows);
-    setAdded((s) => new Set([...s, ...fresh]));
+    const marked=new Set([...added,...fresh]);setAdded(marked);if(active)void keep(plan,false,marked);
   };
 
-  if (status && !status.enabled) {
-    return (
-      <Card className="p-4">
-        <SectionTitle hint="يبحث أسعار حقيقية من الويب ويبني لك خطة يوم بيوم">مساعد السفر الذكي</SectionTitle>
-        <p className="rounded-xl bg-sand-100 p-3 text-sm text-ink-700">
-          المساعد الذكي يحتاج تفعيل من إعدادات الموقع. لين ذاك الوقت تقدر تستخدم المساعد السريع تحت.
-        </p>
-      </Card>
-    );
-  }
-
   const total = plan ? planTotal(plan) : 0;
+  const displayCurrency=plan?.currency||cur;
   const over = plan && budget ? total > budget : false;
   const remainingIds = plan ? allItems(plan).filter((i) => i.amount > 0 && !added.has(i.id)).map((i) => i.id) : [];
 
   return (
     <div className="space-y-4">
+      <Card className="p-4"><SectionTitle>خططي المعتمدة · {saved.length}</SectionTitle>
+      {!saved.length&&<p>اعتمد الخطة بعد إنشائها لتجدها هنا داخل الرحلة.</p>}
+      {saved.map(r=><button className="my-2 flex w-full justify-between rounded-xl bg-teal-50 p-3 text-start text-teal-900" key={r.id} disabled={saving||busy||editing} onClick={()=>openPlan(r)}>
+      <span>{r.payload.destination||event.name} · {r.payload.plan.days.length} أيام<small className="block">{r.payload.startDate} · {r.payload.plan.summary.slice(0,42)}</small></span>
+      <b>{formatMoney(planTotal(r.payload.plan),r.payload.plan.currency)} ‹</b></button>)}
+      </Card>
+      {status?.enabled===false&&<p>إنشاء خطة جديدة غير متاح حاليًا.</p>}
+      <fieldset disabled={saving||editing||status?.enabled===false}>
       <Card className="p-4">
         <SectionTitle hint="يبحث أسعار وأماكن حالية من الويب، ويبني خطة يوم بيوم مع مصدر كل سعر">مساعد السفر الذكي</SectionTitle>
         <div className="grid grid-cols-2 gap-3">
@@ -192,13 +231,22 @@ export function TravelAssistant({ bundle, onAdd }: { bundle: EventBundle; onAdd:
         {error && <p className="mt-3 rounded-xl bg-over-50 p-3 text-sm text-over-600">{error}</p>}
       </Card>
 
-      {plan && (
+      </fieldset>
+      <div id="approved-trip" className="scroll-mt-20">
+      {plan&&<Card className="space-y-3 p-4">
+      <p>حفظ الخطة مستقل عن الميزانية. البنود المضافة سابقًا تعدّلها من الميزانية.</p>
+      {editing?<PlanEditor busy={saving} plan={plan} cancel={()=>{edit(false);say("")}} save={p=>void keep(p)}/>:<div className="flex flex-wrap gap-2">
+      <Button disabled={saving} onClick={()=>void keep(plan,!!active)}>{active?"حفظ نسخة جديدة":"اعتماد وحفظ الخطة"}</Button>
+      <Button disabled={saving} variant="secondary" onClick={()=>{say("");edit(true)}}>تعديل الخطة</Button></div>}
+      </Card>}
+      <p role="status">{saving?"جارٍ الحفظ…":message}</p></div>
+      {plan && !editing && (
         <>
           <Card className="p-4">
             <div className="flex items-baseline justify-between gap-3">
               <p className="font-display text-lg font-bold text-teal-900">الخطة</p>
               <p className={cx("num text-lg font-bold", over ? "text-over-600" : budget ? "text-save-600" : "text-ink-900")}>
-                {formatMoney(total, cur)}
+                {formatMoney(total, displayCurrency)}
               </p>
             </div>
             {plan.summary && <p className="mt-1 text-sm text-ink-700">{plan.summary}</p>}
@@ -222,7 +270,7 @@ export function TravelAssistant({ bundle, onAdd }: { bundle: EventBundle; onAdd:
                     <Glyph e={CATEGORY_ICONS[s.categoryKey]} size={14} /> {CATEGORY_LABELS[s.categoryKey]}
                   </span>
                   <span className="num">
-                    {formatMoney(s.amount, cur)} <span className="text-ink-500">{s.share}%</span>
+                    {formatMoney(s.amount, displayCurrency)} <span className="text-ink-500">{s.share}%</span>
                   </span>
                 </li>
               ))}
@@ -237,7 +285,7 @@ export function TravelAssistant({ bundle, onAdd }: { bundle: EventBundle; onAdd:
           {plan.fixed.length > 0 && (
             <Card className="p-4">
               <p className="mb-2 font-display font-bold text-teal-900">حجوزات الرحلة</p>
-              <ItemList items={plan.fixed} cur={cur} destination={destination} added={added} onAdd={(id) => add([id])} />
+              <ItemList items={plan.fixed} cur={displayCurrency} destination={destination} added={added} onAdd={(id) => add([id])} />
             </Card>
           )}
 
@@ -247,9 +295,9 @@ export function TravelAssistant({ bundle, onAdd }: { bundle: EventBundle; onAdd:
                 <p className="font-display font-bold text-teal-900">
                   اليوم {d.day} <span className="font-sans text-sm font-normal text-ink-500">· {d.title}</span>
                 </p>
-                <span className="num text-sm text-ink-700">{formatMoney(dayTotal(d), cur)}</span>
+                <span className="num text-sm text-ink-700">{formatMoney(dayTotal(d), displayCurrency)}</span>
               </div>
-              <ItemList items={d.items} cur={cur} destination={destination} added={added} onAdd={(id) => add([id])} />
+              <ItemList items={d.items} cur={displayCurrency} destination={destination} added={added} onAdd={(id) => add([id])} />
             </Card>
           ))}
 
@@ -299,7 +347,7 @@ function ItemList({
                     <Icon name="pin" size={13} /> {it.place.name}
                   </a>
                 )}
-                {it.sourceUrl ? (
+                {it.sourceUrl && /^https?:\/\//i.test(it.sourceUrl) ? (
                   <a href={it.sourceUrl} target="_blank" rel="noopener noreferrer nofollow" className="inline-flex items-center gap-1 hover:text-teal-800">
                     <Icon name="link" size={13} /> {it.sourceName || hostOf(it.sourceUrl)}
                   </a>
@@ -328,3 +376,4 @@ function ItemList({
     </ul>
   );
 }
+

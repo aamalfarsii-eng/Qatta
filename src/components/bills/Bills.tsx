@@ -41,7 +41,7 @@ function Preview({file}:{file:Blob}) {
 }
 const filters=["الكل","ضمان سارٍ","ينتهي خلال ٣٠ يومًا","منتهي","غير محدد"];
 import type {EventSummary} from "@/types/budget";
-import {IconChip} from "../Icon";
+
 export default function Bills({owner,close,events=[],current,initialFiles,seed,syncLabel,send}:{owner:string;close:()=>void;events?:EventSummary[];current?:string;initialFiles?:File[];seed?:Partial<Bill>;syncLabel?:string;send?:(id:string,bill:Bill)=>Promise<void>}) {
   const [target,choose]=useState(current||"");
   const started=useRef(false),auto=useRef(false);
@@ -157,25 +157,31 @@ export default function Bills({owner,close,events=[],current,initialFiles,seed,s
     <header><button type="button" onClick={back} disabled={busy}>{edit?"إلغاء":"رجوع"}</button><h1>فواتيري</h1></header>
     <p className="text-sm">{syncLabel}</p>
     {syncLabel?.startsWith("بانتظار")&&<button className="main w-full" onClick={()=>{localStorage.setItem("sync-bills:"+owner,"1");window.dispatchEvent(new CustomEvent("bills-written",{detail:db?.name}))}}>تفعيل المزامنة التلقائية للفواتير والمرفقات مع حسابي</button>}
-    <details><summary>أين تُحفظ فواتيري؟</summary>
-      <p>يحفظ زر «حفظ في فواتيري» البيانات والمرفق داخل هذا المتصفح. حذف بيانات الموقع قد يمسح الأرشيف.</p>
-      <p>زر «تحميل الفاتورة» يحفظ ملفًا واحدًا في تنزيلات جهازك. لحفظ الأرشيف كاملًا، ارجع لقائمة الفواتير وافتح «النسخ الاحتياطي والاستعادة».</p>
-      <p>للحساب المتصل، تتزامن الفواتير ومرفقاتها المشفّرة تلقائيًا مع حسابك، بما في ذلك الحذف. انتظر ظهور «تمت المزامنة» قبل تغيير الجهاز.</p>
-    </details>
     <div role="status" className="bill-msg" style={{position:"static"}}>{busy?(msg||"جارٍ التنفيذ…"):msg}</div>
     <fieldset disabled={busy||!db} className="min-w-0">
       <input hidden ref={camera} type="file" accept="image/*" capture="environment" aria-label="كاميرا" onChange={e=>{attach(e.target.files?.[0]);e.target.value=""}}/>
       <input hidden ref={upload} multiple type="file" accept="image/jpeg,image/png,image/webp,image/gif,application/pdf" aria-label="ملف الفاتورة" onChange={e=>{pick(Array.from(e.target.files||[]));e.target.value=""}}/>
-      {!draft&&<button className="my-3 flex w-full flex-col items-center gap-2" style={{border:"2px dashed #99adbf",padding:24}} onClick={()=>upload.current?.click()}><IconChip name="receipt" size={24}/><b>اختر صور الفاتورة أو ملف PDF</b><small>تُدمج حتى ٥ صور في صورة واحدة</small></button>}
-      {(!draft||edit)&&<div className="bill-row">
+      {(!draft||edit)&&<div className="grid grid-cols-2 gap-2 my-3">
         <button className="main" onClick={()=>camera.current?.click()}>تصوير فاتورة</button>
-        {draft&&<button onClick={()=>upload.current?.click()}>تغيير المرفق</button>}
-        {!draft&&<button onClick={()=>{reset();set(fresh(paper));setEdit(true)}}>إدخال يدوي</button>}
+        <button onClick={()=>upload.current?.click()}>{draft?"تغيير المرفق":"رفع صور أو PDF"}</button>
       </div>}
-      {!draft&&rows.length>0&&<BillReport rows={rows} open={open}/>}
-      {!draft&&rows.length>0&&<section className="my-3 rounded-2xl bg-sky-950 p-4 text-white"><div className="text-sm">ملف الضمانات · {rows.length} فاتورة</div><div className="mt-3 grid grid-cols-3 gap-2">{[1,2,3].map(i=><button key={i} style={{background:"#ffffff18",color:"white",padding:"10px 2px",fontSize:12,borderRadius:12}} aria-pressed={filter===i} onClick={()=>{select(filter===i?0:i);search("")}}><strong className="block text-xl">{rows.flatMap(r=>r.products).filter(p=>hits(p,i)).length}</strong>{["","منتج بضمان","خلال ٣٠ يومًا","انتهى ضمانه"][i]}</button>)}</div></section>}
+      {!draft&&<div className="flex items-center justify-between gap-2 text-xs"><span>حتى ٥ صور تُدمج معًا أو PDF واحد</span><button onClick={()=>{reset();set(fresh(paper));setEdit(true)}}>+ يدوي</button></div>}
       {!draft?<><input type="search" aria-label="بحث الفواتير" placeholder="المتجر، المنتج، الرقم، مكان الورقة…" value={q} onChange={e=>search(e.target.value)}/>
-        <div className="bill-row">{filters.map((f,i)=><button key={i} aria-pressed={filter===i} onClick={()=>select(i)}>{f} · {rows.filter(b=>matches(b,i)).length}</button>)}</div>
+        <div className="my-3 flex gap-2 overflow-x-auto whitespace-nowrap text-sm">{filters.map((f,i)=><button key={i} aria-pressed={filter===i} onClick={()=>select(i)}>{f} · {rows.filter(b=>matches(b,i)).length}</button>)}</div>
+        {rows.length>0&&<BillReport rows={rows} open={open}/>}
+        {!found.length&&<p className="py-6 text-center">{!db?"":rows.length?"لا توجد نتائج مطابقة.":"أضف أول فاتورة ليظهر رقمها ومكانها وضمان منتجاتها هنا."}</p>}
+        {found.map(b=>{
+          const products=b.products.filter(p=>hits(p,filter));
+          const due=products.map(p=>p.until).filter(d=>d&&d>=localDay()).sort()[0];
+          const urgent=due&&Number(remaining(due))<=30;
+          const expired=products.some(p=>p.until&&p.until<localDay());
+          return <button className="bill-item" style={{padding:"1rem",borderInlineStart:"4px solid "+(urgent?"#d6a044":"#27837e")}} key={b.id} onClick={()=>open(b)}>
+            <span className="flex flex-wrap justify-between gap-2"><b className="text-lg">{b.vendor}</b><b className="text-lg text-teal-800">{b.amount?money(b.amount,b.currency):"—"}</b></span>
+            <span className="flex items-center justify-between text-sm text-ink-500"><span>{b.date} · {b.products.length===1?"منتج واحد":b.products.length===2?"منتجان":"عدد المنتجات "+b.products.length}</span><span>أرشيف <bdi>{paperLabel(b)}</bdi></span></span>
+            {products.length>0&&<span className="truncate text-sm">{products.slice(0,2).map(p=>productLabel(p.name,p.sku)).join(" · ")}</span>}
+            <span className="mt-2 flex items-center justify-between border-t border-sand-200 pt-2 text-xs"><span>{due?"أقرب ضمان · "+badge(due):expired?"ضمان منتهٍ":"الضمان غير محدد"}</span><b>التفاصيل ‹</b></span>
+          </button>})}
+
         <details><summary>النسخ الاحتياطي والاستعادة</summary>
           <p>النسخة تشمل الأصول والمنتجات. احفظ كلمة مرور النسخة في مكان آمن، لا يمكن استعادتها. الاستيراد يتجاوز الأرقام الموجودة.</p>
           <label>كلمة مرور مستقلة للنسخة<input type="password" autoComplete="new-password" value={pass} onChange={e=>password(e.target.value)}/></label>
@@ -184,21 +190,21 @@ export default function Bills({owner,close,events=[],current,initialFiles,seed,s
           <button disabled={!rows.length} onClick={()=>{if(pass.length<10||pass!==again)return say("اكتب ١٠ أحرف على الأقل وأكّد كلمة المرور.");void run(async()=>{download(await backup(db!,rows,pass),"Hasba-"+localDay()+".hsb");password("");confirmPass("");say("تم تجهيز النسخة. تأكد من حفظ الملف.")})}}>تصدير نسخة مشفّرة</button>
           <label>استعادة ملف HSB<input type="file" accept=".hsb" onChange={e=>{const f=e.target.files?.[0];e.target.value="";if(!f||!pass)return say("أدخل كلمة مرور النسخة أولًا.");void run(async()=>{const [added,skipped,changed]=await restore(db!,f,pass);setPaper(await nextPaper(db!));setRows(await list(db!));password("");confirmPass("");say("تمت إضافة "+added+" وتجاوز "+skipped+" من الأرقام الموجودة."+(changed?" أرقام أعيد تخصيصها: "+changed:""))},"تعذّرت الاستعادة. تحقّق من الملف وكلمة المرور ومساحة التخزين.")}}/></label>
         </details>
-        {!found.length&&<p className="py-6 text-center">{!db?"":rows.length?"لا توجد نتائج مطابقة.":"أضف أول فاتورة ليظهر رقمها ومكانها وضمان منتجاتها هنا."}</p>}
-        {found.map(b=><button className="bill-item" key={b.id} onClick={()=>open(b)}>
-          <b>{b.vendor} · <bdi>{paperLabel(b)}</bdi></b><span>{b.date} {b.amount&&" · "+money(b.amount,b.currency)}</span>
-          {b.folder&&<small>المكان · {b.folder}</small>}
-          {b.products.filter(p=>hits(p,filter)).map((p,i)=><span key={i}>{productLabel(p.name,p.sku)} · {p.until||"ضمان غير محدد"} {p.until&&badge(p.until)}</span>)}
-        </button>)}</>:<>
-        <article><h2>رقم الأرشيف <bdi>{paperLabel(draft)}</bdi></h2>
-        {!edit&&send&&<section>
-          <label>نسخ إلى حدث أو مشروع<select value={target} onChange={e=>choose(e.target.value)}>
+    <details><summary>أين تُحفظ فواتيري؟</summary>
+      <p>يحفظ زر «حفظ في فواتيري» البيانات والمرفق داخل هذا المتصفح. حذف بيانات الموقع قد يمسح الأرشيف.</p>
+      <p>زر «تحميل الفاتورة» يحفظ ملفًا واحدًا في تنزيلات جهازك. لحفظ الأرشيف كاملًا، ارجع لقائمة الفواتير وافتح «النسخ الاحتياطي والاستعادة».</p>
+      <p>للحساب المتصل، تتزامن الفواتير ومرفقاتها المشفّرة تلقائيًا مع حسابك، بما في ذلك الحذف. انتظر ظهور «تمت المزامنة» قبل تغيير الجهاز.</p>
+    </details>
+        </>:<>
+        <article>{!edit&&<div className="rounded-2xl bg-teal-900 p-4 text-white"><h2>{draft.vendor}</h2><p className="text-2xl font-bold">{draft.amount&&money(draft.amount,draft.currency)}</p><span>{draft.date}</span></div>}<h2>رقم الأرشيف <bdi>{paperLabel(draft)}</bdi></h2>
+        {!edit&&send&&<details><summary>نسخ إلى حدث أو مشروع</summary>
+          <label>الوجهة<select value={target} onChange={e=>choose(e.target.value)}>
             <option value="">اختر الوجهة</option>
             {events.filter(e=>!e.archivedAt).map(e=><option key={e.id} value={e.id}>{e.type==="project"?"مشروع":"حدث"} · {e.name}</option>)}
           </select></label>
           <p className="text-sm">راجع البنود قبل إضافتها. يبقى المرفق والضمان في حسابك فقط.</p>
           <button className="main w-full" disabled={!target} onClick={()=>void run(()=>send(target,draft),"تعذّر فتح الوجهة. تحقق من الاتصال وصلاحية الإضافة.")}>مراجعة البنود في الوجهة</button>
-        </section>}
+        </details>}
         {file&&<>
           <div className="grid grid-cols-2 gap-2"><Preview file={file}/><button onClick={()=>download(file,paperLabel(draft)+"-"+draft.filename)}>تحميل الفاتورة</button></div>
           {edit&&<>
@@ -230,8 +236,8 @@ export default function Bills({owner,close,events=[],current,initialFiles,seed,s
           <p>اختصارات المدة تحسب من تاريخ الشراء. راجع تاريخ كل ضمان حسب شروط البائع.</p>
           <button className="main w-full" onClick={save}>حفظ في فواتيري</button>
         </>:<>
-          <h2>{draft.vendor}</h2><p>{draft.date} · <bdi>{draft.ref}</bdi>{draft.receipt&&" · إيصال "+draft.receipt} {draft.amount&&" · "+money(draft.amount,draft.currency)}</p>
-          <p>مكان الورقة · {draft.folder||"غير محدد"}</p><p>{draft.notes}</p>
+          <p>رقم الفاتورة · <bdi>{draft.ref||"غير محدد"}</bdi>{draft.receipt&&" · إيصال "+draft.receipt}</p>
+          {draft.folder&&<p>مكان الورقة · {draft.folder}</p>}{draft.notes&&<p>{draft.notes}</p>}<h2>المنتجات والضمان</h2>
           {draft.products.map((p,i)=><section key={i}><b>{p.name}</b>
             {p.price&&<p>{money(p.price,draft.currency)}</p>}
             {p.sku&&<p>رقم الصنف · <bdi>{p.sku}</bdi></p>}
