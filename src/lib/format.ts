@@ -54,6 +54,8 @@ export function parseAmountInput(raw: string): number | null {
     .replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d)))
     .replace(/٫/g, ".")
     .replace(/[،]/g,",").replace(/[٬\s]/g,"");
+  // A lone comma before three digits may mean thousands or thousandths.
+  if (/^-?\d{1,3},\d{3}$/.test(latin)) return null;
   if (/^\d{1,3}(\.\d{3})+,\d{1,3}$/.test(latin)) latin=latin.replaceAll(".","").replace(",",".");
   else if (/^-?\d+,\d{1,2}$/.test(latin)) latin=latin.replace(",",".");
   else if (/^-?\d{1,3}(,\d{3})+(\.\d+)?$/.test(latin)) latin=latin.replaceAll(",","");

@@ -205,3 +205,13 @@ test("الشهر الجديد ياخذ المبلغ الافتراضي المح�
   assert.equal(copy.seriesId, series);
   assert.equal(lines.find((l) => l.title === "إيجار")!.planned, p.lines.find((l) => l.title === "إيجار")!.planned);
 });
+
+import {spendingAlerts} from "../src/lib/plan.ts";
+test("Spending alerts respect private lines, missing months, year boundary and median",()=>{
+ const sample=[["2027-01",100],["2027-01",50],["2026-12",100],["2026-11",90],["2026-10",900]].map(([m,n])=>({monthKey:String(m),actual:Number(n),isPrivate:false,householdId:"h",kind:"variable" as const,title:"Food"}));
+ assert.deepEqual(spendingAlerts(sample,"2027-01","h"),[{title:"Food",current:150,typical:100,increase:50}]);
+ assert.deepEqual(spendingAlerts(sample.slice(0,-1),"2027-01","h"),[]);
+ assert.deepEqual(spendingAlerts(sample,"2027-01","x"),[]);
+ sample[1].isPrivate=true;
+ assert.deepEqual(spendingAlerts(sample,"2027-01","h"),[]);
+});

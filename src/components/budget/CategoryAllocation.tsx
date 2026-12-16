@@ -2,7 +2,7 @@
 
 import type { BudgetCategory, EventBundle } from "@/types/budget";
 import { CATEGORY_ICONS } from "@/types/budget";
-import { computeCategoryBreakdown, computeTotals, round2, suggestAllocations } from "@/lib/accounting";
+import { computeCategoryBreakdown, computeTotals, money, suggestAllocations } from "@/lib/accounting";
 import { formatMoney } from "@/lib/format";
 import { AmountInput, Button, Card, SectionTitle, cx } from "../ui";
 import { Glyph } from "../Icon";
@@ -12,11 +12,12 @@ export function CategoryAllocation({ bundle, onChange }: { bundle: EventBundle; 
   const cur = bundle.event.baseCurrency;
   const totals = computeTotals(bundle);
   const breakdown = computeCategoryBreakdown(bundle);
-  const allocatedSum = round2(bundle.categories.reduce((a, c) => a + c.allocatedAmount, 0));
+  const {sum,round2}=money(cur);
+  const allocatedSum = sum(bundle.categories.map(c=>c.allocatedAmount));
   const diff = round2(totals.plannedBase - allocatedSum);
 
   const autoAllocate = () => {
-    const s = suggestAllocations(totals.plannedBase);
+    const s = suggestAllocations(totals.plannedBase,undefined,cur);
     onChange(bundle.categories.map((c) => ({ ...c, allocatedAmount: s[c.key] })));
   };
 
@@ -47,7 +48,7 @@ export function CategoryAllocation({ bundle, onChange }: { bundle: EventBundle; 
                 </div>
                 <p className="num mt-0.5 text-2xs text-ink-500">مخطط في البنود {formatMoney(b.planned, cur)}</p>
               </div>
-              <AmountInput
+              <AmountInput precision={Math.log10(money(cur).scale)}
                 ariaLabel={`المخصص لـ ${c.name}`}
                 value={c.allocatedAmount}
                 onCommit={(v) => onChange(bundle.categories.map((x) => (x.id === c.id ? { ...x, allocatedAmount: v ?? 0 } : x)))}

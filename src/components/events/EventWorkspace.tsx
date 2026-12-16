@@ -21,7 +21,7 @@ import { MonthBar, MonthStatus, StartMonthForm, monthSettled } from "../monthly/
 import { MyBalanceCard } from "../qatta/MyBalanceCard";
 import { SettlementView } from "../qatta/SettlementView";
 import { AmountInput, Button, Field, Segmented, Sheet, cx } from "../ui";
-import { computeTransfers } from "@/lib/accounting";
+import { computeTransfers,invalidSettlementItems } from "@/lib/accounting";
 import { ProjectTools } from "./ProjectTools";
 import { ProjectBoard } from "../projects/ProjectBoard";
 import { ChatThread, EventSettings, EventTalk, ReceiptImport, SharePanel, SmartImport, SmartPlanner, TravelAssistant, prefetchEventTools } from "./lazyTools";
@@ -182,6 +182,7 @@ export function EventWorkspace({ taskFocus,onTaskSaved, openBills,incoming,clear
               settled={monthSettled(full, monthKey)}
               pending={pendingTransfers}
               onClose={viewOnly ? undefined : () => {
+                if(invalidSettlementItems(bundle).length)return notify("راجع البنود المعلّقة في التسوية قبل إقفال الشهر");
                 if (pendingTransfers && !confirm(`باقي ${pendingTransfers} تحويل في ${formatMonth(monthKey)}. يُقفل الشهر وينتقل الباقي للشهر التالي كرصيد سابق. متابعة؟`)) return;
                 onFullChange(closeMonth(full, monthKey, profile.displayName));
                 notify(`أُقفل ${formatMonth(monthKey)}`);

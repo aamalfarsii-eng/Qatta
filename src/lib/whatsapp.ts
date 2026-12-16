@@ -2,7 +2,7 @@
 
 import type { EventBundle } from "../types/budget.ts";
 import { CATEGORY_ICONS, EVENT_TYPE_ICONS, EVENT_TYPE_LABELS } from "../types/budget.ts";
-import { computeBalances, computeCategoryBreakdown, computeTotals, computeTransfers, participantSummary } from "./accounting.ts";
+import { invalidSettlementItems, computeBalances, computeCategoryBreakdown, computeTotals, computeTransfers, participantSummary } from "./accounting.ts";
 import { formatDate, formatMoney, formatNumber } from "./format.ts";
 import { formatMonth, isMonthly, latestMonthKey, monthView } from "./monthly.ts";
 
@@ -27,9 +27,9 @@ export function buildWhatsAppSummary(full: EventBundle, opts: { shareUrl?: strin
   const diff = Math.abs(t.variance);
   const pct = t.variancePercent == null ? "" : ` (${formatNumber(Math.abs(t.variancePercent), 1)}%)`;
   lines.push(
-    t.variance > 0.004
+    t.variance > 0
       ? `• الفرق عن الخطة: 🔴 أكثر بـ ${formatMoney(diff, cur)}${pct}`
-      : t.variance < -0.004
+      : t.variance < 0
         ? `• الفرق عن الخطة: 🟢 أقل بـ ${formatMoney(diff, cur)}${pct}`
         : "• الفرق عن الخطة: على الخطة تماماً",
   );
@@ -42,7 +42,9 @@ export function buildWhatsAppSummary(full: EventBundle, opts: { shareUrl?: strin
     for (const c of cats) lines.push(`${CATEGORY_ICONS[c.key]} ${c.name}: ${formatMoney(c.actual, cur)} / ${formatMoney(c.planned, cur)}`);
   }
 
-  if (opts.participantId) {
+  if(invalidSettlementItems(bundle).length){
+    lines.push("التسوية معلّقة حتى مراجعة الدافع والمشاركين في البنود.");
+  } else if (opts.participantId) {
     const s = participantSummary(bundle, opts.participantId);
     if (s) {
       lines.push("");

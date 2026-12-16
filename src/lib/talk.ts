@@ -140,7 +140,7 @@ export const talkAvailable = (): boolean => !!getSupabase();
 export async function listMessages(eventId: string, itemId: string | null = null, before?:Pick<ChatMessage,"id"|"createdAt">): Promise<ChatMessage[]> {
   let q = db().from("event_messages").select("*").eq("event_id", eventId).order("created_at", { ascending: false }).order("id",{ascending:false}).limit(300);
   if(before){
-    if(!/^[0-9a-f-]{36}$/i.test(before.id)||!/^[0-9TZ+:.\-]+$/.test(before.createdAt))throw Error("invalid cursor");
+    if(!/^[0-9a-f-]{36}$/i.test(before.id)||!/^[0-9TZ+:.-]+$/.test(before.createdAt))throw Error("invalid cursor");
     q=q.or("created_at.lt."+before.createdAt+",and(created_at.eq."+before.createdAt+",id.lt."+before.id+")");
   }
   q = itemId ? q.eq("item_id", itemId) : q.is("item_id", null);

@@ -866,10 +866,13 @@ function TeamCard({ bundle, lead, onSetRole }: { bundle: EventBundle; lead: bool
           <p className="text-xs text-ink-500">أضف الأشخاص من تبويب «المشاركون» برقم الجوال، ثم حدّد دور كل واحد هنا.</p>
           {bundle.participants.map((p) => {
             const r = roleOf(bundle, p);
-            const open = tasks.filter((t) => t.assigneeId === p.id && t.status !== "done").length;
+            const assigned = tasks.filter(t=>t.assigneeId===p.id);
+            const open=assigned.filter(t=>t.status!=="done").length;
+            const overdue=assigned.filter(t=>isOverdue(t)).length;
+            const awaiting=assigned.filter(t=>t.status==="review").length;
             return (
               <div key={p.id} className="min-w-0 space-y-2 rounded-2xl bg-sand-50 p-3">
-                <div className="flex items-start justify-between gap-2">
+                <div className="flex flex-wrap items-start justify-between gap-2">
                   <bdi className="min-w-0 font-semibold [overflow-wrap:anywhere]">{p.displayName}</bdi>
                   {(r === "owner" || !lead) && <span className="shrink-0"><Badge tone="teal">{ROLE_LABELS[r]}</Badge></span>}
                 </div>
@@ -886,6 +889,8 @@ function TeamCard({ bundle, lead, onSetRole }: { bundle: EventBundle; lead: bool
                 <div className="flex flex-wrap gap-2 text-xs leading-5 text-ink-500">
                   <span>{p.weight>0?"حصة مالية "+p.weight:"خارج تقسيم المصاريف"}</span>
                   {open>0&&<span>مهام مفتوحة · {open}</span>}
+                  {overdue>0&&<span className="font-bold text-red-800">منها متأخرة · {overdue}</span>}
+                  {awaiting>0&&<span>بانتظار الاعتماد · {awaiting}</span>}
                 </div>
               </div>
             );

@@ -105,12 +105,12 @@ export function listenBills(owner:string,status:(msg:string)=>void){
    }finally{db.close()}
    if(!stopped){
      const stamp=Date.now();
-     try{localStorage.setItem("bills-last:"+owner,String(stamp))}catch{}
+     try{localStorage.setItem("bills-last:"+owner,String(stamp))}catch{ /* The optional sync timestamp may be unavailable. */ }
      status("تمت المزامنة مع حسابك · "+new Date(stamp).toLocaleTimeString("ar-SA",{hour:"2-digit",minute:"2-digit"}));
    }
   }catch{
    if(!stopped){
-    let last=0;try{last=Number(localStorage.getItem("bills-last:"+owner))}catch{}
+    let last=0;try{last=Number(localStorage.getItem("bills-last:"+owner))}catch{ /* The optional sync timestamp may be unavailable. */ }
     status("المزامنة معلّقة · ستُعاد المحاولة تلقائيًا"+(last?" · آخر نجاح "+new Date(last).toLocaleString("ar-SA-u-ca-gregory"):""))
    }
   }

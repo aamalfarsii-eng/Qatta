@@ -1,4 +1,5 @@
 "use client";
+import {minorUnits} from "@/lib/minorUnits";
 import {useMemo,useState} from "react";
 import {localDay,remaining,normalize,paperLabel,type Bill} from "@/lib/bills";
 import {getSupabase} from "@/lib/supabase";
@@ -29,7 +30,7 @@ export default function BillReport({rows,open}:{rows:Bill[],open:(b:Bill)=>void}
  const term=normalize(answer?.term??query.replace(/آخر|اخر|أحدث|أكبر|اكبر|أعلى|عدد|متى|كم|صرفت|صرفنا|دفعت|اشتريت| في |على|علي |ضمان|ينتهي|تنتهي|فاتورة|فواتير|هذا الشهر|[؟?]/g," ")).replace(/^ال/,"");
  const period=answer?answer.month:query.trim()&&!query.includes("هذا الشهر")?"":month;
  const hits=rows.filter(b=>b.date.startsWith(period)&&(!term||[b.vendor,b.ref,b.receipt||"",paperLabel(b),...b.products.map(p=>p.name+" "+(p.printed||"")+" "+(p.sku||""))].some(x=>normalize(x).includes(term))));
- const sum=(bs:Bill[])=>{const scale=10**digitsFor(bs[0]?.currency||"SAR");return bs.reduce((a,b)=>a+Math.round(Number(b.amount||0)*scale),0)/scale};
+ const sum=(bs:Bill[])=>{const scale=10**digitsFor(bs[0]?.currency||"SAR");return bs.reduce((a,b)=>a+minorUnits(Number(b.amount||0),scale),0)/scale};
  const intent=answer?.intent??(/آخر|اخر|أحدث/.test(query)?"latest":/أكبر|اكبر|أعلى/.test(query)?"largest":/عدد/.test(query)?"count":"sum");
  const latest=hits.slice().sort((a,b)=>b.date.localeCompare(a.date)||b.updated-a.updated)[0];
  return <>

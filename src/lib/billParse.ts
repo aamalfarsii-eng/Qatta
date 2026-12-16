@@ -2,15 +2,25 @@ import {extractAmount,extractCurrency,extractDate,extractVendor} from "./parseEx
 import {toLatinDigits} from "./phone.ts";
 import {expiry,localDay,type Product} from "./bills.ts";
 
+// Some PDFs expose font glyph IDs instead of Unicode. Do not guess their mapping.
+export function unreadableLine(value:string){
+ for(const c of value){
+  const code=c.charCodeAt(0);
+  if(code===0xfffd||(code<32&&code!==9&&code!==10&&code!==13))return true;
+ }
+ return false;
+}
+
 export function parseBill(input:string,filename="",ocr=false){
- const text=toLatinDigits(input).normalize("NFKC").replace(/[\u200e\u200f\u202a-\u202e]/g,"").replace(/[ \t]+/g," ").slice(0,80000);
+ const text=toLatinDigits(input.slice(0,80000).split(/\r?\n/).filter(line=>!unreadableLine(line)).join("\n")).normalize("NFKC").replace(/[\u200e\u200f\u202a-\u202e]/g,"").replace(/[ \t]+/g," ").slice(0,80000);
  const body=text.split(/(?:Terms and Conditions|الشروط والأحكام|شروط وأحكام|Thank you for shopping)/i)[0];
  const lines=body.split(/[\n\r]+/).map(x=>x.trim()
   .replace(/^(\d{1,3}\s+\d+[.٫]\d{2}(?:\s+\d+[.٫]\d{2})+)\s+([ء-ي][ء-ي\s]{2,84})$/, "$2 $1")
   .replace(/^(\d+(?:[.,٫٬]\d+)*)\s*(?:ر\.?س\.?|SAR)?\s*[:：]?\s*((?:الإجمالي|الاجمالي|المجموع)(?: النهائي)?)\s*$/i,"$2 $1")
  ).filter(Boolean);
  const jarir=/\bjarir\b|مكتبة\s*جرير/i.test(text);
- const candidate=extractVendor(text);
+ const storeLine=!ocr&&/^[a-z][a-z &’'.-]{1,45} (?:store|market|supermarket|pharmacy|bakery|shop)(?: [a-z]{2,20}){0,2}$/i.test(lines[0]||"")&&!/invoice|receipt|welcome|thank you|visit/i.test(lines[0]);
+ const candidate=storeLine?lines[0]:extractVendor(text);
  const header=lines.slice(0,2).find(l=>/^(?:مطعم|مؤسسة|شركة|مكتبة|صيدلية|مخبز|متجر|أسواق|مقهى)\s+[ء-ي][ء-ي\s]{2,55}$/.test(l)&&!/فاتورة|ضريبة|إجمالي/.test(l));
  const vendor=jarir?"مكتبة جرير":header?header:candidate&&!/\d{2}|[^\p{L}\p{N} .&'’-]|invoice|receipt|فاتورة|ضريبية|^PDF /iu.test(candidate)&&/[\p{L}]{3}/u.test(candidate)&&(!ocr||/merchant|seller|المتجر/i.test(text))?candidate:null;
  let date=extractDate(text.match(/(?:date|التاريخ)\s*[:：]?\s*(\d{1,4}[-/.]\d{1,2}[-/.]\d{2,4})/i)?.[1]||text);

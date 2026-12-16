@@ -86,7 +86,7 @@ export function EventsDashboard({ openBills,
     setMonthlyTab(t);
     try {
       window.localStorage.setItem("qatta-monthly-tab", t);
-    } catch {}
+    } catch { /* Storage may be disabled. Keep the in-memory tab. */ }
   };
   const shared = isHome && monthlyTab === "shared";
   const listKind: NewKind = projects ? "project" : shared ? "monthly" : "event";
@@ -443,6 +443,8 @@ function NewEventForm({ onSubmit, kind }: { kind: NewKind; onSubmit: (input: New
       });
     const base = { name, type, ...(participants.length ? { participants } : {}) };
     if (monthly) return onSubmit(base);
+    const amounts=mode==="total"?[total]:rows.map(row=>row.amount);
+    if(amounts.some(raw=>raw.trim()&&parseAmountInput(raw)==null))return alert("راجع المبالغ. اكتب الآلاف دون فواصل والكسور بنقطة.");
     if (mode === "total") {
       const t = amountOf(total);
       return onSubmit({ ...base, ...(t > 0 ? { budgetMode: "top_down" as const, totalBudget: t } : {}) });

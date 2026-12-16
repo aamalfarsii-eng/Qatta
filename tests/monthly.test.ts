@@ -184,3 +184,22 @@ test("shared fund: everyone pays the organizer, extra stays as credit", () => {
   assert.deepEqual(t.map((x) => x.amount), [300, 300, 300]);
   assert.ok(!t.some((x) => x.fromParticipantId === others[2].id));
 });
+
+import {buildWhatsAppSummary} from "../src/lib/whatsapp.ts";
+test("An orphan payment blocks closing, carry settlement and misleading shared summaries",()=>{
+ const b=rest();
+ const payer=b.items[0].paidByParticipantId;
+ b.items[0].paidByParticipantId="removed";
+ assert.equal(closeMonth(b,"2027-01","owner",JAN),b);
+ const next=monthView(b,"2027-02",JAN);
+ assert.equal(next.carryIssues?.length,1);
+ assert.deepEqual(computeTransfers(next),[]);
+ for(const opts of [{},{participantId:b.participants[0].id}]){
+  const text=buildWhatsAppSummary(next,opts);
+  assert.match(text,/التسوية معلّقة/);
+  assert.doesNotMatch(text,/مصفّاة|المستحق عليك/);
+ }
+ b.items[0].paidByParticipantId=payer;
+ assert.equal(monthView(b,"2027-02",JAN).carryIssues,undefined);
+ assert.equal(closeMonth(b,"2027-01","owner",JAN).event.months?.[0].status,"closed");
+});
