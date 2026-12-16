@@ -117,6 +117,7 @@ export interface Settlement {
 }
 
 export interface ProjectPhase {
+  progressWeight?: number;
   id: string;
   title: string;
   status: "pending" | "active" | "done" | "paused";
@@ -195,6 +196,7 @@ export interface AdminOverview {
 }
 
 export interface EventSummary {
+  projectStats?: {progress:number;late:number;review:number;restricted:boolean;mine:import("./project").MyTask[]};
   id: string;
   name: string;
   type: EventType;

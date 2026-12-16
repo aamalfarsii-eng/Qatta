@@ -20,7 +20,7 @@ import type {
 } from "../types/budget.ts";
 import type { MyTask, ProjectRole, ProjectTask } from "../types/project.ts";
 import { computeTotals } from "./accounting.ts";
-import { myTasksFromBundles } from "./project.ts";
+import { myTasksFromBundles,visibleTasks,myRole,seesAll,projectProgress,isOverdue } from "./project.ts";
 import { latestMonthKey, monthView } from "./monthly.ts";
 import { nowIso, uuid } from "./ids.ts";
 import { looksLikePhone, normalizePhone } from "./phone.ts";
@@ -90,8 +90,8 @@ export interface StorageAdapter {
   /** أرشفة حدث أو إرجاعه (للمالك) */
   setArchived(eventId: string, archived: boolean): Promise<void>;
   /** المشاريع: حفظ مهمة واحدة أو حذفها (كل مهمة تُحفظ وحدها حتى لا يمسح أحد تعديل غيره) */
-  saveTask(task: ProjectTask): Promise<void>;
-  deleteTask(eventId: string, taskId: string): Promise<void>;
+  saveTask(task: ProjectTask, expected?:string|null): Promise<ProjectTask>;
+  deleteTask(eventId: string, taskId: string, expected?:string): Promise<void>;
   /** مهامي من كل المشاريع */
   listMyTasks(profile: Profile): Promise<MyTask[]>;
   searchContacts(query: string, profile: Profile): Promise<ContactResult[]>;
@@ -104,7 +104,20 @@ export interface StorageAdapter {
 export function summarize(bundle: EventBundle, profile: Profile | null): EventSummary {
   // القطة الشهرية: البطاقة تعرض آخر شهر فقط
   const t = computeTotals(bundle.event.type === "monthly" ? monthView(bundle, latestMonthKey(bundle)) : bundle);
+  let projectStats:EventSummary["projectStats"];
+  if(profile && bundle.event.type==="project"){
+    const shown=visibleTasks(bundle,profile);
+    const restricted=!seesAll(myRole(bundle,profile));
+    projectStats={
+      restricted,
+      progress:Math.round(100*projectProgress(restricted?[]:bundle.event.phases??[],shown)),
+      late:shown.filter(t=>isOverdue(t)).length,
+      review:shown.filter(t=>t.status==="review").length,
+      mine:myTasksFromBundles([bundle],profile)
+    };
+  }
   return {
+    projectStats,
     id: bundle.event.id,
     name: bundle.event.name,
     type: bundle.event.type,
@@ -302,19 +315,21 @@ class LocalAdapter implements StorageAdapter {
     this.write(db);
   }
 
-  async saveTask(task: ProjectTask): Promise<void> {
+  async saveTask(task: ProjectTask, expected?:string|null): Promise<ProjectTask> {
     const db = this.read();
     const b = db.bundles[task.eventId];
     if (!b) throw new Error("المشروع غير موجود");
     const tasks = b.tasks ?? [];
+    if(expected!==undefined&&(tasks.find(t=>t.id===task.id)?.updatedAt??null)!==expected)throw Error("تغيّرت المهمة. أعد فتح المشروع.");
     b.tasks = tasks.some((t) => t.id === task.id) ? tasks.map((t) => (t.id === task.id ? task : t)) : [...tasks, task];
-    this.write(db);
+    this.write(db);return task;
   }
 
-  async deleteTask(eventId: string, taskId: string): Promise<void> {
+  async deleteTask(eventId: string, taskId: string, expected?:string): Promise<void> {
     const db = this.read();
     const b = db.bundles[eventId];
     if (!b) return;
+    if(expected&&b.tasks?.find(t=>t.id===taskId)?.updatedAt!==expected)throw Error("تغيّرت المهمة. أعد فتح المشروع.");
     b.tasks = (b.tasks ?? []).filter((t) => t.id !== taskId);
     this.write(db);
   }
@@ -877,12 +892,22 @@ class SupabaseAdapter implements StorageAdapter {
     this.cache.delete(eventId);
   }
 
-  async saveTask(task: ProjectTask): Promise<void> {
-    fail((await this.sb.from("project_tasks").upsert(taskToRow(task))).error, "تعذّر حفظ المهمة");
+  async saveTask(task:ProjectTask,expected?:string|null):Promise<ProjectTask>{
+    const table=this.sb.from("project_tasks");
+    const op=expected===null?table.insert(taskToRow(task)):table.update(taskToRow(task)).eq("event_id",task.eventId).eq("id",task.id).eq("updated_at",expected??task.updatedAt);
+    const {data,error}=await op.select("*").maybeSingle();
+    fail(error,"تعذّر حفظ المهمة");
+    if(!data)throw Error("تغيّرت المهمة أو الصلاحيات. أعد فتح المشروع قبل المحاولة.");
+    this.cache.delete(task.eventId);
+    return rowToTask(data);
   }
 
-  async deleteTask(eventId: string, taskId: string): Promise<void> {
-    fail((await this.sb.from("project_tasks").delete().eq("event_id", eventId).eq("id", taskId)).error, "تعذّر حذف المهمة");
+  async deleteTask(eventId:string,taskId:string,expected?:string):Promise<void>{
+    const op=this.sb.from("project_tasks").delete().eq("event_id",eventId).eq("id",taskId);
+    const {data,error}=await (expected?op.eq("updated_at",expected):op).select("id").maybeSingle();
+    fail(error,"تعذّر حذف المهمة");
+    if(!data)throw Error("لم يتم الحذف. راجع آخر نسخة من المهمة.");
+    this.cache.delete(eventId);
   }
 
   async listMyTasks(profile: Profile): Promise<MyTask[]> {

@@ -1,7 +1,7 @@
 "use client";
 
 // لوحة المشروع: دائرة الإنجاز، المراحل كدوائر متصلة، الأقسام والمهام، والفريق بأدواره
-import { useMemo, useState, type ReactNode } from "react";
+import { useRef, useMemo, useState, type ReactNode } from "react";
 import type { EventBundle, Participant, Profile, ProjectPhase } from "@/types/budget";
 import type { ProjectRole, ProjectSection, ProjectTask, WorkStatus } from "@/types/project";
 import type { StorageAdapter } from "@/lib/storage";
@@ -84,13 +84,15 @@ function Ring({ value, size, stroke, color, children }: { value: number; size: n
 
 const pct = (v: number) => `${Math.round(v * 100)}٪`;
 
-export function ProjectBoard({
+export function ProjectBoard({ taskFocus,onTaskSaved,
   bundle,
   profile,
   storage,
   onChange,
   notify,
 }: {
+  taskFocus?:string;
+  onTaskSaved:(task:ProjectTask,deleted:boolean)=>void;
   bundle: EventBundle;
   profile: Profile;
   storage: StorageAdapter;
@@ -107,8 +109,8 @@ export function ProjectBoard({
   const mine = myParticipantIds(bundle, profile);
   const shown = visibleTasks(bundle, profile);
   const [order, setOrder] = useState<"asc" | "desc">("asc");
-  const [picked, setPicked] = useState<string | null>(null);
-  const [editing, setEditing] = useState<string | null>(null);
+  const [picked, setPicked] = useState<string | null>(shown.find(t=>t.id===taskFocus)?.phaseId??null);
+  const [editing, setEditing] = useState<string | null>(taskFocus??null);
   const [newPhase, setNewPhase] = useState("");
   const selected = phases.find((p) => p.id === picked) ?? phases.find((p) => p.status === "active") ?? phases[0];
   const totals = computeTotals(bundle);
@@ -120,23 +122,29 @@ export function ProjectBoard({
   const updatePhases = (next: ProjectPhase[]) => onChange({ ...bundle, event: { ...event, phases: next } });
   const patchPhase = (id: string, patch: Partial<ProjectPhase>) => updatePhases(phases.map((p) => (p.id === id ? { ...p, ...patch } : p)));
 
-  async function commitTask(task: ProjectTask) {
-    const exists = tasks.some((t) => t.id === task.id);
-    onChange({ ...bundle, tasks: exists ? tasks.map((t) => (t.id === task.id ? task : t)) : [...tasks, task] });
-    try {
-      await storage.saveTask(task);
-    } catch (e) {
-      notify(e instanceof Error ? e.message : "تعذّر حفظ المهمة");
-    }
+  const writing=useRef(new Set<string>());
+  const [failed,recover]=useState<ProjectTask|null>(null);
+  async function commitTask(task:ProjectTask){
+    if(writing.current.has(task.id))return false;
+    if(task.startDate&&task.dueDate&&task.dueDate<task.startDate){notify("نهاية المهمة تسبق بدايتها");return false}
+    writing.current.add(task.id);
+    const previous=tasks.find(t=>t.id===task.id);
+    try{
+      const saved=await storage.saveTask(task,previous?.updatedAt??null);
+      onTaskSaved(saved,false);recover(f=>f?.id===task.id?null:f);
+      if(saved.status==="review")notify("أُرسلت للاعتماد");
+      return true;
+    }catch(e){
+      if(!previous)recover(task);
+      notify(e instanceof Error?e.message:"تعذّر حفظ المهمة");return false;
+    }finally{writing.current.delete(task.id)}
   }
-
-  async function dropTask(task: ProjectTask) {
-    onChange({ ...bundle, tasks: tasks.filter((t) => t.id !== task.id) });
-    try {
-      await storage.deleteTask(event.id, task.id);
-    } catch (e) {
-      notify(e instanceof Error ? e.message : "تعذّر حذف المهمة");
-    }
+  async function dropTask(task:ProjectTask){
+    if(writing.current.has(task.id))return false;
+    writing.current.add(task.id);
+    try{await storage.deleteTask(event.id,task.id,task.updatedAt);onTaskSaved(task,true);return true}
+    catch(e){notify(e instanceof Error?e.message:"تعذّر حذف المهمة");return false}
+    finally{writing.current.delete(task.id)}
   }
 
   function addPhase(title: string) {
@@ -149,9 +157,10 @@ export function ProjectBoard({
   }
 
   function toggleDone(task: ProjectTask) {
-    const next = task.status === "done" || task.status === "review" ? setTaskStatus(task, "active", role, profile.displayName) : finishTask(task, role, profile.displayName);
+    if(task.status==="review"&&manage){setEditing(task.id);return}
+    const next = task.status === "done" || (task.status === "review"&&!manage) ? setTaskStatus(task, "active", role, profile.displayName) : finishTask(task, role, profile.displayName);
     void commitTask(next);
-    if (next.status === "review") notify("أُرسلت للاعتماد");
+
   }
 
   // ---------- عرض المقاول والعامل: مهامهم فقط ----------
@@ -183,6 +192,7 @@ export function ProjectBoard({
 
   return (
     <div className="space-y-4">
+      {failed&&<Button onClick={()=>void commitTask(failed)}>إعادة محاولة حفظ «{failed.title}»</Button>}
       {/* الدائرة الكبيرة: إنجاز المشروع، والمصروف مقابل الميزانية، والأيام المتبقية */}
       <Card className="hero-bg overflow-hidden p-5 text-white">
         <div className="flex items-center gap-5">
@@ -243,7 +253,7 @@ export function ProjectBoard({
               <p className="text-sm text-ink-500">كل قالب يضيف مراحله وأقسامه، وتقدر تعدّل أو تحذف أي شي بعدين.</p>
             </div>
           </div>
-          {manage ? (
+          {lead ? (
             <>
               <div className="grid gap-2 sm:grid-cols-2">
                 {PROJECT_TEMPLATES.map((t) => (
@@ -317,7 +327,7 @@ export function ProjectBoard({
           phase={selected}
           bundle={bundle}
           tasks={tasks}
-          manage={manage}
+          manage={lead}
           role={role}
           mine={mine}
           onPatch={(patch) => patchPhase(selected.id, patch)}
@@ -325,7 +335,7 @@ export function ProjectBoard({
             if (!confirm(`حذف مرحلة «${selected.title}»؟ مهامها ومصاريفها تبقى بدون مرحلة.`)) return;
             const next = removePhase(bundle, selected.id);
             onChange(next);
-            for (const t of next.tasks ?? []) if (t.phaseId === null && tasks.find((o) => o.id === t.id)?.phaseId === selected.id) void storage.saveTask(t).catch(() => {});
+            for (const t of next.tasks ?? []) if (t.phaseId === null && tasks.find((o) => o.id === t.id)?.phaseId === selected.id) void storage.saveTask(t).then(saved=>onTaskSaved(saved,false)).catch(()=>notify("تعذّر تحديث ارتباط المهمة بالمرحلة. أعد فتح المشروع."));
             setPicked(null);
           }}
           onMoveEarlier={() => {
@@ -341,7 +351,7 @@ export function ProjectBoard({
         />
       )}
 
-      {phases.length > 0 && manage && (
+      {phases.length > 0 && lead && (
         <Card className="p-4">
           <PhaseAdder value={newPhase} onChange={setNewPhase} onAdd={addPhase} label="مرحلة جديدة" />
         </Card>
@@ -453,9 +463,12 @@ function PhasePanel({
         </div>
       </div>
 
+      <Field label="وزن المرحلة في الإنجاز" hint="الوزن ٢ يعادل ضعف مرحلة وزنها ١. كل المراحل تبدأ بوزن متساوٍ.">
+        <TextInput key={phase.id+"-"+phase.progressWeight} type="number" min={1} max={100} disabled={!manage} defaultValue={phase.progressWeight||1} onBlur={e=>{const n=Number(e.target.value);if(n>=1&&n<=100&&Number.isInteger(n))onPatch({progressWeight:n});else e.target.value=String(phase.progressWeight||1)}}/>
+      </Field>
       <div className="grid gap-3 sm:grid-cols-3">
         <Field label="الحالة">
-          <Select disabled={!manage} value={phase.status} onChange={(e) => onPatch({ status: e.target.value as ProjectPhase["status"], pauseReason: e.target.value === "paused" ? phase.pauseReason ?? "" : null })}>
+          <Select disabled={!manage} value={phase.status} onChange={e=>{if(e.target.value==="done"&&own.some(t=>t.status!=="done"))return alert("أنهِ المهام واعتمدها قبل إغلاق المرحلة");onPatch({status:e.target.value as ProjectPhase["status"],pauseReason:e.target.value==="paused"?phase.pauseReason??"":null})}}>
             {PHASE_STATUSES.map((s) => (
               <option key={s} value={s}>
                 {WORK_STATUS[s]}
@@ -483,7 +496,7 @@ function PhasePanel({
       )}
 
       {groups.map(({ section, list }) =>
-        section || list.length || manage ? (
+        section || list.length || canManage(role) ? (
           <section key={section?.id ?? "none"} className="rounded-2xl bg-sand-50 p-3">
             <div className="mb-1 flex items-center justify-between gap-2">
               {section && manage ? (
@@ -525,7 +538,7 @@ function PhasePanel({
                 <TaskRow key={t.id} task={t} bundle={bundle} editable={canEditTask(role, t, mine)} onToggle={() => onToggle(t)} onOpen={() => onOpenTask(t)} />
               ))}
             </div>
-            {manage && <QuickTask onAdd={(title) => onAddTask(title, section?.id ?? null)} />}
+            {canManage(role) && <QuickTask onAdd={(title) => onAddTask(title, section?.id ?? null)} />}
           </section>
         ) : null,
       )}
@@ -633,8 +646,8 @@ function TaskSheet({
   mine: string[];
   actor: string;
   onClose: () => void;
-  onSave: (t: ProjectTask) => void | Promise<void>;
-  onDelete: (t: ProjectTask) => void | Promise<void>;
+  onSave: (t: ProjectTask) => void | Promise<boolean>;
+  onDelete: (t: ProjectTask) => void | Promise<boolean>;
 }) {
   return (
     <Sheet open={!!task} onClose={onClose} title={task?.title ?? ""}>
@@ -659,8 +672,8 @@ function TaskForm({
   mine: string[];
   actor: string;
   onClose: () => void;
-  onSave: (t: ProjectTask) => void | Promise<void>;
-  onDelete: (t: ProjectTask) => void | Promise<void>;
+  onSave: (t: ProjectTask) => void | Promise<boolean>;
+  onDelete: (t: ProjectTask) => void | Promise<boolean>;
 }) {
   const [draft, setDraft] = useState<ProjectTask>(task);
   const [step, setStep] = useState("");
@@ -669,11 +682,10 @@ function TaskForm({
   const phases = bundle.event.phases ?? [];
   const sections = phases.find((p) => p.id === draft.phaseId)?.sections ?? [];
   const set = (patch: Partial<ProjectTask>) => setDraft((d) => ({ ...d, ...patch }));
-  const statuses = TASK_STATUSES.filter((s) => manage || s !== "done");
+  const statuses = TASK_STATUSES.filter((s) => manage || s !== "done" || task.status==="done");
 
   const save = (t: ProjectTask) => {
-    void onSave({ ...t, updatedAt: new Date().toISOString() });
-    onClose();
+    void Promise.resolve(onSave({ ...t, updatedAt: new Date().toISOString() })).then(ok=>{if(ok)onClose()});
   };
 
   return (
@@ -694,7 +706,7 @@ function TaskForm({
         <Field label="الحالة" hint={!manage ? "لما تنهيها تروح للمشرف يعتمدها" : undefined}>
           <Select
             disabled={!editable}
-            value={draft.status === "done" && !manage ? "review" : draft.status}
+            value={draft.status}
             onChange={(e) => setDraft((d) => setTaskStatus(d, e.target.value as WorkStatus, role, actor))}
           >
             {statuses.map((s) => (
@@ -819,8 +831,7 @@ function TaskForm({
             variant="ghost"
             onClick={() => {
               if (!confirm(`حذف «${task.title}»؟`)) return;
-              void onDelete(task);
-              onClose();
+              void Promise.resolve(onDelete(task)).then(ok=>{if(ok)onClose()});
             }}
           >
             حذف
@@ -853,14 +864,14 @@ function TeamCard({ bundle, lead, onSetRole }: { bundle: EventBundle; lead: bool
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-semibold">{p.displayName}</p>
                   <p className="text-xs text-ink-500">
-                    {ROLE_HINTS[r]}
+                    {ROLE_HINTS[r]} · {p.weight>0?"حصة مالية "+p.weight:"خارج تقسيم المصاريف"}
                     {open ? `، عنده ${open} مهمة مفتوحة` : ""}
                   </p>
                 </div>
                 {r === "owner" ? (
                   <Badge tone="teal">المالك</Badge>
                 ) : lead ? (
-                  <Select className="w-auto" aria-label={`دور ${p.displayName}`} value={p.projectRole ?? "manager"} onChange={(e) => onSetRole(p, e.target.value as ProjectRole)}>
+                  <Select className="w-auto" aria-label={`دور ${p.displayName}`} value={p.projectRole ?? "viewer"} onChange={(e) => onSetRole(p, e.target.value as ProjectRole)}>
                     {ASSIGNABLE_ROLES.map((x) => (
                       <option key={x} value={x}>
                         {ROLE_LABELS[x]}

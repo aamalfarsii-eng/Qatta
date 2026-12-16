@@ -47,6 +47,7 @@ export function ParticipantsManager({
 
   const [canPick, setCanPick] = useState(false);
   useEffect(() => setCanPick(contactsSupported()), []);
+  const member=(p:Participant):Participant=>event.type==="project"?{...p,projectRole:"viewer",weight:0}:p;
   const fromContacts = async () => {
     const res = await pickContacts();
     const picked = res.contacts;
@@ -70,7 +71,7 @@ export function ParticipantsManager({
         }),
       );
     }
-    if (fresh.length) onChange({ ...bundle, participants: [...bundle.participants, ...fresh] });
+    if (fresh.length) onChange({ ...bundle, participants: [...bundle.participants, ...fresh.map(member)] });
     notify(fresh.length ? `أُضيف ${fresh.length}${skipped ? `، و${skipped} موجودين من قبل` : ""}` : "كلهم مضافين من قبل");
   };
   const invite = (p: Participant, via: "wa" | "sms") => {
@@ -111,7 +112,7 @@ export function ParticipantsManager({
   }, [query, storage, profile, notify]);
 
   const add = (p: Participant) => {
-    onChange({ ...bundle, participants: [...bundle.participants, p] });
+    onChange({ ...bundle, participants: [...bundle.participants, member(p)] });
     setQuery("");
     setGuestName("");
     setResults([]);
@@ -162,6 +163,10 @@ export function ParticipantsManager({
 
   // في القطة الشهرية تتغير الحصة من الشهر المفتوح وما بعده، والشهور السابقة تبقى بحصتها
   const changeWeight = (p: Participant, weight: number) => {
+    if(event.type==="project"){
+      if(weight===0&&!bundle.participants.some(x=>x.id!==p.id&&x.weight>0))return notify("يلزم شريك مالي واحد على الأقل");
+      if(weight!==p.weight&&bundle.items.length&&!confirm("تغيير الحصة يعيد حساب توزيع مصاريف المشروع السابقة والتسويات. متابعة؟"))return;
+    }
     if (!monthKey) return updateParticipant(p.id, { weight });
     onChange(setWeightFrom(bundle, p.id, monthKey, weight));
     notify(`حصة ${p.displayName} صارت ${weight} من ${formatMonth(monthKey)} وما بعده`);
@@ -347,7 +352,7 @@ export function ParticipantsManager({
                 </div>
                 <div className="mt-2.5 flex items-center justify-between gap-3 ps-[3.25rem]">
                 <div className="flex items-center gap-1.5" aria-label="الحصص">
-                  <span className="me-1 text-xs font-semibold text-ink-700">الحصة</span>
+                  <span className="me-1 text-xs font-semibold text-ink-700">{event.type==="project"?(p.weight?"حصة مالية":"خارج التقسيم"):"الحصة"}</span>
                   <button
                     className="grid h-8 w-8 place-items-center rounded-lg bg-sand-100 font-bold disabled:opacity-40"
                     onClick={() => changeWeight(p, Math.max(0, Math.round((p.weight - 0.5) * 2) / 2))}
@@ -443,3 +448,4 @@ function GuestPhone({
     </div>
   );
 }
+

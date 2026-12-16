@@ -23,7 +23,7 @@ import { prefetchEventTools } from "@/components/events/lazyTools";
 import dynamic from "next/dynamic";
 import type { Bill } from "@/lib/bills";
 import {listenBills} from "@/lib/autoBills";
-import {myRole,seesAll} from "@/lib/project";
+import {myRole,canLead} from "@/lib/project";
 const Bills=dynamic(()=>import("@/components/bills/Bills"),{ssr:false,loading:()=> <p>جارٍ فتح فواتيري…</p>});
 import {isMonthly,latestMonthKey} from "@/lib/monthly";
 const DestinationReview=dynamic(()=>import("@/components/bills/DestinationReview"),{ssr:false});
@@ -38,6 +38,7 @@ export default function Home() {
   });
   const [booting, setBooting] = useState(true);
   const [profile, setProfile] = useState<Profile | null>(null);
+  const [taskFocus,setTaskFocus]=useState<string>();
   const [events, setEvents] = useState<EventSummary[]>([]);
   const [loadingEvents, setLoadingEvents] = useState(false);
   const [bundle, setBundle] = useState<EventBundle | null>(null);
@@ -173,7 +174,8 @@ export default function Home() {
 
   // فتح الحدث فوراً من الذاكرة إن وُجد، ثم تحديثه من الخادم بهدوء
   const openSeq = useRef(0);
-  async function openEvent(id: string, to?: TalkFocus) {
+  async function openEvent(id: string, to?: TalkFocus, taskId?:string) {
+    setTaskFocus(taskId);
     const seq = ++openSeq.current;
     setFocus(to ? { ...to, n: Date.now() } : null);
     const show = (b: EventBundle) => {
@@ -297,12 +299,20 @@ export default function Home() {
         if(b&&isMonthly(b)&&b.event.months?.find(m=>m.key===latestMonthKey(b))?.status==="closed")throw Error("مغلق");
         if(!b||b.event.archivedAt)throw Error("غير متاح");
         const member=b.participants.find(p=>p.profileId===profile.id||!!profile.phoneNormalized&&p.phoneNormalized===profile.phoneNormalized);
-        if((b.event.ownerId!==profile.id&&member?.access==="view")||(b.event.type==="project"&&!seesAll(myRole(b,profile))))throw Error("غير مسموح");
+        if((b.event.ownerId!==profile.id&&member?.access==="view")||(b.event.type==="project"&&!canLead(myRole(b,profile))))throw Error("غير مسموح");
         return b;
         }));
         reviewBill({group,bill});window.scrollTo(0,0);
       }}/></div>:bundle ? (
-        <EventWorkspace openBills={openBills} incoming={incoming?.id===bundle.event.id?incoming.bill:undefined} clearIncoming={()=>receive(null)}
+        <EventWorkspace taskFocus={taskFocus} onTaskSaved={(task,deleted)=>{
+          const patch=(b:EventBundle)=>{
+            if(b.event.id!==task.eventId)return b;
+            const tasks=b.tasks??[];
+            return {...b,tasks:deleted?tasks.filter(t=>t.id!==task.id):tasks.some(t=>t.id===task.id)?tasks.map(t=>t.id===task.id?task:t):[...tasks,task]};
+          };
+          if(pending.current)pending.current=patch(pending.current);
+          setBundle(b=>b?patch(b):b);
+        }} openBills={openBills} incoming={incoming?.id===bundle.event.id?incoming.bill:undefined} clearIncoming={()=>receive(null)}
           key={bundle.event.id}
           bundle={bundle}
           focus={focus}
@@ -323,7 +333,7 @@ export default function Home() {
             window.localStorage.setItem("qatta-section", s);
           }}
           home={<PlanHome profile={profile} events={events} storage={storage} notify={notify} />}
-          projectsTop={<MyTasks profile={profile} storage={storage} onOpen={openEvent} reloadKey={events} />}
+          projectsTop={<MyTasks profile={profile} storage={storage} onOpen={(id,taskId)=>void openEvent(id,undefined,taskId)} reloadKey={events} />}
           events={events}
           loading={loadingEvents}
           mode={storage.mode}

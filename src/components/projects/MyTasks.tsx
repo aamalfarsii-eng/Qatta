@@ -1,28 +1,17 @@
 "use client";
 
 // «مهامي»: المهام المسندة لي من كل المشاريع، المتأخرة أولاً
-import { useEffect, useState } from "react";
-import type { Profile } from "@/types/budget";
+import { useState } from "react";
+import type { Profile, EventSummary } from "@/types/budget";
 import type { MyTask } from "@/types/project";
 import type { StorageAdapter } from "@/lib/storage";
 import { formatDate } from "@/lib/format";
-import { WORK_STATUS, isOverdue } from "@/lib/project";
+import { WORK_STATUS, isOverdue, sortMyTasks } from "@/lib/project";
 import { Badge, Card, cx } from "../ui";
 
-export function MyTasks({ profile, storage, onOpen, reloadKey }: { profile: Profile; storage: StorageAdapter; onOpen: (eventId: string) => void; reloadKey?: unknown }) {
-  const [list, setList] = useState<MyTask[] | null>(null);
+export function MyTasks({ profile, storage, onOpen, reloadKey }: { profile: Profile; storage: StorageAdapter; onOpen: (eventId: string,taskId:string) => void; reloadKey?: EventSummary[] }) {
+  const list = sortMyTasks((reloadKey??[]).filter(e=>!e.archivedAt).flatMap(e=>e.projectStats?.mine??[]));
   const [showAll, setShowAll] = useState(false);
-
-  useEffect(() => {
-    let live = true;
-    storage
-      .listMyTasks(profile)
-      .then((x) => live && setList(x))
-      .catch(() => live && setList([]));
-    return () => {
-      live = false;
-    };
-  }, [storage, profile, reloadKey]);
 
   const open = (list ?? []).filter((m) => m.task.status !== "done");
   if (!open.length) return null;
@@ -42,7 +31,7 @@ export function MyTasks({ profile, storage, onOpen, reloadKey }: { profile: Prof
           const overdue = isOverdue(task);
           return (
             <li key={task.id}>
-              <button className="press flex w-full items-center gap-3 py-2.5 text-start" onClick={() => onOpen(eventId)}>
+              <button className="press flex w-full items-center gap-3 py-2.5 text-start" onClick={() => onOpen(eventId,task.id)}>
                 <span className={cx("size-2.5 shrink-0 rounded-full", overdue ? "bg-over-600" : task.status === "review" ? "bg-saffron-500" : "bg-teal-700")} aria-hidden />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-semibold">{task.title}</span>
@@ -65,3 +54,4 @@ export function MyTasks({ profile, storage, onOpen, reloadKey }: { profile: Prof
     </Card>
   );
 }
+

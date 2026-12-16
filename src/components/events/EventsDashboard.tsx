@@ -196,6 +196,16 @@ export function EventsDashboard({ openBills,
                   )}
                 </div>
               </div>
+              {e.projectStats && <div className="mt-3 text-sm">
+                <div className="flex justify-between font-bold"><span>{e.projectStats.restricted?"إنجاز مهامي":"إنجاز المشروع"}</span><span>{e.projectStats.progress}٪</span></div>
+                <div className="my-2 h-2 overflow-hidden rounded-full bg-sand-100"><div className="h-full bg-teal-700" style={{width:e.projectStats.progress+"%"}} /></div>
+                <div className="flex flex-wrap gap-3 text-xs">
+                  {!!e.projectStats.late && <span className="n-down">متأخرة {e.projectStats.late}</span>}
+                  {!!e.projectStats.review && <span>بانتظار الاعتماد {e.projectStats.review}</span>}
+                </div>
+              </div>}
+              {!e.projectStats?.restricted && <>
+              {e.projectStats && <div className="mt-3 text-xs text-ink-500">المصروف من الميزانية</div>}
               <div className="mt-4 flex items-baseline justify-between gap-2">
                 <b className={cx("num text-lg font-bold", e.actualTotal <= 0.004 ? "text-ink-900" : over ? "n-down" : "n-up")}>{formatMoney(e.actualTotal, e.baseCurrency)}</b>
                 <span className="text-xs text-ink-500">
@@ -205,6 +215,7 @@ export function EventsDashboard({ openBills,
               <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-teal-900/[0.07]">
                 <div className={cx("bar-fill h-full rounded-full", over ? "bg-over-600" : "bg-teal-700")} style={{ width: `${pct}%` }} />
               </div>
+              </>}
             </Card>
           );
         })}

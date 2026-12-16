@@ -1,0 +1,48 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createEventBundle,createItem } from "../src/lib/factory.ts";
+import {computeTransfers} from "../src/lib/accounting.ts";
+import {myRole,finishTask,newTask,projectProgress,projectAlerts,visibleTasks,canManage} from "../src/lib/project.ts";
+import type {Profile,ProjectPhase} from "../src/types/budget.ts";
+const owner:Profile={id:"o",displayName:"owner",phoneNormalized:"",createdAt:""};
+const create=(type:"trip"|"project"="project")=>{
+ const b=createEventBundle(owner,{name:"test",type,participants:[{name:"worker"},{name:"contractor"}]});
+ b.items=[createItem(b.event,{categoryKey:"supplies",title:"parts",status:"paid",actualAmount:900,plannedAmount:900,paidByParticipantId:b.participants[0].id})];
+ return b;
+};
+test("project team members start as non-paying viewers, trips stay shared",()=>{
+ const b=create();
+ assert.deepEqual(b.participants.map(p=>p.weight),[1,0,0]);
+ assert.equal(b.participants[1].projectRole,"viewer");
+ b.participants[1].projectRole="worker";b.participants[2].projectRole="contractor";
+ assert.deepEqual(computeTransfers(b),[]);
+ b.participants[2].weight=1;
+ assert.deepEqual(computeTransfers(b).map(t=>t.amount),[450]);
+ assert.deepEqual(computeTransfers(create("trip")).map(t=>t.amount),[300,300]);
+});
+test("missing role or explicit read-only never grants managerial access",()=>{
+ const b=create(),user={...owner,id:"member"};
+ const m=b.participants[1];m.profileId=user.id;m.projectRole=null;
+ assert.equal(myRole(b,user),"viewer");
+ m.projectRole="manager";m.access="view";assert.equal(myRole(b,user),"viewer");
+ assert.equal(myRole(b,owner),"owner");
+});
+test("only assigned work for worker, supervisor approves separately",()=>{
+ const b=create(),user={...owner,id:"member"},m=b.participants[1];m.profileId=user.id;m.projectRole="worker";
+ const task=newTask(b.event.id,{title:"one",assigneeId:m.id});
+ b.tasks=[task,newTask(b.event.id,{title:"other"})];
+ assert.deepEqual(visibleTasks(b,user),[task]);
+ assert.equal(canManage(myRole(b,user)),false);
+ const review=finishTask(task,"worker","worker");
+ assert.equal(review.status,"review");assert.equal(finishTask(review,"supervisor","lead").status,"done");
+ assert.equal(projectAlerts([],[{...review,dueDate:"2026-01-01"}],"2026-01-02").length,1);
+});
+test("unstarted phases count, weighted progress is not task count",()=>{
+ const phases:ProjectPhase[]=[{id:"1",title:"1",status:"done"},{id:"2",title:"2",status:"pending"}];
+ const task=newTask("x",{title:"one",phaseId:"1",status:"done"});
+ assert.equal(projectProgress(phases,[task]),.5);
+ phases[1].progressWeight=3;
+ assert.equal(projectProgress(phases,[task]),.25);
+ assert.equal(projectProgress([],[]),0);
+ assert.equal(projectProgress([],[task]),1);
+});

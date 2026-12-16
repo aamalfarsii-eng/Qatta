@@ -34,25 +34,25 @@ export const ROLE_HINTS: Record<ProjectRole, string> = {
 
 export const ASSIGNABLE_ROLES: ProjectRole[] = ["manager", "supervisor", "contractor", "worker", "viewer"];
 
-export const today = (): string => new Date().toISOString().slice(0, 10);
+export const today = (): string => new Intl.DateTimeFormat("sv-SE",{timeZone:"Asia/Riyadh"}).format(new Date());
 
 // ---------- الأدوار ----------
 
 export function isMe(p: Participant, profile: Profile): boolean {
-  return (!!p.profileId && p.profileId === profile.id) || (!!p.phoneNormalized && p.phoneNormalized === profile.phoneNormalized);
+  return p.profileId ? p.profileId === profile.id : (!!p.phoneNormalized && p.phoneNormalized === profile.phoneNormalized);
 }
 
-/** دور المستخدم في المشروع. المشارك بلا دور يُعامل كمدير (كما كان قبل الأدوار) */
+/** دور المستخدم في المشروع. المشارك بلا دور للمشاهدة فقط */
 export function myRole(bundle: EventBundle, profile: Profile): ProjectRole {
   if (bundle.event.ownerId === profile.id) return "owner";
   const me = bundle.participants.find((p) => isMe(p, profile));
   if (!me) return "viewer";
-  return me.projectRole ?? "manager";
+  return me.access==="view"?"viewer":me.projectRole ?? "viewer";
 }
 
 export function roleOf(bundle: EventBundle, participant: Participant): ProjectRole {
   if (participant.profileId && participant.profileId === bundle.event.ownerId) return "owner";
-  return participant.projectRole ?? "manager";
+  return participant.access==="view"?"viewer":participant.projectRole ?? "viewer";
 }
 
 /** يضيف ويحذف ويُسند المراحل والأقسام والمهام */
@@ -67,6 +67,7 @@ export const seesAll = (role: ProjectRole): boolean => role !== "contractor" && 
 export function canEditTask(role: ProjectRole, task: ProjectTask, myIds: string[]): boolean {
   if (role === "viewer") return false;
   if (canManage(role)) return true;
+  if (task.status==="done") return false;
   return !!task.assigneeId && myIds.includes(task.assigneeId);
 }
 
@@ -104,7 +105,7 @@ export function setTaskStatus(task: ProjectTask, status: WorkStatus, role: Proje
 }
 
 export function isOverdue(task: ProjectTask, day = today()): boolean {
-  return !!task.dueDate && task.dueDate < day && task.status !== "done";
+  return !!task.dueDate && task.dueDate < day && task.status !== "review" && task.status !== "done";
 }
 
 // ---------- التقدم ----------
@@ -121,9 +122,11 @@ export function phaseProgress(phase: ProjectPhase, tasks: ProjectTask[]): number
 }
 
 export function projectProgress(phases: ProjectPhase[], tasks: ProjectTask[]): number {
-  if (tasks.length) return tasks.filter((t) => t.status === "done").length / tasks.length;
-  if (!phases.length) return 0;
-  return phases.filter((p) => p.status === "done").length / phases.length;
+  const ids=new Set(phases.map(p=>p.id));
+  const unassigned=tasks.filter(t=>!t.phaseId||!ids.has(t.phaseId));
+  const units=phases.map(p=>({weight:Math.max(1,p.progressWeight||1),value:phaseProgress(p,tasks)}));
+  if(unassigned.length)units.push({weight:1,value:unassigned.filter(t=>t.status==="done").length/unassigned.length});
+  return units.reduce((s,u)=>s+u.value*u.weight,0)/(units.reduce((s,u)=>s+u.weight,0)||1);
 }
 
 /** الأيام المتبقية حتى تاريخ النهاية (سالب = متأخر). null بلا تاريخ */
@@ -143,7 +146,7 @@ export interface ProjectAlert {
 export function projectAlerts(phases: ProjectPhase[], tasks: ProjectTask[], day = today()): ProjectAlert[] {
   const alerts: ProjectAlert[] = [];
   for (const t of tasks) {
-    if (isOverdue(t, day)) alerts.push({ kind: "overdue", text: `«${t.title}» تأخرت عن موعدها`, taskId: t.id });
+    if (t.status!=="review"&&isOverdue(t, day)) alerts.push({ kind: "overdue", text: `«${t.title}» تأخرت عن موعدها`, taskId: t.id });
     if (t.status === "review") alerts.push({ kind: "review", text: `«${t.title}» تنتظر الاعتماد`, taskId: t.id });
   }
   for (const p of phases) {
@@ -307,3 +310,4 @@ export function myTasksFromBundles(bundles: EventBundle[], profile: Profile): My
   }
   return sortMyTasks(out);
 }
+

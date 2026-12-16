@@ -23,7 +23,7 @@ import { computeTransfers } from "@/lib/accounting";
 import { ProjectTools } from "./ProjectTools";
 import { ProjectBoard } from "../projects/ProjectBoard";
 import { ChatThread, EventSettings, EventTalk, ReceiptImport, SharePanel, SmartImport, SmartPlanner, TravelAssistant, prefetchEventTools } from "./lazyTools";
-import { myRole, seesAll } from "@/lib/project";
+import { myRole, seesAll, canLead } from "@/lib/project";
 import { Glyph, Icon, type IconName } from "../Icon";
 import { NavBar } from "../NavBar";
 
@@ -41,7 +41,7 @@ const TABS: { key: Tab; label: string; icon: IconName }[] = [
 ];
 
 import type {Bill} from "@/lib/bills";
-export function EventWorkspace({ openBills,incoming,clearIncoming,
+export function EventWorkspace({ taskFocus,onTaskSaved, openBills,incoming,clearIncoming,
   bundle: full,
   focus,
   profile,
@@ -52,6 +52,8 @@ export function EventWorkspace({ openBills,incoming,clearIncoming,
   onDelete,
   notify,
 }: {
+  taskFocus?:string;
+  onTaskSaved:(task:import("@/types/project").ProjectTask,deleted:boolean)=>void;
   incoming?:Bill;clearIncoming:()=>void;openBills:(files?:File[],seed?:Partial<Bill>)=>void;
   bundle: EventBundle;
   focus?: (TalkFocus & { n: number }) | null;
@@ -64,6 +66,8 @@ export function EventWorkspace({ openBills,incoming,clearIncoming,
   notify: (msg: string) => void;
 }) {
   const [budgetSettings, setBudgetSettings] = useState(false);
+  const [initialTask,setInitialTask]=useState(taskFocus);
+  useEffect(()=>{setInitialTask(undefined)},[]);
   const [tab, setTab] = useState<Tab>(incoming?"import":full.event.type === "project" ? "work" : "budget");
   const [editing, setEditing] = useState<{ draft: ItemDraft; isNew: boolean } | null>(null);
   const [startingMonth, setStartingMonth] = useState(false);
@@ -89,6 +93,7 @@ export function EventWorkspace({ openBills,incoming,clearIncoming,
   const monthly = isMonthly(full);
   // المقاول والعامل يرون مهامهم فقط، والمشاهد لا يرى أدوات التعديل
   const role = project ? myRole(full, profile) : null;
+  const projectReadOnly=!!role&&!canLead(role);
   const limited = !!role && !seesAll(role);
   const myRow = full.participants.find((p) => (p.profileId && p.profileId === profile.id) || (!!profile.phoneNormalized && p.phoneNormalized === profile.phoneNormalized));
   const viewOnlyAccess = event.ownerId !== profile.id && myRow?.access === "view";
@@ -97,7 +102,7 @@ export function EventWorkspace({ openBills,incoming,clearIncoming,
       (entry.key !== "planner" || event.type === "trip") &&
       (entry.key !== "work" || project) &&
       (!limited || entry.key === "work" || entry.key === "talk") &&
-      (role !== "viewer" || (entry.key !== "import" && entry.key !== "share")) &&
+      (!projectReadOnly || (entry.key !== "import" && entry.key !== "share")) &&
       (!viewOnlyAccess || (entry.key !== "import" && entry.key !== "share" && entry.key !== "planner")),
   );
   // الشريط السفلي: أهم ثلاث صفحات، والباقي تحت «المزيد»
@@ -119,7 +124,7 @@ export function EventWorkspace({ openBills,incoming,clearIncoming,
   const me = full.participants.find((p) => (p.profileId && p.profileId === profile.id) || (!!profile.phoneNormalized && p.phoneNormalized === profile.phoneNormalized));
   // المشارك اللي صلاحيته «مشاهدة» يشوف كل شي بلا أدوات تعديل
   const isOwner = event.ownerId === profile.id;
-  const viewOnly = (!isOwner && me?.access === "view") || role === "viewer";
+  const viewOnly = (!isOwner && me?.access === "view") || projectReadOnly;
   const ro = locked || viewOnly;
   const pendingTransfers = monthly ? computeTransfers(bundle).length : 0;
   const memberCount = monthly && monthKey ? activeParticipants(full, monthKey).length : full.participants.length;
@@ -187,7 +192,7 @@ export function EventWorkspace({ openBills,incoming,clearIncoming,
             />
           </div>
         )}
-        {tab === "work" && project && <ProjectBoard bundle={full} profile={profile} storage={storage} onChange={onFullChange} notify={notify} />}
+        {tab === "work" && project && <ProjectBoard taskFocus={initialTask} onTaskSaved={onTaskSaved} bundle={full} profile={profile} storage={storage} onChange={onFullChange} notify={notify} />}
         {tab === "budget" && (
           <>
             <MyBalanceCard bundle={bundle} meId={me?.id} onOpenSettlement={() => setTab("qatta")} />

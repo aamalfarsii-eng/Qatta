@@ -92,7 +92,7 @@ export function createEventBundle(owner: Profile, input: NewEventInput): EventBu
       return true;
     })
     .map((p) => createParticipant(id, { displayName: p.name, phoneNormalized: p.phoneNormalized ?? null }));
-  return { event, participants: [ownerParticipant, ...others], categories, items, settlements: [] };
+  return { event, participants: [ownerParticipant, ...others.map(p=>input.type==="project"?{...p,weight:0,projectRole:"viewer" as const}:p)], categories, items, settlements: [] };
 }
 
 /** تصنيفات الصندوق المشترك: الفواتير والكهرباء أولاً، فهي التصنيف الافتراضي لأي مصروف جديد */
@@ -162,3 +162,4 @@ export function createItem(
 export function touch(bundle: EventBundle): EventBundle {
   return { ...bundle, event: { ...bundle.event, updatedAt: nowIso() } };
 }
+
