@@ -19,6 +19,7 @@ export default function AdminPage() {
   const [state, setState] = useState<State>({ kind: "loading" });
   const [q, setQ] = useState("");
   const [resetFor, setResetFor] = useState<AdminUserRow | null>(null);
+  const [deleteFor, setDeleteFor] = useState<AdminUserRow | null>(null);
 
   useEffect(() => {
     document.title = "لوحة الأدمن — حسبة";
@@ -68,6 +69,7 @@ export default function AdminPage() {
               <Stat label="البنود" value={state.data.totals.items} />
             </div>
 
+            <CreateUser onCreate={(phone,name,pw)=>storage.adminCreateUser(phone,name,pw)} />
             <AdminFeedback />
 
             <Card className="overflow-hidden">
@@ -101,8 +103,14 @@ export default function AdminPage() {
                         <span>
                           مضاف في <b className="num text-ink-700">{u.eventsJoined}</b>
                         </span>
+                        <button onClick={async () => { try { await storage.adminActivateUser(u.phone); alert("تم تفعيل " + u.displayName); } catch (e) { alert(e instanceof Error ? e.message : "تعذّر التفعيل"); } }} className="press rounded-full bg-teal-50 px-3 py-1 font-semibold text-teal-800 hover:bg-teal-100">
+                          تفعيل
+                        </button>
                         <button onClick={() => setResetFor(u)} className="press rounded-full bg-sand-100 px-3 py-1 font-semibold text-teal-800 hover:bg-teal-50">
                           إعادة تعيين الرمز
+                        </button>
+                        <button onClick={() => setDeleteFor(u)} className="press rounded-full bg-over-50 px-3 py-1 font-semibold text-over-600 hover:bg-over-100">
+                          حذف
                         </button>
                       </div>
                     </li>
@@ -116,6 +124,19 @@ export default function AdminPage() {
 
       <Sheet open={!!resetFor} onClose={() => setResetFor(null)} title="إعادة تعيين الرمز">
         {resetFor && <ResetPassword user={resetFor} onReset={(pw) => storage.adminResetPassword(resetFor.phone, pw)} />}
+      </Sheet>
+
+      <Sheet open={!!deleteFor} onClose={() => setDeleteFor(null)} title="حذف مستخدم">
+        {deleteFor && (
+          <DeleteUser
+            user={deleteFor}
+            onDelete={async () => {
+              await storage.adminDeleteUser(deleteFor.phone);
+              setDeleteFor(null);
+              setState({ kind: "ready", data: await storage.adminOverview() });
+            }}
+          />
+        )}
       </Sheet>
     </div>
   );
@@ -198,11 +219,69 @@ function ResetPassword({ user, onReset }: { user: AdminUserRow; onReset: (pw: st
   );
 }
 
+function DeleteUser({ user, onDelete }: { user: AdminUserRow; onDelete: () => Promise<void> }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  return (
+    <div className="space-y-4">
+      <p className="text-sm leading-relaxed text-ink-700">
+        حذف حساب <b>{user.displayName}</b> <bdi dir="ltr" className="num text-ink-500">{formatPhoneDisplay(user.phone)}</bdi> نهائياً؟
+        بينحذف حسابه ومناسباته ومشاريعه التي يملكها، وما فيه تراجع.
+      </p>
+      {error && (
+        <p role="alert" className="text-sm font-semibold text-over-600">
+          {error}
+        </p>
+      )}
+      <Button
+        size="lg"
+        className="w-full !bg-over-600 hover:!bg-over-700"
+        disabled={busy}
+        onClick={async () => {
+          setBusy(true);
+          setError(null);
+          try {
+            await onDelete();
+          } catch (err) {
+            setError(err instanceof Error ? err.message : "تعذّر حذف المستخدم");
+            setBusy(false);
+          }
+        }}
+      >
+        {busy ? "لحظة…" : "حذف نهائي"}
+      </Button>
+    </div>
+  );
+}
+
 function Stat({ label, value }: { label: string; value: number }) {
   return (
     <Card className="p-4">
       <p className="text-xs text-ink-500">{label}</p>
       <p className="num font-display text-3xl font-bold text-teal-800">{value.toLocaleString("en-US")}</p>
+    </Card>
+  );
+}
+
+function CreateUser({ onCreate }: { onCreate: (phone: string, name: string, pw: string) => Promise<void> }) {
+  const [phone, setPhone] = useState("");
+  const [name, setName] = useState("");
+  const [pw, setPw] = useState(tempPassword);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+  return (
+    <Card className="space-y-3 p-4">
+      <p className="font-bold">إنشاء مستخدم برقم جوال</p>
+      <p className="text-xs text-ink-500">ينشأ مفعّلاً بدون رسالة تأكيد، ويدخل بالرمز المؤقت ثم يغيّره.</p>
+      <form className="grid gap-3 sm:grid-cols-3" onSubmit={async (e) => { e.preventDefault(); setBusy(true); setMsg(null);
+        try { await onCreate(phone, name, pw); setMsg(`تم إنشاء ${name} — الرمز المؤقت: ${pw}`); setPhone(""); setName(""); setPw(tempPassword()); }
+        catch (err) { setMsg(err instanceof Error ? err.message : "تعذّر الإنشاء"); } finally { setBusy(false); } }}>
+        <Field label="رقم الجوال"><TextInput value={phone} onChange={(e) => setPhone(e.target.value)} dir="ltr" placeholder="05xxxxxxxx" className="text-left" /></Field>
+        <Field label="الاسم"><TextInput value={name} onChange={(e) => setName(e.target.value)} /></Field>
+        <Field label="الرمز المؤقت"><TextInput value={pw} onChange={(e) => setPw(e.target.value)} dir="ltr" className="text-left" /></Field>
+        <Button type="submit" disabled={busy || !phone.trim() || !name.trim() || pw.length < 6}>{busy ? "لحظة…" : "إنشاء وتفعيل"}</Button>
+      </form>
+      {msg && <p role="status" className="text-sm font-semibold text-teal-800">{msg}</p>}
     </Card>
   );
 }

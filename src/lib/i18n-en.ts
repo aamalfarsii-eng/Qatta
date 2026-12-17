@@ -340,6 +340,8 @@ export const EN: Record<string, string> = {
   "أكّد رقم جوالك": "Confirm your phone number",
   "نرسل رمزًا إلى الرقم الذي سجّلت به للتأكد أنه لك. بعدها تدخل التطبيق، وتقدر تدخل لاحقًا بالرمز السري أو برسالة.": "We text a code to the number you signed up with to confirm it's yours. Then you're in, and later you can sign in with your password or by SMS.",
   "خطوة أخيرة لتفعيل حسابك يا": "One last step to activate your account,",
+  "تخطّي التأكيد الآن": "Skip confirmation for now",
+  "إذا لم تصلك الرسالة، تخطَّ التأكيد وادخل بالرمز السري، وتقدر تأكد رقمك لاحقًا.": "If the message did not arrive, skip confirmation and sign in with your password; you can confirm your number later.",
 
   // فواتيري
   "آخر": "Latest",
