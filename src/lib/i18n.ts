@@ -12,8 +12,8 @@ export const LANGS: { id: Lang; name: string; dir: "rtl" | "ltr" }[] = [
 ];
 export const LANG_KEY = "qatta:lang";
 
-/** يُنفّذ في <head> قبل الرسم */
-export const LANG_BOOT = `(function(){try{var l=localStorage.getItem("${LANG_KEY}");if(l==="en"){var h=document.documentElement;h.lang="en";h.dir="ltr";}}catch(e){}})();`;
+/** يُنفّذ في <head> قبل الرسم. للإنجليزي يربط ملف التثبيت الإنجليزي (اسم التطبيق Hasba) */
+export const LANG_BOOT = `(function(){try{var l=localStorage.getItem("${LANG_KEY}");if(l==="en"){var h=document.documentElement;h.lang="en";h.dir="ltr";var m=function(){var k=document.querySelector('link[rel="manifest"]');if(k)k.setAttribute("href","/manifest-en.webmanifest");};m();document.addEventListener("DOMContentLoaded",m);}}catch(e){}})();`;
 
 export function getLang(): Lang {
   if (typeof document === "undefined") return "ar";
