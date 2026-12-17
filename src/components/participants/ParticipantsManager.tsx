@@ -7,7 +7,7 @@ import { createParticipant } from "@/lib/factory";
 import { formatMoney } from "@/lib/format";
 import { participantLinks, removeParticipantSafely } from "@/lib/accounting";
 import { splitsV2Enabled } from "@/lib/features";
-import { activeParticipants, formatMonth, monthlyBalances, prevMonthKey, removeFromMonth, setWeightFrom, weightIn } from "@/lib/monthly";
+import { moneyFromMonth, activeParticipants, formatMonth, monthlyBalances, prevMonthKey, removeFromMonth, setWeightFrom, weightIn } from "@/lib/monthly";
 import { DEFAULT_COUNTRY_CODE, formatPhoneDisplay, isValidPhone, looksLikePhone, normalizePhone } from "@/lib/phone";
 import type { ContactResult, StorageAdapter } from "@/lib/storage";
 import { contactsSupported, inviteText, isIOS, pickContacts, pickProblem, smsTo, whatsappTo } from "@/lib/contacts";
@@ -181,6 +181,10 @@ export function ParticipantsManager({
 
   const remove = (p: Participant) => {
     if (monthKey) {
+      if (moneyFromMonth(bundle, p.id, monthKey)) {
+        alert(`${p.displayName} له مدفوعات أو تحويلات في ${formatMonth(monthKey)}. إخراجه الآن يلغيها ويغيّر أرصدة الباقين. غيّر الدافع أو احذف التحويل أولاً، أو أخرجه من الشهر التالي.`);
+        return;
+      }
       if (!confirm(`إخراج ${p.displayName} من ${formatMonth(monthKey)} وما بعده؟ حسابات الشهور السابقة تبقى كما هي.`)) return;
       onChange(removeFromMonth(bundle, p.id, monthKey));
       notify(`خرج ${p.displayName} من المصروف المشترك`);

@@ -251,6 +251,14 @@ function hasHistoryBefore(bundle: EventBundle, p: Participant, key: string, toda
   );
 }
 
+/** مدفوعات أو تحويلات للمشارك من هذا الشهر وما بعده: إخراجه يلغيها ويغيّر أرصدة الآخرين */
+export function moneyFromMonth(bundle: EventBundle, participantId: string, key: string, today: Date = new Date()): number {
+  const fallback = latestMonthKey(bundle, today);
+  const paid = bundle.items.filter((i) => itemMonthKey(i, fallback) >= key && (i.paidByParticipantId === participantId || (i.payers ?? []).some((x) => x.participantId === participantId)) && i.actualAmount);
+  const moved = bundle.settlements.filter((s) => itemMonthKey(s, fallback) >= key && (s.fromParticipantId === participantId || s.toParticipantId === participantId));
+  return paid.length + moved.length;
+}
+
 /**
  * إخراج شخص من الشهر الحالي وما بعده فقط: حسابات الشهور السابقة لا تتغير.
  * إذا لم يكن له أي أثر سابق يُحذف تماماً.

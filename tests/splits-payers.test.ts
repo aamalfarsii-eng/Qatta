@@ -131,3 +131,14 @@ test("KRW event splits whole won only",()=>{
  for(const x of computeBalances(b))assert.equal(Number.isInteger(x.net),true);
  assert.equal(sumNet(b),0);
 });
+
+test("monthly removal is refused while the person has money this month",async()=>{
+ const {moneyFromMonth}=await import("../src/lib/monthly.ts");
+ const b=createEventBundle(owner,{type:"monthly",name:"m",participants:[{name:"B"}]} as never);
+ const [a,bb]=b.participants;
+ const key=b.event.months![0].key;
+ const i=createItem(b.event,{title:"rent",categoryKey:b.categories[0].key,plannedAmount:100,actualAmount:100,status:"paid",paidByParticipantId:bb.id,monthKey:key});
+ b.items=[i];
+ assert.equal(moneyFromMonth(b,bb.id,key),1);
+ assert.equal(moneyFromMonth(b,a.id,key),0);
+});
