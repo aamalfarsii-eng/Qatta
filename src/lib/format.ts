@@ -84,3 +84,17 @@ export function parseAmountInput(raw: string): number | null {
   return Number.isFinite(n) ? n : null;
 }
 
+
+const hijriFormats = new Map<string, Intl.DateTimeFormat>();
+/** التاريخ الهجري (أم القرى) الموافق لتاريخ ميلادي yyyy-mm-dd، مثل «4 رجب 1448 هـ» */
+export function hijriLabel(iso: string | null | undefined, lang: "ar" | "en" = getLang()): string {
+  if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return "";
+  const d = new Date(iso + "T12:00:00");
+  if (Number.isNaN(d.getTime())) return "";
+  let f = hijriFormats.get(lang);
+  if (!f) {
+    f = new Intl.DateTimeFormat(lang === "en" ? "en-u-ca-islamic-umalqura" : "ar-SA-u-ca-islamic-umalqura-nu-latn", { day: "numeric", month: "long", year: "numeric" });
+    hijriFormats.set(lang, f);
+  }
+  return f.format(d);
+}

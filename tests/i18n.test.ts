@@ -46,3 +46,11 @@ test("بدون متصفح: التنسيق عربي كما كان", () => {
 test("علامات الترقيم العربية وحدها تتحول", () => {
   assert.equal(translate("، 31 Dec 2026", "en"), ", 31 Dec 2026");
 });
+
+import { hijriLabel } from "../src/lib/format.ts";
+test("الهجري الموافق", () => {
+  assert.match(hijriLabel("2026-12-17", "ar"), /1448/);
+  assert.match(hijriLabel("2026-12-17", "en"), /1448/);
+  assert.equal(hijriLabel("", "ar"), "");
+  assert.equal(hijriLabel("bad", "ar"), "");
+});

@@ -5,7 +5,7 @@ import { tell } from "@/lib/dialog";
 
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { formatMoney } from "@/lib/format";
+import { formatMoney, hijriLabel } from "@/lib/format";
 import { evalAmountExpr, isAmountExpr, readAmount } from "@/lib/amountExpr";
 import { Icon, IconChip } from "./Icon";
 import { haptic, useCountUp } from "./motion";
@@ -94,7 +94,16 @@ export const inputCls =
   "h-11 w-full rounded-xl border border-sand-200 aria-[invalid=true]:border-over-600 bg-sand-50 px-3 text-sm text-ink-900 outline-none transition placeholder:text-ink-500/60 focus:border-teal-600 focus:bg-surface focus:ring-2 focus:ring-teal-100";
 
 export function TextInput(props: React.ComponentProps<"input">) {
-  return <input {...props} className={cx(inputCls, props.className)} />;
+  const input = <input {...props} className={cx(inputCls, props.className)} />;
+  if (props.type !== "date") return input;
+  // التاريخ الهجري الموافق تحت حقل التاريخ (منتقي التاريخ في الجوال ميلادي فقط)
+  const h = hijriLabel(typeof props.value === "string" ? props.value : "");
+  return (
+    <>
+      {input}
+      {h && <span className="hijri mt-1 block text-xs text-ink-500">{"الموافق " + h}</span>}
+    </>
+  );
 }
 
 export function Select(props: React.SelectHTMLAttributes<HTMLSelectElement>) {

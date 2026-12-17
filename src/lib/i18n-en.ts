@@ -1593,6 +1593,9 @@ export const EN: Record<string, string> = {
   "حذف الحساب نهائي ولا يمكن إرجاعه. تُحذف الأحداث والمشاريع والميزانيات التي أنشأتها لكل المشاركين، ورسائلك وفواتيرك المتزامنة. نزّل نسخة من «تصدير بياناتي» قبلها إن احتجت.": "Deleting your account is permanent. Events, projects and budgets you created are deleted for all participants, along with your messages and synced bills. Download a copy from Export my data first if you need it.",
   "اربط رقم جوالك بالحساب أولًا.": "Link your phone number to the account first.",
   "الرقم لا يخص هذا الحساب.": "This number doesn't belong to this account.",
+
+  // هجري
+  "الموافق {0}": "Hijri: {0}",
 };
 
 /** نصوص فيها أرقام أو أسماء متغيرة */
