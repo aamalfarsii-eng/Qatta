@@ -188,6 +188,9 @@ export function EventsDashboard({ openBills,
         {showList && !loading && listed.length === 0 && !showArchive && (
           <EmptyState art={shared ? <ArtTwoBoats /> : <ArtCalmBoat />} title={EMPTY[listKind].title}>
             {EMPTY[listKind].body}
+            <Button className="mx-auto mt-4 flex" onClick={() => setCreating(listKind)}>
+              <Icon name="plus" size={16} /> {NEW_LABEL[listKind]}
+            </Button>
           </EmptyState>
         )}
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
