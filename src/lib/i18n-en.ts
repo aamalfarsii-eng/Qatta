@@ -1747,6 +1747,17 @@ export const EN: Record<string, string> = {
   // المزامنة دون اتصال
   "عدّل غيرك هذا الحدث في نفس الوقت. دُمجت التعديلات، و{0} تعارض اعتُمد فيه الأحدث.": "Someone else edited this event at the same time. Changes were merged, and {0} conflicts kept the newest version.",
   "عدّل غيرك هذا الحدث في نفس الوقت، ودُمجت تعديلاته مع تعديلاتك.": "Someone else edited this event at the same time; their changes were merged with yours.",
+
+  // قطة متقدمة (دمج #59)
+  "صورة التحويل": "Transfer photo",
+  "صورة التحويل (اختياري)": "Transfer photo (optional)",
+  "لقطة من تطبيق البنك. يراها أعضاء الحدث فقط.": "A screenshot from your bank app. Only event members can see it.",
+  "اختر صورة": "Choose a photo",
+  "جارٍ رفع الصورة…": "Uploading photo…",
+  "تعذّر فتح الصورة": "Couldn't open the photo",
+  "تعذّر رفع الصورة": "Couldn't upload the photo",
+  "{0}. حفظ التحويل بدون صورة؟": "{0}. Save the transfer without a photo?",
+  "تعذّر قراءة الصورة": "Couldn't read the photo",
 };
 
 /** نصوص فيها أرقام أو أسماء متغيرة */

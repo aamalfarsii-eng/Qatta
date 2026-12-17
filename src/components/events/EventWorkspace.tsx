@@ -2,7 +2,7 @@
 import { ask } from "@/lib/dialog";
 import {receiptLimit,receiptMarker,sameReceipt} from "@/lib/receiptReview";
 
-import { useEffect, useState } from "react";
+import { useMemo, useEffect, useState } from "react";
 import type { TalkFocus } from "@/lib/talkCore";
 import type { CategoryKey, EventBundle, ExpenseItem, Profile } from "@/types/budget";
 import { CATEGORY_LABELS, EVENT_TYPE_ICONS, EVENT_TYPE_LABELS } from "@/types/budget";
@@ -166,6 +166,25 @@ export function EventWorkspace({ taskFocus,onTaskSaved, openBills,incoming,clear
   const openNew = (categoryKey?: CategoryKey, draft: ItemDraft = {}) =>
     setEditing({ draft: { ...draft, categoryKey: categoryKey ?? bundle.categories[0]?.key ?? "supplies", autoCategory: categoryKey == null && draft.categoryKey == null }, isNew: true });
 
+  // صورة إثبات التحويل: في السحابة تُرفع لحاوية الحدث الخاصة (يقرؤها أعضاؤه فقط)، ومحليًا تُحفظ صغيرة على الجهاز
+  const proofs = useMemo(() => ({
+    upload: async (file: File) => {
+      const { compressImage } = await import("@/lib/media");
+      if (storage.mode === "cloud") {
+        const { blob, width, height } = await compressImage(file, 1600, 0.82);
+        const { uploadChatMedia } = await import("@/lib/talk");
+        return (await uploadChatMedia(full.event.id, blob, "image", { width, height })).path;
+      }
+      const { blob } = await compressImage(file, 900, 0.7);
+      return await new Promise<string>((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result)); r.onerror = () => no(new Error("تعذّر قراءة الصورة")); r.readAsDataURL(blob); });
+    },
+    open: async (path: string) => {
+      if (path.startsWith("data:")) return URL.createObjectURL(await (await fetch(path)).blob());
+      const { mediaUrl } = await import("@/lib/talk");
+      return mediaUrl(path);
+    },
+  }), [storage.mode, full.event.id]);
+
   return (
     <div className="screen-in min-h-dvh">
       <header className="safe-top event-head px-5 pt-7">
@@ -248,7 +267,7 @@ export function EventWorkspace({ taskFocus,onTaskSaved, openBills,incoming,clear
         )}
         {tab === "talk" && <EventTalk bundle={full} profile={profile} cloud={storage.mode === "cloud"} focus={talkFocus} />}
         {tab === "people" && <ParticipantsManager bundle={full} profile={profile} storage={storage} onChange={onFullChange} notify={notify} monthKey={monthKey} locked={locked} readOnly={viewOnly} canSetAccess={isOwner && !project} />}
-        {tab === "qatta" && <SettlementView bundle={bundle} readOnly={ro} onChange={onChange} highlightParticipantId={me?.id} />}
+        {tab === "qatta" && <SettlementView bundle={bundle} readOnly={ro} onChange={onChange} highlightParticipantId={me?.id} proofs={proofs} />}
         {tab === "import" && !ro && incoming && (
           <>
           <ReceiptImport key={incoming?.id||"new"} incoming={incoming} openBills={openBills} cancel={clearIncoming}

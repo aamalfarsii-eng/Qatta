@@ -18,7 +18,10 @@ export function SettlementView({
   readOnly = false,
   highlightParticipantId,
   onChange,
+  proofs,
 }: {
+  /** صورة إثبات التحويل: رفعها وفتحها (السحابة: حاوية الحدث الخاصة؛ المحلي: على الجهاز) */
+  proofs?: { upload: (file: File) => Promise<string>; open: (path: string) => Promise<string> };
   bundle: EventBundle;
   readOnly?: boolean;
   highlightParticipantId?: string | null;
@@ -38,16 +41,29 @@ export function SettlementView({
   const unassigned = bundle.items.filter((i) => i.actualAmount != null && i.actualAmount !== 0 && !i.paidByParticipantId && !i.payers?.length);
 
   // «تم التحويل» يفتح المبلغ نفسه جاهزاً، ويمكن تعديله قبل الحفظ (تحويل جزئي مثلاً)
-  const [confirming, setConfirming] = useState<{ t: Transfer; amount: number; note: string } | null>(null);
+  const [confirming, setConfirming] = useState<{ t: Transfer; amount: number; note: string; file?: File | null } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const showProof = async (path: string) => {
+    // نفتح النافذة قبل الانتظار حتى لا يمنعها المتصفح
+    const w = window.open("", "_blank");
+    try {
+      const url = await proofs!.open(path);
+      if (w) w.location.href = url;
+      else window.location.assign(url);
+    } catch (e) {
+      w?.close();
+      void tell(e instanceof Error ? e.message : "تعذّر فتح الصورة");
+    }
+  };
   const [editing, setEditing] = useState<{ id: string; amount: number } | null>(null);
   const v2 = splitsV2Enabled();
   // التحويل يدخل الرصيد فور تسجيله، ويبقى «بانتظار تأكيد المستلم» حتى يؤكده المستلم أو من يدير الحدث
-  const markDone = (t: Transfer, amount: number, note = "") => {
+  const markDone = (t: Transfer, amount: number, note = "", proofPath?: string) => {
     if (!(amount > 0)) return;
     const byRecipient = !!highlightParticipantId && highlightParticipantId === t.toParticipantId;
     const s: Settlement = {
       id: uuid(), eventId: event.id, fromParticipantId: t.fromParticipantId, toParticipantId: t.toParticipantId, amount, completedAt: nowIso(),
-      ...(v2 ? { confirmation: byRecipient ? "confirmed" as const : "pending" as const, confirmedAt: byRecipient ? nowIso() : null, ...(note.trim() ? { note: note.trim().slice(0, 500) } : {}) } : {}),
+      ...(v2 ? { confirmation: byRecipient ? "confirmed" as const : "pending" as const, confirmedAt: byRecipient ? nowIso() : null, ...(note.trim() ? { note: note.trim().slice(0, 500) } : {}), ...(proofPath ? { proofPath } : {}) } : {}),
     };
     onChange?.({ ...bundle, settlements: [...bundle.settlements, s] });
   };
@@ -187,6 +203,11 @@ export function SettlementView({
                   {s.confirmation === "pending" && <span className="block text-xs font-semibold text-saffron-800">بانتظار تأكيد {name(s.toParticipantId)} للاستلام</span>}
                   {s.confirmation === "confirmed" && s.confirmedAt && <span className="block text-xs text-save-600">أكد الاستلام {formatDate(s.confirmedAt)}</span>}
                   {s.note && <span className="block break-words text-xs text-ink-500">{s.note}</span>}
+                  {s.proofPath && proofs && (
+                    <button type="button" onClick={() => void showProof(s.proofPath!)} className="mt-0.5 inline-flex min-h-8 items-center gap-1 text-xs font-semibold text-teal-700 hover:underline">
+                      <Icon name="camera" size={14} /> صورة التحويل
+                    </button>
+                  )}
                 </span>
                 {!readOnly && (
                   <span className="flex shrink-0 flex-wrap justify-end gap-3">
@@ -222,21 +243,37 @@ export function SettlementView({
                 <input className="h-11 w-full rounded-xl border border-sand-200 bg-surface px-3" maxLength={500} value={confirming.note} onChange={(e) => setConfirming((c) => (c ? { ...c, note: e.target.value } : c))} />
               </Field>
             )}
+            {v2 && proofs && (
+              <Field label="صورة التحويل (اختياري)" hint="لقطة من تطبيق البنك. يراها أعضاء الحدث فقط.">
+                <label className="press flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-dashed border-sand-300 px-3 text-sm">
+                  <Icon name="camera" size={18} />
+                  <span className="min-w-0 truncate">{confirming.file ? confirming.file.name : "اختر صورة"}</span>
+                  <input type="file" accept="image/*" className="sr-only" onChange={(e) => { const f = e.target.files?.[0] ?? null; e.target.value = ""; setConfirming((c) => (c ? { ...c, file: f } : c)); }} />
+                </label>
+              </Field>
+            )}
             <Button
               size="lg"
               className="w-full"
-              disabled={!(confirming.amount > 0)}
+              disabled={!(confirming.amount > 0) || busy}
               onClick={async (e) => {
                 const at = { x: e.clientX, y: e.clientY };
                 if(confirming.amount>confirming.t.amount&&!(await ask("المبلغ أكبر من المطلوب. هل تريد تسجيل الزيادة؟")))return;
-                markDone(confirming.t, confirming.amount, confirming.note);
+                let proofPath: string | undefined;
+                if (confirming.file && proofs) {
+                  setBusy(true);
+                  try { proofPath = await proofs.upload(confirming.file); }
+                  catch (err) { setBusy(false); if (!(await ask((err instanceof Error ? err.message : "تعذّر رفع الصورة") + ". حفظ التحويل بدون صورة؟"))) return; }
+                  setBusy(false);
+                }
+                markDone(confirming.t, confirming.amount, confirming.note, proofPath);
                 setConfirming(null);
                 // احتفال صغير بكل تحويل، وأكبر لما تكتمل القطة كلها
                 celebrate(at.x || undefined, at.y || undefined);
                 if (transfers.length === 1 && confirming.amount >= confirming.t.amount - 0.004) window.setTimeout(() => celebrate(), 420);
               }}
             >
-              حفظ التحويل
+              {busy ? "جارٍ رفع الصورة…" : "حفظ التحويل"}
             </Button>
           </div>
         )}
