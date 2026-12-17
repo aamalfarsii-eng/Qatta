@@ -272,7 +272,7 @@ export function ProjectBoard({ paymentAction,taskFocus,onTaskSaved,
                       const next = applyTemplate(event, t);
                       onChange({ ...bundle, event: next });
                       setPicked(next.phases?.[0]?.id ?? null);
-                      notify(`أُضيفت مراحل «${t.name}»`);
+                      notify(next.phases?.some((p) => p.budget && !event.phases?.some((e) => e.id === p.id)) ? `أُضيفت مراحل «${t.name}» ووُزّعت الميزانية عليها حسب القالب` : `أُضيفت مراحل «${t.name}»`);
                     }}
                     className="press rounded-2xl border border-sand-200 bg-surface p-3 text-start hover:border-teal-600"
                   >

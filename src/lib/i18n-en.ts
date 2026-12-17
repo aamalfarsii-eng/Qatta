@@ -1596,6 +1596,9 @@ export const EN: Record<string, string> = {
 
   // هجري
   "الموافق {0}": "Hijri: {0}",
+
+  // قوالب
+  "أُضيفت مراحل «{0}» ووُزّعت الميزانية عليها حسب القالب": "«{0}» stages added, with the budget split across them per the template",
 };
 
 /** نصوص فيها أرقام أو أسماء متغيرة */

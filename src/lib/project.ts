@@ -207,7 +207,8 @@ export interface ProjectTemplate {
   id: string;
   name: string;
   hint: string;
-  phases: { title: string; sections?: string[] }[];
+  /** share: نسبة تقريبية من ميزانية المشروع تُقترح للمرحلة عند تطبيق القالب */
+  phases: { title: string; sections?: string[]; share?: number }[];
 }
 
 export const PROJECT_TEMPLATES: ProjectTemplate[] = [
@@ -216,14 +217,14 @@ export const PROJECT_TEMPLATES: ProjectTemplate[] = [
     name: "بناء ومقاولات",
     hint: "من الفكرة حتى الضمان",
     phases: [
-      { title: "الفكرة والدراسة", sections: ["الميزانية", "دراسة الأرض"] },
-      { title: "التصميم والتراخيص", sections: ["المخططات", "رخصة البناء"] },
-      { title: "الترسية والتعاقد", sections: ["عروض الأسعار", "العقود"] },
-      { title: "الهيكل الإنشائي", sections: ["الحفر والأساسات", "الخرسانة", "البلوك"] },
-      { title: "التمديدات", sections: ["الكهرباء", "السباكة", "التكييف"] },
-      { title: "التشطيب", sections: ["اللياسة", "البلاط", "الدهان", "الأبواب والنوافذ"] },
-      { title: "الاستلام والتسليم", sections: ["الفحص", "الملاحظات"] },
-      { title: "التشغيل والضمان", sections: ["الضمانات", "الصيانة"] },
+      { title: "الفكرة والدراسة", sections: ["الميزانية", "دراسة الأرض"], share: 2 },
+      { title: "التصميم والتراخيص", sections: ["المخططات", "رخصة البناء"], share: 5 },
+      { title: "الترسية والتعاقد", sections: ["عروض الأسعار", "العقود"], share: 1 },
+      { title: "الهيكل الإنشائي", sections: ["الحفر والأساسات", "الخرسانة", "البلوك"], share: 35 },
+      { title: "التمديدات", sections: ["الكهرباء", "السباكة", "التكييف"], share: 20 },
+      { title: "التشطيب", sections: ["اللياسة", "البلاط", "الدهان", "الأبواب والنوافذ"], share: 30 },
+      { title: "الاستلام والتسليم", sections: ["الفحص", "الملاحظات"], share: 2 },
+      { title: "التشغيل والضمان", sections: ["الضمانات", "الصيانة"], share: 5 },
     ],
   },
   {
@@ -231,11 +232,11 @@ export const PROJECT_TEMPLATES: ProjectTemplate[] = [
     name: "ترميم وتشطيب",
     hint: "غرفة أو شقة أو بيت",
     phases: [
-      { title: "المعاينة" },
-      { title: "التصميم" },
-      { title: "شراء المواد", sections: ["البلاط", "الدهانات", "الإضاءة"] },
-      { title: "التنفيذ", sections: ["الكهرباء", "السباكة", "الدهان"] },
-      { title: "التسليم" },
+      { title: "المعاينة", share: 3 },
+      { title: "التصميم", share: 7 },
+      { title: "شراء المواد", sections: ["البلاط", "الدهانات", "الإضاءة"], share: 45 },
+      { title: "التنفيذ", sections: ["الكهرباء", "السباكة", "الدهان"], share: 40 },
+      { title: "التسليم", share: 5 },
     ],
   },
   {
@@ -243,12 +244,12 @@ export const PROJECT_TEMPLATES: ProjectTemplate[] = [
     name: "متجر أو مشروع تجاري",
     hint: "من الفكرة حتى التشغيل",
     phases: [
-      { title: "الفكرة" },
-      { title: "التجهيز والتراخيص", sections: ["السجل التجاري", "الموقع"] },
-      { title: "المنتجات", sections: ["الموردون", "التسعير"] },
-      { title: "التسويق", sections: ["الهوية", "الإعلانات"] },
-      { title: "الإطلاق" },
-      { title: "التشغيل" },
+      { title: "الفكرة", share: 3 },
+      { title: "التجهيز والتراخيص", sections: ["السجل التجاري", "الموقع"], share: 25 },
+      { title: "المنتجات", sections: ["الموردون", "التسعير"], share: 40 },
+      { title: "التسويق", sections: ["الهوية", "الإعلانات"], share: 20 },
+      { title: "الإطلاق", share: 7 },
+      { title: "التشغيل", share: 5 },
     ],
   },
   {
@@ -256,11 +257,11 @@ export const PROJECT_TEMPLATES: ProjectTemplate[] = [
     name: "فعالية كبيرة",
     hint: "مؤتمر أو حفل أو معرض",
     phases: [
-      { title: "التخطيط" },
-      { title: "الحجوزات والموردين", sections: ["المكان", "الضيافة", "الصوت والإضاءة"] },
-      { title: "التجهيز" },
-      { title: "يوم الفعالية" },
-      { title: "الإقفال" },
+      { title: "التخطيط", share: 5 },
+      { title: "الحجوزات والموردين", sections: ["المكان", "الضيافة", "الصوت والإضاءة"], share: 60 },
+      { title: "التجهيز", share: 20 },
+      { title: "يوم الفعالية", share: 12 },
+      { title: "الإقفال", share: 3 },
     ],
   },
   {
@@ -268,12 +269,12 @@ export const PROJECT_TEMPLATES: ProjectTemplate[] = [
     name: "مشروع رقمي",
     hint: "تطبيق أو موقع",
     phases: [
-      { title: "التخطيط" },
-      { title: "التصميم", sections: ["تجربة المستخدم", "الواجهات"] },
-      { title: "التطوير", sections: ["الواجهة", "الخادم"] },
-      { title: "الاختبار" },
-      { title: "الإطلاق" },
-      { title: "الدعم" },
+      { title: "التخطيط", share: 8 },
+      { title: "التصميم", sections: ["تجربة المستخدم", "الواجهات"], share: 17 },
+      { title: "التطوير", sections: ["الواجهة", "الخادم"], share: 50 },
+      { title: "الاختبار", share: 12 },
+      { title: "الإطلاق", share: 5 },
+      { title: "الدعم", share: 8 },
     ],
   },
 ];
@@ -287,11 +288,28 @@ export function templatePhases(template: ProjectTemplate): ProjectPhase[] {
   }));
 }
 
-/** يضيف مراحل القالب بعد الموجود، ويتجاهل المراحل الموجودة بنفس الاسم */
+/**
+ * يضيف مراحل القالب بعد الموجود، ويتجاهل المراحل الموجودة بنفس الاسم.
+ * إذا للمشروع ميزانية كلية، تُقترح ميزانية لكل مرحلة جديدة حسب نسبتها في القالب
+ * (من الجزء غير المخصص لمراحل سابقة)، ويُضبط الفرق في أكبر مرحلة حتى يطابق المجموع.
+ */
 export function applyTemplate(event: BudgetEvent, template: ProjectTemplate): BudgetEvent {
   const existing = event.phases ?? [];
-  const added = templatePhases(template).filter((p) => !existing.some((e) => e.title === p.title));
-  return { ...event, phases: [...existing, ...added] };
+  const fresh = templatePhases(template);
+  const keep = fresh.map((p, i) => ({ p, share: template.phases[i].share ?? 0 })).filter(({ p }) => !existing.some((e) => e.title === p.title));
+  const used = existing.reduce((s, p) => s + (p.budget ?? 0), 0);
+  const pool = event.budgetMode === "top_down" ? Math.max(0, (event.totalBudget || 0) - used) : 0;
+  const total = keep.reduce((s, k) => s + k.share, 0);
+  if (pool > 0 && total > 0) {
+    let given = 0;
+    for (const k of keep) {
+      k.p.budget = Math.round((pool * k.share) / total);
+      given += k.p.budget;
+    }
+    const big = keep.reduce((a, b) => (b.share > a.share ? b : a), keep[0]);
+    big.p.budget = (big.p.budget ?? 0) + (Math.round(pool) - given);
+  }
+  return { ...event, phases: [...existing, ...keep.map((k) => k.p)] };
 }
 
 // ---------- مهامي ----------

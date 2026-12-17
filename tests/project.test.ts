@@ -114,3 +114,18 @@ test("مهامي: من كل المشاريع، المتأخرة أولاً", () 
   assert.equal(mine[0].eventName, "بيت");
 });
 
+
+test("القالب يقترح ميزانية لكل مرحلة من الميزانية الكلية ومجموعها يطابق", () => {
+  const b = bundle();
+  const build = PROJECT_TEMPLATES.find((t) => t.id === "build")!;
+  const ev = applyTemplate({ ...b.event, budgetMode: "top_down", phases: [], totalBudget: 100_001 }, build);
+  const sum = ev.phases!.reduce((s, p) => s + (p.budget ?? 0), 0);
+  assert.equal(sum, 100_001);
+  assert.equal(ev.phases!.find((p) => p.title === "الهيكل الإنشائي")!.budget, 35_001);
+  // بدون ميزانية كلية لا تُقترح ميزانيات
+  const none = applyTemplate({ ...b.event, phases: [], totalBudget: 0 }, build);
+  assert.ok(none.phases!.every((p) => p.budget == null));
+  // ما خُصص لمراحل موجودة لا يتكرر
+  const part = applyTemplate({ ...b.event, budgetMode: "top_down", phases: [{ id: "x", title: "قديمة", status: "pending", budget: 60_000 }], totalBudget: 100_000 }, build);
+  assert.equal(part.phases!.reduce((s, p) => s + (p.budget ?? 0), 0), 100_000);
+});
