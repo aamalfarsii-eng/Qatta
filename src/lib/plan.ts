@@ -571,3 +571,14 @@ export function spendingAlerts(lines:TrendLine[],key:string,householdId:string){
   return [{title,current:fromCents(current),typical:fromCents(typical),increase:fromCents(current-typical)}];
  }).sort((a,b)=>b.increase-a.increase);
 }
+
+/**
+ * الالتزامات الثابتة (اشتراكات، إيجار، أقساط) غير المدفوعة في الشهر الحالي:
+ * المتأخرة (يومها مضى) والقريبة (خلال 7 أيام). الأسطر الخاصة لا تظهر لغير أصحابها أصلًا.
+ */
+export function upcomingFixed(lines:{kind:string;monthKey:string;day:number|null;actual:number|null;planned:number;title:string;id:string}[],key:string,today:number,window=7){
+ return lines
+  .filter(l=>l.monthKey===key&&l.kind==="fixed"&&l.actual==null&&l.day!=null&&l.day<=today+window&&l.planned>0)
+  .map(l=>({id:l.id,title:l.title,amount:l.planned,day:l.day as number,late:(l.day as number)<today}))
+  .sort((a,b)=>a.day-b.day);
+}
