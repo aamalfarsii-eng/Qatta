@@ -1764,6 +1764,33 @@ export const EN: Record<string, string> = {
   "أول الشهر الجاي": "Start of next month",
   "قبل يومين": "2 days ago",
   "أمس": "Yesterday",
+
+  // الاستلام والعيوب
+  "محضر الاستلام والملاحظات": "Handover & snag report",
+  "جاهز للاستلام النهائي": "Ready for final handover",
+  "الاستلام والعيوب": "Handover & defects",
+  "الملاحظة": "Issue",
+  "مثال: تسريب تحت مغسلة المطبخ": "e.g. Leak under the kitchen sink",
+  "المسؤول عن الإصلاح": "Responsible for fix",
+  "موعد الإصلاح": "Fix by",
+  "تفاصيل (اختياري)": "Details (optional)",
+  "المكان بالضبط. أرفق الصورة في محادثة المشروع.": "Exact location. Attach the photo in the project chat.",
+  "أُصلح واعتمد": "Fixed & approve",
+  "تم الإصلاح": "Mark fixed",
+  "التاريخ {0} · {1} ملاحظة · مفتوحة {2} · بانتظار الاعتماد {3} · معتمدة {4}": "Date {0} · {1} issues · open {2} · awaiting approval {3} · approved {4}",
+  "مفتوحة {0} · بانتظار الاعتماد {1} · معتمدة {2}": "Open {0} · awaiting approval {1} · approved {2}",
+  "· متأخرة {0}": "· late {0}",
+  "محضر PDF": "Report PDF",
+  "· جاهز للاستلام النهائي": "· Ready for final handover",
+  "سجّل ملاحظات الاستلام (تسريب، شرخ، دهان…) مع المسؤول والموعد، وتابع إصلاحها حتى الاعتماد.": "Log handover issues (leaks, cracks, paint…) with who fixes them and by when, and track them until approved.",
+  "حفظ الملاحظة": "Save issue",
+  "عيب · {0}": "Defect · {0}",
+  "أُصلح، بانتظار الاعتماد": "Fixed, awaiting approval",
+  "معتمد": "Approved",
+  "#": "#",
+
+  // الاستلام والعيوب
+  "المعتمِد": "Approved by",
 };
 
 /** نصوص فيها أرقام أو أسماء متغيرة */

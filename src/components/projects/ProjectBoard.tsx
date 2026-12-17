@@ -1,4 +1,5 @@
 "use client";
+import { Snags } from "./Snags";
 import { Mascot } from "@/components/art/Mascot";
 import { ask, tell } from "@/lib/dialog";
 
@@ -249,6 +250,7 @@ export function ProjectBoard({ paymentAction,taskFocus,onTaskSaved,
         setPicked(id);
         requestAnimationFrame(()=>document.getElementById("project-phase-details")?.scrollIntoView({block:"start"}));
       }}/>
+      {phases.length > 0 && <Snags bundle={bundle} tasks={shown} role={role} actorName={profile.displayName} mine={mine} commit={commitTask} nextSort={nextSort(tasks)} />}
       <div id="project-phase-details" className="scroll-mt-24"/>
       {/* القوالب لما يكون المشروع فاضي */}
       {phases.length === 0 && (
