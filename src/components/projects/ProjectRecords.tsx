@@ -163,7 +163,7 @@ export function ProjectRecords({updateItems,editItem,bundle,seed,clear,add}:{upd
  {ready&&!list.length&&!draft&&<p className="py-2">{query||filter?"لا توجد نتائج مطابقة.":"لا توجد سجلات في هذا القسم."}</p>}
  {ready&&list.map(x=><div key={x.id} className="space-y-2 break-words border-t border-sand-200 py-3">
  <b>{x.title}</b> {bundle.event.phases?.find(p=>p.id===x.phase)?.title}
- {x.kind==="contract"&&<ContractPanel b={bundle} contract={x} update={updateItems} edit={editItem}/>}
+ {x.kind==="contract"&&<ContractPanel b={bundle} contract={x} update={updateItems} edit={editItem} changes={records.filter(r=>r.kind==="proof"&&r.title.startsWith("عمل إضافي")&&!!x.contractor?.trim()&&r.contractor?.trim()===x.contractor.trim())}/>}
  {x.kind!=="contract"&&x.amount!=null&&<p>{formatMoney(x.amount,bundle.event.baseCurrency)}</p>}
  {x.warranty&&<p>الضمان · {formatDate(x.warranty)} {"· "+status(x.warranty)}</p>}
  <p className="whitespace-pre-wrap">{x.body}</p>

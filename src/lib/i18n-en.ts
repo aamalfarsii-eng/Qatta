@@ -1611,6 +1611,24 @@ export const EN: Record<string, string> = {
   "ضمان منتج في فواتيري ينتهي خلال 30 يومًا": "A product warranty in My bills ends within 30 days",
   "تظهر التنبيهات أعلى قائمة الأحداث والمشاريع. الإعداد محفوظ على هذا الجهاز.": "Alerts show at the top of your events and projects. This setting is saved on this device.",
   "تنبيهات": "Alerts",
+
+  // المستخلصات وأوامر التغيير
+  "أوامر التغيير ({0})": "Change orders ({0})",
+  "القيمة الأصلية": "Original value",
+  "بعد التغييرات": "after changes",
+  "مستخلص (مطالبة دفعة)": "Progress claim",
+  "نسبة الإنجاز المعتمدة لكل مرحلة، والافتراضي إنجاز المهام. النتيجة اقتراح تراجعه قبل الدفع.": "Approved progress per stage; defaults to task progress. The result is a suggestion to review before paying.",
+  "المحتجز (ضمان حسن التنفيذ)": "Retention (performance guarantee)",
+  "قيمة الأعمال المنجزة": "Value of work done",
+  "المحتجز": "Retention",
+  "المدفوع سابقًا": "Previously paid",
+  "صافي المستخلص": "Net claim",
+  "المدفوع أكثر من المستحق حسب الإنجاز.": "Paid is more than earned by progress.",
+  "إضافة كدفعة": "Add as payment",
+  "مستخلص رقم {n}": "Progress claim #{n}",
+  "إضافة دفعة مخططة بقيمة {v} باسم «مستخلص رقم {n}»؟": "Add a planned payment of {v} named «Progress claim #{n}»?",
+  "المستحق": "Earned",
+  "نسبة إنجاز {0}": "Progress of {0}",
 };
 
 /** نصوص فيها أرقام أو أسماء متغيرة */
