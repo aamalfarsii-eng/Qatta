@@ -1758,6 +1758,12 @@ export const EN: Record<string, string> = {
   "تعذّر رفع الصورة": "Couldn't upload the photo",
   "{0}. حفظ التحويل بدون صورة؟": "{0}. Save the transfer without a photo?",
   "تعذّر قراءة الصورة": "Couldn't read the photo",
+
+  // general
+  "بعد أسبوع": "In a week",
+  "أول الشهر الجاي": "Start of next month",
+  "قبل يومين": "2 days ago",
+  "أمس": "Yesterday",
 };
 
 /** نصوص فيها أرقام أو أسماء متغيرة */
