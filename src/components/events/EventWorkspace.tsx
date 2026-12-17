@@ -387,6 +387,7 @@ export function EventWorkspace({ taskFocus,onTaskSaved, openBills,incoming,clear
             monthKey={monthKey}
             categories={event.type !== "trip" ? bundle.categories : undefined}
             initial={editing.draft}
+            knownVendors={bundle.items.map((i) => i.vendor ?? "")}
             onSave={(item) => {
               upsertItem(item);
               setEditing(null);

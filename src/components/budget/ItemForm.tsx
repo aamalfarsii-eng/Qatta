@@ -34,7 +34,10 @@ export function ItemForm({
   initial,
   onSave,
   onDelete,
+  knownVendors = [],
 }: {
+  /** أسماء الجهات المستخدمة سابقًا في الحدث، للاختيار بدل الكتابة (تجنّب جهة مكررة بخطأ إملائي) */
+  knownVendors?: string[];
   event: BudgetEvent;
   participants: Participant[];
   categories?: BudgetCategory[];
@@ -286,8 +289,8 @@ export function ItemForm({
               </Field>
             )}
             <Field label={event.type==="project"?"المقاول أو الجهة":"الجهة"} className={paid === foreign ? "col-span-2" : ""}>
-              {event.type==="project"&&<datalist id="project-vendors">{participants.filter(p=>p.projectRole==="contractor").map(p=><option key={p.id} value={p.displayName}/>)}</datalist>}
-              <TextInput list={event.type==="project"?"project-vendors":undefined} value={vendor} onChange={(e) => setVendor(e.target.value)} placeholder="متجر، شركة…" />
+              <datalist id="known-vendors">{Array.from(new Set([...participants.filter(p=>p.projectRole==="contractor").map(p=>p.displayName),...knownVendors].map(v=>v.trim()).filter(Boolean))).map(v=><option key={v} value={v}/>)}</datalist>
+              <TextInput list="known-vendors" value={vendor} onChange={(e) => setVendor(e.target.value)} placeholder="متجر، شركة…" />
             </Field>
           </div>
 
