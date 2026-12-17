@@ -88,6 +88,10 @@ export interface StorageAdapter {
   adminOverview(): Promise<AdminOverview>;
   /** الأدمن يضع رمزاً مؤقتاً لمستخدم نسي رمزه */
   adminResetPassword(phone: string, newPassword: string): Promise<void>;
+  /** الأدمن ينشئ حساباً برقم جوال ورمز مؤقت، مفعّلاً بدون رسالة تأكيد */
+  adminCreateUser(phone: string, displayName: string, password: string): Promise<void>;
+  /** الأدمن يفعّل حساباً عالقاً بشاشة تأكيد الرقم */
+  adminActivateUser(phone: string): Promise<void>;
   listEvents(profile: Profile): Promise<EventSummary[]>;
   getBundle(eventId: string): Promise<EventBundle | null>;
   /** نسخة محفوظة في الذاكرة (بدون شبكة) لفتح الحدث فوراً، ثم يتحدّث من الخادم */
@@ -312,6 +316,14 @@ class LocalAdapter implements StorageAdapter {
   }
 
   async adminResetPassword(): Promise<void> {
+    throw new Error("لوحة الأدمن تحتاج المزامنة السحابية (Supabase)");
+  }
+
+  async adminCreateUser(): Promise<void> {
+    throw new Error("لوحة الأدمن تحتاج المزامنة السحابية (Supabase)");
+  }
+
+  async adminActivateUser(): Promise<void> {
     throw new Error("لوحة الأدمن تحتاج المزامنة السحابية (Supabase)");
   }
 
@@ -912,6 +924,29 @@ class SupabaseAdapter implements StorageAdapter {
       if (/not allowed/i.test(error.message)) throw new Error("هذه العملية للأدمن فقط");
       if (/user not found/i.test(error.message)) throw new Error("ما لقيت حساب بهذا الرقم");
       fail(error, "تعذّر إعادة تعيين الرمز");
+    }
+  }
+
+  async adminCreateUser(phone: string, displayName: string, password: string): Promise<void> {
+    const normalized = requirePhone(phone);
+    requirePassword(password);
+    if (!displayName.trim()) throw new Error("اكتب اسم المستخدم");
+    const { error } = await this.sb.rpc("admin_create_user", { target_phone: normalized, display_name: displayName.trim(), new_password: password });
+    if (error) {
+      if (/not allowed/i.test(error.message)) throw new Error("هذه العملية للأدمن فقط");
+      if (/already exists/i.test(error.message)) throw new Error("هذا الرقم مسجّل من قبل");
+      if (/could not find the function/i.test(error.message)) throw new Error("إنشاء المستخدمين غير مفعّل بعد في قاعدة البيانات");
+      fail(error, "تعذّر إنشاء المستخدم");
+    }
+  }
+
+  async adminActivateUser(phone: string): Promise<void> {
+    const { error } = await this.sb.rpc("admin_activate_user", { target_phone: phone });
+    if (error) {
+      if (/not allowed/i.test(error.message)) throw new Error("هذه العملية للأدمن فقط");
+      if (/user not found/i.test(error.message)) throw new Error("ما لقيت حساب بهذا الرقم");
+      if (/could not find the function/i.test(error.message)) throw new Error("التفعيل غير مفعّل بعد في قاعدة البيانات");
+      fail(error, "تعذّر تفعيل المستخدم");
     }
   }
 
