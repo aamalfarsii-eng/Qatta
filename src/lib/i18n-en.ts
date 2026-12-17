@@ -1869,6 +1869,31 @@ export const EN: Record<string, string> = {
   // صور العيوب
   "حذف صورة قبل": "Delete before photo",
   "حذف صورة بعد": "Delete after photo",
+
+  // الجهات والإشعارات
+  "اكتب اسم الجهة": "Enter the vendor name",
+  "الاسم طويل جدًا": "Name is too long",
+  "توجد جهة بنفس الاسم": "A vendor with this name already exists",
+  "رقم الجوال غير صحيح. اكتبه مثل 0551234567، أو برمز الدولة مثل +971501234567، أو اتركه فارغًا": "Invalid mobile number. Write it like 0551234567, or with the country code like +971501234567, or leave it empty",
+  "رقم السجل طويل جدًا": "Registration number is too long",
+  "الملاحظة طويلة جدًا": "Note is too long",
+  "تعذّر تفعيل الإشعارات الآن. حاول مرة ثانية.": "Couldn't turn on notifications. Try again.",
+  "إشعارات الجهاز": "Device notifications",
+  "إيقاف": "Turn off",
+  "تفعيل": "Turn on",
+  "إشعارات على هذا الجهاز": "Notifications on this device",
+  "رسائل المحادثة والإشارة لك والإعلانات، حتى والتطبيق مغلق.": "Chat messages, mentions and announcements, even when the app is closed.",
+  "مفعّلة على هذا الجهاز": "On for this device",
+  "الإشعارات محظورة لهذا الموقع. فعّلها من إعدادات المتصفح ثم ارجع هنا.": "Notifications are blocked for this site. Allow them in your browser settings, then come back.",
+  "هذا المتصفح لا يدعم الإشعارات. في آيفون: أضف حسبة للشاشة الرئيسية ثم افتحها من الأيقونة.": "This browser doesn't support notifications. On iPhone: add Hisba to the Home Screen and open it from the icon.",
+  "تظهر التنبيهات المالية أعلى قائمة الأحداث والمشاريع. الإعداد محفوظ على هذا الجهاز.": "Money alerts appear at the top of your events and projects. This setting is saved on this device.",
+  "تم حفظ «{0}»": "Saved “{0}”",
+  "الجوال (اختياري)": "Mobile (optional)",
+  "السجل التجاري (اختياري)": "Commercial reg. (optional)",
+
+  // الجهات والإشعارات
+  "مقاول": "Contractor",
+  "مورد": "Supplier",
 };
 
 /** نصوص فيها أرقام أو أسماء متغيرة */

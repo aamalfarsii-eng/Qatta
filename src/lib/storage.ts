@@ -796,6 +796,8 @@ class SupabaseAdapter implements StorageAdapter {
 
   async signOut(): Promise<void> {
     this.cache.clear();
+    // إشعارات هذا الجهاز تخص الحساب: تُلغى قبل الخروج حتى لا تصل لمن يدخل بعده
+    try { const { disablePush } = await import("./push"); if (typeof navigator !== "undefined" && "serviceWorker" in navigator) await disablePush(this.sb); } catch { /* لا تمنع الخروج */ }
     await this.sb.auth.signOut();
   }
 
