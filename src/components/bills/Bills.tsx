@@ -1,4 +1,5 @@
 "use client";
+import { billsCsv, billsPrintHtml } from "@/lib/billExport";
 import { cx } from "@/components/ui";
 import { Mascot } from "@/components/art/Mascot";
 import { ask } from "@/lib/dialog";
@@ -19,6 +20,13 @@ function localize(p:Product):Product{
   if(p.printed)return p;
   const name=productLabel(p.name,p.sku);
   return name===p.name?p:{...p,name,printed:p.name};
+}
+/** يفتح جدول الفواتير للطباعة، ومنها «حفظ كـ PDF» */
+function printBills(html:string){
+  const w=window.open("","_blank");
+  if(w){w.document.write(html);w.document.close();w.focus();setTimeout(()=>w.print(),350);return}
+  const f=document.createElement("iframe");f.style.cssText="position:fixed;width:0;height:0;border:0";f.srcdoc=html;
+  f.onload=()=>{f.contentWindow?.print();setTimeout(()=>f.remove(),60000)};document.body.appendChild(f);
 }
 const money=(amount:string,currency:string)=>amount+" "+(currency==="SAR"?"ريال سعودي":currency);
 const blank=():Product=>({name:"",serial:"",until:""});
@@ -241,7 +249,7 @@ export default function Bills({owner,close,openEvent,events=[],current,initialFi
       <input hidden ref={camera} type="file" accept="image/*" capture="environment" aria-label="كاميرا" onChange={e=>{attach(e.target.files?.[0]);e.target.value=""}}/>
       <input hidden ref={upload} multiple type="file" accept="image/jpeg,image/png,image/webp,image/gif,application/pdf" aria-label="ملف الفاتورة" onChange={e=>{const chosen=Array.from(e.target.files||[]);if(draft)replace(chosen);else queue(a=>[...a,...chosen]);e.target.value=""}}/>
       {!draft&&<section><h2>إضافة فاتورة</h2>
-        <button className="flex w-full flex-col items-center gap-2" style={{border:"2px dashed #91a8b5",padding:"1.3rem"}} onClick={()=>upload.current?.click()}><IconChip name="receipt" size={24}/>ارفع صورة أو PDF</button>
+        <button className="flex w-full items-center justify-center gap-2" style={{border:"2px dashed #91a8b5",padding:".7rem"}} onClick={()=>upload.current?.click()}><IconChip name="receipt" size={18}/>ارفع صورة أو PDF</button>
         {batch.map((f,i)=><button key={i} onClick={()=>queue(a=>a.filter((_,k)=>k!==i))}>{f.name} ×</button>)}
         {batch.length>1&&batch.length<=5&&batch.every(f=>f.type.startsWith("image/"))&&<label className="flex items-center gap-2"><input type="checkbox" checked={asOne} onChange={e=>setAsOne(e.target.checked)}/>صفحات لفاتورة وحدة</label>}
         {batch.length>0&&<button className="main" onClick={()=>pick(batch,true,asOne&&batch.length<=5&&batch.every(f=>f.type.startsWith("image/")))}>{batch.length>1?"اقرأ "+batch.length+" فواتير":"اقرأ"}</button>}
@@ -266,6 +274,10 @@ export default function Bills({owner,close,openEvent,events=[],current,initialFi
       </details>}
       {!draft?<><input type="search" aria-label="بحث الفواتير" placeholder="المتجر، المنتج، الرقم، مكان الورقة…" value={q} onChange={e=>search(e.target.value)}/>
         <div className="my-3 grid grid-cols-2 gap-2 text-sm sm:grid-cols-3">{filters.map((f,i)=>{const n=rows.filter(b=>matches(b,i)).length;return <button key={i} aria-pressed={filter===i} className={cx("bill-filter",!n&&filter!==i&&"opacity-60")} onClick={()=>select(i)}>{f} <span className="bill-count num">{n}</span></button>})}</div>
+        {found.length>0&&<div className="bill-export my-2 flex items-center gap-2 text-sm"><span className="text-ink-500">تصدير {found.length===rows.length?"الكل":"النتائج ("+found.length+")"}:</span>
+          <button type="button" onClick={()=>{download(new Blob([billsCsv(found,localDay())],{type:"text/csv;charset=utf-8"}),"fawateer-"+localDay()+".csv");say("نُزّل ملف Excel (CSV).")}}>Excel</button>
+          <button type="button" onClick={()=>printBills(billsPrintHtml(found,localDay()))}>PDF</button>
+        </div>}
         {rows.length>0&&<BillReport rows={rows} open={open}/>}
         {!found.length&&db&&<div className="py-6 text-center">{rows.length?<p>لا توجد نتائج مطابقة.</p>:<><Mascot mood="hello" size={120} className="mx-auto" /><p className="mt-1">أضف أول فاتورة ليظهر رقمها ومكانها وضمان منتجاتها هنا.</p></>}</div>}
         {found.map(b=>{
@@ -273,11 +285,12 @@ export default function Bills({owner,close,openEvent,events=[],current,initialFi
           const due=products.map(p=>p.until).filter(d=>d&&d>=localDay()).sort()[0];
           const urgent=due&&Number(remaining(due))<=30;
           const expired=products.some(p=>p.until&&p.until<localDay());
-          return <button className="bill-item" style={{padding:"1rem",borderInlineStart:"4px solid "+(urgent?"#d6a044":"#27837e")}} key={b.id} onClick={()=>open(b)}>
-            <span className="flex flex-wrap justify-between gap-2"><b className="text-lg">{unreadableLine(b.vendor)?"راجع اسم المتجر":b.vendor}</b><b className="text-lg text-teal-800">{b.amount?money(b.amount,b.currency):"—"}</b></span>
-            <span className="flex items-center justify-between text-sm text-ink-500"><span>{b.date} · {b.products.length===1?"منتج واحد":b.products.length===2?"منتجان":"عدد المنتجات "+b.products.length}</span><span>أرشيف <bdi>{paperLabel(b)}</bdi></span></span>
-            {products.length>0&&<span className="truncate text-sm">{products.slice(0,2).map(p=>productLabel(p.name,p.sku)).join(" · ")}</span>}
-            <span className="mt-2 flex items-center justify-between border-t border-sand-200 pt-2 text-xs"><span>{due?"أقرب ضمان · "+badge(due):expired?"ضمان منتهٍ":"الضمان غير محدد"}</span><b>التفاصيل ‹</b></span>
+          // القائمة مختصرة: المحل والمبلغ فقط، والتفاصيل (التاريخ، المنتجات، الضمان، الأرشيف) داخل الفاتورة
+          return <button className="bill-item bill-compact" key={b.id} onClick={()=>open(b)} aria-label={(b.vendor||"فاتورة")+" "+(b.amount?money(b.amount,b.currency):"")}>
+            <span className={cx("bill-dot",urgent?"is-soon":expired&&!due?"is-off":"")} aria-hidden/>
+            <b className="min-w-0 flex-1 truncate text-start">{unreadableLine(b.vendor)?"راجع اسم المتجر":b.vendor||"بدون اسم"}</b>
+            <b className="shrink-0 text-teal-800">{b.amount?<><span className="num">{b.amount}</span> <span className="text-xs font-semibold">{b.currency==="SAR"?"ر.س":b.currency}</span></>:"—"}</b>
+            <span className="shrink-0 text-ink-500" aria-hidden>‹</span>
           </button>})}
 
         <details><summary>النسخ الاحتياطي والاستعادة</summary>
