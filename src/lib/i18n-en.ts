@@ -1584,6 +1584,15 @@ export const EN: Record<string, string> = {
   // تواريخ
   "من تاريخ": "From",
   "إلى تاريخ": "To",
+
+  // حذف الحساب برسالة
+  "تأكدنا من رقمك. اضغط الزر لحذف الحساب الآن.": "Your number is confirmed. Tap the button to delete your account now.",
+  "للتأكد أنك صاحب الحساب نرسل رمزًا إلى رقمك المربوط.": "To confirm it's you, we'll text a code to your linked number.",
+  "للتأكد أنك صاحب الحساب نرسل رمزًا إلى رقمك، ويُربط الرقم بحسابك.": "To confirm it's you, we'll text a code to your number, and link it to your account.",
+  "تأكيد الحذف برسالة متاح حاليًا للأرقام السعودية فقط. تواصل معنا من «اقترح علينا» لحذف الحساب.": "Confirming deletion by SMS is available for Saudi numbers only. Contact us via Send feedback to delete your account.",
+  "حذف الحساب نهائي ولا يمكن إرجاعه. تُحذف الأحداث والمشاريع والميزانيات التي أنشأتها لكل المشاركين، ورسائلك وفواتيرك المتزامنة. نزّل نسخة من «تصدير بياناتي» قبلها إن احتجت.": "Deleting your account is permanent. Events, projects and budgets you created are deleted for all participants, along with your messages and synced bills. Download a copy from Export my data first if you need it.",
+  "اربط رقم جوالك بالحساب أولًا.": "Link your phone number to the account first.",
+  "الرقم لا يخص هذا الحساب.": "This number doesn't belong to this account.",
 };
 
 /** نصوص فيها أرقام أو أسماء متغيرة */

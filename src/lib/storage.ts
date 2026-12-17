@@ -120,6 +120,9 @@ export interface OtpAuth {
   linkVerify(phone: string, token: string): Promise<void>;
   /** الرقم المربوط للدخول برسالة، أو null */
   linkedPhone(): Promise<string | null>;
+  /** تأكيد عملية حساسة (حذف الحساب): رمز إلى الرقم المربوط بالحساب الحالي */
+  confirmStart(): Promise<void>;
+  confirmVerify(token: string): Promise<void>;
   /** حساب جديد سجّل بالرمز السري ولم يؤكد رقمه برسالة بعد */
   needsVerify(): Promise<boolean>;
 }
@@ -827,6 +830,22 @@ class SupabaseAdapter implements StorageAdapter {
       if (!p) throw new OtpError("phone", "رقم الجوال غير صحيح. اكتب رقمًا سعوديًا يبدأ بـ 05.");
       const { error } = await this.sb.auth.verifyOtp({ phone: p, token, type: "phone_change" });
       if (error) throw otpError(error);
+    },
+    confirmStart: async () => {
+      const { data } = await this.sb.auth.getUser();
+      const u = data.user;
+      if (!u?.phone || !u.phone_confirmed_at) throw new OtpError("no_account", "اربط رقم جوالك بالحساب أولًا.");
+      const { error } = await this.sb.auth.signInWithOtp({ phone: "+" + u.phone.replace(/^\+/, ""), options: { shouldCreateUser: false } });
+      if (error) throw otpError(error);
+    },
+    confirmVerify: async (token) => {
+      const { data: before } = await this.sb.auth.getUser();
+      const u = before.user;
+      if (!u?.phone) throw new OtpError("no_account", "اربط رقم جوالك بالحساب أولًا.");
+      const { data, error } = await this.sb.auth.verifyOtp({ phone: "+" + u.phone.replace(/^\+/, ""), token, type: "sms" });
+      if (error) throw otpError(error);
+      // الرمز يفتح جلسة لصاحب الرقم: نتأكد أنه نفس الحساب
+      if (data.user?.id !== u.id) throw new OtpError("unknown", "الرقم لا يخص هذا الحساب.");
     },
     linkedPhone: async () => {
       const { data } = await this.sb.auth.getUser();

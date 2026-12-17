@@ -336,6 +336,7 @@ export function EventsDashboard({ openBills,
           />
         )}
         {account === "sms" && otp && <SmsLink otp={otp} phone={profile.phoneNormalized} />}
+        {account === "delete" && otp && onDeleteAccount && <DeleteAccount otp={otp} phone={profile.phoneNormalized} onDelete={onDeleteAccount} />}
         {account === "name" && <RenameForm current={profile.displayName} onSubmit={onRename} onDone={() => setAccount("menu")} />}
         {account && account !== "menu" && (
           <button onClick={() => setAccount("menu")} className="mt-4 w-full text-center text-xs font-semibold text-teal-700 hover:underline">
@@ -697,7 +698,7 @@ function NewEventForm({ onSubmit, kind }: { kind: NewKind; onSubmit: (input: New
   );
 }
 
-type AccountView = "menu" | "theme" | "password" | "name" | "feedback" | "sms";
+type AccountView = "menu" | "theme" | "password" | "name" | "feedback" | "sms" | "delete";
 
 /** ربط رقم الجوال بالحساب حتى يصير الدخول برسالة إلى نفس البيانات */
 function SmsLink({ otp, phone }: { otp: OtpAuth; phone: string }) {
@@ -727,7 +728,72 @@ function SmsLink({ otp, phone }: { otp: OtpAuth; phone: string }) {
     </div>
   );
 }
-const ACCOUNT_TITLES: Record<AccountView, string> = { menu: "حسابي", theme: "المظهر", password: "تغيير الرمز السري", name: "تعديل الاسم", feedback: "اقترح علينا", sms: "الدخول برسالة SMS" };
+/** حذف الحساب بتأكيد رمز SMS إلى الرقم المربوط. إن لم يكن مربوطًا، ربطه برمز يكفي للتأكيد */
+function DeleteAccount({ otp, phone, onDelete }: { otp: OtpAuth; phone: string; onDelete: () => Promise<void> }) {
+  const [linked, setLinked] = useState<string | null | undefined>(undefined);
+  const [confirmed, setConfirmed] = useState(false);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    let live = true;
+    otp.linkedPhone().then((p) => live && setLinked(p)).catch(() => live && setLinked(null));
+    return () => {
+      live = false;
+    };
+  }, [otp]);
+  const warn = (
+    <p className="rounded-xl bg-over-50 px-3 py-3 text-sm leading-relaxed text-over-700">
+      حذف الحساب نهائي ولا يمكن إرجاعه. تُحذف الأحداث والمشاريع والميزانيات التي أنشأتها لكل المشاركين، ورسائلك وفواتيرك المتزامنة. نزّل نسخة من «تصدير بياناتي» قبلها إن احتجت.
+    </p>
+  );
+  if (linked === undefined) return <p className="text-sm text-ink-500">لحظة…</p>;
+  if (confirmed)
+    return (
+      <div className="space-y-3">
+        {warn}
+        <p className="text-sm font-semibold text-save-600">تأكدنا من رقمك. اضغط الزر لحذف الحساب الآن.</p>
+        <Button
+          variant="danger"
+          size="lg"
+          className="w-full"
+          disabled={busy}
+          onClick={async () => {
+            setBusy(true);
+            try {
+              await onDelete();
+            } catch (e) {
+              void tell(e instanceof Error ? e.message : "تعذّر حذف الحساب");
+            } finally {
+              setBusy(false);
+            }
+          }}
+        >
+          {busy ? "لحظة…" : "حذف الحساب نهائيًا"}
+        </Button>
+      </div>
+    );
+  if (linked)
+    return (
+      <div className="space-y-3">
+        {warn}
+        <p className="text-sm text-ink-700">للتأكد أنك صاحب الحساب نرسل رمزًا إلى رقمك المربوط.</p>
+        <SmsCode otp={otp} purpose="confirm" initialPhone={linked} onConfirmed={() => setConfirmed(true)} />
+      </div>
+    );
+  return (
+    <div className="space-y-3">
+      {warn}
+      {/^\+9665\d{8}$/.test(phone) ? (
+        <>
+          <p className="text-sm text-ink-700">للتأكد أنك صاحب الحساب نرسل رمزًا إلى رقمك، ويُربط الرقم بحسابك.</p>
+          <SmsCode otp={otp} purpose="link" initialPhone={phone} onLinked={() => setConfirmed(true)} />
+        </>
+      ) : (
+        <p className="rounded-xl bg-sand-100 px-3 py-2 text-sm">تأكيد الحذف برسالة متاح حاليًا للأرقام السعودية فقط. تواصل معنا من «اقترح علينا» لحذف الحساب.</p>
+      )}
+    </div>
+  );
+}
+const ACCOUNT_TITLES: Record<AccountView, string> = { menu: "حسابي", theme: "المظهر", password: "تغيير الرمز السري", name: "تعديل الاسم", feedback: "اقترح علينا", sms: "الدخول برسالة SMS", delete: "حذف الحساب" };
 
 function AccountMenu({ profile, isAdmin, canFeedback, canSms, onPick, onSignOut, onExport, onDeleteAccount }: { profile: Profile; isAdmin: boolean; canFeedback: boolean; canSms: boolean; onPick: (v: AccountView) => void; onSignOut: () => void; onExport?: () => Promise<void>; onDeleteAccount?: () => Promise<void> }) {
   const row = "press flex w-full items-center gap-3 px-4 py-3.5 text-start text-sm font-semibold hover:bg-surface/60";
@@ -812,6 +878,7 @@ function AccountMenu({ profile, isAdmin, canFeedback, canSms, onPick, onSignOut,
           type="button"
           className="mx-auto block min-h-11 px-3 text-sm font-semibold text-over-700 underline"
           onClick={async () => {
+            if (canSms) return onPick("delete");
             const typed = await askText("حذف الحساب نهائي ولا يمكن إرجاعه. تُحذف الأحداث والمشاريع والميزانيات التي أنشأتها لكل المشاركين، ورسائلك وفواتيرك المتزامنة. نزّل نسخة من «تصدير بياناتي» قبلها إن احتجت.\n\nاكتب كلمة «حذف» للتأكيد:", "", { ok: "حذف الحساب" });
             if (typed == null) return;
             if (typed.trim() !== "حذف") return void tell("لم يُحذف الحساب: اكتب كلمة «حذف» بالضبط.");

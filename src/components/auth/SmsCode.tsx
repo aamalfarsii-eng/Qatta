@@ -13,6 +13,7 @@ const store = (): KeyValue | null => (typeof window === "undefined" ? null : win
  * الدخول أو ربط الرقم برمز SMS.
  * login: يرسل الرمز دون إنشاء حساب، وإن لم يكن الرقم مربوطًا يعرض الخيارين بوضوح.
  * link: يربط الرقم بالحساب الحالي حتى يصير الدخول برسالة إلى نفس البيانات.
+ * confirm: رمز إلى الرقم المربوط لتأكيد عملية حساسة مثل حذف الحساب.
  */
 export function SmsCode({
   otp,
@@ -20,13 +21,15 @@ export function SmsCode({
   initialPhone = "",
   onSignedIn,
   onLinked,
+  onConfirmed,
   onUsePassword,
 }: {
   otp: OtpAuth;
-  purpose: "login" | "link";
+  purpose: "login" | "link" | "confirm";
   initialPhone?: string;
   onSignedIn?: (p: Profile) => void;
   onLinked?: () => void;
+  onConfirmed?: () => void;
   onUsePassword?: () => void;
 }) {
   const [phone, setPhone] = useState(initialPhone.replace(/^\+966/, "0"));
@@ -61,6 +64,7 @@ export function SmsCode({
     setError(null);
     try {
       if (purpose === "link") await otp.linkStart(normalized);
+      else if (purpose === "confirm") await otp.confirmStart();
       else await otp.send(normalized, create, name);
       noteSend(store(), normalized);
       setNow(Date.now());
@@ -87,6 +91,10 @@ export function SmsCode({
         await otp.linkVerify(normalized, value);
         noteSuccess(store(), normalized);
         onLinked?.();
+      } else if (purpose === "confirm") {
+        await otp.confirmVerify(value);
+        noteSuccess(store(), normalized);
+        onConfirmed?.();
       } else {
         const profile = await otp.verify(normalized, value, creating ? name : "");
         noteSuccess(store(), normalized);
@@ -175,7 +183,7 @@ export function SmsCode({
           />
         </Field>
         <Button type="submit" size="lg" className="w-full" disabled={busy || code.length !== OTP_LENGTH}>
-          {busy ? "لحظة…" : purpose === "link" ? "تأكيد الربط" : "دخول"}
+          {busy ? "لحظة…" : purpose === "link" ? "تأكيد الربط" : purpose === "confirm" ? "تأكيد" : "دخول"}
         </Button>
         <div className="flex items-center justify-between text-xs">
           <button type="button" className="min-h-11 font-semibold text-teal-700" onClick={() => setStep("phone")}>
@@ -218,7 +226,7 @@ export function SmsCode({
             aria-label="رقم الجوال"
             aria-invalid={error?.field === "phone"}
             aria-describedby={error?.field === "phone" ? "sms-phone-error" : undefined}
-            readOnly={purpose === "link" && !!initialPhone}
+            readOnly={purpose !== "login" && !!initialPhone}
             className="min-w-0 flex-1 text-left text-base tracking-wide"
           />
         </div>
