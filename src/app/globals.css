@@ -923,3 +923,4 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { box-shadow: 
 [dir="ltr"] .screen-in { animation-name: screen-in-ltr; }
 @keyframes screen-in-ltr { from { opacity: 0; transform: translateX(28px); } }
 [dir="ltr"] .calc-chip { right: auto; left: 0.75rem; }
+html:not([lang="en"]) .en-only { display: none; }

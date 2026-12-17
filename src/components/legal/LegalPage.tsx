@@ -8,7 +8,8 @@ export function LegalPage({ title, updated, children }: { title: string; updated
         العودة إلى حسبة
       </a>
       <h1 className="font-display mt-6 text-3xl font-bold text-teal-900">{title}</h1>
-      <p className="mt-1 text-xs text-ink-500">آخر تحديث: {updated}</p>
+      <p className="mt-1 text-xs text-ink-500">{"آخر تحديث: " + updated}</p>
+      <p className="en-only mt-2 text-xs text-ink-500">هذه الترجمة للتسهيل، والنص العربي هو المعتمد عند أي اختلاف.</p>
       <div className="legal mt-6 space-y-5 text-[15px] leading-8 [&_h2]:mt-8 [&_h2]:text-lg [&_h2]:font-bold [&_h2]:text-teal-900 [&_li]:ms-5 [&_li]:list-disc">
         {children}
       </div>

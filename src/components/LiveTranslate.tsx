@@ -45,8 +45,14 @@ export function LiveTranslate() {
       }
     };
     walk(document.body);
-    const title = translate(document.title, "en");
-    if (title) document.title = title;
+    const fixTitle = () => {
+      const tt = translate(document.title, "en");
+      if (tt && tt !== document.title) document.title = tt;
+    };
+    fixTitle();
+    // Next يضبط العنوان بعد التحميل، فنراقب <head> أيضًا
+    const head = new MutationObserver(fixTitle);
+    head.observe(document.head, { subtree: true, childList: true, characterData: true });
     const mo = new MutationObserver((recs) => {
       for (const r of recs) {
         if (r.type === "characterData") fixText(r.target as Text);
@@ -55,7 +61,10 @@ export function LiveTranslate() {
       }
     });
     mo.observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ATTRS });
-    return () => mo.disconnect();
+    return () => {
+      mo.disconnect();
+      head.disconnect();
+    };
   }, []);
   return null;
 }
