@@ -1,4 +1,5 @@
 "use client";
+import { Mascot } from "@/components/art/Mascot";
 import {digitsFor} from "@/lib/receiptReview";
 
 import { useState, type ReactNode } from "react";
@@ -6,7 +7,6 @@ import type { CategoryKey, EventBundle, ExpenseItem, ItemStatus } from "@/types/
 import { CATEGORY_ICONS, STATUS_LABELS } from "@/types/budget";
 import { computeCategoryBreakdown, computeItemSplits, itemActualBase, itemPlannedBase, toggleExclusion } from "@/lib/accounting";
 import { formatDate, formatMoney } from "@/lib/format";
-import { ArtShell } from "../art/SeaArt";
 import { AmountInput, Badge, Button, Card, EmptyState, Field, Select, Sheet, cx } from "../ui";
 import { Glyph, Icon } from "../Icon";
 
@@ -41,7 +41,7 @@ export function BudgetLedger({
 
   if (items.length === 0) {
     return (
-      <EmptyState art={<ArtShell />} title="لا توجد بنود بعد">
+      <EmptyState art={<Mascot mood="hello" size={140} className="mx-auto" />} title="لا توجد بنود بعد">
         {readOnly ? "لم يُضف أي مصروف حتى الآن." : "أضف بندًا مخططًا أو سجّل مصروفًا فعليًا."}
       </EmptyState>
     );

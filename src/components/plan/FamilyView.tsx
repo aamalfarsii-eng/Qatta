@@ -1,12 +1,12 @@
 "use client";
 
+import { Mascot } from "@/components/art/Mascot";
 import { useState } from "react";
 import type { HouseholdMember, MemberRole } from "@/types/plan";
 import { ROLE_HINTS, ROLE_LABELS } from "@/types/plan";
 import { memberShares } from "@/lib/plan";
 import { formatMonth } from "@/lib/monthly";
 import { DEFAULT_COUNTRY_CODE, formatPhoneDisplay, isValidPhone, normalizePhone } from "@/lib/phone";
-import { ArtFleet } from "../art/SeaArt";
 import { Badge, Button, canAutoFocus, Card, EmptyState, Field, Segmented, Sheet, TextInput, cx } from "../ui";
 import type { PlanCtx } from "./PlanHome";
 
@@ -21,14 +21,14 @@ export function FamilyView({ ctx }: { ctx: PlanCtx }) {
     <div className="space-y-4">
       {alone ? (
         <Card className="overflow-hidden">
-          <EmptyState art={<ArtFleet />} title="البيت الحين فيك أنت بس">
+          <EmptyState art={<Mascot mood="hello" size={140} className="mx-auto" />} title="البيت الحين فيك أنت بس">
             أضف زوجتك أو أهلك برقم الجوال، وكل واحد يسجّل دخله ومصاريفه في نفس الخطة. تختار لكل واحد دوره.
           </EmptyState>
         </Card>
       ) : (
         <Card className="p-4">
           <div className="flex items-center gap-3">
-            <ArtFleet className="w-24 shrink-0" />
+            <Mascot mood="hello" size={84} className="shrink-0" />
             <div>
               <p className="font-display text-lg font-bold text-teal-900">{plan.household.name}</p>
               <p className="text-xs text-ink-500">{plan.members.length} أفراد يشاركون الخطة</p>

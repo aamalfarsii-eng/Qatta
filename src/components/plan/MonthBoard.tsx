@@ -1,5 +1,6 @@
 "use client";
 
+import { Mascot } from "@/components/art/Mascot";
 import {spendingAlerts,upcomingFixed} from "@/lib/plan";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { LineKind, MoneyLine, MoneyLineEntry } from "@/types/plan";
@@ -23,7 +24,7 @@ import {
 } from "@/lib/plan";
 import { participantSummary } from "@/lib/accounting";
 import { formatMonth, monthView, prevMonthKey } from "@/lib/monthly";
-import { ArtMoonTides, ArtShell, WaveRule } from "../art/SeaArt";
+import { WaveRule } from "../art/SeaArt";
 import { AmountInput, Badge, Button, canAutoFocus, Card, EmptyState, Field, QuickDates, Segmented, Select, Sheet, TextInput, cx } from "../ui";
 import type { PlanCtx } from "./PlanHome";
 import { Icon, IconChip } from "../Icon";
@@ -140,7 +141,7 @@ export function MonthBoard({ ctx, lastKnown }: { ctx: PlanCtx; lastKnown: string
       {needsStart && !ctx.canEdit && (
         <Card className="overflow-hidden">
           <div className="flex items-center gap-4 p-4">
-            <ArtMoonTides className="w-24 shrink-0" />
+            <Mascot mood="think" size={88} className="shrink-0" />
             <div className="min-w-0">
               <p className="font-display text-lg font-bold text-teal-900">{formatMonth(key)} لسا ما بدأ</p>
               <p className="text-xs text-ink-500">ننسخ لك الدخل والمصاريف المتكررة من {formatMonth(lastKnown < key ? lastKnown : key)}، والمبالغ الفعلية تبدأ فاضية.</p>
@@ -164,7 +165,7 @@ export function MonthBoard({ ctx, lastKnown }: { ctx: PlanCtx; lastKnown: string
 
       {!needsStart && lines.length === 0 && t.prevCarry === 0 && (
         <Card>
-          <EmptyState art={<ArtShell />} title="شهر فاضي">
+          <EmptyState art={<Mascot mood="hello" size={140} className="mx-auto" />} title="شهر فاضي">
             أضف الدخل المتوقع ثم المصاريف. الثابت منها يتكرر الشهور الجاية تلقائياً.
           </EmptyState>
         </Card>

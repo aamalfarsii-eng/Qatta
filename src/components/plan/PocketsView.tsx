@@ -1,11 +1,11 @@
 "use client";
 
+import { Mascot } from "@/components/art/Mascot";
 import { useState } from "react";
 import type { MoneyTransfer, Pocket } from "@/types/plan";
 import { POCKET_KIND_LABELS } from "@/types/plan";
 import { emergencyGoalHint, makeTransfer, pocketBalance, pocketHistory } from "@/lib/plan";
 import { formatMonth } from "@/lib/monthly";
-import { ArtPearlChest } from "../art/SeaArt";
 import { AmountInput, Badge, Button, Card, Field, Segmented, Select, Sheet, TextInput, cx } from "../ui";
 import type { PlanCtx } from "./PlanHome";
 import { Glyph } from "../Icon";
@@ -30,7 +30,7 @@ export function PocketsView({ ctx }: { ctx: PlanCtx }) {
       {treasury && (
         <Card className="overflow-hidden">
           <div className="flex items-center gap-4 p-4">
-            <ArtPearlChest className="w-28 shrink-0" />
+            <Mascot mood="party" size={84} className="shrink-0" />
             <div className="min-w-0">
               <p className="text-xs font-semibold text-teal-700">الخزينة</p>
               <p className="num font-display text-3xl font-bold text-teal-900">{money(pocketBalance(plan, treasury.id))}</p>

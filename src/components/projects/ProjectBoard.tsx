@@ -1,4 +1,5 @@
 "use client";
+import { Mascot } from "@/components/art/Mascot";
 import { ask, tell } from "@/lib/dialog";
 
 // لوحة المشروع: دائرة الإنجاز، المراحل كدوائر متصلة، الأقسام والمهام، والفريق بأدواره
@@ -40,7 +41,6 @@ import {
   sortedPhases,
   visibleTasks,
 } from "@/lib/project";
-import { ArtLighthouse } from "../art/SeaArt";
 import { AmountInput, Badge, Button, Card, Field, Select, Sheet, TextInput, cx } from "../ui";
 import { Icon } from "../Icon";
 
@@ -255,7 +255,7 @@ export function ProjectBoard({ paymentAction,taskFocus,onTaskSaved,
         <Card className="space-y-4 p-5">
           <div className="flex items-center gap-4">
             <div className="w-24 shrink-0">
-              <ArtLighthouse />
+              <Mascot mood="hello" size={96} />
             </div>
             <div>
               <p className="title-md">ابدأ من قالب</p>

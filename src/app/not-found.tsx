@@ -1,11 +1,11 @@
-import { ArtLighthouse } from "@/components/art/SeaArt";
+import { Mascot } from "@/components/art/Mascot";
 
 export default function NotFound() {
   return (
     <main className="mx-auto grid min-h-dvh max-w-md place-items-center px-6 text-center">
       <div>
         <div className="mx-auto w-48 max-w-full">
-          <ArtLighthouse />
+          <Mascot mood="think" size={170} className="mx-auto" />
         </div>
         <h1 className="title-md mt-2 text-teal-900">الصفحة غير موجودة</h1>
         <p className="lede mt-1 text-ink-500">ربما تغيّر الرابط أو كُتب بشكل غير صحيح.</p>

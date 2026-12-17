@@ -9,10 +9,12 @@ import { EVENT_TYPE_ICONS, EVENT_TYPE_LABELS, SUPPORTED_CURRENCIES } from "@/typ
 import type { NewEventInput } from "@/lib/factory";
 import { ChangePasswordForm } from "../auth/ChangePassword";
 import { ThemePicker } from "../theme/ThemePicker";
-import { formatDate, formatMoney, parseAmountInput } from "@/lib/format";
+import { currencySymbol, formatAmount, formatDate, formatMoney, parseAmountInput } from "@/lib/format";
 import { DEFAULT_COUNTRY_CODE, formatPhoneDisplay, isValidPhone, normalizePhone } from "@/lib/phone";
 import { STUCK_PICK, contactsSupported, isNativeApp, parsePastedPeople, pickContacts, pickProblem, type PickedContact } from "@/lib/contacts";
-import { ArtCalmBoat, ArtTwoBoats, SeaHorizon } from "../art/SeaArt";
+import { Mascot, MascotLoader } from "../art/Mascot";
+import { daysLabel, heroStats } from "@/lib/heroStats";
+import { useCountUp } from "../motion";
 import { Badge, Button, canAutoFocus, Card, EmptyState, Field, QuickDates, Segmented, Select, Sheet, TextInput, cx } from "../ui";
 import { addDays, isoLocal, nextThursday } from "@/lib/quickDates";
 import { NotificationsBell } from "../talk/NotificationsBell";
@@ -124,8 +126,8 @@ export function EventsDashboard({ openBills,
 
   return (
     <div className="screen-back mx-auto min-h-dvh max-w-6xl">
-      <header className="safe-top relative overflow-hidden hero-bg pt-6 text-white">
-        <span aria-hidden className="water-light" />
+      <header className="safe-top hero-live relative overflow-hidden rounded-b-[32px] pb-5 pt-6 text-white">
+        <span aria-hidden className="aurora"><i /><i /><i /></span>
         <div className="relative flex items-center justify-between gap-3 px-5">
           <BrandSignature width={92} className="shrink-0" />
           <div className="flex items-center gap-2">
@@ -144,7 +146,7 @@ export function EventsDashboard({ openBills,
                 : "سفرة أو حفلة أو مناسبة: خطّط، وسجّل المدفوع، وقسّم بالعدل."}
           </p>
         </div>
-        <SeaHorizon className={cx("relative -mb-px mt-2 block w-full", compact ? "h-12 sm:h-16" : "h-24 sm:h-32")} />
+        {showList && !loading && listed.length > 0 && !showArchive && <HeroPulse events={listed} />}
       </header>
 
       <main className="pb-nav space-y-5 px-4 pt-3">
@@ -168,16 +170,7 @@ export function EventsDashboard({ openBills,
         )}
         {isHome && !shared && home}
         {projects && !showArchive && projectsTop}
-        {showList && loading && (
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3" role="status" aria-label="جارٍ التحميل">
-            {[0, 1, 2].map((k) => (
-              <Card key={k} className="space-y-3 p-4">
-                <div className="flex items-center gap-3"><span className="skeleton block h-10 w-10 !rounded-full" /><span className="flex-1 space-y-2"><span className="skeleton block h-3 w-16" /><span className="skeleton block h-5 w-40" /></span></div>
-                <span className="skeleton block h-2 w-full" />
-              </Card>
-            ))}
-          </div>
-        )}
+        {showList && loading && <MascotLoader compact />}
         {showList && showArchive && (
           <div className="flex items-center justify-between gap-2 rounded-2xl bg-sand-100 px-4 py-3">
             <p className="text-sm font-bold text-ink-700"><Icon name="archive" size={16} /> الأرشيف: {archivedCount}</p>
@@ -186,7 +179,7 @@ export function EventsDashboard({ openBills,
         )}
         {showList && !loading && !showArchive && <AlertsCard events={listed} onOpen={onOpen} owner={profile.id} openBills={openBills} />}
         {showList && !loading && listed.length === 0 && !showArchive && (
-          <EmptyState art={shared ? <ArtTwoBoats /> : <ArtCalmBoat />} title={EMPTY[listKind].title}>
+          <EmptyState art={<Mascot mood="hello" size={150} className="mx-auto" />} title={EMPTY[listKind].title}>
             {EMPTY[listKind].body}
             <Button className="mx-auto mt-4 flex" onClick={() => setCreating(listKind)}>
               <Icon name="plus" size={16} /> {NEW_LABEL[listKind]}
@@ -966,5 +959,44 @@ function AlertsCard({ events, onOpen, owner, openBills }: { events: EventSummary
         ))}
       </ul>
     </section>
+  );
+}
+
+/** الرأس الحي: أرقام القائمة نفسها بدل صورة ثابتة، تعدّ عند الظهور */
+function HeroPulse({ events }: { events: EventSummary[] }) {
+  const s = heroStats(events, isoLocal(new Date()));
+  const [spent] = useCountUp(s.spent?.amount ?? 0, 900);
+  const chips: { k: string; label: ReactNode; tone?: "warn" | "live" }[] = [];
+  if (s.ongoing) chips.push({ k: "on", label: <>الآن: <b className="font-semibold">{s.ongoing}</b></>, tone: "live" });
+  else if (s.next) chips.push({ k: "next", label: <><b className="font-semibold">{s.next.name}</b> {daysLabel(s.next.days)}</> });
+  if (s.over) chips.push({ k: "over", label: `${s.over} فوق الميزانية`, tone: "warn" });
+  return (
+    <div className="relative mt-4 px-5">
+      <div className="hero-stat-row stagger flex items-end gap-5">
+        <div>
+          <p className="text-xs text-white/70">نشطة</p>
+          <p className="num text-3xl font-semibold leading-none">{s.active}</p>
+        </div>
+        {s.spent && (
+          <div className="min-w-0">
+            <p className="text-xs text-white/70">مصروف حتى الآن</p>
+            <p className="num truncate text-3xl font-semibold leading-none">
+              {formatAmount(Math.round(spent), s.spent.currency)}
+              <span className="ms-1 text-xs text-white/70">{currencySymbol(s.spent.currency)}</span>
+            </p>
+          </div>
+        )}
+      </div>
+      {chips.length > 0 && (
+        <div className="mt-3 flex flex-wrap gap-2">
+          {chips.map((c) => (
+            <span key={c.k} className={cx("hero-chip pop-in inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs", c.tone === "warn" && "is-warn")}>
+              {c.tone === "live" && <span className="live-dot" aria-hidden />}
+              {c.label}
+            </span>
+          ))}
+        </div>
+      )}
+    </div>
   );
 }

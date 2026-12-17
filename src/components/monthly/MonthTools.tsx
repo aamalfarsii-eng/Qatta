@@ -1,11 +1,11 @@
 "use client";
 
+import { Mascot } from "@/components/art/Mascot";
 import { useState } from "react";
 import type { EventBundle, QattaMonth } from "@/types/budget";
 import { invalidSettlementItems, computeTransfers, isQattaItem } from "@/lib/accounting";
 import { formatDate, formatMoney } from "@/lib/format";
 import { formatMonth, monthStatusLabel, monthView, monthsOf, nextMonthKey, recurringSuggestions, type RecurringSuggestion } from "@/lib/monthly";
-import { ArtCalmBoat } from "../art/SeaArt";
 import { AmountInput, Button, cx } from "../ui";
 import { Icon } from "../Icon";
 
@@ -119,7 +119,7 @@ export function StartMonthForm({ bundle, onStart }: { bundle: EventBundle; onSta
 
   return (
     <div className="space-y-4">
-      <ArtCalmBoat className="mx-auto block w-40" />
+      <Mascot mood="hello" size={140} className="mx-auto block" />
       <p className="text-sm text-ink-700">
         يبدأ <b>{formatMonth(next)}</b> بنفس المشاركين. {suggestions.length ? "هذه البنود المتكررة من الشهر الماضي، عدّل مبالغها أو ألغِ ما لا تحتاجه:" : "لا توجد بنود متكررة بعد. علّم أي بند بـ«يتكرر كل شهر» ليُقترح هنا."}
       </p>

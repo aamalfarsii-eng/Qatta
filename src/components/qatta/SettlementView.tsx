@@ -1,4 +1,5 @@
 "use client";
+import { Mascot } from "@/components/art/Mascot";
 import { ask, tell } from "@/lib/dialog";
 import {digitsFor} from "@/lib/receiptReview";
 
@@ -6,7 +7,6 @@ import type { EventBundle, Settlement, Transfer } from "@/types/budget";
 import { invalidSettlementItems, computeBalances, computeTransfers, isQattaItem, organizerOf } from "@/lib/accounting";
 import { currencySymbol, formatDate, formatMoney, formatNumber } from "@/lib/format";
 import { nowIso, uuid } from "@/lib/ids";
-import { ArtAnchor, ArtShell, ArtTwoBoats } from "../art/SeaArt";
 import { useState } from "react";
 import { AmountInput, Avatar, Button, Card, EmptyState, Field, SectionTitle, Sheet, cx } from "../ui";
 import { Icon } from "../Icon";
@@ -53,7 +53,7 @@ export function SettlementView({
   const invalid=invalidSettlementItems(bundle);
   if(invalid.length) return <div role="alert" className="rounded-xl border p-4"><strong>التسوية معلّقة</strong><p>راجع الدافع والمشاركين في هذه البنود من الميزانية. لازم يكون الدافع موجود، ويشارك في كل بند شخص واحد على الأقل بحصة موجبة.</p><ul>{invalid.map(i=><li key={i.id} className="break-words">• {i.title}</li>)}</ul></div>;
   if (participants.length < 2) {
-    return <EmptyState art={<ArtTwoBoats />} title="أضف مشاركين أولاً">القطة تحتاج مشاركَين على الأقل.</EmptyState>;
+    return <EmptyState art={<Mascot mood="hello" size={140} className="mx-auto" />} title="أضف مشاركين أولاً">القطة تحتاج مشاركَين على الأقل.</EmptyState>;
   }
 
   return (
@@ -61,7 +61,7 @@ export function SettlementView({
       <div>
         <SectionTitle hint={fund ? `كل التحويلات تروح لـ${fund.displayName}، ومن دفع زيادة تبقى له رصيداً` : "تحويلات مقترحة لتصفية الأرصدة بأقل خطوات ممكنة"}>التحويلات المطلوبة</SectionTitle>
         {transfers.length === 0 ? (
-          <EmptyState art={qattaItems.length ? <ArtAnchor /> : <ArtShell />} title={qattaItems.length ? "الحسابات مصفّاة" : "لا توجد مدفوعات بعد"}>
+          <EmptyState art={<Mascot mood={qattaItems.length ? "party" : "think"} size={140} className="mx-auto" />} title={qattaItems.length ? "الحسابات مصفّاة" : "لا توجد مدفوعات بعد"}>
             {qattaItems.length ? "لا أحد مدين لأحد." : "سجّل المبلغ الفعلي ومن دفعه في أي بند ليظهر هنا."}
           </EmptyState>
         ) : (

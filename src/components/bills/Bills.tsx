@@ -1,4 +1,5 @@
 "use client";
+import { Mascot } from "@/components/art/Mascot";
 import { ask } from "@/lib/dialog";
 
 import {IconChip} from "../Icon";
@@ -224,7 +225,7 @@ export default function Bills({owner,close,openEvent,events=[],current,initialFi
     {sent&&!draft&&<p className="bill-msg flex flex-wrap items-center gap-2" role="status">حُفظت البنود في {sent.name}.{openEvent&&<button type="button" className="font-semibold underline" onClick={()=>{const id=sent.id;close();openEvent(id)}}>افتح {sent.name}</button>}</p>}
     {syncLabel?.startsWith("المزامنة معلّقة")&&<button disabled={!db||busy} onClick={()=>window.dispatchEvent(new CustomEvent("bills-written",{detail:db?.name}))}>إعادة المزامنة الآن</button>}
     {syncLabel?.startsWith("بانتظار")&&<button className="main w-full" onClick={()=>{localStorage.setItem("sync-bills:"+owner,"1");window.dispatchEvent(new CustomEvent("bills-written",{detail:db?.name}))}}>تفعيل المزامنة التلقائية للفواتير والمرفقات مع حسابي</button>}
-    <div role="status" className="bill-msg" style={{position:"static"}}>{busy?(msg||"جارٍ التنفيذ…"):msg}</div>
+    <div role="status" className="bill-msg" style={{position:"static"}}>{busy?<span className="flex items-center justify-center gap-2"><Mascot mood="think" size={48} />{msg||"جارٍ التنفيذ…"}</span>:msg}</div>
     <fieldset disabled={busy||!db} className="min-w-0">
       <input hidden ref={camera} type="file" accept="image/*" capture="environment" aria-label="كاميرا" onChange={e=>{attach(e.target.files?.[0]);e.target.value=""}}/>
       <input hidden ref={upload} multiple type="file" accept="image/jpeg,image/png,image/webp,image/gif,application/pdf" aria-label="ملف الفاتورة" onChange={e=>{const chosen=Array.from(e.target.files||[]);if(draft)replace(chosen);else queue(a=>[...a,...chosen]);e.target.value=""}}/>

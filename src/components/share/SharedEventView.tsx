@@ -1,5 +1,6 @@
 "use client";
 
+import { Mascot, MascotLoader } from "@/components/art/Mascot";
 import { BrandSignature } from "@/components/brand/BrandMark";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { EventBundle, ExpenseItem } from "@/types/budget";
@@ -14,7 +15,6 @@ import { BudgetLedger } from "../budget/BudgetLedger";
 import { ItemForm, type ItemDraft } from "../budget/ItemForm";
 import { VarianceBar } from "../budget/VarianceBar";
 import { SettlementView } from "../qatta/SettlementView";
-import { ArtLighthouse } from "../art/SeaArt";
 import { NavBar } from "../NavBar";
 import { Badge, Button, Card, EmptyState, Segmented, Select, Sheet, TextInput, copyText, cx, useToast } from "../ui";
 import { Glyph, Icon } from "../Icon";
@@ -69,12 +69,12 @@ export function SharedEventView({ token }: { token: string }) {
   };
 
   if (state === "loading") {
-    return <div className="grid min-h-dvh place-items-center text-sm text-ink-500">جارٍ التحميل…</div>;
+    return <div className="grid min-h-dvh place-items-center"><MascotLoader /></div>;
   }
   if (state === "missing" || !loaded) {
     return (
       <div className="mx-auto max-w-md px-4 py-20">
-        <EmptyState art={<ArtLighthouse />} title="الرابط غير صالح أو انتهت صلاحيته">اطلب من منظّم الحدث إرسال رابط جديد.</EmptyState>
+        <EmptyState art={<Mascot mood="think" size={140} className="mx-auto" />} title="الرابط غير صالح أو انتهت صلاحيته">اطلب من منظّم الحدث إرسال رابط جديد.</EmptyState>
         <p className="mt-2 text-center text-sm leading-relaxed text-ink-700">
           حسبة تطبيق لتخطيط ميزانية الرحلات والمناسبات وتقسيم المصاريف بين الأصحاب بأقل عدد من التحويلات.
         </p>

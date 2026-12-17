@@ -1,5 +1,6 @@
 "use client";
 
+import { Mascot } from "@/components/art/Mascot";
 import { BrandSignature } from "@/components/brand/BrandMark";
 import { useEffect, useState } from "react";
 import type { Profile } from "@/types/budget";
@@ -7,7 +8,7 @@ import { COUNTRY_OPTIONS, DEFAULT_COUNTRY_CODE, formatPhoneDisplay, guessCountry
 import { MIN_PASSWORD_LENGTH, type StorageAdapter } from "@/lib/storage";
 import { Button, Field, Segmented, Select, Sheet, TextInput } from "../ui";
 import { ThemePicker } from "../theme/ThemePicker";
-import { SeaHorizon, WaveRule } from "../art/SeaArt";
+import { WaveRule } from "../art/SeaArt";
 import { SmsCode } from "./SmsCode";
 import { smsLoginEnabled } from "@/lib/smsFlag";
 
@@ -77,7 +78,7 @@ export function PhoneLogin({ storage, onSignedIn, onDemo, initialMode = "signin"
   return (
     <div className="hisaab-login-bg fixed inset-0 overflow-y-auto overscroll-none text-white">
       <span aria-hidden className="pointer-events-none fixed inset-0 overflow-hidden">
-        <span className="water-light" />
+        <span className="aurora"><i /><i /><i /></span>
       </span>
       <div
         className="login-compact stagger relative mx-auto flex min-h-full w-full max-w-md flex-col justify-center px-6 lg:grid lg:max-w-5xl lg:grid-cols-2 lg:items-center lg:gap-x-14 lg:px-10"
@@ -101,7 +102,7 @@ export function PhoneLogin({ storage, onSignedIn, onDemo, initialMode = "signin"
             </li>
           ))}
         </ul>
-        <SeaHorizon className="login-art overflow-visible -mx-6 mt-4 block h-40 w-[calc(100%+3rem)] sm:h-44 md:h-32 lg:mx-0 lg:mt-8 lg:h-48 lg:w-full" />
+        <div className="login-art relative z-20 mt-4 flex justify-center lg:mt-8"><Mascot mood="hello" size={120} /></div>
         </div>
 
         <div className="login-card glass dock-in relative z-10 -mt-10 rounded-[28px] lg:mt-0 !bg-surface/90 px-6 pb-6 pt-7 text-ink-900">

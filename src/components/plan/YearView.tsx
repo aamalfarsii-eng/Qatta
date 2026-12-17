@@ -3,7 +3,6 @@
 import { useState } from "react";
 import { buildYearClose, isYearClosed, pocketBalance, pocketOfKind, reopenYear, yearClosePreview, yearSummary } from "@/lib/plan";
 import { formatMonth } from "@/lib/monthly";
-import { ArtMoonTides } from "../art/SeaArt";
 import { AmountInput, Badge, Button, Card, Field, cx } from "../ui";
 import type { PlanCtx } from "./PlanHome";
 
@@ -113,7 +112,7 @@ function YearCloseCard({ ctx, year }: { ctx: PlanCtx; year: number }) {
   if (closed) {
     return (
       <Card className="relative overflow-hidden p-4">
-        <ArtMoonTides className="pointer-events-none absolute -bottom-2 -left-3 w-32 opacity-80" />
+        
         <div className="relative">
           <p className="font-display text-lg font-bold text-teal-900">سنة {year} مقفلة</p>
           <p className="mt-0.5 text-xs text-ink-500">

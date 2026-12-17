@@ -3,6 +3,7 @@
 // ميزانية البيت: خطة الشهر، الجيوب والخزينة، العائلة، والسنة.
 // الحفظ لكل سطر وحركة على حدة (متفائل: تظهر فوراً ثم تُحفظ، ولو فشل الحفظ نعيد التحميل).
 
+import { Mascot } from "@/components/art/Mascot";
 import { pruneHouseholdMarks } from "@/lib/housekeeping";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { EventSummary, Profile } from "@/types/budget";
@@ -13,7 +14,6 @@ import { getPlanStore, type PlanStore } from "@/lib/planStorage";
 import { isManager, memberFor, monthTotals, planMonthKeys, roleOf, canEdit as canEditRole, isClosed } from "@/lib/plan";
 import { addMonths, formatMonth, monthKeyOf } from "@/lib/monthly";
 import { formatMoney } from "@/lib/format";
-import { ArtMoonTides } from "../art/SeaArt";
 import { Badge, Button, Card, EmptyState, Sheet, cx } from "../ui";
 import { MonthBoard } from "./MonthBoard";
 import { PocketsView } from "./PocketsView";
@@ -242,7 +242,7 @@ export function PlanHome({
     return (
       <>
         <Card className="overflow-hidden">
-          <EmptyState art={<ArtMoonTides />} title="مصروف البيت، شهراً بشهر">
+          <EmptyState art={<Mascot mood="hello" size={150} className="mx-auto" />} title="مصروف البيت، شهراً بشهر">
             دخلك ومصاريفك الثابتة والمتغيرة، وكم تدّخر للطوارئ والاستثمار. وفي آخر الشهر يروح المتبقي للخزينة، وتشاركها عائلتك إذا حبيت.
           </EmptyState>
           <div className="px-5 pb-6">
