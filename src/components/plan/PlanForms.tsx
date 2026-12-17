@@ -60,7 +60,7 @@ export function SetupForm({ profile, onSubmit }: { profile: Profile; onSubmit: (
     <div className="space-y-6">
       <section className="space-y-3">
         <StepTitle n={1} title="البيت والعملة" />
-        <div className="grid grid-cols-[1fr_auto] gap-2">
+        <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
           <Field label="اسم الميزانية">
             <TextInput value={name} onChange={(e) => setName(e.target.value)} placeholder="بيتنا" />
           </Field>
@@ -78,7 +78,7 @@ export function SetupForm({ profile, onSubmit }: { profile: Profile; onSubmit: (
 
       <section className="space-y-3">
         <StepTitle n={2} title={`كم يدخل البيت كل شهر يا ${profile.displayName.split(" ")[0]}؟`} />
-        <div className="grid grid-cols-[1fr_6.5rem] gap-2">
+        <div className="grid grid-cols-[minmax(0,1fr)_6.5rem] gap-2">
           <Field label="الراتب أو الدخل المتوقع" hint="لو عندكم أكثر من دخل، تضيفونه بعدين.">
             <AmountInput value={income} onCommit={setIncome} nullable ariaLabel="الدخل الشهري" className="h-12 text-lg" />
           </Field>
@@ -133,12 +133,12 @@ function PresetRows({ presets, values, onChange }: { presets: string[]; values: 
   return (
     <div className="space-y-1.5">
       {all.map((t) => (
-        <div key={t} className="grid grid-cols-[1fr_8rem] items-center gap-2">
+        <div key={t} className="grid grid-cols-[minmax(0,1fr)_8rem] items-center gap-2">
           <span className={cx("text-sm", values[t] ? "font-semibold text-ink-900" : "text-ink-700")}>{t}</span>
           <AmountInput value={values[t] ?? null} onCommit={(v) => onChange({ ...values, [t]: v })} nullable ariaLabel={t} placeholder="—" />
         </div>
       ))}
-      <div className="grid grid-cols-[1fr_auto] gap-2 pt-1">
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 pt-1">
         <TextInput value={extra} onChange={(e) => setExtra(e.target.value)} placeholder="بند آخر…" aria-label="اسم بند آخر" />
         <Button
           variant="secondary"

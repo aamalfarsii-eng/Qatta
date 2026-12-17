@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 export interface PushJob { title: string; body: string; kind: string; event_id: string | null }
 const EN_KIND: Record<string, string> = {
-  message: "New message", mention: "You were mentioned", announcement: "Announcement", comment: "New comment",
+  message: "New message", dm: "Private message", mention: "You were mentioned", announcement: "Announcement", comment: "New comment",
   suggestion: "New suggestion", suggestion_status: "Suggestion update", feedback_status: "Feedback update",
 };
 

@@ -77,14 +77,17 @@ export function formatSeconds(total: number): string {
 
 /** وين يودّي الضغط على إشعار داخل الحدث */
 export interface TalkFocus {
-  /** chat: المحادثة، ideas: الاقتراحات، comments: تعليقات بند */
-  view: "chat" | "ideas" | "comments";
+  /** chat: المحادثة، ideas: الاقتراحات، comments: تعليقات بند، dm: محادثة خاصة */
+  view: "chat" | "ideas" | "comments" | "dm";
   itemId?: string;
+  /** في الخاص: الطرف الثاني */
+  peerId?: string;
   /** وقت الإشعار، نستخدمه نوصل لأقرب رسالة له */
   at?: string;
 }
 
-export function notificationFocus(n: { kind: string; itemId: string | null; createdAt: string }): TalkFocus | null {
+export function notificationFocus(n: { kind: string; itemId: string | null; createdAt: string; actorId?: string | null }): TalkFocus | null {
+  if (n.kind === "dm") return n.actorId ? { view: "dm", peerId: n.actorId, at: n.createdAt } : { view: "dm" };
   if (n.kind === "suggestion" || n.kind === "suggestion_status") return { view: "ideas" };
   if (n.kind === "feedback_status") return null;
   if (n.itemId) return { view: "comments", itemId: n.itemId, at: n.createdAt };
@@ -105,4 +108,15 @@ export function nearestMessage<T extends { id: string; createdAt: string }>(list
     }
   }
   return bestGap <= windowMs ? best : null;
+}
+
+/** هل الرسالة من هذه المحادثة؟ العامة، أو تعليقات بند، أو الخاص بيني وبين شخص */
+export function inThread(
+  m: { itemId: string | null; authorId: string; recipientId?: string | null },
+  t: { itemId: string | null; peerId?: string | null; me: string },
+): boolean {
+  const rec = m.recipientId ?? null;
+  if (!t.peerId) return rec === null && (m.itemId ?? null) === t.itemId;
+  if (rec === null || m.itemId) return false;
+  return (m.authorId === t.me && rec === t.peerId) || (m.authorId === t.peerId && rec === t.me);
 }
