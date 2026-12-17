@@ -924,3 +924,14 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { box-shadow: 
 @keyframes screen-in-ltr { from { opacity: 0; transform: translateX(28px); } }
 [dir="ltr"] .calc-chip { right: auto; left: 0.75rem; }
 html:not([lang="en"]) .en-only { display: none; }
+
+/* ملخصات details: بدل مثلث المتصفح (يظهر سهمًا غريبًا داخل المربع في أندرويد مع RTL) سهم هادئ في نهاية السطر يدور عند الفتح */
+summary:not(.list-none) { list-style: none; }
+summary:not(.list-none)::-webkit-details-marker { display: none; }
+summary:not(.list-none)::after {
+  content: ""; display: inline-block; inline-size: .42em; block-size: .42em; margin-inline-start: .6em;
+  border-right: 2px solid currentColor; border-bottom: 2px solid currentColor;
+  transform: translateY(-.18em) rotate(45deg); opacity: .5; transition: transform .2s ease;
+}
+details[open] > summary:not(.list-none)::after { transform: translateY(.06em) rotate(225deg); }
+@media (prefers-reduced-motion: reduce) { summary:not(.list-none)::after { transition: none; } }
