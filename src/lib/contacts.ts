@@ -2,6 +2,7 @@
 // الاختيار يستخدم Contact Picker API (كروم على أندرويد). الإرسال دائماً من جوال المستخدم نفسه.
 
 import { DEFAULT_COUNTRY_CODE, isValidPhone, normalizePhone } from "./phone.ts";
+import { t } from "./i18n.ts";
 
 export interface PickedContact {
   name: string;
@@ -257,8 +258,10 @@ export function pickProblem(r: PickResult): string | null {
 
 /** نص الدعوة، بصوت المرسل نفسه */
 export function inviteText(opts: { name: string; eventName: string; url: string }): string {
-  const hi = opts.name.trim() ? `هلا ${opts.name.trim()}` : "هلا";
-  return `${hi}، ضفتك في «${opts.eventName}» على حسبة عشان نقسم المصاريف. سجّل برقمك هذا وتلقاه عندك:\n${opts.url}`;
+  const vars = { name: opts.name.trim(), event: opts.eventName, url: opts.url };
+  return vars.name
+    ? t("هلا {name}، ضفتك في «{event}» على حسبة عشان نقسم المصاريف. سجّل برقمك هذا وتلقاه عندك:\n{url}", vars)
+    : t("هلا، ضفتك في «{event}» على حسبة عشان نقسم المصاريف. سجّل برقمك هذا وتلقاه عندك:\n{url}", vars);
 }
 
 /** رابط واتساب لرقم محدد مع نص جاهز */

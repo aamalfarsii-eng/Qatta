@@ -5,6 +5,7 @@ import { CATEGORY_ICONS, EVENT_TYPE_ICONS, EVENT_TYPE_LABELS } from "../types/bu
 import { invalidSettlementItems, computeBalances, computeCategoryBreakdown, computeTotals, computeTransfers, participantSummary } from "./accounting.ts";
 import { formatDate, formatMoney, formatNumber } from "./format.ts";
 import { formatMonth, isMonthly, latestMonthKey, monthView } from "./monthly.ts";
+import { t as tr } from "./i18n.ts";
 
 export function buildWhatsAppSummary(full: EventBundle, opts: { shareUrl?: string; participantId?: string } = {}): string {
   // القطة الشهرية: الملخص لآخر شهر مع الرصيد المنقول (إلا إذا وصلنا عرض شهر جاهز)
@@ -16,58 +17,58 @@ export function buildWhatsAppSummary(full: EventBundle, opts: { shareUrl?: strin
   const name = (id: string) => participants.find((p) => p.id === id)?.displayName ?? "؟";
   const lines: string[] = [];
 
-  lines.push(`${EVENT_TYPE_ICONS[event.type]} *${event.name}* (${EVENT_TYPE_LABELS[event.type]})`);
+  lines.push(`${EVENT_TYPE_ICONS[event.type]} *${event.name}* (${tr(EVENT_TYPE_LABELS[event.type])})`);
   if (monthKey) lines.push(`🗓️ ${formatMonth(monthKey)}`);
   if (event.startDate) lines.push(`📅 ${formatDate(event.startDate)}${event.endDate ? " ← " + formatDate(event.endDate) : ""}`);
-  lines.push(`👥 ${participants.length} مشارك · ${t.totalWeight} حصة`);
+  lines.push(tr("👥 {n} مشارك · {w} حصة", { n: participants.length, w: t.totalWeight }));
   lines.push("");
-  lines.push("💰 *الميزانية*");
-  lines.push(`• المخطط (شامل احتياطي ${event.contingencyPercent}%): ${formatMoney(t.plannedWithContingency, cur)}`);
-  lines.push(`• الفعلي: ${formatMoney(t.actualTotal, cur)}`);
+  lines.push(tr("💰 *الميزانية*"));
+  lines.push(tr("• المخطط (شامل احتياطي {p}%): {v}", { p: event.contingencyPercent, v: formatMoney(t.plannedWithContingency, cur) }));
+  lines.push(tr("• الفعلي: {v}", { v: formatMoney(t.actualTotal, cur) }));
   const diff = Math.abs(t.variance);
   const pct = t.variancePercent == null ? "" : ` (${formatNumber(Math.abs(t.variancePercent), 1)}%)`;
   lines.push(
     t.variance > 0
-      ? `• الفرق عن الخطة: 🔴 أكثر بـ ${formatMoney(diff, cur)}${pct}`
+      ? tr("• الفرق عن الخطة: 🔴 أكثر بـ {v}{p}", { v: formatMoney(diff, cur), p: pct })
       : t.variance < 0
-        ? `• الفرق عن الخطة: 🟢 أقل بـ ${formatMoney(diff, cur)}${pct}`
-        : "• الفرق عن الخطة: على الخطة تماماً",
+        ? tr("• الفرق عن الخطة: 🟢 أقل بـ {v}{p}", { v: formatMoney(diff, cur), p: pct })
+        : tr("• الفرق عن الخطة: على الخطة تماماً"),
   );
-  lines.push(`• نصيب الحصة الواحدة: ${formatMoney(t.perShareActual, cur)}`);
+  lines.push(tr("• نصيب الحصة الواحدة: {v}", { v: formatMoney(t.perShareActual, cur) }));
 
   const cats = computeCategoryBreakdown(bundle).filter((c) => c.planned || c.actual);
   if (cats.length) {
     lines.push("");
-    lines.push("📊 *حسب التصنيف* (فعلي / مخطط)");
-    for (const c of cats) lines.push(`${CATEGORY_ICONS[c.key]} ${c.name}: ${formatMoney(c.actual, cur)} / ${formatMoney(c.planned, cur)}`);
+    lines.push(tr("📊 *حسب التصنيف* (فعلي / مخطط)"));
+    for (const c of cats) lines.push(`${CATEGORY_ICONS[c.key]} ${tr(c.name)}: ${formatMoney(c.actual, cur)} / ${formatMoney(c.planned, cur)}`);
   }
 
   if(invalidSettlementItems(bundle).length){
-    lines.push("التسوية معلّقة حتى مراجعة الدافع والمشاركين في البنود.");
+    lines.push(tr("التسوية معلّقة حتى مراجعة الدافع والمشاركين في البنود."));
   } else if (opts.participantId) {
     const s = participantSummary(bundle, opts.participantId);
     if (s) {
       lines.push("");
-      lines.push(`🙋 *حصة ${s.participant.displayName}*`);
-      lines.push(`• المستحق عليك: ${formatMoney(s.actualShare, cur)} · دفعت: ${formatMoney(s.paid, cur)}`);
-      for (const tr of s.toPay) lines.push(`• حوّل ${formatMoney(tr.amount, cur)} إلى ${name(tr.toParticipantId)}`);
-      for (const tr of s.toReceive) lines.push(`• تستلم ${formatMoney(tr.amount, cur)} من ${name(tr.fromParticipantId)}`);
+      lines.push(tr("🙋 *حصة {name}*", { name: s.participant.displayName }));
+      lines.push(tr("• المستحق عليك: {v} · دفعت: {p}", { v: formatMoney(s.actualShare, cur), p: formatMoney(s.paid, cur) }));
+      for (const x of s.toPay) lines.push(tr("• حوّل {v} إلى {name}", { v: formatMoney(x.amount, cur), name: name(x.toParticipantId) }));
+      for (const x of s.toReceive) lines.push(tr("• تستلم {v} من {name}", { v: formatMoney(x.amount, cur), name: name(x.fromParticipantId) }));
     }
   } else {
     const transfers = computeTransfers(bundle);
     lines.push("");
-    lines.push("🔁 *تسوية القطة*");
+    lines.push(tr("🔁 *تسوية القطة*"));
     if (transfers.length === 0) {
       const anyPaid = computeBalances(bundle).some((b) => b.paid > 0);
-      lines.push(anyPaid ? "✅ الحسابات مصفّاة" : "لا توجد مدفوعات مسجلة بعد");
+      lines.push(tr(anyPaid ? "✅ الحسابات مصفّاة" : "لا توجد مدفوعات مسجلة بعد"));
     } else {
-      for (const tr of transfers) lines.push(`• ${name(tr.fromParticipantId)} ← يحوّل ${formatMoney(tr.amount, cur)} إلى ${name(tr.toParticipantId)}`);
+      for (const x of transfers) lines.push(tr("• {from} ← يحوّل {v} إلى {to}", { from: name(x.fromParticipantId), v: formatMoney(x.amount, cur), to: name(x.toParticipantId) }));
     }
   }
 
   if (opts.shareUrl) {
     lines.push("");
-    lines.push(`🔗 التفاصيل: ${opts.shareUrl}`);
+    lines.push(tr("🔗 التفاصيل: {url}", { url: opts.shareUrl }));
   }
   return lines.join("\n");
 }

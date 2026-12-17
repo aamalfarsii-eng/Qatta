@@ -9,6 +9,7 @@ import type { AdminOverview, AdminUserRow } from "@/types/budget";
 import { formatDate } from "@/lib/format";
 import { formatPhoneDisplay } from "@/lib/phone";
 import { getStorage } from "@/lib/storage";
+import { t } from "@/lib/i18n";
 import { AdminFeedback } from "@/components/talk/AdminFeedback";
 import { Button, Card, EmptyState, Field, Sheet, TextInput, copyText } from "@/components/ui";
 
@@ -103,7 +104,7 @@ export default function AdminPage() {
                         <span>
                           مضاف في <b className="num text-ink-700">{u.eventsJoined}</b>
                         </span>
-                        <button onClick={async () => { try { await storage.adminActivateUser(u.phone); alert("تم تفعيل " + u.displayName); } catch (e) { alert(e instanceof Error ? e.message : "تعذّر التفعيل"); } }} className="press rounded-full bg-teal-50 px-3 py-1 font-semibold text-teal-800 hover:bg-teal-100">
+                        <button onClick={async () => { try { await storage.adminActivateUser(u.phone); alert(t("تم تفعيل {name}", { name: u.displayName })); } catch (e) { alert(t(e instanceof Error ? e.message : "تعذّر التفعيل")); } }} className="press rounded-full bg-teal-50 px-3 py-1 font-semibold text-teal-800 hover:bg-teal-100">
                           تفعيل
                         </button>
                         <button onClick={() => setResetFor(u)} className="press rounded-full bg-sand-100 px-3 py-1 font-semibold text-teal-800 hover:bg-teal-50">

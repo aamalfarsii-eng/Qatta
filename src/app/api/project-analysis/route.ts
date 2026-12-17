@@ -27,7 +27,7 @@ export async function POST(req:Request){
   recent.set(user.id,now+12000);
   const response=await new Anthropic({maxRetries:0,timeout:18000}).messages.create({
    model:process.env.PROJECT_AI_MODEL||"claude-sonnet-4-6",max_tokens:450,
-   system:"أجب بالعربية بثلاث خطوات تنفيذية قصيرة حسب مؤشرات المشروع فقط. لا تخترع أسباباً أو تواريخ أو أسماء. التوقع يشمل المصروف والمتبقي المخطط. المتأخر جزء من المتبقي. لا تدع تنفيذ أي إجراء.",
+   system:req.headers.get("x-hasba-lang")==="en"?"Answer in English with three short action steps based only on the project's figures. Don't invent reasons, dates or names. The forecast covers spending plus the planned remainder. Overdue amounts are part of the remainder. Don't claim to have taken any action.":"أجب بالعربية بثلاث خطوات تنفيذية قصيرة حسب مؤشرات المشروع فقط. لا تخترع أسباباً أو تواريخ أو أسماء. التوقع يشمل المصروف والمتبقي المخطط. المتأخر جزء من المتبقي. لا تدع تنفيذ أي إجراء.",
    messages:[{role:"user",content:JSON.stringify({goal:goals[topic],currency,...Object.fromEntries(fields.map(k=>[k,stats[k]]))})}]
   });
   const answer=response.content.find(b=>b.type==="text")?.text.trim();

@@ -5,6 +5,7 @@ import {readBill} from "./billReader";
 import {getSupabase} from "./supabase";
 import {splitTax} from "./receiptTax";
 import {qtyField} from "./quantity";
+import {langHeaders} from "./i18n";
 
 export async function combine(files:File[]){
  if(files.length===1)return files[0];
@@ -48,7 +49,7 @@ async function readAll(file:Blob,name:string,report:(s:string)=>void){
   try{
    report("نقرأ الفاتورة…");
    const body=new FormData();body.append("files",file,"bill."+(file.type.split("/")[1]||"pdf"));
-   const res=await fetch("/api/parse-receipt",{method:"POST",headers:{Authorization:"Bearer "+token},body,signal:AbortSignal.timeout(52000)});
+   const res=await fetch("/api/parse-receipt",{method:"POST",headers:{Authorization:"Bearer "+token,...langHeaders()},body,signal:AbortSignal.timeout(52000)});
    if(!res.ok)throw Error();
    const a=await res.json(),date=fast.date||a.date;
    const products:Product[]=a.products.map((p:Product&{months:number})=>({name:p.name,printed:p.printed,sku:p.sku||"",serial:p.serial||"",price:p.price,qty:qtyField(p.qty),until:date&&Number.isInteger(p.months)&&p.months>0&&p.months<=240?expiry(date,p.months):""}));

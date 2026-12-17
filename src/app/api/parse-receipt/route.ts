@@ -60,7 +60,10 @@ export function GET() {
   return NextResponse.json({ enabled: Boolean(process.env.ANTHROPIC_API_KEY) });
 }
 
+const EN_NOTE = "\nThe user reads the app in English: write each line's title in English (keep the brand, model and sizes), not Arabic, even where a field description says Arabic.";
+
 export async function POST(req: Request) {
+  const en = req.headers.get("x-hasba-lang") === "en";
   if (!process.env.ANTHROPIC_API_KEY) {
     return NextResponse.json(
       { error: "قراءة الفواتير بالصور تحتاج تفعيل الذكاء الاصطناعي في إعدادات الموقع (ANTHROPIC_API_KEY).", code: "needs_key" },
@@ -108,7 +111,7 @@ export async function POST(req: Request) {
       max_tokens: 8192,
       betas: ["server-side-fallback-2026-07-01"],
       fallbacks: "default",
-      system: SYSTEM_PROMPT,
+      system: SYSTEM_PROMPT + (en ? EN_NOTE : ""),
       output_config: { format: betaZodOutputFormat(ReceiptSchema), effort: "low" },
       messages: [{ role: "user", content }],
     });
