@@ -16,6 +16,8 @@ export interface ChatMessage {
   editedAt: string | null;
   /** صورة أو رسالة صوتية مرفقة (مسارها في مخزن chat-media) */
   attachment?: ChatAttachment | null;
+  /** رسالة خاصة: المستلم وحده يراها مع كاتبها */
+  recipientId?: string | null;
 }
 
 export type AttachmentKind = "image" | "audio";
@@ -52,7 +54,7 @@ export interface Feedback {
   updatedAt: string;
 }
 
-export type NotificationKind = "mention" | "announcement" | "comment" | "message" | "suggestion" | "suggestion_status" | "feedback_status";
+export type NotificationKind = "dm" | "mention" | "announcement" | "comment" | "message" | "suggestion" | "suggestion_status" | "feedback_status";
 export interface AppNotification {
   id: string;
   kind: NotificationKind;
@@ -60,6 +62,8 @@ export interface AppNotification {
   body: string | null;
   eventId: string | null;
   itemId: string | null;
+  /** من أرسل (للخاص: نفتح المحادثة معه) */
+  actorId?: string | null;
   readAt: string | null;
   createdAt: string;
 }
@@ -67,7 +71,7 @@ export interface AppNotification {
 export const SUGGESTION_STATUS: Record<SuggestionStatus, string> = { new: "جديد", reviewing: "قيد الدراسة", approved: "معتمد", rejected: "مرفوض" };
 export const FEEDBACK_STATUS: Record<FeedbackStatus, string> = { new: "جديد", reviewing: "قيد الدراسة", done: "نُفّذ" };
 
-export { parseMentions, splitMentions, unreadCount, latestPinned, timeAgo, upsertMessage, formatSeconds, notificationFocus, nearestMessage, type TalkFocus } from "./talkCore";
+export { inThread, parseMentions, splitMentions, unreadCount, latestPinned, timeAgo, upsertMessage, formatSeconds, notificationFocus, nearestMessage, type TalkFocus } from "./talkCore";
 
 // ------------------------------------------------------------
 // السحابة
@@ -90,6 +94,7 @@ export const toMessage = (r: Row): ChatMessage => ({
   attachment: r.attachment_path
     ? { path: String(r.attachment_path), kind: r.attachment_kind === "audio" ? "audio" : "image", meta: (r.attachment_meta as ChatAttachment["meta"]) ?? {} }
     : null,
+  recipientId: s(r.recipient_id),
 });
 const toSuggestion = (r: Row): Suggestion => ({
   id: String(r.id),
@@ -120,6 +125,7 @@ export const toNotification = (r: Row): AppNotification => ({
   body: s(r.body),
   eventId: s(r.event_id),
   itemId: s(r.item_id),
+  actorId: s(r.actor_id),
   readAt: s(r.read_at),
   createdAt: String(r.created_at),
 });
@@ -137,23 +143,44 @@ function check<T>(res: { data: T | null; error: { message: string } | null }): T
 export const talkAvailable = (): boolean => !!getSupabase();
 
 // الرسائل -----------------------------------------------------
-export async function listMessages(eventId: string, itemId: string | null = null, before?:Pick<ChatMessage,"id"|"createdAt">): Promise<ChatMessage[]> {
+// قبل ترحيل الرسائل الخاصة (202612190002) ما فيه عمود recipient_id: المحادثة العامة تشتغل كما كانت
+let privateReady: boolean | null = null;
+const missingColumn = (e: { message?: string; code?: string } | null) => !!e && (e.code === "42703" || /recipient_id/.test(e.message ?? ""));
+
+export async function listMessages(eventId: string, itemId: string | null = null, before?: Pick<ChatMessage, "id" | "createdAt">, peerId?: string | null): Promise<ChatMessage[]> {
+  if (peerId && privateReady === false) throw new Error("الرسائل الخاصة تحتاج تحديث قاعدة البيانات");
+  const run = async (withPrivate: boolean) => {
   let q = db().from("event_messages").select("*").eq("event_id", eventId).order("created_at", { ascending: false }).order("id",{ascending:false}).limit(300);
   if(before){
     if(!/^[0-9a-f-]{36}$/i.test(before.id)||!/^[0-9TZ+:.-]+$/.test(before.createdAt))throw Error("invalid cursor");
     q=q.or("created_at.lt."+before.createdAt+",and(created_at.eq."+before.createdAt+",id.lt."+before.id+")");
   }
   q = itemId ? q.eq("item_id", itemId) : q.is("item_id", null);
-  return (check(await q) as Row[]).map(toMessage).reverse();
+  // العامة بدون الخاص، والخاص: الرسائل بيني وبين هذا الشخص (السياسات ما ترجع إلا ما أنا طرف فيه)
+  if (peerId) {
+    if (!/^[0-9a-f-]{36}$/i.test(peerId)) throw Error("invalid peer");
+    q = q.not("recipient_id", "is", null).or(`author_id.eq.${peerId},recipient_id.eq.${peerId}`);
+  } else if (withPrivate) q = q.is("recipient_id", null);
+  return await q;
+  };
+  let res = await run(privateReady !== false);
+  if (privateReady !== false && missingColumn(res.error)) {
+    privateReady = false;
+    if (peerId) throw new Error("الرسائل الخاصة تحتاج تحديث قاعدة البيانات");
+    res = await run(false);
+  } else if (!res.error && privateReady === null) privateReady = true;
+  return (check(res) as Row[]).map(toMessage).reverse();
 }
-export async function sendMessage(input: { eventId: string; itemId?: string | null; body: string; mentions: string[]; pinned?: boolean; attachment?: ChatAttachment | null }): Promise<ChatMessage> {
-  const a = input.attachment;
+export async function sendMessage(input: { eventId: string; itemId?: string | null; body: string; mentions: string[]; pinned?: boolean; attachment?: ChatAttachment | null; recipientId?: string | null }): Promise<ChatMessage> {
+  const dm = input.recipientId ?? null;
+  const a = dm ? null : input.attachment;
   const row = {
     event_id: input.eventId,
     item_id: input.itemId ?? null,
     body: input.body.trim(),
     mentions: input.mentions,
-    pinned: !!input.pinned,
+    pinned: !dm && !!input.pinned,
+    ...(dm ? { recipient_id: dm, item_id: null, mentions: [] } : {}),
     ...(a ? { attachment_path: a.path, attachment_kind: a.kind, attachment_meta: a.meta } : {}),
   };
   return toMessage(check(await db().from("event_messages").insert(row).select().single()) as Row);
@@ -188,6 +215,13 @@ export async function setPinned(id: string, pinned: boolean): Promise<void> {
 export async function deleteMessage(id: string, attachmentPath?: string | null): Promise<void> {
   check(await db().from("event_messages").delete().eq("id", id));
   if (attachmentPath) await db().storage.from(MEDIA_BUCKET).remove([attachmentPath]).catch(() => undefined);
+}
+/** من أقدر أراسل على الخاص في هذا الحدث (أصحاب الحسابات، بدوني) */
+export async function dmPeers(eventId: string): Promise<{ id: string; name: string }[]> {
+  const res = await db().rpc("event_dm_peers", { e: eventId });
+  if (res.error && (res.error.code === "PGRST202" || res.error.code === "42883")) throw new Error("الرسائل الخاصة تحتاج تحديث قاعدة البيانات");
+  const rows = check(res) as Row[] | null;
+  return (rows ?? []).map((r) => ({ id: String(r.profile_id), name: String(r.display_name ?? "") }));
 }
 /** عدد التعليقات لكل بند في الحدث */
 export async function commentCounts(eventId: string): Promise<Record<string, number>> {

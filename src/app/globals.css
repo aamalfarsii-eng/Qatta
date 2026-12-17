@@ -165,6 +165,9 @@ html { background: var(--color-sand-50); color-scheme: light; transition: backgr
 ::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
 html, body {
   overscroll-behavior-y: none;
+  /* شبكة أمان: لا تمرير أفقي للصفحة على الجوال حتى لو عنصر خرج عن العرض
+     (clip لا يكسر العناصر اللاصقة sticky بعكس hidden) */
+  overflow-x: clip;
   color: var(--color-ink-900);
   font-family: var(--font-sans);
   font-weight: 400;

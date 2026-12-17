@@ -79,3 +79,29 @@ test("nearestMessage: أقرب رسالة لوقت الإشعار", () => {
   assert.equal(nearestMessage(list, "2026-12-13T12:00:00Z"), null);
   assert.equal(nearestMessage([], "2026-12-13T10:00:00Z"), null);
 });
+
+test("inThread: العامة ما تخلط الخاص، والخاص بين الطرفين فقط", async () => {
+  const { inThread } = await import("../src/lib/talkCore.ts");
+  const me = "me", peer = "p", other = "o";
+  const pub = { itemId: null, authorId: other, recipientId: null };
+  const dmIn = { itemId: null, authorId: peer, recipientId: me };
+  const dmOut = { itemId: null, authorId: me, recipientId: peer };
+  const dmOther = { itemId: null, authorId: other, recipientId: me };
+  const comment = { itemId: "i1", authorId: other, recipientId: null };
+  assert.equal(inThread(pub, { itemId: null, me }), true);
+  assert.equal(inThread(dmIn, { itemId: null, me }), false);
+  assert.equal(inThread(comment, { itemId: null, me }), false);
+  assert.equal(inThread(comment, { itemId: "i1", me }), true);
+  assert.equal(inThread(dmIn, { itemId: null, peerId: peer, me }), true);
+  assert.equal(inThread(dmOut, { itemId: null, peerId: peer, me }), true);
+  assert.equal(inThread(dmOther, { itemId: null, peerId: peer, me }), false);
+  assert.equal(inThread(pub, { itemId: null, peerId: peer, me }), false);
+  // رسالة قديمة بلا الحقل (قبل الترحيل) تُعامل عامة
+  assert.equal(inThread({ itemId: null, authorId: other }, { itemId: null, me }), true);
+});
+
+test("notificationFocus: الخاص يفتح المحادثة مع المرسل", () => {
+  const at = "2026-12-13T10:00:00Z";
+  assert.deepEqual(notificationFocus({ kind: "dm", itemId: null, createdAt: at, actorId: "u1" }), { view: "dm", peerId: "u1", at });
+  assert.deepEqual(notificationFocus({ kind: "dm", itemId: null, createdAt: at }), { view: "dm" });
+});

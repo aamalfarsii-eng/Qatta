@@ -6,13 +6,15 @@ import { canAnnounce, talkAvailable, type TalkFocus } from "@/lib/talk";
 import { Card, EmptyState, Segmented } from "../ui";
 import { ChatThread } from "./ChatThread";
 import { SuggestionsPanel } from "./SuggestionsPanel";
+import { PrivateChats } from "./PrivateChats";
 
 /** تبويب «المحادثة»: كلام المشاركين والإعلان المثبت، والاقتراحات لصاحب الحدث */
 export function EventTalk({ bundle, profile, cloud: cloudMode, focus }: { bundle: EventBundle; profile: Profile; cloud: boolean; focus?: (TalkFocus & { n: number }) | null }) {
-  const [view, setView] = useState<"chat" | "ideas">(focus?.view === "ideas" ? "ideas" : "chat");
+  const pick = (f?: TalkFocus | null) => (f?.view === "ideas" ? "ideas" : f?.view === "dm" ? "dm" : "chat");
+  const [view, setView] = useState<"chat" | "dm" | "ideas">(pick(focus));
   // كل إشعار جديد يرجّع العرض المناسب حتى لو التبويب مفتوح
   useEffect(() => {
-    if (focus) setView(focus.view === "ideas" ? "ideas" : "chat");
+    if (focus) setView(pick(focus));
   }, [focus]);
   const isOwner = bundle.event.ownerId === profile.id;
   const [lead, setLead] = useState(isOwner);
@@ -41,11 +43,14 @@ export function EventTalk({ bundle, profile, cloud: cloudMode, focus }: { bundle
         className="w-full"
         options={[
           { value: "chat", label: "المحادثة" },
-          { value: "ideas", label: lead ? "الاقتراحات الواصلة" : "اقتراح لصاحب الحدث" },
+          { value: "dm", label: "الخاص" },
+          { value: "ideas", label: lead ? "الاقتراحات" : "اقترح" },
         ]}
       />
       {view === "chat" ? (
         <ChatThread key={focus?.n ?? 0} eventId={bundle.event.id} highlightAt={focus?.view === "chat" ? focus.at : undefined} profile={profile} participants={bundle.participants} canPin={lead} isOwner={isOwner} />
+      ) : view === "dm" ? (
+        <PrivateChats key={focus?.n ?? 0} eventId={bundle.event.id} profile={profile} participants={bundle.participants} initialPeer={focus?.view === "dm" ? focus.peerId : undefined} highlightAt={focus?.view === "dm" ? focus.at : undefined} />
       ) : (
         <SuggestionsPanel eventId={bundle.event.id} profile={profile} canAnswer={lead} />
       )}

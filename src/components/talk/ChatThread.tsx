@@ -3,7 +3,7 @@ import { ask } from "@/lib/dialog";
 
 import { useEffect, useRef, useState } from "react";
 import type { Participant, Profile } from "@/types/budget";
-import { deleteMessage, latestPinned, listMessages, nearestMessage, parseMentions, sendMessage, setPinned, splitMentions, subscribeMessages, timeAgo, uploadChatMedia, upsertMessage, type ChatAttachment, type ChatMessage } from "@/lib/talk";
+import { deleteMessage, inThread, latestPinned, listMessages, nearestMessage, parseMentions, sendMessage, setPinned, splitMentions, subscribeMessages, timeAgo, uploadChatMedia, upsertMessage, type ChatAttachment, type ChatMessage } from "@/lib/talk";
 import { compressImage } from "@/lib/media";
 import { MessageMedia, VoiceRecorder } from "./ChatMedia";
 import { Button, cx } from "../ui";
@@ -19,6 +19,7 @@ export function ChatThread({
   isOwner,
   compact = false,
   highlightAt,
+  peer = null,
 }: {
   eventId: string;
   itemId?: string | null;
@@ -29,7 +30,11 @@ export function ChatThread({
   compact?: boolean;
   /** وقت إشعار: نوصل لأقرب رسالة له ونبرزها لحظة */
   highlightAt?: string;
+  /** محادثة خاصة مع هذا الشخص: نص فقط، بلا تثبيت ولا إشارات ولا مرفقات */
+  peer?: { id: string; name: string } | null;
 }) {
+  const peerId = peer?.id ?? null;
+  const dm = !!peerId;
   const [search,find]=useState("");
   const [more,hasMore]=useState(false),[paging,page]=useState(false);
   const generation=useRef(0);
@@ -50,19 +55,20 @@ export function ChatThread({
   useEffect(() => {
     let alive = true;
     generation.current++;page(false);find("");setLoading(true);setMessages([]);hasMore(false);beforeHeight.current=0;
-    listMessages(eventId, itemId)
+    listMessages(eventId, itemId, undefined, peerId)
       .then(list=>{if(alive){hasMore(list.length===300);setMessages(old=>Array.from(new Map([...list,...old].map(m=>[m.id,m])).values()).sort((a,b)=>a.createdAt.localeCompare(b.createdAt)))}})
       .catch((e) => alive && setError(e instanceof Error ? e.message : "تعذّر التحميل"))
       .finally(() => alive && setLoading(false));
     const off = subscribeMessages(eventId, (change) => {
       if (change.type === "delete") setMessages((list) => list.filter((m) => m.id !== change.id));
-      else if ((change.message.itemId ?? null) === itemId) setMessages((list) => upsertMessage(list, change.message));
+      else if (inThread(change.message, { itemId, peerId, me: profile.id })) setMessages((list) => upsertMessage(list, change.message));
     });
     return () => {
       alive = false;
       off();
     };
-  }, [eventId, itemId]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [eventId, itemId, peerId]);
 
   const listRef = useRef<HTMLDivElement>(null);
   const target = useRef(highlightAt);
@@ -92,7 +98,7 @@ export function ChatThread({
 
   const norm=(v:string)=>v.toLowerCase().replace(/[أإآ]/g,"ا").replace(/[ً-ٟـ]/g,"").trim();
   const matches=search.trim()?messages.filter(m=>norm(m.authorName+" "+m.body).includes(norm(search))):messages;
-  const pinned = itemId ? null : latestPinned(messages);
+  const pinned = itemId || dm ? null : latestPinned(messages);
 
   const send = async (attachment: ChatAttachment | null = null) => {
     const body = text.trim();
@@ -100,7 +106,9 @@ export function ChatThread({
     setBusy(true);
     setError(null);
     try {
-      const m = await sendMessage({ eventId, itemId, body, mentions: parseMentions(body, participants), pinned: asAnnouncement && canPin && !itemId, attachment });
+      const m = dm
+        ? await sendMessage({ eventId, body, mentions: [], recipientId: peerId })
+        : await sendMessage({ eventId, itemId, body, mentions: parseMentions(body, participants), pinned: asAnnouncement && canPin && !itemId, attachment });
       setMessages((list) => upsertMessage(list, m));
       setText("");
       setAsAnnouncement(false);
@@ -167,7 +175,7 @@ export function ChatThread({
        {more&&<button className="p-2 text-sm font-bold text-teal-700" disabled={paging} onClick={async()=>{
         const current=generation.current;page(true);
         try{
-         const older=await listMessages(eventId,itemId,messages[0]);
+         const older=await listMessages(eventId,itemId,messages[0],peerId);
          if(current!==generation.current||!listRef.current)return;
          if(older.length&&!search.trim())beforeHeight.current=listRef.current.scrollHeight-listRef.current.scrollTop;
          setMessages(prev=>[...older,...prev]);hasMore(older.length===300);
@@ -177,7 +185,7 @@ export function ChatThread({
       <div ref={listRef} className={cx("space-y-2 overflow-y-auto", compact ? "max-h-[45dvh]" : "max-h-[60dvh] min-h-[30dvh]")}>
         {loading && <p className="py-6 text-center text-xs text-ink-500">لحظة…</p>}
         {!loading && !messages.length && (
-          <p className="py-8 text-center text-sm text-ink-500">{itemId ? "ما فيه تعليقات على هذا البند بعد." : "ابدأ الكلام مع المشاركين. اكتب @ واسم الشخص عشان يوصله تنبيه."}</p>
+          <p className="py-8 text-center text-sm text-ink-500">{dm ? `محادثة خاصة مع ${peer?.name ?? ""}. ما يشوفها غيركم.` : itemId ? "ما فيه تعليقات على هذا البند بعد." : "ابدأ الكلام مع المشاركين. اكتب @ واسم الشخص عشان يوصله تنبيه."}</p>
         )}
         {matches.map((m) => {
           const mine = m.authorId === profile.id;
@@ -195,12 +203,12 @@ export function ChatThread({
                   {m.pinned && <span aria-label="مثبت"><Icon name="pin" size={13} /></span>}
                   <span>{timeAgo(m.createdAt)}</span>
                   {m.editedAt && <span>معدّلة</span>}
-                  {canPin && !itemId && !m.pinned && (
+                  {canPin && !itemId && !dm && !m.pinned && (
                     <button className="hover:text-teal-700" onClick={() => setPinned(m.id, true).catch(() => setError("تعذّر التثبيت"))}>
                       تثبيت
                     </button>
                   )}
-                  {(mine || isOwner) && (
+                  {(mine || (isOwner && !dm)) && (
                     <button
                       className="hover:text-over-600"
                       onClick={async () => {
@@ -252,10 +260,11 @@ export function ChatThread({
           }}
           rows={2}
           maxLength={2000}
-          placeholder={itemId ? "اكتب تعليقك على البند…" : asAnnouncement ? "نص الإعلان يوصل لكل المشاركين…" : "اكتب رسالتك…"}
+          placeholder={dm ? `رسالة خاصة إلى ${peer?.name ?? ""}…` : itemId ? "اكتب تعليقك على البند…" : asAnnouncement ? "نص الإعلان يوصل لكل المشاركين…" : "اكتب رسالتك…"}
           className="block w-full resize-none bg-transparent px-2 py-1.5 text-sm outline-none placeholder:text-ink-500"
         />
         <div className="flex items-center gap-2 px-1">
+          {!dm && (<>
           <button onClick={() => setPicking((v) => !v)} className="press rounded-full px-2.5 py-1 text-sm text-teal-700 hover:bg-teal-50" aria-label="إشارة لمشارك">
             @
           </button>
@@ -283,6 +292,7 @@ export function ChatThread({
               إعلان مثبت
             </label>
           )}
+          </>)}
           <Button size="sm" className="ms-auto" disabled={!text.trim() || busy} onClick={() => send()}>
             {busy ? "…" : "إرسال"}
           </Button>

@@ -45,7 +45,7 @@ export function CategoryAllocation({ bundle, onChange }: { bundle: EventBundle; 
           const b = breakdown.find((x) => x.key === c.key)!;
           const used = c.allocatedAmount > 0 ? Math.min(100, (b.planned / c.allocatedAmount) * 100) : 0;
           return (
-            <div key={c.id} className="grid grid-cols-[1fr_8rem] items-center gap-3">
+            <div key={c.id} className="grid grid-cols-[minmax(0,1fr)_8rem] items-center gap-3">
               <div>
                 <p className="text-sm font-semibold">
                   <span className="text-saffron-500"><Glyph e={CATEGORY_ICONS[c.key] ?? "▦"} size={16} /></span> {c.name}
@@ -53,7 +53,7 @@ export function CategoryAllocation({ bundle, onChange }: { bundle: EventBundle; 
                 <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-sand-100">
                   <div className={cx("h-full rounded-full", b.planned > c.allocatedAmount && c.allocatedAmount > 0 ? "bg-over-600" : "bg-teal-600")} style={{ width: `${used}%` }} />
                 </div>
-                <p className="num mt-0.5 text-2xs text-ink-500">مخطط في البنود {formatMoney(b.planned, cur)}</p>
+                <p className="mt-0.5 text-2xs text-ink-500">مخطط في البنود <span className="num">{formatMoney(b.planned, cur)}</span></p>
               </div>
               <AmountInput precision={Math.log10(money(cur).scale)}
                 ariaLabel={`المخصص لـ ${c.name}`}
@@ -73,7 +73,7 @@ export function CategoryAllocation({ bundle, onChange }: { bundle: EventBundle; 
             : `التوزيع يتجاوز الميزانية بـ ${formatMoney(-diff, cur)}`}
       </p>
       {totals.plannedBase > 0 && itemsPlanned > 0 && (
-        <p className="num mt-1 text-xs text-ink-500">
+        <p className="mt-1 text-xs text-ink-500">
           مخطط في البنود {formatMoney(itemsPlanned, cur)} · {openToPlan >= 0 ? `باقي للتخطيط ${formatMoney(openToPlan, cur)}` : `البنود تتجاوز الميزانية بـ ${formatMoney(-openToPlan, cur)}`}
         </p>
       )}

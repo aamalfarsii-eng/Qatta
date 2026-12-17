@@ -360,7 +360,7 @@ function KindCard({
                 {l.actual != null ? (
                   <>
                     <p className={cx("num text-sm font-bold", lineOver ? "text-over-600" : "text-ink-900")}>{money(l.actual)}</p>
-                    {l.kind !== "variable" && l.actual !== l.planned && <p className="num text-2xs text-ink-500">المخطط {money(l.planned)}</p>}
+                    {l.kind !== "variable" && l.actual !== l.planned && <p className="text-2xs text-ink-500">المخطط <span className="num">{money(l.planned)}</span></p>}
                   </>
                 ) : (
                   <p className="num text-sm text-ink-500">{money(l.planned)}</p>

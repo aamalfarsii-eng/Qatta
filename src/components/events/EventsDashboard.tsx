@@ -617,7 +617,7 @@ function NewEventForm({ onSubmit, kind }: { kind: NewKind; onSubmit: (input: New
                   <Icon name="plus" size={14} />
                   بند آخر
                 </button>
-                {itemsSum > 0 && <span className="num text-sm text-ink-500">المجموع {formatMoney(itemsSum, "SAR")}</span>}
+                {itemsSum > 0 && <span className="text-sm text-ink-500">المجموع <span className="num">{formatMoney(itemsSum, "SAR")}</span></span>}
               </div>
             </div>
           )}

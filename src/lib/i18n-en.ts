@@ -1911,6 +1911,23 @@ export const EN: Record<string, string> = {
   "دخل (راتب، دخل إضافي…)": "Income (salary, side income…)",
   "هذا الشهر مقفل. افتحه من أسفل الصفحة أو انتقل للشهر الجاي لإضافة سطر.": "This month is closed. Reopen it at the bottom of the page or move to next month to add a line.",
   "صلاحيتك هنا مشاهدة فقط.": "You have view-only access here.",
+
+  // الرسائل الخاصة
+  "عضو": "Member",
+  "رجوع للرسائل الخاصة": "Back to private messages",
+  "الخاص": "Private",
+  "ما فيه أعضاء بحسابات تقدر تراسلهم على الخاص. أضف المشاركين بأرقام جوالاتهم، ولما يسجّلون يظهرون هنا.": "No members with accounts to message privately yet. Add participants by their phone numbers; they appear here once they sign up.",
+  "رسائل بينك وبين شخص واحد، ما يشوفها باقي المشاركين ولا صاحب الحدث.": "Messages between you and one person. Other participants and the event owner can't see them.",
+  "الاقتراحات": "Suggestions",
+  "اقترح": "Suggest",
+  "محادثة خاصة مع {0}. ما يشوفها غيركم.": "Private chat with {0}. Only the two of you can see it.",
+  "رسالة خاصة إلى {0}…": "Private message to {0}…",
+  "جديد": "New",
+  "قيد الدراسة": "Under review",
+  "مرفوض": "Rejected",
+  "نُفّذ": "Done",
+  "التواصل يحتاج تسجيل الدخول بحساب": "Messaging needs you to sign in with an account",
+  "الرسائل الخاصة تحتاج تحديث قاعدة البيانات": "Private messages need a database update",
 };
 
 /** نصوص فيها أرقام أو أسماء متغيرة */
