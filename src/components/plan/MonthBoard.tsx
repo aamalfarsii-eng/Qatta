@@ -310,6 +310,11 @@ function KindCard({
                     <span className={cx("bar-fill block h-full rounded-full", lineOver ? "bg-over-600" : "bg-teal-700")} style={{ width: `${pct}%` }} />
                   </span>
                 )}
+                {lineOver && l.actual != null && l.planned > 0 && (
+                  <span role="status" className="mt-1 block text-xs font-semibold text-over-600">
+                    تجاوزت {l.kind === "variable" ? "السقف" : "المخطط"} بـ <span className="num">{money(l.actual - l.planned)}</span>
+                  </span>
+                )}
               </button>
               <div className="shrink-0 text-left">
                 {l.actual != null ? (

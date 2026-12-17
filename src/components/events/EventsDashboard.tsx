@@ -5,7 +5,7 @@ import dynamic from "next/dynamic";
 import { BrandSignature } from "@/components/brand/BrandMark";
 import { useEffect, useState, type ClipboardEvent, type CSSProperties, type ReactNode } from "react";
 import type { EventSummary, EventType, Profile } from "@/types/budget";
-import { EVENT_TYPE_ICONS, EVENT_TYPE_LABELS } from "@/types/budget";
+import { EVENT_TYPE_ICONS, EVENT_TYPE_LABELS, SUPPORTED_CURRENCIES } from "@/types/budget";
 import type { NewEventInput } from "@/lib/factory";
 import { ChangePasswordForm } from "../auth/ChangePassword";
 import { ThemePicker } from "../theme/ThemePicker";
@@ -13,7 +13,7 @@ import { formatDate, formatMoney, parseAmountInput } from "@/lib/format";
 import { DEFAULT_COUNTRY_CODE, formatPhoneDisplay, isValidPhone, normalizePhone } from "@/lib/phone";
 import { STUCK_PICK, contactsSupported, isNativeApp, parsePastedPeople, pickContacts, pickProblem, type PickedContact } from "@/lib/contacts";
 import { ArtCalmBoat, ArtTwoBoats, SeaHorizon } from "../art/SeaArt";
-import { Badge, Button, canAutoFocus, Card, EmptyState, Field, Segmented, Sheet, TextInput, cx } from "../ui";
+import { Badge, Button, canAutoFocus, Card, EmptyState, Field, Segmented, Select, Sheet, TextInput, cx } from "../ui";
 import { NotificationsBell } from "../talk/NotificationsBell";
 import type { TalkFocus } from "@/lib/talkCore";
 import { FeedbackForm } from "../talk/FeedbackForm";
@@ -370,6 +370,11 @@ function NewEventForm({ onSubmit, kind }: { kind: NewKind; onSubmit: (input: New
   const [rows, setRows] = useState<{ id: number; title: string; amount: string }[]>([{ id: 1, title: "", amount: "" }]);
   const [people, setPeople] = useState<{ id: number; name: string; phone: string }[]>([]);
   const monthly = type === "monthly";
+  // التواريخ والعملة من البداية، حتى لا تبدأ رحلة سويسرا بالريال ثم تحتاج تحويلًا لاحقًا
+  const [currency, setCurrency] = useState("SAR");
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
+  const badDates = !!from && !!to && to < from;
   const phoneOf = (t: string) => (t.trim() ? normalizePhone(t, DEFAULT_COUNTRY_CODE) : null);
   const badPhone = people.some((p) => p.phone.trim() && !isValidPhone(phoneOf(p.phone)));
   const setPerson = (id: number, patch: Partial<{ name: string; phone: string }>) => setPeople((xs) => xs.map((p) => (p.id === id ? { ...p, ...patch } : p)));
@@ -444,14 +449,14 @@ function NewEventForm({ onSubmit, kind }: { kind: NewKind; onSubmit: (input: New
   const itemsSum = rows.reduce((a, r) => a + amountOf(r.amount), 0);
 
   const create = () => {
-    if (!name.trim() || badPhone) return;
+    if (!name.trim() || badPhone || badDates) return;
     const participants = people
       .filter((p) => p.name.trim() || p.phone.trim())
       .map((p) => {
         const ph = phoneOf(p.phone);
         return { name: p.name.trim() || formatPhoneDisplay(ph), phoneNormalized: ph };
       });
-    const base = { name, type, ...(participants.length ? { participants } : {}) };
+    const base = { name, type, ...(participants.length ? { participants } : {}), ...(!project && !monthly ? { baseCurrency: currency, startDate: from || null, endDate: to || from || null } : {}) };
     if (monthly) return onSubmit(base);
     const amounts=mode==="total"?[total]:rows.map(row=>row.amount);
     if(amounts.some(raw=>raw.trim()&&parseAmountInput(raw)==null))return void tell("راجع المبالغ. اكتب الآلاف دون فواصل والكسور بنقطة.");
@@ -500,6 +505,23 @@ function NewEventForm({ onSubmit, kind }: { kind: NewKind; onSubmit: (input: New
           enterKeyHint="next"
         />
       </Field>
+      {!monthly && !project && (
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="من">
+            <TextInput type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
+          </Field>
+          <Field label="إلى" error={badDates ? "تاريخ النهاية قبل البداية" : null} errorId="new-event-to">
+            <TextInput type="date" value={to} min={from || undefined} onChange={(e) => setTo(e.target.value)} aria-invalid={badDates} />
+          </Field>
+          <Field label="العملة الأساسية" className="col-span-2" hint="عملة الميزانية والتسوية. تقدر تسجل كل مصروف بعملته.">
+            <Select value={currency} onChange={(e) => setCurrency(e.target.value)}>
+              {SUPPORTED_CURRENCIES.map((c) => (
+                <option key={c} value={c}>{c}</option>
+              ))}
+            </Select>
+          </Field>
+        </div>
+      )}
       {!monthly && (
         <div className="space-y-3">
           <div className="flex items-center justify-between gap-3">

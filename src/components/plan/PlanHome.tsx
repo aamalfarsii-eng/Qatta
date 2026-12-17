@@ -370,6 +370,11 @@ export function PlanHome({
         <div className="relative mt-4 text-center">
           <p className="text-xs text-white/70">{closed ? "أُقفل والمتبقي توزّع" : "المتبقي الآن"}</p>
           <p className={cx("num mt-0.5 font-display text-4xl font-bold", t.remaining < 0 && "text-[#ffb3a3]")}>{money(t.remaining)}</p>
+          {!closed && t.income.actual <= 0 && t.income.planned > 0 && (
+            <p className="mt-1 text-xs text-white/80">
+              المتوقع بعد وصول الدخل <span className="num font-bold">{money(t.remaining + t.income.planned)}</span> · سجّل وصول الراتب من «الدخل»
+            </p>
+          )}
           <div className="mx-auto mt-3 h-1.5 max-w-xs overflow-hidden rounded-full bg-white/15">
             <div className="bar-fill h-full rounded-full bg-saffron-500" style={{ width: `${spentPct}%` }} />
           </div>

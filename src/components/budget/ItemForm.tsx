@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { BudgetCategory, BudgetEvent, CategoryKey, ExpenseItem, Participant } from "@/types/budget";
 import { CATEGORY_ICONS, CATEGORY_KEYS, CATEGORY_LABELS, SUPPORTED_CURRENCIES } from "@/types/budget";
 import { toBase } from "@/lib/accounting";
@@ -119,8 +119,20 @@ export function ItemForm({
     });
   };
 
+  // Enter في أي حقل يحفظ البند: نُخرج المؤشر أولًا ليُعتمد المبلغ المكتوب، ثم نحفظ بعد تحديث الحالة
+  const saveRef = useRef(save);
+  saveRef.current = save;
   return (
-    <div className="space-y-4">
+    <div
+      className="space-y-4"
+      onKeyDown={(e) => {
+        const t = e.target;
+        if (e.key !== "Enter" || e.nativeEvent.isComposing || !(t instanceof HTMLInputElement) || ["checkbox", "radio", "file"].includes(t.type)) return;
+        e.preventDefault();
+        t.blur();
+        window.setTimeout(() => saveRef.current(), 0);
+      }}
+    >
       <Field label="وش المصروف؟">
         <TextInput
           value={title}
