@@ -1,9 +1,11 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import type { BudgetCategory, BudgetEvent, CategoryKey, ExpenseItem, Participant } from "@/types/budget";
+import type { BudgetCategory, BudgetEvent, CategoryKey, ExpenseItem, ItemPayer, ItemSplitRule, Participant } from "@/types/budget";
 import { CATEGORY_ICONS, CATEGORY_KEYS, CATEGORY_LABELS, SUPPORTED_CURRENCIES } from "@/types/budget";
-import { toBase } from "@/lib/accounting";
+import { currencyDecimals, itemSplitIssue, toBase } from "@/lib/accounting";
+import { PayersEditor, SplitEditor } from "./SplitEditor";
+import { splitsV2Enabled } from "@/lib/features";
 import {useRate} from "./useRate";
 import { createItem } from "@/lib/factory";
 import { formatMoney } from "@/lib/format";
@@ -37,9 +39,12 @@ export function ItemForm({
   onSave,
   onDelete,
   knownVendors = [],
+  advancedSplits = true,
 }: {
   /** أسماء الجهات المستخدمة سابقًا في الحدث، للاختيار بدل الكتابة (تجنّب جهة مكررة بخطأ إملائي) */
   knownVendors?: string[];
+  /** صفحة المشاركة للضيوف لا تحفظ التقسيم المخصص */
+  advancedSplits?: boolean;
   event: BudgetEvent;
   participants: Participant[];
   categories?: BudgetCategory[];
@@ -109,16 +114,20 @@ export function ItemForm({
   const [dueDate, setDueDate] = useState(initial?.dueDate ?? "");
   const [phaseId, setPhaseId] = useState(initial?.phaseId ?? "");
   const [notes, setNotes] = useState(initial?.notes ?? "");
-  const [details, setDetails] = useState(event.type==="project");
+  const [details, setDetails] = useState(event.type==="project"||!!initial?.splitRule||!!initial?.payers?.length);
+  const [splitRule, setSplitRule] = useState<ItemSplitRule | null>(initial?.splitRule && initial.splitRule.mode !== "weight" ? initial.splitRule : null);
+  const [payers, setPayers] = useState<ItemPayer[] | null>(initial?.payers?.length ? initial.payers : null);
+  const [issue, setIssue] = useState<string | null>(null);
 
-  const precision=currency==="JPY"?0:["OMR","KWD","BHD"].includes(currency)?3:2;
+  const precision=currencyDecimals(currency);
+  const v2 = advancedSplits && splitsV2Enabled();
   const foreign = currency !== event.baseCurrency;
   const changeCurrency = (c: string) => {
     setCurrency(c);
     resetRate();
   };
 
-  const needsPayer = paid && (amount ?? 0) > 0 && participants.length > 0 && !paidBy;
+  const needsPayer = paid && (amount ?? 0) > 0 && participants.length > 0 && !paidBy && !payers?.length;
   const sharing = participants.filter((p) => !excluded.includes(p.id));
   const payerName = participants.find((p) => p.id === paidBy)?.displayName;
   const categoryName = categories?.find((c) => c.key === categoryKey)?.name ?? CATEGORY_LABELS[categoryKey] ?? "مصروف";
@@ -134,7 +143,12 @@ export function ItemForm({
     const base = editing ? ({ ...(initial as ExpenseItem) } as ExpenseItem) : createItem(event, { title: title || "بند", categoryKey, monthKey });
     const value = amount ?? 0;
     const planned = paid ? planOverride ?? keptPlan ?? value : value;
-    onSave({
+    const multiPayers = paid && payers?.length ? payers.filter((p) => p.amount > 0) : null;
+    // نرسل الحقول الجديدة فقط عند استخدامها أو عند مسح قيمة سابقة
+    const extra: Partial<ExpenseItem> = {};
+    if (splitRule || initial?.splitRule) extra.splitRule = splitRule;
+    if (multiPayers?.length || initial?.payers?.length) extra.payers = multiPayers?.length ? multiPayers : null;
+    const draft = {
       ...base,
       title: title.trim() || categoryName,
       ...(event.type === "project" ? { phaseId: phaseId || null } : {}),
@@ -150,8 +164,18 @@ export function ItemForm({
       dueDate: dueDate || null,
       notes: notes.trim() || null,
       excludedParticipantIds: excluded,
+      ...extra,
+      ...(multiPayers?.length ? { paidByParticipantId: multiPayers[0].participantId } : {}),
       updatedAt: new Date().toISOString(),
-    });
+    } as ExpenseItem;
+    const problem = participants.length ? itemSplitIssue(draft, participants) : null;
+    if (problem && (splitRule || multiPayers?.length)) {
+      setIssue(problem);
+      setDetails(true);
+      return;
+    }
+    setIssue(null);
+    onSave(draft);
   };
 
   // Enter في أي حقل يحفظ البند: نُخرج المؤشر أولًا ليُعتمد المبلغ المكتوب، ثم نحفظ بعد تحديث الحالة
@@ -242,8 +266,8 @@ export function ItemForm({
       >
         <span className="min-w-0">
           <span className="font-semibold">{categoryName}</span>
-          {paid && <> · {needsPayer ? "حدد من دفع" : `دفعها ${paidBy && paidBy === meParticipantId ? "أنت" : payerName ?? "—"}`}</>}
-          {participants.length > 1 && <> · {excluded.length ? `على ${sharing.length} من ${participants.length}` : "على الكل"}</>}
+          {paid && <> · {needsPayer ? "حدد من دفع" : payers?.length ? `دفعها ${payers.length} أشخاص` : `دفعها ${paidBy && paidBy === meParticipantId ? "أنت" : payerName ?? "—"}`}</>}
+          {participants.length > 1 && <> · {splitRule ? (splitRule.mode === "percent" ? "بنسب محددة" : "بمبالغ محددة") : excluded.length ? `على ${sharing.length} من ${participants.length}` : "على الكل"}</>}
           {foreign && <> · {currency}</>}
         </span>
         <span className="shrink-0 font-bold text-teal-700">{details ? "إخفاء" : "تفاصيل"}</span>
@@ -281,17 +305,18 @@ export function ItemForm({
           )}
 
           {paid && participants.length > 0 && (
-            <Field label="مين دفع؟">
-              <Select value={paidBy} onChange={(e) => setPaidBy(e.target.value)}>
-                <option value="">— لم يُحدد —</option>
-                {participants.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.displayName}
-                    {p.id === meParticipantId ? " (أنت)" : ""}
-                  </option>
-                ))}
-              </Select>
-            </Field>
+            <PayersEditor
+              allowMulti={v2}
+              participants={participants}
+              meParticipantId={meParticipantId}
+              paidBy={paidBy}
+              setPaidBy={setPaidBy}
+              payers={payers}
+              setPayers={setPayers}
+              amount={amount}
+              currency={currency}
+              precision={precision}
+            />
           )}
 
           {participants.length > 1 && (
@@ -316,6 +341,18 @@ export function ItemForm({
                 })}
               </div>
             </Field>
+          )}
+
+          {v2 && participants.length > 1 && (
+            <SplitEditor
+              participants={participants}
+              excluded={excluded}
+              rule={splitRule}
+              onChange={setSplitRule}
+              amount={amount}
+              currency={currency}
+              precision={precision}
+            />
           )}
 
           <div className="grid grid-cols-2 gap-3">
@@ -372,6 +409,7 @@ export function ItemForm({
         </div>
       )}
 
+      {issue && <p role="alert" className="rounded-xl bg-saffron-100 px-3 py-2 text-sm font-semibold text-saffron-800">{issue}</p>}
       {foreign&&!details&&<button type="button" onClick={()=>setDetails(true)}>{hint} · تعديل سعر الصرف</button>}
       <div className="flex gap-2 pt-1">
         <Button size="lg" className="h-14 flex-1 text-lg" onClick={save}>

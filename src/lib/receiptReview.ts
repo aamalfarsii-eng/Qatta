@@ -1,6 +1,7 @@
 import {minorUnits} from "./minorUnits.ts";
+import {currencyDecimals} from "./accounting.ts";
 export function digitsFor(currency:string){
- return currency==="JPY"?0:["KWD","BHD","OMR"].includes(currency)?3:2;
+ return currencyDecimals(currency);
 }
 export function receiptSummary(rows:{amount:number;phaseId?:string|null}[],currency:string,total:number|null,defaultPhase=""){
  const factor=10**digitsFor(currency);

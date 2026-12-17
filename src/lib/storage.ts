@@ -590,6 +590,8 @@ function rowToItem(r: Row, excluded: string[]): ExpenseItem {
     paidByParticipantId: str(r.paid_by_participant_id),
     dueDate: str(r.due_date),
     excludedParticipantIds: excluded,
+    ...(r.split_rule && typeof r.split_rule === "object" ? { splitRule: r.split_rule as ExpenseItem["splitRule"] } : {}),
+    ...(Array.isArray(r.payers) && r.payers.length ? { payers: r.payers as ExpenseItem["payers"] } : {}),
     notes: str(r.notes),
     createdAt: String(r.created_at ?? nowIso()),
     updatedAt: String(r.updated_at ?? nowIso()),
@@ -614,6 +616,9 @@ const itemToRow = (i: ExpenseItem): Row => ({
   paid_by_participant_id: i.paidByParticipantId,
   due_date: i.dueDate,
   notes: i.notes,
+  // الأعمدة الجديدة تُرسل فقط عند استخدامها حتى تبقى البنود القديمة متوافقة
+  ...(i.splitRule !== undefined ? { split_rule: i.splitRule && i.splitRule.mode !== "weight" ? i.splitRule : null } : {}),
+  ...(i.payers !== undefined ? { payers: i.payers && i.payers.length ? i.payers : null } : {}),
 });
 
 const rowToSettlement = (r: Row): Settlement => ({
@@ -624,6 +629,10 @@ const rowToSettlement = (r: Row): Settlement => ({
   amount: num(r.amount),
   completedAt: String(r.completed_at),
   ...(r.month_key ? { monthKey: String(r.month_key) } : {}),
+  ...(r.confirmation ? { confirmation: r.confirmation as Settlement["confirmation"] } : {}),
+  ...(r.confirmed_at ? { confirmedAt: String(r.confirmed_at) } : {}),
+  ...(r.proof_path ? { proofPath: String(r.proof_path) } : {}),
+  ...(r.note ? { note: String(r.note) } : {}),
 });
 
 const settlementToRow = (s: Settlement): Row => ({
@@ -634,6 +643,10 @@ const settlementToRow = (s: Settlement): Row => ({
   amount: s.amount,
   completed_at: s.completedAt,
   ...(s.monthKey !== undefined ? { month_key: s.monthKey } : {}),
+  ...(s.confirmation !== undefined ? { confirmation: s.confirmation } : {}),
+  ...(s.confirmedAt !== undefined ? { confirmed_at: s.confirmedAt } : {}),
+  ...(s.proofPath !== undefined ? { proof_path: s.proofPath } : {}),
+  ...(s.note !== undefined ? { note: s.note } : {}),
 });
 
 function rowsToBundle(r: Row): EventBundle {

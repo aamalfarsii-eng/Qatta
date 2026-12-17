@@ -258,6 +258,7 @@ export function SharedEventView({ token }: { token: string }) {
       <Sheet open={!!editing} onClose={() => setEditing(null)} title={editing?.isNew ? "مصروف جديد" : "تعديل البند"}>
         {editing && (
           <ItemForm
+            advancedSplits={false}
             key={editing.draft.id ?? "new"}
             event={event}
             participants={monthKey ? activeParticipants(loaded, monthKey) : participants}
