@@ -52,8 +52,6 @@ export function ReceiptImport({
     setFiles(all);
   };
   const pages=files.length>1&&files.length<=5&&files.every(f=>f.type.startsWith("image/"));
-  // الضريبة جزء من أسعار البنود (لا تُعدّل ولا تُلغى)، ونعرض مبلغها للعلم فقط
-  const tax=incoming&&Number(incoming.tax)>0?Number(incoming.tax):null;
   const [acceptGap,setAcceptGap]=useState(false);
   const currency = result?.currency || event.baseCurrency;
   const {rate,hint,setRate}=useRate(currency,event.baseCurrency);
@@ -149,10 +147,6 @@ export function ReceiptImport({
             <span className="text-ink-500">المختار {chosen.length} من {rows.length}</span>
             <span className="tabular-nums">{formatMoney(sum, currency)}</span>
           </div>
-          {tax!=null&&<div className="mt-1 flex items-baseline justify-between text-sm text-ink-500">
-            <span>منها ضريبة (ضمن الأسعار)</span>
-            <span className="tabular-nums">{formatMoney(tax, currency)}</span>
-          </div>}
           {gap != null && gap !== 0 && (
             <p className="mt-1 text-xs text-ink-500">
               مجموع الفاتورة {formatMoney(result.total ?? 0, currency)}، والفرق <span className={gap > 0 ? "text-over-600" : "text-save-600"}>{formatMoney(Math.abs(gap), currency)}</span>. راجع الأسطر قبل التأكيد.

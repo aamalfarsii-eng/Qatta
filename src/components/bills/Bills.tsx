@@ -176,8 +176,8 @@ export default function Bills({owner,close,openEvent,events=[],current,initialFi
     const digits=draft.currency==="JPY"?0:["KWD","BHD","OMR"].includes(draft.currency)?3:2;
     if((amount.split(".")[1]?.length||0)>digits)return say("عدد المنازل العشرية المسموح لهذه العملة "+digits);
     const tax=toLatinDigits((draft.tax||"").trim()).replace(/[٫,]/g,".");
-    if(tax&&(!/^\d+(\.\d{1,3})?$/.test(tax)||(tax.split(".")[1]?.length||0)>digits))return say("اكتب الضريبة رقمًا، مثل 15.75");
-    if(tax&&amount&&Number(tax)>=Number(amount))return say("الضريبة لازم تكون أقل من الإجمالي.");
+    // الضريبة لا تظهر للمستخدم (الأسعار والإجمالي شاملة). نحتفظ بها داخليًا فقط إن كانت سليمة
+    const taxOk=!!tax&&/^\d+(\.\d{1,3})?$/.test(tax)&&(tax.split(".")[1]?.length||0)<=digits&&(!amount||Number(tax)<Number(amount));
     if(unreadableLine(draft.vendor))return say("اسم المتجر غير مقروء. اكتب الاسم من أصل الفاتورة قبل الحفظ.");
     const duplicate=rows.find(r=>r.id!==draft.id&&normalize(r.vendor)===normalize(draft.vendor)&&(
       (draft.ref.trim()&&normalize(r.ref)===normalize(draft.ref))||
@@ -186,7 +186,7 @@ export default function Bills({owner,close,openEvent,events=[],current,initialFi
     const products=draft.products.filter(p=>p.name.trim()||p.until||p.serial).map(p=>({...p,qty:qtyField(p.qty)}));
     if(draft.products.some(p=>p.qty?.trim()&&cleanQty(p.qty)==null))return say("الكمية لازم تكون رقم أكبر من صفر.");
     if(!draft.vendor.trim()||!draft.currency||!draft.date||products.some(p=>!p.name.trim()||(p.until&&p.until<draft.date)))return say("أكمل المتجر والعملة والتاريخ واسم كل منتج. تأكد أن الضمان لا ينتهي قبل الشراء.");
-    const bill={...draft,amount,tax:tax&&Number(tax)>0?tax:undefined,products,updated:Math.max(Date.now(),draft.updated+1)};
+    const bill={...draft,amount,tax:taxOk&&Number(tax)>0?tax:undefined,products,updated:Math.max(Date.now(),draft.updated+1)};
     void run(async()=>{
       if(!personal&&!draft.updated){
         if(!targets.length||!send)return say("اختر وجهة للحفظ");
@@ -282,7 +282,7 @@ export default function Bills({owner,close,openEvent,events=[],current,initialFi
       <p>للحساب المتصل، تتزامن الفواتير ومرفقاتها المشفّرة تلقائيًا مع حسابك، بما في ذلك الحذف. انتظر ظهور «تمت المزامنة» قبل تغيير الجهاز.</p>
     </details>
         </>:<>
-        <article>{count>1&&<div className="bill-row my-2 items-center"><b>فاتورة {count-later.length} من {count}</b>{later.length>0&&<button type="button" onClick={async ()=>{if(edit&&!(await ask("تتخطى هذي الفاتورة بدون حفظ؟")))return;next()}}>{edit?"تخطَّ":"التالية"} · بقي {later.length}</button>}</div>}{!edit&&<div className="rounded-2xl bg-teal-900 p-4 text-white"><h2>{unreadableLine(draft.vendor)?"اسم غير مقروء · راجع الأصل وعدّل المتجر":draft.vendor}</h2><p className="text-2xl font-bold">{draft.amount&&money(draft.amount,draft.currency)}</p>{draft.tax&&<p className="text-sm opacity-90">الضريبة {money(draft.tax,draft.currency)}</p>}<span>{draft.date}</span></div>}{(personal||draft.updated>0)&&<h2>رقم الأرشيف <bdi>{paperLabel(draft)}</bdi></h2>}
+        <article>{count>1&&<div className="bill-row my-2 items-center"><b>فاتورة {count-later.length} من {count}</b>{later.length>0&&<button type="button" onClick={async ()=>{if(edit&&!(await ask("تتخطى هذي الفاتورة بدون حفظ؟")))return;next()}}>{edit?"تخطَّ":"التالية"} · بقي {later.length}</button>}</div>}{!edit&&<div className="rounded-2xl bg-teal-900 p-4 text-white"><h2>{unreadableLine(draft.vendor)?"اسم غير مقروء · راجع الأصل وعدّل المتجر":draft.vendor}</h2><p className="text-2xl font-bold">{draft.amount&&money(draft.amount,draft.currency)}</p><span>{draft.date}</span></div>}{(personal||draft.updated>0)&&<h2>رقم الأرشيف <bdi>{paperLabel(draft)}</bdi></h2>}
         {!edit&&send&&<details><summary>نسخ إلى حدث أو مشروع</summary>
           {destinations}<button className="main w-full" disabled={!targets.length} onClick={()=>void run(()=>send(targets,draft),"تعذّر فتح الوجهات، راجع صلاحياتك.")}>مراجعة الوجهات</button>
         </details>}
@@ -298,7 +298,6 @@ export default function Bills({owner,close,openEvent,events=[],current,initialFi
           <label>تاريخ الشراء<input type="date" value={draft.date} onChange={e=>change({date:e.target.value})}/></label>
           <div className="bill-row"><label>الإجمالي<input inputMode="decimal" value={draft.amount} onChange={e=>change({amount:e.target.value})}/></label>
           <label>العملة<select value={draft.currency} onChange={e=>change({currency:e.target.value})}><option value="">اختر العملة</option>{SUPPORTED_CURRENCIES.map(c=><option key={c} value={c}>{c==="SAR"?"ريال سعودي":c}</option>)}</select></label></div>
-          <label>الضريبة<input inputMode="decimal" placeholder="ضمن الإجمالي" value={draft.tax||""} onChange={e=>change({tax:e.target.value})}/></label>
           <label>مكان النسخة الورقية<input placeholder="الدولاب 1 · الملف الأزرق · الجيب 4" value={draft.folder} onChange={e=>change({folder:e.target.value})}/></label>
           <label>ملاحظات<input value={draft.notes} onChange={e=>change({notes:e.target.value})}/></label>
           <h2>المنتجات والضمان</h2>
