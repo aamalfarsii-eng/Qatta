@@ -48,7 +48,11 @@ export function printHtml(html: string): void {
 export function downloadText(text: string, name: string, type = "text/csv;charset=utf-8"): void {
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([text], { type }));
-  a.download = name;
+  // أسماء الملفات: نحذف الرموز الممنوعة في أنظمة الملفات
+  a.download = name.replace(/[\\/:*?"<>|]+/g, "-");
+  a.style.display = "none";
+  document.body.appendChild(a);
   a.click();
+  a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 30000);
 }

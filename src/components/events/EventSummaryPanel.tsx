@@ -5,6 +5,9 @@ import {formatMoney} from "@/lib/format";
 import {exportCsv} from "@/lib/exportCsv";
 import {today} from "@/lib/project";
 import type {EventBundle} from "@/types/budget";
+import {finalReport,finalReportTable} from "@/lib/tripReport";
+import {getLang,t as tr} from "@/lib/i18n";
+import {downloadText,printHtml,tableCsv,tablePrintHtml} from "@/lib/tableExport";
 export function EventSummaryPanel({bundle:b}:{bundle:EventBundle}){
  const e=b.event,t=computeTotals(b),cur=e.baseCurrency,fmt=(n:number)=>formatMoney(n,cur);
  const dated=e.type==="trip"&&e.startDate&&e.endDate&&e.startDate<=e.endDate;
@@ -43,10 +46,31 @@ export function EventSummaryPanel({bundle:b}:{bundle:EventBundle}){
   const rows=[e.name,now,...summary,"البنود · المخطط · الفعلي · الدافع",...b.items.map(i=>[i.title,formatMoney(i.plannedAmount,i.currency),i.actualAmount==null?"غير مدفوع":formatMoney(i.actualAmount,i.currency),name(i.paidByParticipantId||"")].join(" | ")),"التحويلات المقترحة",...computeTransfers(b).map(x=>name(x.fromParticipantId)+" إلى "+name(x.toParticipantId)+" · "+fmt(x.amount))];
   const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["\uFEFF"+rows.join("\n")],{type:"text/plain;charset=utf-8"}));a.download="ملخص "+e.name+".txt";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
  }
+ const report=finalReport(b);
+ function reportExport(kind:"csv"|"pdf"){
+  if(kind==="csv"){
+   const raw=finalReportTable(report);
+   const head=raw.head.map((h,i)=>tr(h)+(i>0?" ("+cur+")":""));
+   downloadText(tableCsv(head,[...raw.rows,raw.foot]),e.name+" - "+tr("التقرير الختامي")+".csv");
+   return;
+  }
+  const v=finalReportTable(report,fmt);
+  printHtml(tablePrintHtml({title:e.name+" · "+tr("التقرير الختامي"),subtitle:tr("تكلفة كل مشارك حسب القسم، وما دفعه، وصافي رصيده (موجب = له، سالب = عليه)"),head:v.head.map(h=>tr(h)),rows:v.rows,foot:v.foot.map(x=>typeof x==="string"?tr(x):x),lang:getLang()}));
+ }
  return <details className="rounded-2xl bg-surface p-4 text-sm"><summary className="cursor-pointer font-bold">{e.type==="trip"?"ملخص الرحلة والميزانية اليومية":"تقرير الحدث"}</summary>
  <div className="space-y-2 pt-3">{summary.map((row,i)=><p key={i}>{row}</p>)}
  {dates.size>0&&<details><summary>مصروف الرحلة حسب تاريخ البند</summary>
  {[...dates].sort(([a],[b])=>a.localeCompare(b)).map(([d,v])=><p key={d} className="py-1"><bdi>{d}</bdi> · {fmt(v)} {d>=e.startDate!&&d<=e.endDate!&&v>t.plannedWithContingency/days?" · فوق المتوسط "+fmt(v-t.plannedWithContingency/days):""}</p>)}</details>}
+ {report.total>0&&b.participants.length>1&&<section aria-label="التقرير الختامي" className="space-y-2 border-t border-sand-100 pt-3">
+  <p className="font-bold">التقرير الختامي لكل مشارك</p>
+  <ul className="space-y-1.5">{report.people.map(p=><li key={p.participantId} className="flex flex-wrap items-baseline justify-between gap-x-3 rounded-xl bg-sand-50 px-3 py-2">
+   <b className="min-w-0 truncate">{p.name}</b>
+   <span className="text-xs text-ink-700">{"تكلفته "+fmt(p.cost)+" · دفع "+fmt(p.paid)}</span>
+   <span className={p.net<0?"num text-xs font-bold text-over-600":"num text-xs font-bold text-save-600"}>{Math.abs(p.net)<0.005?"متساوٍ":p.net>0?"له "+fmt(p.net):"عليه "+fmt(-p.net)}</span>
+  </li>)}</ul>
+  {report.skipped>0&&<p className="text-xs text-saffron-800">{`لم يدخل ${report.skipped} بند لأن تقسيمه غير مكتمل. راجعه في القطة.`}</p>}
+  <div className="flex gap-2"><button type="button" className="rounded-xl border px-3 py-2" onClick={()=>reportExport("csv")}>Excel</button><button type="button" className="rounded-xl border px-3 py-2" onClick={()=>reportExport("pdf")}>PDF</button></div>
+ </section>}
  {e.type==="trip"&&!days&&<p>حدّد تاريخ البداية والنهاية لحساب الميزانية اليومية.</p>}
  <button className="rounded-xl bg-teal-800 px-3 py-2 text-white" onClick={download}>تنزيل ملخص البنود والتسويات</button>
  <button type="button" className="block rounded-xl border px-3 py-2" onClick={spreadsheet}>تنزيل البنود بعناوين عربية وإنجليزية (CSV)</button></div></details>

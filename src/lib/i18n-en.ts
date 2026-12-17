@@ -1722,6 +1722,18 @@ export const EN: Record<string, string> = {
   // قطة متقدمة (دمج #59)
   "المجموع يزيد {0}% عن 100%": "Total is {0}% over 100%",
   "المجموع يزيد {0} عن المبلغ": "Total is {0} over the amount",
+
+  // التقرير الختامي
+  "التقرير الختامي": "Final report",
+  "تكلفة كل مشارك حسب القسم، وما دفعه، وصافي رصيده (موجب = له، سالب = عليه)": "Each person's cost by category, what they paid, and their net balance (positive = owed to them, negative = they owe)",
+  "تكلفته {0} · دفع {1}": "Cost {0} · paid {1}",
+  "تكلفته": "Cost",
+  "متساوٍ": "Even",
+  "له {0}": "Gets {0}",
+  "عليه {0}": "Owes {0}",
+  "لم يدخل {0} بند لأن تقسيمه غير مكتمل. راجعه في القطة.": "{0} items were left out because their split is incomplete. Check them in Qatta.",
+  "التقرير الختامي لكل مشارك": "Final report per person",
+  "الصافي": "Net",
 };
 
 /** نصوص فيها أرقام أو أسماء متغيرة */
