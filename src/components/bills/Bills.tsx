@@ -229,7 +229,7 @@ export default function Bills({owner,close,openEvent,events=[],current,initialFi
       <input hidden ref={camera} type="file" accept="image/*" capture="environment" aria-label="كاميرا" onChange={e=>{attach(e.target.files?.[0]);e.target.value=""}}/>
       <input hidden ref={upload} multiple type="file" accept="image/jpeg,image/png,image/webp,image/gif,application/pdf" aria-label="ملف الفاتورة" onChange={e=>{const chosen=Array.from(e.target.files||[]);if(draft)replace(chosen);else queue(a=>[...a,...chosen]);e.target.value=""}}/>
       {!draft&&<section><h2>إضافة فاتورة</h2>
-        <button className="flex w-full flex-col items-center gap-2" style={{border:"2px dashed #91a8b5",padding:"1.3rem"}} onClick={()=>upload.current?.click()}><IconChip name="receipt" size={24}/>ارفع</button>
+        <button className="flex w-full flex-col items-center gap-2" style={{border:"2px dashed #91a8b5",padding:"1.3rem"}} onClick={()=>upload.current?.click()}><IconChip name="receipt" size={24}/>ارفع صورة أو PDF</button>
         {batch.map((f,i)=><button key={i} onClick={()=>queue(a=>a.filter((_,k)=>k!==i))}>{f.name} ×</button>)}
         {batch.length>1&&batch.length<=5&&batch.every(f=>f.type.startsWith("image/"))&&<label className="flex items-center gap-2"><input type="checkbox" checked={asOne} onChange={e=>setAsOne(e.target.checked)}/>صفحات لفاتورة وحدة</label>}
         {batch.length>0&&<button className="main" onClick={()=>pick(batch,true,asOne&&batch.length<=5&&batch.every(f=>f.type.startsWith("image/")))}>{batch.length>1?"اقرأ "+batch.length+" فواتير":"اقرأ"}</button>}

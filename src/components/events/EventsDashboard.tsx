@@ -24,6 +24,8 @@ import type { OtpAuth } from "@/lib/storage";
 import { SmsCode } from "../auth/SmsCode";
 import { smsLoginEnabled } from "@/lib/smsFlag";
 import { dashboardAlerts } from "@/lib/alerts";
+import { getStorage } from "@/lib/storage";
+import { LEGACY_LOCAL_KEY, legacyExport, legacySummary, type LegacySummary } from "@/lib/legacyLocal";
 
 // لون حافة الكرت حسب النوع، مثل كتب AllinLingo
 const SPINE: Record<EventType, string> = {
@@ -780,6 +782,7 @@ function AccountMenu({ profile, isAdmin, canFeedback, canSms, onPick, onSignOut,
           </a>
         )}
       </Card>
+      <LegacyLocalData />
       <p className="text-center text-xs text-ink-500">
         <a href="/privacy" className="inline-flex min-h-11 items-center px-2 underline">سياسة الخصوصية</a>·
         <a href="/terms" className="inline-flex min-h-11 items-center px-2 underline">شروط الاستخدام</a>
@@ -788,6 +791,43 @@ function AccountMenu({ profile, isAdmin, canFeedback, canSms, onPick, onSignOut,
         تسجيل الخروج
       </Button>
     </div>
+  );
+}
+
+/** بيانات الوضع المحلي القديم الباقية في هذا المتصفح (تظهر فقط في وضع السحابة) */
+function LegacyLocalData() {
+  const [info, setInfo] = useState<LegacySummary | null>(null);
+  useEffect(() => {
+    if (getStorage().mode !== "cloud" || window.sessionStorage.getItem("qatta-demo") === "1") return;
+    setInfo(legacySummary(window.localStorage.getItem(LEGACY_LOCAL_KEY)));
+  }, []);
+  if (!info) return null;
+  const download = () => {
+    const raw = window.localStorage.getItem(LEGACY_LOCAL_KEY);
+    if (!raw) return;
+    const url = URL.createObjectURL(new Blob([legacyExport(raw)], { type: "application/json" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `hasba-device-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+  };
+  const remove = async () => {
+    if (!(await ask("حذف البيانات القديمة من هذا المتصفح؟ لا تؤثر على حسابك، ولا يمكن إرجاعها إن لم تنزّل نسخة."))) return;
+    window.localStorage.removeItem(LEGACY_LOCAL_KEY);
+    setInfo(null);
+  };
+  return (
+    <Card className="space-y-2 p-4 text-sm">
+      <p className="font-semibold">بيانات قديمة محفوظة في هذا المتصفح فقط</p>
+      <p className="text-ink-500">
+        {info.events ? `${info.events} ${info.events === 1 ? "حدث" : "أحداث"}${info.names.length ? ": " + info.names.join("، ") : ""}` : "ملف شخصي بلا أحداث"}. هذه من نسخة سابقة للتطبيق ولا تظهر في حسابك. نزّلها إن احتجتها، ثم احذفها من الجهاز، خاصة إن كان الجهاز مشتركًا.
+      </p>
+      <div className="grid grid-cols-2 gap-2">
+        <Button variant="secondary" onClick={download}>تنزيل نسخة</Button>
+        <Button variant="danger" onClick={() => void remove()}>حذف من الجهاز</Button>
+      </div>
+    </Card>
   );
 }
 

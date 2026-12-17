@@ -34,6 +34,7 @@ export function ReceiptImport({
   const [files, setFiles] = useState<File[]>([]);
   const fallback=categories[0]?.key??"supplies";
   const fileRef=useRef<HTMLInputElement>(null);
+  const cameraRef=useRef<HTMLInputElement>(null);
   const result:ParsedReceipt|null=incoming?{vendor:incoming.vendor,date:incoming.date,currency:incoming.currency,total:Number(incoming.amount)||null,lines:[],confidence:"medium"}:null;
   const [vendor,setVendor]=useState(incoming?.vendor||"");
   const [rows,setRows]=useState<(ReceiptRow & {on:boolean;qty:number})[]>(()=>{
@@ -80,7 +81,7 @@ export function ReceiptImport({
   return (
     <div className="space-y-4">
       {!incoming&&<Card className="p-4">
-        <SectionTitle>فواتير</SectionTitle>
+        <SectionTitle>إضافة فاتورة</SectionTitle>
         <button
           onClick={() => fileRef.current?.click()}
           className={cx(
@@ -89,7 +90,7 @@ export function ReceiptImport({
           )}
         >
           <IconChip name="receipt" size={24} className="!size-14" />
-          <span className="mt-2">{files.length ? `${files.length} ${files.length === 1 ? "فاتورة" : "فواتير"} · أضف` : "ارفع"}</span>
+          <span className="mt-2">{files.length ? `${files.length} ${files.length === 1 ? "فاتورة" : "فواتير"} · أضف` : "ارفع صورة أو PDF"}</span>
         </button>
         <input ref={fileRef} type="file" multiple accept="image/jpeg,image/png,image/webp,application/pdf" className="hidden" onChange={(e) => { addFiles(e.target.files); e.target.value = ""; }} />
         {files.length > 0 && (
@@ -102,8 +103,12 @@ export function ReceiptImport({
           </div>
         )}
         {pages&&<label className="mt-2 flex items-center gap-2 text-sm"><input type="checkbox" className="accent-teal-700" checked={long} onChange={e=>setLong(e.target.checked)}/>صفحات لفاتورة وحدة</label>}
-        <Button className="mt-3 w-full" onClick={()=>openBills(files,undefined,pages&&long)} disabled={!files.length}>اقرأ</Button>
-        <Button className="mt-2 w-full" variant="secondary" onClick={()=>openBills()}>اختيار من فواتيري</Button>
+        <input ref={cameraRef} type="file" accept="image/*" capture="environment" className="hidden" aria-label="كاميرا" onChange={(e) => { const f=e.target.files?.[0]; e.target.value = ""; if(f)openBills([f]); }} />
+        {files.length>0&&<Button className="mt-3 w-full" onClick={()=>openBills(files,undefined,pages&&long)}>{files.length>1?`اقرأ ${files.length} فواتير`:"اقرأ"}</Button>}
+        <div className="mt-2 grid grid-cols-2 gap-2">
+          <Button variant="secondary" onClick={()=>cameraRef.current?.click()}>تصوير فاتورة</Button>
+          <Button variant="secondary" onClick={()=>openBills()}>اختيار من فواتيري</Button>
+        </div>
       </Card>}
       {incoming&&<div className="p-3"><b>مراجعة الإضافة إلى {event.name}</b><p>راجع الأسعار قبل تسجيل المصروف.</p><button onClick={cancel}>إلغاء والعودة للفاتورة</button></div>}
       {result && (
