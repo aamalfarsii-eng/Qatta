@@ -6,6 +6,7 @@ import {useMemo,useState} from "react";
 import type {EventBundle,ExpenseItem} from "@/types/budget";
 import {projectReport,vendorKey} from "@/lib/projectReport";
 import {VendorDirectory} from "./VendorDirectory";
+import {Icon} from "../Icon";
 import {formatMoney,formatDate} from "@/lib/format";
 
 export type PaymentAction=(item?:ExpenseItem,vendor?:string)=>void;
@@ -24,6 +25,7 @@ export function ProjectOverview({updateItems,add,bundle,edit,openTask,openPhase}
    next?"أقرب دفعة غير متأخرة «"+next.title+"» بمقدار "+money(r.due(next))+" يوم "+formatDate(next.dueDate):r.payments.some(i=>!i.dueDate)?"توجد دفعات بلا تاريخ. حدّد مواعيدها من تبويب الدفعات.":"لا توجد دفعة قادمة بموعد مسجل."
  ];
  const tabs=["المتابعة","المراحل","الدفعات","الجهات"];
+ const tabIcons=["chart","steps","coins","users"];
  const row="flex w-full items-center justify-between gap-2 border-b border-sand-100 py-3 text-start";
  const link="rounded-xl bg-teal-50 px-3 py-2 text-sm font-bold text-teal-800";
  const breakdown=(a:{planned:number;spent:number;due:number})=><div className="mt-2 grid grid-cols-3 gap-1 text-xs text-ink-500">
@@ -43,10 +45,15 @@ export function ProjectOverview({updateItems,add,bundle,edit,openTask,openPhase}
  }
  return <section className="min-w-0 rounded-3xl border border-sand-200 bg-white p-3 text-sm text-ink-900">
  {edit&&<ProjectRecords updateItems={updateItems} editItem={edit} bundle={bundle} add={add} seed={seed} clear={()=>setSeed("")}/>}
- <div className="mt-3 mb-3 flex flex-wrap gap-2 items-center justify-between"><h2 className="text-base font-bold">متابعة المشروع</h2><ProjectPrint bundle={bundle} r={r}/><button className={link} onClick={download}>نص</button></div>
- <div className="grid grid-cols-4 rounded-2xl bg-sand-100 p-1 text-xs">{tabs.map((t,i)=><button key={t} aria-pressed={tab===i} onClick={()=>setTab(i)} className={"rounded-xl py-3 font-bold "+(tab===i?"bg-teal-800 text-white":"")}>{t}</button>)}</div>
+ <div className="mt-3 mb-3 space-y-2">
+ <h2 className="flex items-center gap-2 text-base font-bold"><span className="grid size-8 place-items-center rounded-xl bg-teal-50 text-teal-800"><Icon name="chart" size={17}/></span>متابعة المشروع</h2>
+ <div className="flex flex-wrap gap-2"><ProjectPrint bundle={bundle} r={r}/><button className="press inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-teal-50 px-3 text-xs font-bold text-teal-900" onClick={download}><Icon name="clipboard" size={15}/>ملف نصي</button></div></div>
+ <div className="relative grid grid-cols-4 rounded-2xl bg-sand-100 p-1 text-xs">
+ <span aria-hidden="true" className="absolute inset-y-1 rounded-xl bg-teal-800 shadow-sm transition-[inset-inline-start] duration-300 ease-[var(--ease-out)]" style={{insetInlineStart:`calc(${tab*25}% + 4px)`,width:"calc(25% - 8px)"}}/>
+ {tabs.map((t,i)=><button key={t} aria-pressed={tab===i} onClick={()=>setTab(i)} className={"press relative z-10 flex flex-col items-center gap-1 rounded-xl py-2.5 font-bold transition-colors duration-300 "+(tab===i?"text-white":"text-ink-700")}><Icon name={tabIcons[i]} size={17}/>{t}</button>)}</div>
+ <div key={tab} className="tab-fade">
  {tab===0&&<>
- <div className="my-3 grid grid-cols-2 gap-2">{[["التكلفة المتوقعة",r.forecast],["متبقي الدفعات",r.remaining]].map(([title,n])=><div key={title} className="rounded-2xl bg-teal-50 p-3">{title}<bdi className="block font-bold">{money(Number(n))}</bdi></div>)}</div>
+ <div className="my-3 grid grid-cols-2 gap-2">{([["التكلفة المتوقعة",r.forecast,"chart"],["متبقي الدفعات",r.remaining,"coins"]] as const).map(([title,n,ic],i)=><div key={title} className="rise rounded-2xl bg-teal-50 p-3" style={{["--d" as string]:i*70+"ms"}}><span className="flex items-center gap-1.5 text-xs text-ink-700"><Icon name={ic} size={14}/>{title}</span><bdi className="mt-1 block text-base font-bold">{money(Number(n))}</bdi></div>)}</div>
  <p className="text-xs text-ink-500">التوقع يجمع الفعلي والمتبقي من البنود المفتوحة. البنود المخططة تقديرية.</p>
  {r.gap>0&&<p className="n-down mt-2">تجاوز متوقع للميزانية بمقدار {money(r.gap)}</p>}
  {!!r.latePayments.length&&<button className={row} onClick={()=>setTab(2)}>دفعات تجاوزت موعدها ({r.latePayments.length})<bdi className="n-down">{money(r.lateAmount)}</bdi></button>}
@@ -84,6 +91,7 @@ export function ProjectOverview({updateItems,add,bundle,edit,openTask,openPhase}
  {r.vendors.map(v=><details key={v.name} className="border-b border-sand-100 py-3"><summary className="cursor-pointer font-bold">{v.name||"بدون جهة"} ({v.items.length}){breakdown(v)}</summary>
  {(()=>{const c=bundle.participants.find(p=>p.projectRole==="contractor"&&p.phoneNormalized&&vendorKey(p.displayName)===vendorKey(v.name));return c?<p className="flex flex-wrap gap-2 py-2 text-sm"><a className={link} href={"tel:"+c.phoneNormalized} dir="ltr">{c.phoneNormalized}</a><a className={link} href={"https://wa.me/"+c.phoneNormalized!.replace(/\D/g,"")} target="_blank" rel="noopener noreferrer">واتساب</a></p>:null})()}
  {v.items.map(payment)}{edit&&v.name&&<button className={link} onClick={()=>edit(undefined,v.name)}>+ جدولة دفعة</button>}</details>)}</div>}
+ </div>
  </section>
 }
 

@@ -1894,6 +1894,14 @@ export const EN: Record<string, string> = {
   // الجهات والإشعارات
   "مقاول": "Contractor",
   "مورد": "Supplier",
+
+  // تنسيق المشروع
+  "ملف المشروع": "Project file",
+  "العقود والتوثيق والتوصيات والسجل": "Contracts, records, recommendations and log",
+  "ملف نصي": "Text file",
+  "قائمة الجهات": "Vendor list",
+  "لا توجد جهة بهذا الاسم. اكتبه كاملًا وسيُحفظ مع البند.": "No vendor by that name. Type it in full and it will be saved with the item.",
+  "لا توجد جهات محفوظة بعد. اكتب الاسم وسيظهر هنا في المرات القادمة.": "No saved vendors yet. Type the name and it will show here next time.",
 };
 
 /** نصوص فيها أرقام أو أسماء متغيرة */

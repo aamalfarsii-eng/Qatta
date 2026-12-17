@@ -382,9 +382,8 @@ export function ItemForm({
                 <TextInput type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
               </Field>
             )}
-            <Field label={event.type==="project"?"المقاول أو الجهة":"الجهة"} className={paid === foreign ? "col-span-2" : ""}>
-              <datalist id="known-vendors">{Array.from(new Set([...participants.filter(p=>p.projectRole==="contractor").map(p=>p.displayName),...knownVendors].map(v=>v.trim()).filter(Boolean))).map(v=><option key={v} value={v}/>)}</datalist>
-              <TextInput list="known-vendors" value={vendor} onChange={(e) => setVendor(e.target.value)} placeholder="متجر، شركة…" />
+            <Field group label={event.type==="project"?"المقاول أو الجهة":"الجهة"} className={paid === foreign ? "col-span-2" : ""}>
+              <VendorCombo label={event.type==="project"?"المقاول أو الجهة":"الجهة"} value={vendor} onChange={setVendor} options={Array.from(new Set([...participants.filter(p=>p.projectRole==="contractor").map(p=>p.displayName),...knownVendors].map(v=>v.trim()).filter(Boolean)))} />
             </Field>
           </div>
 
@@ -423,3 +422,36 @@ export function ItemForm({
   );
 }
 
+
+/** حقل الجهة مع قائمة منسدلة حقيقية (datalist لا يفتح بالسهم في أندرويد) */
+function VendorCombo({ label, value, onChange, options }: { label: string; value: string; onChange: (v: string) => void; options: string[] }) {
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  const q = value.trim().toLowerCase();
+  const exact = options.some((o) => o.toLowerCase() === q);
+  const list = (q && !exact ? options.filter((o) => o.toLowerCase().includes(q)) : options).slice().sort((a, b) => a.localeCompare(b, "ar")).slice(0, 30);
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: PointerEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false); };
+    document.addEventListener("pointerdown", away);
+    return () => document.removeEventListener("pointerdown", away);
+  }, [open]);
+  return (
+    <div ref={box} className="relative">
+      <TextInput aria-label={label} role="combobox" aria-expanded={open} aria-controls="vendor-options" autoComplete="off" value={value} placeholder="متجر، شركة…" className="pe-11"
+        onChange={(e) => { onChange(e.target.value); setOpen(true); }} onKeyDown={(e) => { if (e.key === "Escape") setOpen(false); }} />
+      <button type="button" aria-label="قائمة الجهات" onClick={() => setOpen((o) => !o)} className="press absolute inset-y-0 end-0 grid w-11 place-items-center text-ink-500">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className={cx("transition-transform duration-200", open && "rotate-180")} aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+      </button>
+      {open && (
+        <ul id="vendor-options" role="listbox" className="drop-in absolute inset-x-0 top-full z-30 mt-1 max-h-60 overflow-y-auto rounded-2xl border border-sand-200 bg-surface p-1 shadow-lg">
+          {list.length ? list.map((o) => (
+            <li key={o} role="option" aria-selected={o === value}>
+              <button type="button" className={cx("press block w-full rounded-xl px-3 py-2.5 text-start text-sm", o === value ? "bg-teal-50 font-bold text-teal-900" : "hover:bg-sand-100")} onClick={() => { onChange(o); setOpen(false); }}>{o}</button>
+            </li>
+          )) : <li className="px-3 py-2.5 text-xs leading-relaxed text-ink-500">{options.length ? "لا توجد جهة بهذا الاسم. اكتبه كاملًا وسيُحفظ مع البند." : "لا توجد جهات محفوظة بعد. اكتب الاسم وسيظهر هنا في المرات القادمة."}</li>}
+        </ul>
+      )}
+    </div>
+  );
+}
