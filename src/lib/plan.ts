@@ -582,3 +582,31 @@ export function upcomingFixed(lines:{kind:string;monthKey:string;day:number|null
   .map(l=>({id:l.id,title:l.title,amount:l.planned,day:l.day as number,late:(l.day as number)<today}))
   .sort((a,b)=>a.day-b.day);
 }
+
+/**
+ * فرص التوفير للشهر (بلا ذكاء اصطناعي، من أرقام الأسرة نفسها، والأسطر الخاصة مستبعدة):
+ * - recurring: الالتزامات الثابتة المتكررة وكلفتها السنوية، لمراجعة الاشتراكات.
+ * - overCap: مصروف متغيّر تجاوز سقفه في شهرين على الأقل من آخر ثلاثة أشهر مكتملة.
+ * - trim: أكبر مصروف متغيّر في الشهر وما يوفّره خفضه 10٪ في السنة.
+ */
+export function savingTips(lines: (TrendLine & Pick<MoneyLine, "planned" | "recurring">)[], key: string, householdId: string) {
+ const own=lines.filter(l=>l.householdId===householdId&&!l.isPrivate);
+ const norm=(s:string)=>s.trim().replace(/\s+/g," ");
+ const recurring=own.filter(l=>l.monthKey===key&&l.kind==="fixed"&&l.recurring&&l.planned>0)
+  .map(l=>({title:norm(l.title),monthly:l.planned,yearly:fromCents(toCents(l.planned)*12)}))
+  .sort((a,b)=>b.yearly-a.yearly);
+ const recurringYearly=fromCents(recurring.reduce((s,r)=>s+toCents(r.yearly),0));
+ const past=[1,2,3].map(n=>addMonths(key,-n));
+ const over=new Map<string,{title:string;months:number;excess:number}>();
+ for(const l of own){
+  if(l.kind!=="variable"||!past.includes(l.monthKey)||l.actual==null||!(l.planned>0)||l.actual<=l.planned)continue;
+  const title=norm(l.title);const id=title.toLowerCase();
+  const e=over.get(id)??{title,months:0,excess:0};
+  e.months++;e.excess=fromCents(toCents(e.excess)+toCents(l.actual)-toCents(l.planned));
+  over.set(id,e);
+ }
+ const overCap=[...over.values()].filter(e=>e.months>=2).sort((a,b)=>b.excess-a.excess);
+ const variable=own.filter(l=>l.monthKey===key&&l.kind==="variable"&&(l.actual??0)>0).sort((a,b)=>(b.actual??0)-(a.actual??0))[0];
+ const trim=variable?{title:norm(variable.title),actual:variable.actual as number,yearly:fromCents(Math.round(toCents(variable.actual as number)*0.1)*12)}:null;
+ return {recurring,recurringYearly,overCap,trim,count:(recurring.length?1:0)+overCap.length+(trim?1:0)};
+}

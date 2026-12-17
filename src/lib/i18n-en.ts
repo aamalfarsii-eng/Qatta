@@ -1791,6 +1791,21 @@ export const EN: Record<string, string> = {
 
   // الاستلام والعيوب
   "المعتمِد": "Approved by",
+
+  // الميزانية
+  "فرص التوفير": "Ways to save",
+  "فرص التوفير · {0}": "Ways to save · {0}",
+  "الالتزامات المتكررة تكلّف {0} في السنة": "Recurring commitments cost {0} a year",
+  "في السنة": "a year",
+  "شهريًا": "monthly",
+  "سنويًا": "yearly",
+  ". اجعل السقف واقعيًا أو حدّد سببًا للتقليل.": ". Set a realistic cap or find a reason to cut back.",
+  "أكبر مصروف متغيّر هذا الشهر": "Biggest variable expense this month:",
+  "· خفضه 10٪ يوفّر": "· cutting it 10% saves",
+  "في السنة.": "a year.",
+  "تجاوز سقفه في {0} من آخر 3 أشهر بمجموع": "went over its cap in {0} of the last 3 months, by",
+  "من أرقامكم فقط، والأسطر الخاصة لا تدخل.": "Based only on your own numbers; private lines are excluded.",
+  "راجع الاشتراكات التي لا تستخدمها. الأكبر:": "Review subscriptions you don't use. The biggest:",
 };
 
 /** نصوص فيها أرقام أو أسماء متغيرة */

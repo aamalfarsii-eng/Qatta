@@ -1,7 +1,7 @@
 "use client";
 
 import { Mascot } from "@/components/art/Mascot";
-import {spendingAlerts,upcomingFixed} from "@/lib/plan";
+import {savingTips,spendingAlerts,upcomingFixed} from "@/lib/plan";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { LineKind, MoneyLine, MoneyLineEntry } from "@/types/plan";
 import { uuid } from "@/lib/ids";
@@ -52,6 +52,7 @@ export function MonthBoard({ ctx, lastKnown }: { ctx: PlanCtx; lastKnown: string
   const current=key===String(now.getFullYear())+"-"+String(now.getMonth()+1).padStart(2,"0");
   const forecast=t.variable.actual*days/day;
   const alerts=spendingAlerts(plan.lines,key,plan.household.id);
+  const tips=savingTips(plan.lines,key,plan.household.id);
   const dueSoon=current?upcomingFixed(plan.lines,key,day):[];
   const priorKey=prevMonthKey(key);
   const prior=plan.months.some(m=>m.key===priorKey)||plan.lines.some(l=>l.monthKey===priorKey)||plan.hidden.some(l=>l.monthKey===priorKey)?monthTotals(plan,priorKey):null;
@@ -123,6 +124,15 @@ export function MonthBoard({ ctx, lastKnown }: { ctx: PlanCtx; lastKnown: string
         <summary className="cursor-pointer font-bold">مصروفات أعلى من المعتاد · {alerts.length}</summary>
         <p className="my-2">مصروفات غير خاصة زادت 50٪ على الأقل عن وسيط الأشهر الثلاثة السابقة لنفس الاسم والنوع. قد تكون الزيادة مقصودة.</p>
         {alerts.map((a,i)=><p key={i} className="border-t py-2 break-words"><bdi>{a.title}</bdi> · {money(a.current)} مقارنةً بـ {money(a.typical)} · زيادة {money(a.increase)}</p>)}
+      </details>}
+      {!needsStart&&tips.count>0&&<details className="rounded-2xl bg-surface p-4 text-sm" aria-label="فرص التوفير">
+        <summary className="cursor-pointer font-bold">فرص التوفير · {tips.count}</summary>
+        <p className="my-2 text-xs text-ink-500">من أرقامكم فقط، والأسطر الخاصة لا تدخل.</p>
+        {tips.recurring.length>0&&<div className="border-t py-2"><p className="font-semibold">{"الالتزامات المتكررة تكلّف "+money(tips.recurringYearly)+" في السنة"}</p>
+          <p className="text-xs text-ink-500">راجع الاشتراكات التي لا تستخدمها. الأكبر:</p>
+          {tips.recurring.slice(0,3).map((r,i)=><p key={i} className="break-words text-xs"><bdi>{r.title}</bdi> · {money(r.monthly)} {"شهريًا"} · {money(r.yearly)} {"سنويًا"}</p>)}</div>}
+        {tips.overCap.map((o,i)=><p key={i} className="border-t py-2 break-words"><bdi className="font-semibold">{o.title}</bdi>{` تجاوز سقفه في ${o.months} من آخر 3 أشهر بمجموع `}{money(o.excess)}{". اجعل السقف واقعيًا أو حدّد سببًا للتقليل."}</p>)}
+        {tips.trim&&<p className="border-t py-2 break-words">{"أكبر مصروف متغيّر هذا الشهر "}<bdi className="font-semibold">{tips.trim.title}</bdi>{" · خفضه 10٪ يوفّر "}{money(tips.trim.yearly)}{" في السنة."}</p>}
       </details>}
       {!needsStart&&lines.length>0&&<details className="rounded-2xl bg-surface p-4 text-sm">
        <summary className="cursor-pointer font-bold">{t.plannedRemaining<0?"عجز في الخطة · "+money(-t.plannedRemaining):"مراجعة الخطة ومقارنة المصروف"}</summary>
