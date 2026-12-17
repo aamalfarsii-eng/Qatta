@@ -442,6 +442,8 @@ class LocalAdapter implements StorageAdapter {
 // ============================================================
 
 type Row = Record<string, unknown>;
+/** يُطلق إذا انحفظ الحدث بدون حجوزاته لأن قاعدة البيانات تحتاج ترحيل 202612190004 */
+export const BOOKINGS_PENDING_EVENT = "qatta-bookings-pending";
 const num = (v: unknown, d = 0): number => (v == null || v === "" ? d : Number(v));
 const str = (v: unknown): string | null => (v == null ? null : String(v));
 
@@ -449,6 +451,7 @@ function rowToEvent(r: Row): BudgetEvent {
   return {
     id: String(r.id),
     phases: Array.isArray(r.project_phases) ? r.project_phases as BudgetEvent["phases"] : undefined,
+    bookings: Array.isArray(r.trip_bookings) && r.trip_bookings.length ? (r.trip_bookings as BudgetEvent["bookings"]) : undefined,
     archivedAt: str(r.archived_at),
     months: Array.isArray(r.qatta_months) && r.qatta_months.length ? (r.qatta_months as BudgetEvent["months"]) : undefined,
     ownerId: String(r.owner_id),
@@ -470,6 +473,8 @@ function rowToEvent(r: Row): BudgetEvent {
 const eventToRow = (e: BudgetEvent): Row => ({
   id: e.id,
   ...(e.type === "project" ? { project_phases: e.phases ?? [] } : {}),
+  // الحجوزات تُرسل فقط إذا الحدث فيه حجوزات، حتى لا يتأثر الحفظ قبل تشغيل ترحيلها
+  ...(e.bookings !== undefined ? { trip_bookings: e.bookings } : {}),
   // أعمدة القطة الشهرية تُرسل فقط لهذا النوع حتى لا يتأثر الحفظ قبل تشغيل ترحيلها
   ...(e.type === "monthly" ? { qatta_months: e.months ?? [] } : {}),
   owner_id: e.ownerId,
@@ -981,12 +986,20 @@ class SupabaseAdapter implements StorageAdapter {
 
     // الحفظ على مراحل، وكل ما لا يعتمد على غيره يُرسل في نفس اللحظة بدل واحد ورا الثاني
     // 1) الحدث: المالك يستخدم upsert، والعضو يستخدم update فقط (سياسات RLS)
-    if (event.ownerId === uid) {
-      await run(this.sb.from("events").upsert(eventToRow(event)), "تعذّر حفظ الحدث");
-    } else {
-      const { owner_id: _owner, ...rest } = eventToRow(event);
-      await run(this.sb.from("events").update(rest).eq("id", event.id), "تعذّر حفظ الحدث");
+    // قبل ترحيل الحجوزات (202612190004) ما فيه عمود trip_bookings: نحفظ الباقي ونبلّغ في الآخر
+    let bookingsPending = false;
+    const saveEvent = async (row: Row) => {
+      if (event.ownerId === uid) return (await this.sb.from("events").upsert(row)).error;
+      const { owner_id: _owner, ...rest } = row;
+      return (await this.sb.from("events").update(rest).eq("id", event.id)).error;
+    };
+    let eventError = await saveEvent(eventToRow(event));
+    if (eventError && "trip_bookings" in eventToRow(event) && /trip_bookings/.test(eventError.message)) {
+      const { trip_bookings: _b, ...without } = eventToRow(event);
+      eventError = await saveEvent(without);
+      bookingsPending = !eventError;
     }
+    fail(eventError, "تعذّر حفظ الحدث");
 
     // 2) المشاركون والتصنيفات معاً
     await Promise.all([
@@ -1020,6 +1033,13 @@ class SupabaseAdapter implements StorageAdapter {
 
     // 5) حذف المشاركين المحذوفين أخيراً
     await this.deleteMissing("event_participants", event.id, participants.map((p) => p.id));
+    if (bookingsPending) {
+      // الحجوزات ما انحفظت: نرجعها من النسخة المحلية ونبلّغ الواجهة بدل ما نفشل الحفظ كله
+      const { bookings: _b, ...plain } = event;
+      this.cache.set({ ...bundle, event: plain });
+      if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent(BOOKINGS_PENDING_EVENT));
+      return;
+    }
     this.cache.set(bundle);
   }
 
