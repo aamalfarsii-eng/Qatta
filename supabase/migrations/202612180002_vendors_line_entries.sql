@@ -48,7 +48,7 @@ create policy money_line_entries_select on public.money_line_entries for select 
   using(exists(select 1 from public.money_lines l where l.id=line_id and l.household_id=money_line_entries.household_id));
 
 -- الكتابة: نفس شروط تعديل السطر (عضو يحق له التعديل، صاحب السطر أو المدير، والشهر غير مقفل)
-drop policy if exists money_line_entries_write on public.money_line_entries;
+drop policy if exists money_line_entries_insert on public.money_line_entries;
 create policy money_line_entries_insert on public.money_line_entries for insert to authenticated
   with check(exists(select 1 from public.money_lines l where l.id=line_id and l.household_id=money_line_entries.household_id
     and public.can_edit_household(l.household_id)
