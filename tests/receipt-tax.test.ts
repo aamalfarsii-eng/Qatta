@@ -75,3 +75,18 @@ test("C3: الأسعار تشمل الضريبة فلا تُضاف مرة ثان
   assert.equal(taxPlacement(114.99, 15, 115, "SAR", 3), "included");
   assert.equal(taxPlacement(10.000, 1.5, 11.5, "KWD", 1), "excluded");
 });
+
+test("inclusivePrices: items always end at the invoice total with tax", async () => {
+  const { inclusivePrices } = await import("../src/lib/receiptTax.ts");
+  // أسعار قبل الضريبة 100 + 15 = 115
+  assert.deepEqual(inclusivePrices([60, 40], 115, 15), [69, 46]);
+  // أسعار تشمل الضريبة أصلًا: لا تتغير
+  assert.deepEqual(inclusivePrices([69, 46], 115, 15), [69, 46]);
+  // الإجمالي غير واضح التوزيع: يبقى المجموع = الإجمالي
+  const odd = inclusivePrices([33.33, 33.33, 33.33], 115, null);
+  assert.equal(Math.round(odd.reduce((s, x) => s + x, 0) * 100), 11500);
+  // بدون إجمالي: تُضاف الضريبة المقروءة
+  assert.deepEqual(inclusivePrices([100], null, 15), [115]);
+  // الإجمالي أقل من الأسطر (خصم): لا نغيّر الأسعار
+  assert.deepEqual(inclusivePrices([100, 50], 140, 0), [100, 50]);
+});

@@ -7,7 +7,7 @@ import { formatMoney } from "@/lib/format";
 import type {Bill} from "@/lib/bills";
 import {digitsFor,receiptSummary} from "@/lib/receiptReview";
 import { type ParsedReceipt } from "@/lib/receipt";
-import {spreadTax,taxPlacement} from "@/lib/receiptTax";
+import {inclusivePrices} from "@/lib/receiptTax";
 import {cleanQty,qtyOf,rescale,unitPrice,withQty} from "@/lib/quantity";
 
 import { AmountInput, Button, Card, SectionTitle, Select, TextInput, cx } from "../ui";
@@ -40,7 +40,10 @@ export function ReceiptImport({
   const [rows,setRows]=useState<(ReceiptRow & {on:boolean;qty:number})[]>(()=>{
     if(!incoming)return [];
     const products=incoming.products.length?incoming.products:[{name:incoming.vendor,price:incoming.amount}];
-    return products.map(p=>({title:p.name,qty:qtyOf(p as {qty?:string}),amount:Number(p.price)||(products.length===1?Number(incoming.amount)||0:0),categoryKey:fallback,on:true}));
+    const raw=products.map(p=>Number(p.price)||(products.length===1?Number(incoming.amount)||0:0));
+    // كل بند ينزل بسعره شامل الضريبة، ومجموعها = إجمالي الفاتورة
+    const prices=inclusivePrices(raw,Number(incoming.amount)||null,Number(incoming.tax)||null,incoming.currency||event.baseCurrency);
+    return products.map((p,i)=>({title:p.name,qty:qtyOf(p as {qty?:string}),amount:prices[i],categoryKey:fallback,on:true}));
   });
   const [long,setLong]=useState(false);
   const addFiles=(l:FileList|null)=>{
@@ -49,18 +52,13 @@ export function ReceiptImport({
     setFiles(all);
   };
   const pages=files.length>1&&files.length<=5&&files.every(f=>f.type.startsWith("image/"));
-  // الضريبة حقل لحاله في الفاتورة. عند إضافة البنود نوزعها عليها عشان المجموع يطابق المدفوع
+  // الضريبة جزء من أسعار البنود (لا تُعدّل ولا تُلغى)، ونعرض مبلغها للعلم فقط
   const tax=incoming&&Number(incoming.tax)>0?Number(incoming.tax):null;
-  const base=incoming?.products.length?incoming.products.reduce((s,p)=>s+(Number(p.price)||0),0):0;
-  // نضيف الضريبة على البنود فقط إذا كانت أسعارها قبل الضريبة. لو تشملها (أو ما اتضح) ما نضيفها، عشان ما تنحسب مرتين
-  const placement=taxPlacement(base,tax,incoming?Number(incoming.amount)||null:null,incoming?.currency||event.baseCurrency,incoming?.products.length||1);
-  const [withTax,setWithTax]=useState(placement==="excluded");
   const [acceptGap,setAcceptGap]=useState(false);
   const currency = result?.currency || event.baseCurrency;
   const {rate,hint,setRate}=useRate(currency,event.baseCurrency);
   const picked = rows.filter((r) => r.on && r.amount > 0 && r.title.trim());
-  const shared = tax&&base>0&&withTax?spreadTax(picked.map(r=>r.amount),tax,base,currency):null;
-  const chosen = shared?picked.map((r,i)=>({...r,amount:shared[i]})):picked;
+  const chosen = picked;
   const [phase,setPhase]=useState("");
   const phases=event.type==="project"?event.phases??[]:[];
   const {sum,gap,mixed,phase:single}=receiptSummary(chosen,currency,result?.total??null,phase);
@@ -152,10 +150,9 @@ export function ReceiptImport({
             <span className="tabular-nums">{formatMoney(sum, currency)}</span>
           </div>
           {tax!=null&&<div className="mt-1 flex items-baseline justify-between text-sm text-ink-500">
-            {base>0?<label className="flex items-center gap-2"><input type="checkbox" className="accent-teal-700" checked={withTax} onChange={e=>{setWithTax(e.target.checked);setAcceptGap(false)}}/>أضف الضريبة على البنود</label>:<span>الضريبة</span>}
+            <span>منها ضريبة (ضمن الأسعار)</span>
             <span className="tabular-nums">{formatMoney(tax, currency)}</span>
           </div>}
-          {tax!=null&&base>0&&<p className="mt-1 text-xs text-ink-500">{placement==="included"?"أسعار البنود تشمل الضريبة، فلن تُضاف مرة ثانية.":placement==="excluded"?"أسعار البنود قبل الضريبة، فتوزَّع الضريبة عليها.":"تأكد هل أسعار البنود تشمل الضريبة قبل الإضافة."}</p>}
           {gap != null && gap !== 0 && (
             <p className="mt-1 text-xs text-ink-500">
               مجموع الفاتورة {formatMoney(result.total ?? 0, currency)}، والفرق <span className={gap > 0 ? "text-over-600" : "text-save-600"}>{formatMoney(Math.abs(gap), currency)}</span>. راجع الأسطر قبل التأكيد.

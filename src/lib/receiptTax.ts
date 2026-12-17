@@ -84,3 +84,18 @@ export function taxPlacement(base:number,tax:number|null,total:number|null,curre
  if(Math.abs(b+t-T)<=slack)return "excluded";
  return "unknown";
 }
+
+/**
+ * أسعار البنود شاملة الضريبة كما في إجمالي الفاتورة (قرار المالك: الضريبة لا تُعدّل ولا تُلغى).
+ * لو الإجمالي أكبر من مجموع الأسطر، يوزَّع الفرق (الضريبة) على البنود بنسبة سعر كل بند،
+ * فيصير مجموع البنود = إجمالي الفاتورة بالضبط. لو الأسعار تشمل الضريبة أصلًا تبقى كما هي.
+ * بدون إجمالي: تُوزَّع الضريبة المقروءة إن وجدت.
+ */
+export function inclusivePrices(prices:number[],total:number|null|undefined,tax:number|null|undefined,currency="SAR"):number[]{
+ const scale=10**digitsOf(currency);
+ const base=prices.reduce((s,p)=>s+minorUnits(p,scale),0)/scale;
+ if(!(base>0))return prices;
+ const T=total!=null&&total>0?minorUnits(total,scale):0, B=minorUnits(base,scale);
+ if(T>0)return T>B?spreadTax(prices,(T-B)/scale,base,currency):prices;
+ return tax&&tax>0?spreadTax(prices,tax,base,currency):prices;
+}
