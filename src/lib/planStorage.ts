@@ -16,6 +16,7 @@ import type {
   PlanBundle,
   Pocket,
 } from "../types/plan.ts";
+import type { MoneyLineEntry } from "../types/plan.ts";
 import { DEFAULT_SETTINGS } from "../types/plan.ts";
 import { nowIso, uuid } from "./ids.ts";
 import { getSupabase } from "./supabase.ts";
@@ -38,6 +39,10 @@ export interface PlanStore {
   deletePocket(id: string): Promise<void>;
   upsertTransfers(ts: MoneyTransfer[]): Promise<void>;
   deleteTransfers(ids: string[]): Promise<void>;
+  /** حركات سطر مصروف؛ null إن لم تكن الميزة متاحة بعد (الجدول غير موجود في السحابة) */
+  listEntries(line: MoneyLine): Promise<MoneyLineEntry[] | null>;
+  addEntry(e: MoneyLineEntry): Promise<void>;
+  deleteEntry(e: MoneyLineEntry): Promise<void>;
 }
 
 export function normalizeSettings(raw: unknown): HouseholdSettings {
@@ -85,7 +90,7 @@ function closedYearsOf(raw: unknown): HouseholdSettings["closedYears"] {
 // ------------------------------------------------------------
 
 const LOCAL_KEY = "qatta-plan-v1";
-type LocalPlans = Record<string, Omit<PlanBundle, "hidden" | "activity">>;
+type LocalPlans = Record<string, Omit<PlanBundle, "hidden" | "activity"> & { entries?: MoneyLineEntry[] }>;
 
 class LocalPlanStore implements PlanStore {
   readonly mode = "local" as const;
@@ -174,10 +179,23 @@ class LocalPlanStore implements PlanStore {
     const ids = new Set(lines.map((l) => l.id));
     this.edit(lines[0].householdId, (p) => (p.lines = [...p.lines.filter((x) => !ids.has(x.id)), ...lines]));
   }
+  async listEntries(line: MoneyLine) {
+    const p = this.read()[line.householdId];
+    return sortEntries((p?.entries ?? []).filter((e) => e.lineId === line.id));
+  }
+  async addEntry(e: MoneyLineEntry) {
+    this.edit(e.householdId, (p) => (p.entries = [...(p.entries ?? []).filter((x) => x.id !== e.id), e]));
+  }
+  async deleteEntry(e: MoneyLineEntry) {
+    this.edit(e.householdId, (p) => (p.entries = (p.entries ?? []).filter((x) => x.id !== e.id)));
+  }
   async deleteLines(ids: string[]) {
     const set = new Set(ids);
     const h = this.find((p) => p.lines.some((l) => set.has(l.id)));
-    if (h) this.edit(h, (p) => (p.lines = p.lines.filter((l) => !set.has(l.id))));
+    if (h) this.edit(h, (p) => {
+      p.lines = p.lines.filter((l) => !set.has(l.id));
+      if (p.entries) p.entries = p.entries.filter((e) => !set.has(e.lineId));
+    });
   }
   async upsertPocket(x: Pocket) {
     this.edit(x.householdId, (p) => (p.pockets = [...p.pockets.filter((y) => y.id !== x.id), x]));
@@ -295,7 +313,10 @@ const toActivity = (r: Row): ActivityEntry => ({
 
 class SupabasePlanStore implements PlanStore {
   readonly mode = "cloud" as const;
-  constructor(private sb: SupabaseClient) {}
+  private sb: SupabaseClient;
+  constructor(sb: SupabaseClient) {
+    this.sb = sb;
+  }
 
   async listHouseholds() {
     const { data, error } = await this.sb.from("households").select("*").order("created_at");
@@ -456,6 +477,44 @@ class SupabasePlanStore implements PlanStore {
     const { error } = await this.sb.from("money_transfers").delete().in("id", ids);
     fail(error, "تعذّر حذف التحويل");
   }
+  async listEntries(line: MoneyLine) {
+    const { data, error } = await this.sb.from("money_line_entries").select("*").eq("line_id", line.id).order("spent_on", { ascending: false }).order("created_at", { ascending: false }).limit(200);
+    if (error) {
+      if (missingTable(error)) return null;
+      fail(error, "تعذّر تحميل الحركات");
+    }
+    return sortEntries((data ?? []).map(entryFromRow));
+  }
+  async addEntry(e: MoneyLineEntry) {
+    const { error } = await this.sb.from("money_line_entries").insert({ id: e.id, household_id: e.householdId, line_id: e.lineId, amount: e.amount, spent_on: e.spentOn, note: e.note });
+    fail(error, "تعذّر حفظ الحركة");
+  }
+  async deleteEntry(e: MoneyLineEntry) {
+    const { error } = await this.sb.from("money_line_entries").delete().eq("id", e.id);
+    fail(error, "تعذّر حذف الحركة");
+  }
+}
+
+/** الجدول لم يُنشأ بعد في قاعدة البيانات */
+export function missingTable(error: { code?: string; message?: string }): boolean {
+  return error.code === "42P01" || error.code === "PGRST205" || /could not find the table|does not exist/i.test(error.message ?? "");
+}
+
+export function sortEntries(list: MoneyLineEntry[]): MoneyLineEntry[] {
+  return [...list].sort((a, b) => (a.spentOn === b.spentOn ? b.createdAt.localeCompare(a.createdAt) : b.spentOn.localeCompare(a.spentOn)));
+}
+
+function entryFromRow(r: Record<string, unknown>): MoneyLineEntry {
+  return {
+    id: String(r.id),
+    householdId: String(r.household_id),
+    lineId: String(r.line_id),
+    amount: Number(r.amount),
+    spentOn: String(r.spent_on),
+    note: r.note == null ? null : String(r.note),
+    createdBy: r.created_by == null ? null : String(r.created_by),
+    createdAt: String(r.created_at),
+  };
 }
 
 let store: PlanStore | null = null;

@@ -204,3 +204,16 @@ export const DEFAULT_SETTINGS: HouseholdSettings = {
   investment: { mode: "percent", value: 5 },
   setupDone: false,
 };
+
+/** حركة واحدة على سطر مصروف متغير (مبلغ وتاريخ وملاحظة) */
+export interface MoneyLineEntry {
+  id: string;
+  householdId: string;
+  lineId: string;
+  amount: number;
+  /** YYYY-MM-DD */
+  spentOn: string;
+  note: string | null;
+  createdBy: string | null;
+  createdAt: string;
+}

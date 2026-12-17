@@ -2,7 +2,9 @@
 
 import {spendingAlerts} from "@/lib/plan";
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { LineKind, MoneyLine } from "@/types/plan";
+import type { LineKind, MoneyLine, MoneyLineEntry } from "@/types/plan";
+import { uuid } from "@/lib/ids";
+import { ask } from "@/lib/dialog";
 import { LINE_KIND_LABELS } from "@/types/plan";
 import {
   buildClose,
@@ -504,6 +506,20 @@ function PayForm({ ctx, line, onDone }: { ctx: PlanCtx; line: MoneyLine; onDone:
   const [total, setTotal] = useState<number | null>(line.actual);
   const stamp = new Date().toISOString();
   const left = line.planned - (line.actual ?? 0);
+  const today = localDay();
+  const [day, setDay] = useState(today);
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
+  /** null: سجل الحركات غير متاح (لم يُنشأ جدوله بعد) */
+  const [log, setLog] = useState<MoneyLineEntry[] | null>(null);
+  useEffect(() => {
+    if (!variable) return;
+    let live = true;
+    ctx.entries.listEntries(line).then((l) => live && setLog(l)).catch(() => live && setLog(null));
+    return () => {
+      live = false;
+    };
+  }, [ctx.entries, line, variable]);
 
   if (variable) {
     return (
@@ -512,16 +528,74 @@ function PayForm({ ctx, line, onDone }: { ctx: PlanCtx; line: MoneyLine; onDone:
         <Field label="صرفت الحين" hint={line.planned > 0 ? `باقي من السقف ${ctx.money(left)}` : undefined}>
           <AmountInput value={amount} onCommit={setAmount} nullable ariaLabel="مبلغ الصرف" className="h-12 text-lg" />
         </Field>
+        {log && (
+          <div className="grid grid-cols-[8.5rem_minmax(0,1fr)] gap-2">
+            <Field label="التاريخ">
+              <TextInput type="date" value={day} max={today} onChange={(e) => setDay(e.target.value)} aria-label="تاريخ الصرف" />
+            </Field>
+            <Field label="ملاحظة (اختياري)">
+              <TextInput value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} placeholder="مثل: بنزين، سوبرماركت" aria-label="ملاحظة الصرف" />
+            </Field>
+          </div>
+        )}
         <Button
           size="lg"
           className="w-full"
-          disabled={!amount || amount <= 0}
+          disabled={!amount || amount <= 0 || busy}
           onClick={async () => {
-            if (await ctx.saveLines([{ ...line, actual: Math.round(((line.actual ?? 0) + (amount ?? 0)) * 100) / 100, updatedAt: stamp }], "سُجّل")) onDone();
+            const value = amount ?? 0;
+            setBusy(true);
+            try {
+              if (!(await ctx.saveLines([{ ...line, actual: Math.round(((line.actual ?? 0) + value) * 100) / 100, updatedAt: stamp }], "سُجّل"))) return;
+              if (log) {
+                const entry: MoneyLineEntry = { id: uuid(), householdId: line.householdId, lineId: line.id, amount: value, spentOn: day || today, note: note.trim() || null, createdBy: null, createdAt: stamp };
+                await ctx.entries.addEntry(entry).catch(() => ctx.notify("سُجّل المبلغ، لكن تعذّر حفظ تفاصيل الحركة"));
+              }
+              onDone();
+            } finally {
+              setBusy(false);
+            }
           }}
         >
           أضف للمصروف
         </Button>
+        {log && log.length > 0 && (
+          <section aria-label="آخر الحركات" className="space-y-1">
+            <p className="text-sm font-semibold text-ink-700">آخر الحركات</p>
+            <ul className="divide-y divide-sand-100 rounded-2xl border border-sand-200">
+              {log.slice(0, 20).map((e) => (
+                <li key={e.id} className="flex items-center gap-2 px-3 py-2 text-sm">
+                  <span className="num w-20 shrink-0 text-xs text-ink-500">{e.spentOn}</span>
+                  <span className="min-w-0 flex-1 truncate">{e.note || "بدون ملاحظة"}</span>
+                  <span className="num shrink-0 font-semibold">{ctx.money(e.amount)}</span>
+                  {ctx.canEdit && (
+                    <button
+                      type="button"
+                      className="grid size-11 shrink-0 place-items-center rounded-full text-ink-500 hover:bg-over-50"
+                      aria-label={`حذف حركة ${ctx.money(e.amount)}`}
+                      disabled={busy}
+                      onClick={async () => {
+                        if (!(await ask(`حذف حركة ${ctx.money(e.amount)}؟ يُطرح المبلغ من مجموع ${line.title}.`))) return;
+                        setBusy(true);
+                        try {
+                          await ctx.entries.deleteEntry(e);
+                          const next = Math.max(0, Math.round(((line.actual ?? 0) - e.amount) * 100) / 100);
+                          if (await ctx.saveLines([{ ...line, actual: next, updatedAt: new Date().toISOString() }], "حُذفت الحركة")) onDone();
+                        } catch {
+                          ctx.notify("تعذّر حذف الحركة");
+                        } finally {
+                          setBusy(false);
+                        }
+                      }}
+                    >
+                      ✕
+                    </button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
         <details className="rounded-2xl bg-sand-100/70 p-3">
           <summary className="min-h-11 cursor-pointer content-center text-sm font-semibold text-ink-700">تصحيح المجموع (للأخطاء فقط)</summary>
           <Field label={`المجموع الحالي ${ctx.money(line.actual ?? 0)}`}>
@@ -764,3 +838,9 @@ function ClosedCard({ ctx }: { ctx: PlanCtx }) {
   );
 }
 
+
+/** تاريخ اليوم بتوقيت الجهاز YYYY-MM-DD */
+function localDay(d = new Date()): string {
+  const z = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}`;
+}

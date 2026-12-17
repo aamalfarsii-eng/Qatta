@@ -9,7 +9,7 @@ import type { EventSummary, Profile } from "@/types/budget";
 import type { Household, HouseholdMember, MoneyLine, MoneyMonth, MoneyTransfer, PlanBundle, Pocket } from "@/types/plan";
 import type { StorageAdapter } from "@/lib/storage";
 import { readPlanSnapshot, writePlanSnapshot } from "@/lib/planCache";
-import { getPlanStore } from "@/lib/planStorage";
+import { getPlanStore, type PlanStore } from "@/lib/planStorage";
 import { isManager, memberFor, monthTotals, planMonthKeys, roleOf, canEdit as canEditRole, isClosed } from "@/lib/plan";
 import { addMonths, formatMonth, monthKeyOf } from "@/lib/monthly";
 import { formatMoney } from "@/lib/format";
@@ -44,6 +44,8 @@ export interface PlanCtx {
   nameOf: (memberId: string | null | undefined) => string;
   money: (v: number) => string;
   saveLines: (lines: MoneyLine[], ok?: string) => Promise<boolean>;
+  /** حركات المصروف المتغير (null = غير متاحة بعد) */
+  entries: Pick<PlanStore, "listEntries" | "addEntry" | "deleteEntry">;
   removeLines: (ids: string[], ok?: string) => Promise<boolean>;
   saveMonth: (m: MoneyMonth, ok?: string) => Promise<boolean>;
   saveTransfers: (ts: MoneyTransfer[], ok?: string) => Promise<boolean>;
@@ -281,6 +283,7 @@ export function PlanHome({
     notify,
     nameOf,
     money,
+    entries: store,
     saveLines: (lines, ok) => mutate((p) => ({ ...p, lines: upsertBy(p.lines, lines, (l) => l.id) }), () => store.upsertLines(lines), ok),
     removeLines: (ids, ok) => mutate((p) => ({ ...p, lines: p.lines.filter((l) => !ids.includes(l.id)) }), () => store.deleteLines(ids), ok),
     saveMonth: (m, ok) => mutate((p) => ({ ...p, months: upsertBy(p.months, [m], (x) => x.key) }), () => store.upsertMonth(m), ok),
