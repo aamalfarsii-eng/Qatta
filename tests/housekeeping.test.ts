@@ -26,3 +26,7 @@ test("housekeeping never removes the login session", async () => {
 test("التنظيف لا يمسح بيانات التجربة ولا حدود رسائل SMS", () => {
   assert.deepEqual(staleKeys(["qatta:demo:db", "qatta:otp:+966500000000", "qatta-fx-cache"]), []);
 });
+
+test("التنظيف لا يمسح اللغة ولا إعدادات التنبيهات ولا التعديلات المنتظرة دون اتصال", () => {
+  assert.deepEqual(staleKeys(["qatta:lang", "qatta:alert-prefs", "qatta:outbox", "qatta:outbox:u1", "qatta:old"]), ["qatta:old"]);
+});

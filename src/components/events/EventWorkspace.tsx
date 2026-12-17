@@ -1,4 +1,5 @@
 "use client";
+import { photoStore } from "@/lib/photoStore";
 import { ask } from "@/lib/dialog";
 import {receiptLimit,receiptMarker,sameReceipt} from "@/lib/receiptReview";
 
@@ -167,23 +168,7 @@ export function EventWorkspace({ taskFocus,onTaskSaved, openBills,incoming,clear
     setEditing({ draft: { ...draft, categoryKey: categoryKey ?? bundle.categories[0]?.key ?? "supplies", autoCategory: categoryKey == null && draft.categoryKey == null }, isNew: true });
 
   // صورة إثبات التحويل: في السحابة تُرفع لحاوية الحدث الخاصة (يقرؤها أعضاؤه فقط)، ومحليًا تُحفظ صغيرة على الجهاز
-  const proofs = useMemo(() => ({
-    upload: async (file: File) => {
-      const { compressImage } = await import("@/lib/media");
-      if (storage.mode === "cloud") {
-        const { blob, width, height } = await compressImage(file, 1600, 0.82);
-        const { uploadChatMedia } = await import("@/lib/talk");
-        return (await uploadChatMedia(full.event.id, blob, "image", { width, height })).path;
-      }
-      const { blob } = await compressImage(file, 900, 0.7);
-      return await new Promise<string>((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result)); r.onerror = () => no(new Error("تعذّر قراءة الصورة")); r.readAsDataURL(blob); });
-    },
-    open: async (path: string) => {
-      if (path.startsWith("data:")) return URL.createObjectURL(await (await fetch(path)).blob());
-      const { mediaUrl } = await import("@/lib/talk");
-      return mediaUrl(path);
-    },
-  }), [storage.mode, full.event.id]);
+  const proofs = useMemo(() => photoStore(storage.mode, full.event.id), [storage.mode, full.event.id]);
 
   return (
     <div className="screen-in min-h-dvh">

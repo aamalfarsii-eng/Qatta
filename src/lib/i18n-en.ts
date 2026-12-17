@@ -1854,6 +1854,21 @@ export const EN: Record<string, string> = {
   "أدخل رمز الوصول للمتابعة.": "Enter the access code to continue.",
   "الالتزامات المتكررة تكلّف": "Recurring commitments cost",
   "فرص التوفير ·": "Ways to save ·",
+
+  // صور العيوب
+  "اختيار صورة الملاحظة": "Choose snag photo",
+  "المكان بالضبط. أضف صور قبل وبعد من الملاحظة بعد حفظها.": "Exact location. Add before and after photos from the snag once saved.",
+  "حذف هذه الصورة من الملاحظة؟": "Delete this photo from the snag?",
+  "الحد {0} صور للملاحظة": "Limit is {0} photos per snag",
+  "صورة {0}": "{0} photo",
+  "حذف صورة {0}": "Delete {0} photo",
+  "صورة قبل": "Before photo",
+  "صورة بعد": "After photo",
+  "صور قبل/بعد": "Photos before/after",
+
+  // صور العيوب
+  "حذف صورة قبل": "Delete before photo",
+  "حذف صورة بعد": "Delete after photo",
 };
 
 /** نصوص فيها أرقام أو أسماء متغيرة */
