@@ -22,12 +22,17 @@ export function currencySymbol(code: string): string {
 
 /** 15,000.50 ر.س — نستخدم أرقاماً إنجليزية لسهولة القراءة والنسخ */
 export function formatMoney(amount: number, currency = "SAR", opts: { decimals?: boolean } = {}): string {
+  return `${formatAmount(amount, currency, opts)} ${currencySymbol(currency)}`;
+}
+
+/** المبلغ بدون رمز العملة وبنفس دقة formatMoney: هللات فقط إذا وُجدت */
+export function formatAmount(amount: number, currency = "SAR", opts: { decimals?: boolean } = {}): string {
   const v = Number.isFinite(amount) ? amount : 0;
   const precision = currency==="JPY"?0:["KWD","BHD","OMR"].includes(currency)?3:2;
-  const hasFraction = !Number.isInteger(v);
+  const scaled = Math.round(v * 10 ** precision) / 10 ** precision;
+  const hasFraction = !Number.isInteger(scaled);
   const digits = opts.decimals === false ? 0 : hasFraction ? precision : 0;
-  const s = numberFormat(digits,digits).format(v);
-  return `${s} ${currencySymbol(currency)}`;
+  return numberFormat(digits,digits).format(scaled);
 }
 
 export function formatNumber(v: number, maxFraction = 2): string {
