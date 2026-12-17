@@ -1,4 +1,5 @@
 "use client";
+import { Icon } from "../Icon";
 import { tell } from "@/lib/dialog";
 import {useEffect,useState,useRef} from "react";
 import {createPortal} from "react-dom";
@@ -68,8 +69,8 @@ export function ProjectPrint({bundle,r}:Props){
   finally{setExporting(false)}
  }
  const cost=(x:{planned:number;spent:number;due:number})=>[money(x.planned),money(x.spent),money(x.due)];
- return <><button className="rounded-xl bg-teal-800 px-3 py-2 font-bold text-white" onClick={()=>setOpen(true)}>تقرير PDF</button>
- <button type="button" disabled={exporting} className="rounded-xl border border-teal-800 px-3 py-2 font-bold" onClick={excel}>{exporting?"جارٍ التجهيز…":"تقرير Excel"}</button>
+ return <><button className="press inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-teal-800 px-3 text-xs font-bold text-white" onClick={()=>setOpen(true)}><Icon name="file" size={15}/>تقرير PDF</button>
+ <button type="button" disabled={exporting} className="press inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-teal-800 px-3 text-xs font-bold text-teal-900" onClick={excel}><Icon name="grid" size={15}/>{exporting?"جارٍ التجهيز…":"تقرير Excel"}</button>
  {open&&createPortal(<div id="project-paper" role="dialog" aria-modal="true" aria-label="معاينة تقرير المشروع" dir="rtl">
  <style>{`
  #project-paper{position:fixed;inset:0;z-index:2147483646;overflow:auto;background:#eaf0f4;color:#16324b;font:14px/1.7 Arial,sans-serif;overscroll-behavior:contain}

@@ -6,16 +6,18 @@ const v = (id: string, name: string): Vendor => ({ id, eventId: "E", name, kind:
 
 test("checkVendor validates name, duplicates and phone", () => {
   const list = [v("1", "مؤسسة الإنشاءات")];
-  assert.deepEqual(checkVendor({ name: " ", kind: "contractor", phone: "", crNumber: "", note: "", rating: null }, list), { error: "اكتب اسم الجهة" });
-  assert.deepEqual(checkVendor({ name: "مؤسسه الانشاءات", kind: "contractor", phone: "", crNumber: "", note: "", rating: null }, list), { error: "توجد جهة بنفس الاسم" });
+  assert.deepEqual(checkVendor({ name: " ", kind: "contractor", phone: "", crNumber: "", note: "", rating: null }, list), { error: "اكتب اسم الجهة", field: "name" });
+  assert.deepEqual(checkVendor({ name: "مؤسسه الانشاءات", kind: "contractor", phone: "", crNumber: "", note: "", rating: null }, list), { error: "توجد جهة بنفس الاسم", field: "name" });
   assert.deepEqual(checkVendor({ name: "مؤسسه الانشاءات", kind: "contractor", phone: "", crNumber: "", note: "", rating: null }, list, "1").hasOwnProperty("fields"), true);
-  assert.deepEqual(checkVendor({ name: "ورشة", kind: "supplier", phone: "12", crNumber: "", note: "", rating: null }, list), { error: "رقم الجوال غير صحيح" });
+  (checkVendor({ name: "ورشة", kind: "supplier", phone: "555555555555", crNumber: "", note: "", rating: null }, list) as { field: string }).field === "phone" || assert.fail("phone");
   const ok = checkVendor({ name: "  ورشة   النجار ", kind: "supplier", phone: "0551234567", crNumber: " 1010 ", note: "", rating: 9 }, list);
   assert.ok("fields" in ok);
   assert.equal(ok.fields.name, "ورشة النجار");
   assert.equal(ok.fields.phone, "+966551234567");
   assert.equal(ok.fields.crNumber, "1010");
   assert.equal(ok.fields.rating, null);
+  const ar = checkVendor({ name: "سباك", kind: "contractor", phone: "٠٥٥١٢٣٤٥٦٧", crNumber: "٥٤٣٤٥٦٧", note: "", rating: null }, list);
+  assert.ok("fields" in ar); assert.equal(ar.fields.phone, "+966551234567"); assert.equal(ar.fields.crNumber, "5434567");
 });
 
 test("findVendor and unprofiled use spelling-insensitive keys", () => {

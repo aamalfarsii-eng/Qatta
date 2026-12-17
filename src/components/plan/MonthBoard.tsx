@@ -25,7 +25,7 @@ import {
 import { participantSummary } from "@/lib/accounting";
 import { formatMonth, monthView, prevMonthKey } from "@/lib/monthly";
 import { WaveRule } from "../art/SeaArt";
-import { AmountInput, Badge, Button, canAutoFocus, Card, EmptyState, Field, QuickDates, Segmented, Select, Sheet, TextInput, cx } from "../ui";
+import { AmountInput, Badge, Button, canAutoFocus, Card, EmptyState, Field, Segmented, Select, Sheet, TextInput, cx } from "../ui";
 import type { PlanCtx } from "./PlanHome";
 import { Icon, IconChip } from "../Icon";
 import { dateLocale } from "@/lib/i18n";
@@ -43,7 +43,7 @@ interface QattaSuggestion {
   amount: number;
 }
 
-export function MonthBoard({ ctx, lastKnown }: { ctx: PlanCtx; lastKnown: string }) {
+export function MonthBoard({ ctx, lastKnown, addAsk = 0 }: { ctx: PlanCtx; lastKnown: string; addAsk?: number }) {
   const { plan, monthKey: key, money } = ctx;
   const closed = isClosed(plan, key);
   const t = monthTotals(plan, key);
@@ -110,6 +110,14 @@ export function MonthBoard({ ctx, lastKnown }: { ctx: PlanCtx; lastKnown: string
 
   const addLine = (kind: LineKind) =>
     setEditing({ isNew: true, line: newLine(plan, ctx.meId, { kind, monthKey: key, title: "", planned: 0 }) });
+  // زر + السفلي: اختيار نوع السطر لهذا الشهر
+  const [choosing, setChoosing] = useState(false);
+  const seenAsk = useRef(addAsk);
+  useEffect(() => {
+    if (addAsk === seenAsk.current) return;
+    seenAsk.current = addAsk;
+    setChoosing(true);
+  }, [addAsk]);
 
   return (
     <div className="space-y-4">
@@ -250,6 +258,16 @@ export function MonthBoard({ ctx, lastKnown }: { ctx: PlanCtx; lastKnown: string
         )
       )}
 
+      <Sheet open={choosing} onClose={() => setChoosing(false)} title={`إضافة إلى ${formatMonth(key)}`}>
+        {!ctx.canEdit || closed ? <p className="text-sm text-ink-700">{closed ? "هذا الشهر مقفل. افتحه من أسفل الصفحة أو انتقل للشهر الجاي لإضافة سطر." : "صلاحيتك هنا مشاهدة فقط."}</p> : <div className="space-y-2">
+          {([["variable", "receipt", "مصروف (بقالة، بنزين، مطاعم…)"], ["fixed", "calendar", "مصروف ثابت (إيجار، فواتير، أقساط…)"], ["income", "coins", "دخل (راتب، دخل إضافي…)"]] as const).map(([k, ic, hint]) => (
+            <button key={k} onClick={() => { setChoosing(false); addLine(k); }} className="press flex w-full items-center gap-3 rounded-2xl bg-sand-100 px-4 py-3 text-start hover:bg-sand-200">
+              <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-white text-teal-800"><Icon name={ic} size={19} /></span>
+              <span className="min-w-0"><b className="block text-sm">{LINE_KIND_LABELS[k]}</b><span className="block text-xs text-ink-500">{hint}</span></span>
+            </button>
+          ))}
+        </div>}
+      </Sheet>
       <Sheet open={!!editing} onClose={() => setEditing(null)} title={editing?.isNew ? `إضافة: ${LINE_KIND_LABELS[editing.line.kind]}` : "تعديل السطر"}>
         {editing && <LineForm key={editing.line.id} ctx={ctx} line={editing.line} isNew={editing.isNew} onDone={() => setEditing(null)} />}
       </Sheet>
@@ -552,7 +570,6 @@ function PayForm({ ctx, line, onDone }: { ctx: PlanCtx; line: MoneyLine; onDone:
           <div className="grid grid-cols-[8.5rem_minmax(0,1fr)] gap-2">
             <Field label="التاريخ">
               <TextInput type="date" value={day} max={today} onChange={(e) => setDay(e.target.value)} aria-label="تاريخ الصرف" />
-              <QuickDates mode="past" value={day} max={today} onPick={setDay} />
             </Field>
             <Field label="ملاحظة (اختياري)">
               <TextInput value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} placeholder="مثل: بنزين، سوبرماركت" aria-label="ملاحظة الصرف" />

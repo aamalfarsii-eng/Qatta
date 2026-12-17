@@ -15,8 +15,8 @@ import { STUCK_PICK, contactsSupported, isNativeApp, parsePastedPeople, pickCont
 import { Mascot, MascotLoader } from "../art/Mascot";
 import { daysLabel, heroStats } from "@/lib/heroStats";
 import { useCountUp } from "../motion";
-import { Badge, Button, canAutoFocus, Card, EmptyState, Field, QuickDates, Segmented, Select, Sheet, TextInput, cx } from "../ui";
-import { addDays, isoLocal, nextThursday } from "@/lib/quickDates";
+import { Badge, Button, canAutoFocus, Card, EmptyState, Field, Segmented, Select, Sheet, TextInput, cx } from "../ui";
+import { isoLocal } from "@/lib/quickDates";
 import { NotificationsBell } from "../talk/NotificationsBell";
 import type { TalkFocus } from "@/lib/talkCore";
 import { FeedbackForm } from "../talk/FeedbackForm";
@@ -30,6 +30,10 @@ import { dashboardAlerts, warrantyAlerts, type WarrantyAlert } from "@/lib/alert
 import { getStorage } from "@/lib/storage";
 import { LEGACY_LOCAL_KEY, legacyExport, legacySummary, type LegacySummary } from "@/lib/legacyLocal";
 import { LangSwitch } from "../LangSwitch";
+import { disablePush, enablePush, pushState, type PushState } from "@/lib/push";
+import { getSupabase } from "@/lib/supabase";
+import { getLang } from "@/lib/i18n";
+import { PLAN_ADD_EVENT } from "@/components/plan/planEvents";
 import { ALERT_KINDS, readAlertPrefs, writeAlertPrefs, type AlertPrefs } from "@/lib/alertPrefs";
 
 // لون حافة الكرت حسب النوع، مثل كتب AllinLingo
@@ -265,7 +269,11 @@ export function EventsDashboard({ openBills,
           { key: "home", label: "الشهري", icon: "home", active: isHome, onClick: () => onSectionChange("home") },
           { key: "account", label: "حسابي", icon: "user", active: !!account, onClick: () => setAccount("menu") },
         ]}
-        add={{ label: showList ? NEW_LABEL[listKind] : "إضافة جديد", onClick: () => setCreating(showList ? listKind : "pick") }}
+        add={{
+          label: showList ? NEW_LABEL[listKind] : "إضافة لمصروف البيت",
+          // داخل مصروف البيت: الزر يضيف سطرًا للشهر نفسه، لا حدثًا أو مشروعًا جديدًا
+          onClick: () => (showList ? setCreating(listKind) : mode === "cloud" && !demoMode() ? window.dispatchEvent(new Event(PLAN_ADD_EVENT)) : setCreating("pick")),
+        }}
       />
 
       <Sheet open={!!actionsFor} onClose={() => setActionsFor(null)} title={actionsFor?.name ?? ""}>
@@ -326,7 +334,7 @@ export function EventsDashboard({ openBills,
           />
         )}
         {account === "theme" && <ThemePicker />}
-        {account === "alerts" && <AlertSettings />}
+        {account === "alerts" && <AlertSettings cloud={mode === "cloud"} />}
         {account === "feedback" && <FeedbackForm />}
         {account === "password" && (
           <ChangePasswordForm
@@ -532,11 +540,9 @@ function NewEventForm({ onSubmit, kind }: { kind: NewKind; onSubmit: (input: New
         <div className="grid grid-cols-2 gap-3">
           <Field label="من تاريخ">
             <TextInput type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
-            <QuickDates value={from} items={[{ label: "بكرة", value: addDays(isoLocal(new Date()), 1) }, { label: "الخميس الجاي", value: nextThursday(isoLocal(new Date())) }]} onPick={setFrom} />
           </Field>
           <Field label="إلى تاريخ" error={badDates ? "تاريخ النهاية قبل البداية" : null} errorId="new-event-to">
             <TextInput type="date" value={to} min={from || undefined} onChange={(e) => setTo(e.target.value)} aria-invalid={badDates} />
-            {from && <QuickDates value={to} items={[{ label: "3 أيام", value: addDays(from, 2) }, { label: "أسبوع", value: addDays(from, 6) }, { label: "أسبوعين", value: addDays(from, 13) }]} onPick={setTo} />}
           </Field>
           <Field label="العملة الأساسية" className="col-span-2" hint="عملة الميزانية والتسوية. تقدر تسجل كل مصروف بعملته.">
             <Select value={currency} onChange={(e) => setCurrency(e.target.value)}>
@@ -987,11 +993,47 @@ function useAlertPrefs(): AlertPrefs {
   return p;
 }
 
+const demoMode = () => typeof window !== "undefined" && window.sessionStorage.getItem("qatta-demo") === "1";
+
+/** إشعارات على هذا الجهاز (Web Push): رسائل المحادثة والإشارات والإعلانات تصل والتطبيق مغلق */
+function DevicePush() {
+  const [state, setState] = useState<PushState | "loading">("loading");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const db = getSupabase();
+  useEffect(() => { void pushState().then(setState).catch(() => setState("unsupported")); }, []);
+  if (!db || state === "loading" || state === "unconfigured") return null;
+  const toggle = async () => {
+    setBusy(true); setErr("");
+    try { setState(state === "on" ? await disablePush(db) : await enablePush(db, getLang())); }
+    catch { setErr("تعذّر تفعيل الإشعارات الآن. حاول مرة ثانية."); }
+    finally { setBusy(false); }
+  };
+  return (
+    <Card className="space-y-2 p-4" aria-label="إشعارات الجهاز">
+      <div className="flex items-center gap-3">
+        <span className="min-w-0 flex-1">
+          <span className="block text-sm font-semibold">إشعارات على هذا الجهاز</span>
+          <span className="block text-xs text-ink-500">رسائل المحادثة والإشارة لك والإعلانات، حتى والتطبيق مغلق.</span>
+        </span>
+        {state === "on" || state === "off" ? (
+          <Button size="sm" variant={state === "on" ? "secondary" : "primary"} disabled={busy} onClick={() => void toggle()}>{busy ? "لحظة…" : state === "on" ? "إيقاف" : "تفعيل"}</Button>
+        ) : null}
+      </div>
+      {state === "on" && <p className="text-xs font-semibold text-save-600">مفعّلة على هذا الجهاز</p>}
+      {state === "denied" && <p className="text-xs text-over-600">الإشعارات محظورة لهذا الموقع. فعّلها من إعدادات المتصفح ثم ارجع هنا.</p>}
+      {state === "unsupported" && <p className="text-xs text-ink-500">هذا المتصفح لا يدعم الإشعارات. في آيفون: أضف حسبة للشاشة الرئيسية ثم افتحها من الأيقونة.</p>}
+      {err && <p role="alert" className="text-xs text-over-600">{err}</p>}
+    </Card>
+  );
+}
+
 /** تشغيل وإيقاف كل نوع من التنبيهات */
-function AlertSettings() {
+function AlertSettings({ cloud }: { cloud: boolean }) {
   const prefs = useAlertPrefs();
   return (
     <div className="space-y-3">
+      {cloud && <DevicePush />}
       <Card className="divide-y divide-sand-100 overflow-hidden">
         {ALERT_KINDS.map((k) => (
           <label key={k.id} className="flex cursor-pointer items-center gap-3 px-4 py-3">
@@ -1009,7 +1051,7 @@ function AlertSettings() {
           </label>
         ))}
       </Card>
-      <p className="text-xs leading-relaxed text-ink-500">تظهر التنبيهات أعلى قائمة الأحداث والمشاريع. الإعداد محفوظ على هذا الجهاز.</p>
+      <p className="text-xs leading-relaxed text-ink-500">تظهر التنبيهات المالية أعلى قائمة الأحداث والمشاريع. الإعداد محفوظ على هذا الجهاز.</p>
     </div>
   );
 }

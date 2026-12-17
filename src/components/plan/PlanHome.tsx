@@ -3,6 +3,7 @@
 // ميزانية البيت: خطة الشهر، الجيوب والخزينة، العائلة، والسنة.
 // الحفظ لكل سطر وحركة على حدة (متفائل: تظهر فوراً ثم تُحفظ، ولو فشل الحفظ نعيد التحميل).
 
+import { PLAN_ADD_EVENT } from "./planEvents";
 import { Mascot } from "@/components/art/Mascot";
 import { pruneHouseholdMarks } from "@/lib/housekeeping";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -85,6 +86,12 @@ export function PlanHome({
   const [plan, setPlan] = useState<PlanBundle | null>(() => snap?.plan ?? null);
   const [monthKey, setMonthKey] = useState(() => monthKeyOf());
   const [tab, setTab] = useState<PlanTab>("month");
+  const [addAsk, setAddAsk] = useState(0);
+  useEffect(() => {
+    const on = () => { setTab("month"); setAddAsk((n) => n + 1); };
+    window.addEventListener(PLAN_ADD_EVENT, on);
+    return () => window.removeEventListener(PLAN_ADD_EVENT, on);
+  }, []);
   const [setupOpen, setSetupOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [seen, setSeen] = useState<string>(() =>
@@ -430,7 +437,7 @@ export function PlanHome({
         ))}
       </nav>
 
-      {tab === "month" && <MonthBoard ctx={ctx} lastKnown={lastKnown} />}
+      {tab === "month" && <MonthBoard ctx={ctx} lastKnown={lastKnown} addAsk={addAsk} />}
       {tab === "pockets" && <PocketsView ctx={ctx} />}
       {tab === "family" && <FamilyView ctx={ctx} />}
       {tab === "year" && <YearView ctx={ctx} />}

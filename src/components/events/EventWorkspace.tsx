@@ -121,14 +121,16 @@ export function EventWorkspace({ taskFocus,onTaskSaved, openBills,incoming,clear
       (!projectReadOnly || (entry.key !== "import" && entry.key !== "share")) &&
       (!viewOnlyAccess || (entry.key !== "import" && entry.key !== "share" && entry.key !== "planner")),
   );
-  // الشريط السفلي: أهم ثلاث صفحات، والباقي تحت «المزيد»
+  // الشريط السفلي لصفحات المحتوى كلها ظاهرة (بدون «المزيد»)، والأدوات العامة (المحادثة، المشاركة والإعدادات) أيقونات أعلى الصفحة
   const [moreOpen, setMoreOpen] = useState(false);
   // زر + يفتح طرق الإضافة كلها في مكان واحد (يدوي، تصوير، ملف، من فواتيري، لصق رسالة)
   const [adding, setAdding] = useState(false);
   const [pasting, setPasting] = useState(false);
-  const firstKeys: Tab[] = project ? ["work", "budget", "talk"] : ["budget", "qatta", "talk"];
-  const primaryTabs = tabs.length <= 4 ? tabs : firstKeys.map((k) => tabs.find((t) => t.key === k)).filter((t): t is (typeof tabs)[number] => !!t);
-  const moreTabs = tabs.filter((t) => !primaryTabs.includes(t));
+  const HEADER_KEYS: Tab[] = ["talk", "share"];
+  const headerTabs = tabs.filter((t) => HEADER_KEYS.includes(t.key));
+  const navTabs = tabs.filter((t) => !HEADER_KEYS.includes(t.key) && t.key !== "import");
+  const primaryTabs = navTabs.length <= 4 ? navTabs : navTabs.slice(0, 3);
+  const moreTabs = navTabs.filter((t) => !primaryTabs.includes(t));
   const tabLabel = (t: (typeof tabs)[number]) => (project && t.key === "qatta" ? "التسوية" : t.key === "share" ? "الإعدادات" : t.label);
 
   // القطة الشهرية: كل شهر يُعرض وحده (بنوده وتسويته ورصيده المنقول) ثم تُدمج تعديلاته في الحدث كاملاً
@@ -189,11 +191,19 @@ export function EventWorkspace({ taskFocus,onTaskSaved, openBills,incoming,clear
             </p>
             {syncState === "offline" && <p role="status" className="text-xs font-semibold text-[#ffd27a]">محفوظ على جهازك، يُرسل عند عودة الاتصال</p>}
           </div>
-          {!limited && !viewOnly && (
-            <button onClick={() => setBudgetSettings(true)} className="press shrink-0 rounded-full bg-white/8 px-3 py-2 text-xs hover:bg-white/15">
-              تعديل الخطة
-            </button>
-          )}
+          <div className="flex shrink-0 items-center gap-1.5">
+            {headerTabs.map((t) => (
+              <button key={t.key} onClick={() => setTab(t.key)} aria-label={tabLabel(t)} title={tabLabel(t)} aria-current={tab === t.key ? "page" : undefined}
+                className={cx("press grid h-10 w-10 place-items-center rounded-full transition-colors", tab === t.key ? "bg-white text-teal-900" : "bg-white/8 hover:bg-white/15")}>
+                <Icon name={t.icon} size={19} />
+              </button>
+            ))}
+            {!limited && !viewOnly && (
+              <button onClick={() => setBudgetSettings(true)} aria-label="تعديل الخطة" title="تعديل الخطة" className="press grid h-10 w-10 place-items-center rounded-full bg-white/8 hover:bg-white/15">
+                <Icon name="pen" size={18} />
+              </button>
+            )}
+          </div>
         </div>
       </header>
 
