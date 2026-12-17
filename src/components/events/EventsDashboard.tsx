@@ -30,6 +30,7 @@ import { dashboardAlerts, warrantyAlerts, type WarrantyAlert } from "@/lib/alert
 import { getStorage } from "@/lib/storage";
 import { LEGACY_LOCAL_KEY, legacyExport, legacySummary, type LegacySummary } from "@/lib/legacyLocal";
 import { LangSwitch } from "../LangSwitch";
+import { ALERT_KINDS, readAlertPrefs, writeAlertPrefs, type AlertPrefs } from "@/lib/alertPrefs";
 
 // لون حافة الكرت حسب النوع، مثل كتب AllinLingo
 const SPINE: Record<EventType, string> = {
@@ -325,6 +326,7 @@ export function EventsDashboard({ openBills,
           />
         )}
         {account === "theme" && <ThemePicker />}
+        {account === "alerts" && <AlertSettings />}
         {account === "feedback" && <FeedbackForm />}
         {account === "password" && (
           <ChangePasswordForm
@@ -698,7 +700,7 @@ function NewEventForm({ onSubmit, kind }: { kind: NewKind; onSubmit: (input: New
   );
 }
 
-type AccountView = "menu" | "theme" | "password" | "name" | "feedback" | "sms" | "delete";
+type AccountView = "menu" | "theme" | "password" | "name" | "feedback" | "sms" | "delete" | "alerts";
 
 /** ربط رقم الجوال بالحساب حتى يصير الدخول برسالة إلى نفس البيانات */
 function SmsLink({ otp, phone }: { otp: OtpAuth; phone: string }) {
@@ -793,7 +795,7 @@ function DeleteAccount({ otp, phone, onDelete }: { otp: OtpAuth; phone: string; 
     </div>
   );
 }
-const ACCOUNT_TITLES: Record<AccountView, string> = { menu: "حسابي", theme: "المظهر", password: "تغيير الرمز السري", name: "تعديل الاسم", feedback: "اقترح علينا", sms: "الدخول برسالة SMS", delete: "حذف الحساب" };
+const ACCOUNT_TITLES: Record<AccountView, string> = { menu: "حسابي", theme: "المظهر", password: "تغيير الرمز السري", name: "تعديل الاسم", feedback: "اقترح علينا", sms: "الدخول برسالة SMS", delete: "حذف الحساب", alerts: "التنبيهات" };
 
 function AccountMenu({ profile, isAdmin, canFeedback, canSms, onPick, onSignOut, onExport, onDeleteAccount }: { profile: Profile; isAdmin: boolean; canFeedback: boolean; canSms: boolean; onPick: (v: AccountView) => void; onSignOut: () => void; onExport?: () => Promise<void>; onDeleteAccount?: () => Promise<void> }) {
   const row = "press flex w-full items-center gap-3 px-4 py-3.5 text-start text-sm font-semibold hover:bg-surface/60";
@@ -823,6 +825,10 @@ function AccountMenu({ profile, isAdmin, canFeedback, canSms, onPick, onSignOut,
           <span className="grow whitespace-nowrap">اللغة</span>
           <LangSwitch className="ms-auto shrink-0" />
         </div>
+        <button className={row} onClick={() => onPick("alerts")}>
+          <IconChip name="bell" size={18} className="sm" />
+          <span className="flex-1">التنبيهات</span>
+        </button>
         <button className={row} onClick={() => onPick("password")}>
           <IconChip name="key" size={18} className="sm" />
           <span className="flex-1">الرمز السري</span>
@@ -971,6 +977,43 @@ function RenameForm({ current, onSubmit, onDone }: { current: string; onSubmit: 
 }
 
 /** تنبيهات مالية أعلى القائمة: دفعات متأخرة أو قريبة، وتجاوز الميزانية */
+function useAlertPrefs(): AlertPrefs {
+  const [p, set] = useState<AlertPrefs>(() => readAlertPrefs());
+  useEffect(() => {
+    const on = () => set(readAlertPrefs());
+    window.addEventListener("qatta-alert-prefs", on);
+    return () => window.removeEventListener("qatta-alert-prefs", on);
+  }, []);
+  return p;
+}
+
+/** تشغيل وإيقاف كل نوع من التنبيهات */
+function AlertSettings() {
+  const prefs = useAlertPrefs();
+  return (
+    <div className="space-y-3">
+      <Card className="divide-y divide-sand-100 overflow-hidden">
+        {ALERT_KINDS.map((k) => (
+          <label key={k.id} className="flex cursor-pointer items-center gap-3 px-4 py-3">
+            <span className="min-w-0 flex-1">
+              <span className="block text-sm font-semibold">{k.label}</span>
+              <span className="block text-xs text-ink-500">{k.hint}</span>
+            </span>
+            <input
+              type="checkbox"
+              role="switch"
+              className="size-5 shrink-0 accent-teal-700"
+              checked={prefs[k.id]}
+              onChange={(e) => writeAlertPrefs({ ...prefs, [k.id]: e.target.checked })}
+            />
+          </label>
+        ))}
+      </Card>
+      <p className="text-xs leading-relaxed text-ink-500">تظهر التنبيهات أعلى قائمة الأحداث والمشاريع. الإعداد محفوظ على هذا الجهاز.</p>
+    </div>
+  );
+}
+
 /** ضمانات قريبة الانتهاء من أرشيف الفواتير على هذا الجهاز (لا يُنشئ الأرشيف إن لم يوجد) */
 function useWarranties(owner: string): WarrantyAlert[] {
   const [list, setList] = useState<WarrantyAlert[]>([]);
@@ -997,8 +1040,9 @@ function useWarranties(owner: string): WarrantyAlert[] {
 }
 
 function AlertsCard({ events, onOpen, owner, openBills }: { events: EventSummary[]; onOpen: (id: string) => void; owner: string; openBills: () => void }) {
-  const alerts = dashboardAlerts(events);
-  const warranties = useWarranties(owner);
+  const prefs = useAlertPrefs();
+  const alerts = dashboardAlerts(events).filter((a) => prefs[a.kind]);
+  const warranties = useWarranties(owner).filter(() => prefs.warranty);
   if (!alerts.length && !warranties.length) return null;
   const shown = alerts.slice(0, 4);
   const wShown = warranties.slice(0, Math.max(1, 4 - shown.length));

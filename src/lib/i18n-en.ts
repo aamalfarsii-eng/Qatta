@@ -1599,6 +1599,18 @@ export const EN: Record<string, string> = {
 
   // قوالب
   "أُضيفت مراحل «{0}» ووُزّعت الميزانية عليها حسب القالب": "«{0}» stages added, with the budget split across them per the template",
+
+  // إعدادات التنبيهات
+  "التنبيهات": "Alerts",
+  "الدفعات المتأخرة": "Overdue payments",
+  "دفعة مضى موعدها ولم تُسجّل مدفوعة": "A payment past its date and not marked paid",
+  "الدفعات القريبة": "Upcoming payments",
+  "دفعة موعدها خلال 7 أيام": "A payment due within 7 days",
+  "تجاوز الميزانية": "Over budget",
+  "المصروف الفعلي أعلى من المخطط": "Actual spending is above plan",
+  "ضمان منتج في فواتيري ينتهي خلال 30 يومًا": "A product warranty in My bills ends within 30 days",
+  "تظهر التنبيهات أعلى قائمة الأحداث والمشاريع. الإعداد محفوظ على هذا الجهاز.": "Alerts show at the top of your events and projects. This setting is saved on this device.",
+  "تنبيهات": "Alerts",
 };
 
 /** نصوص فيها أرقام أو أسماء متغيرة */
