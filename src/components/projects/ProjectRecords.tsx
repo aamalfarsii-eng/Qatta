@@ -1,4 +1,5 @@
 "use client";
+import { ask } from "@/lib/dialog";
 import {contractTotals} from "@/lib/contract";
 import {money,itemPlannedBase,itemActualBase} from "@/lib/accounting";
 import {ContractPanel} from "./ContractPanel";
@@ -27,7 +28,7 @@ export function ProjectRecords({updateItems,editItem,bundle,seed,clear,add}:{upd
  const [msg,say]=useState(""),[busy,setBusy]=useState(false),[refresh,reload]=useState(0);
  const [open,show]=useState(false),[ready,setReady]=useState(false);
  function fresh(kind:Kind,body=""):Entry{return {kind,id:uuid(),title:"",body,amount:null,warranty:null,phase:null,attachment:null,updated_at:""}}
- useEffect(()=>{if(seed){if(draft&&!confirm("استبدال المسودة الحالية بالتوصية؟")){clear();return}show(true);search("");choose("");setTab("plan");setDraft(fresh("plan",seed));setFile(null);say("");clear();requestAnimationFrame(()=>document.getElementById("project-files")?.scrollIntoView({block:"start"}))}},[seed]);
+ useEffect(()=>{if(seed)void (async()=>{if(draft&&!(await ask("استبدال المسودة الحالية بالتوصية؟"))){clear();return}show(true);search("");choose("");setTab("plan");setDraft(fresh("plan",seed));setFile(null);say("");clear();requestAnimationFrame(()=>document.getElementById("project-files")?.scrollIntoView({block:"start"}))})()},[seed]);
  useEffect(()=>{
   if(!open||!db)return;
   let live=true;setReady(false);
@@ -92,7 +93,7 @@ export function ProjectRecords({updateItems,editItem,bundle,seed,clear,add}:{upd
  return <details id="project-files" className="scroll-mt-24 rounded-2xl border border-sand-200 bg-white p-3 text-sm" open={open} onToggle={e=>show(e.currentTarget.open)}>
  <summary className="cursor-pointer py-2 font-bold">ملف المشروع · العقود والتوثيق والتوصيات والسجل</summary>
  {!db?<p>يتطلب ملف المشروع تسجيل الدخول السحابي.</p>:<>
- <div className="my-2 flex flex-wrap gap-1">{(["contract","proof","plan","history"] as const).map((k,i)=><button key={k} disabled={busy} aria-pressed={tab===k} className={tab===k?"rounded-xl bg-teal-800 p-2 text-white":btn} onClick={()=>{if(draft&&!confirm("ترك التعديلات غير المحفوظة؟"))return;setDraft(null);setFile(null);search("");choose("");selectSupplier("");setTab(k);say("");reload(n=>n+1)}}>{["العقود","التوثيق","التوصيات","السجل"][i]}</button>)}</div>
+ <div className="my-2 flex flex-wrap gap-1">{(["contract","proof","plan","history"] as const).map((k,i)=><button key={k} disabled={busy} aria-pressed={tab===k} className={tab===k?"rounded-xl bg-teal-800 p-2 text-white":btn} onClick={async ()=>{if(draft&&!(await ask("ترك التعديلات غير المحفوظة؟")))return;setDraft(null);setFile(null);search("");choose("");selectSupplier("");setTab(k);say("");reload(n=>n+1)}}>{["العقود","التوثيق","التوصيات","السجل"][i]}</button>)}</div>
  <p role="status">{msg}</p>
  {tab==="history"?<><p>آخر 100 عملية على المهام والمصاريف وملف المشروع منذ تفعيل السجل</p>
  {ready&&logs.map(l=><p key={l.id} className="border-b border-sand-100 py-2">{l.actor_name||"غير محدد"} · {actions[l.action]} {names[l.source]} · {l.label}<small className="block">{new Date(l.created_at).toLocaleString("ar-SA-u-ca-gregory")}</small></p>)}
@@ -168,7 +169,7 @@ export function ProjectRecords({updateItems,editItem,bundle,seed,clear,add}:{upd
  <div className="flex flex-wrap gap-1">
  {x.attachment&&<ProjectAttachment key={x.attachment} eventId={event_id} path={x.attachment} title={x.title}/>}
  <button disabled={!!draft||busy} className={btn} onClick={()=>{setDraft(x);say("");document.getElementById("project-files")?.scrollIntoView()}}>تعديل</button>
- {tab==="plan"&&<button disabled={busy||!!draft||bundle.tasks?.some(t=>t.title===x.title&&t.notes===x.body)} className={btn} onClick={async()=>{if(!confirm("ستظهر المهمة وتفاصيلها لمن يستطيع عرضها في الفريق. إضافة؟"))return;setBusy(true);try{if(await add(x.title,x.body,x.phase))say("أُضيفت المهمة")}finally{setBusy(false)}}}>تحويل إلى مهمة</button>}
+ {tab==="plan"&&<button disabled={busy||!!draft||bundle.tasks?.some(t=>t.title===x.title&&t.notes===x.body)} className={btn} onClick={async()=>{if(!(await ask("ستظهر المهمة وتفاصيلها لمن يستطيع عرضها في الفريق. إضافة؟")))return;setBusy(true);try{if(await add(x.title,x.body,x.phase))say("أُضيفت المهمة")}finally{setBusy(false)}}}>تحويل إلى مهمة</button>}
  </div></div>)}</>}
  </>}</details>
 }

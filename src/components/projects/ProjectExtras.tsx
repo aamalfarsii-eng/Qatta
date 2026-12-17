@@ -1,4 +1,5 @@
 "use client";
+import { tell } from "@/lib/dialog";
 import {useEffect,useState,useRef} from "react";
 import {createPortal} from "react-dom";
 import type {EventBundle} from "@/types/budget";
@@ -63,7 +64,7 @@ export function ProjectPrint({bundle,r}:Props){
    link.download="حسبة-"+r.day+".xlsx";
    link.click();
    setTimeout(()=>URL.revokeObjectURL(link.href),30000);
-  }catch{alert("تعذر إنشاء ملف Excel. تحقق من الاتصال وأعد المحاولة.")}
+  }catch{void tell("تعذر إنشاء ملف Excel. تحقق من الاتصال وأعد المحاولة.")}
   finally{setExporting(false)}
  }
  const cost=(x:{planned:number;spent:number;due:number})=>[money(x.planned),money(x.spent),money(x.due)];

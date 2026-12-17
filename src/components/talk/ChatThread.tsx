@@ -1,4 +1,5 @@
 "use client";
+import { ask } from "@/lib/dialog";
 
 import { useEffect, useRef, useState } from "react";
 import type { Participant, Profile } from "@/types/budget";
@@ -202,8 +203,8 @@ export function ChatThread({
                   {(mine || isOwner) && (
                     <button
                       className="hover:text-over-600"
-                      onClick={() => {
-                        if (!confirm("حذف الرسالة؟")) return;
+                      onClick={async () => {
+                        if (!(await ask("حذف الرسالة؟"))) return;
                         deleteMessage(m.id, m.attachment?.path)
                           .then(() => setMessages((list) => list.filter((x) => x.id !== m.id)))
                           .catch(() => setError("تعذّر الحذف"));

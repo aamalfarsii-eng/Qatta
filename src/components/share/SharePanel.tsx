@@ -1,4 +1,5 @@
 "use client";
+import { ask } from "@/lib/dialog";
 
 import { useEffect, useState } from "react";
 import type { EventBundle, SharePermission } from "@/types/budget";
@@ -87,8 +88,8 @@ export function SharePanel({
 
       <button
         className="mt-3 text-xs font-semibold text-over-600 hover:underline"
-        onClick={() => {
-          if (confirm("إلغاء الرابط الحالي وإنشاء رابط جديد؟ لن يعمل الرابط القديم بعد الآن.")) {
+        onClick={async () => {
+          if ((await ask("إلغاء الرابط الحالي وإنشاء رابط جديد؟ لن يعمل الرابط القديم بعد الآن."))) {
             onChange({ ...bundle, event: { ...event, shareToken: shareToken() } });
             notify("تم إنشاء رابط جديد");
           }

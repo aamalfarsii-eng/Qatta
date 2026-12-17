@@ -1,4 +1,5 @@
 "use client";
+import { ask } from "@/lib/dialog";
 
 import {IconChip} from "../Icon";
 import BillReport from "./BillReport";
@@ -81,7 +82,7 @@ export default function Bills({owner,close,events=[],current,initialFiles,long,s
     window.addEventListener("beforeunload",warn);return ()=>window.removeEventListener("beforeunload",warn);
   },[edit]);
   const reset=(keep=false)=>{if(!keep){setLater([]);setCount(0)}queue([]);set(null);setEdit(false);setFile(undefined);paste("");say("");window.scrollTo(0,0)};
-  const back=()=>{if(busy)return;if(edit&&!confirm("الخروج دون حفظ التعديلات؟"))return;if(draft)reset();else close()};
+  const back=async ()=>{if(busy)return;if(edit&&!(await ask("الخروج دون حفظ التعديلات؟")))return;if(draft)reset();else close()};
   const change=(fields:Partial<Bill>)=>set(old=>old?{...old,...fields}:null);
   const product=(i:number,fields:Partial<Product>)=>draft&&change({products:draft.products.map((p,k)=>i===k?{...p,...fields}:p)});
   async function run(fn:()=>Promise<void>,error="تعذّر إتمام العملية. تحقّق من مساحة التخزين.") {
@@ -131,10 +132,10 @@ export default function Bills({owner,close,events=[],current,initialFiles,long,s
     const [f,...rest]=later;
     auto.current=true;attach(f,true);setLater(rest);
   }
-  function syncCloud(mode:"sync"|"remove"){
+  async function syncCloud(mode:"sync"|"remove"){
     if(!db)return;
     if(mode==="sync"&&(pass.length<10||pass!==again))return say("اكتب كلمة مرور النسخة وأكّدها، 10 أحرف على الأقل.");
-    if(!confirm(mode==="remove"?"حذف النسخة اليدوية القديمة؟ ستبقى الفواتير المحفوظة هنا.":"استعادة الفواتير الناقصة من النسخة القديمة؟ قد تعود الفواتير المحذوفة."))return;
+    if(!(await ask(mode==="remove"?"حذف النسخة اليدوية القديمة؟ ستبقى الفواتير المحفوظة هنا.":"استعادة الفواتير الناقصة من النسخة القديمة؟ قد تعود الفواتير المحذوفة.")))return;
     void run(async()=>{
       try{say(await transferArchive(owner,db,mode,pass))}
       finally{setRows(await list(db));setPaper(await nextPaper(db));password("");confirmPass("")}
@@ -151,9 +152,9 @@ export default function Bills({owner,close,events=[],current,initialFiles,long,s
     const done=()=>{if(later.length)next();else close()};
     window.addEventListener("bills-sent",done);return ()=>window.removeEventListener("bills-sent",done);
   });
-  function read(local=false){
+  async function read(local=false){
     if(!draft)return;
-    if((draft.vendor||draft.amount||draft.products.some(p=>p.name||p.serial||p.until))&&!confirm("استبدال الحقول التي يتعرّف عليها المحلّل؟"))return;
+    if((draft.vendor||draft.amount||draft.products.some(p=>p.name||p.serial||p.until))&&!(await ask("استبدال الحقول التي يتعرّف عليها المحلّل؟")))return;
     void run(async()=>{
       say("جارٍ تجهيز الفاتورة…");
       const {r,info}=local?{r:parseBill(text),info:"من النص"}:await (await import("@/lib/unifiedReader")).unifiedReader(file!,draft.filename,say);
@@ -164,7 +165,7 @@ export default function Bills({owner,close,events=[],current,initialFiles,long,s
       say(info+" · راجع البيانات وعدد المنتجات مع الأصل قبل الحفظ." + (!r.invoiceNumber?" لم يتضح الرقم الكامل.":"")+ (r.amount==null?" الإجمالي غير واضح.":"")+(!ps.length?" أضف المنتجات يدويًا.":"") + (!r.date?" لم يتضح تاريخ الشراء.":"")+(!r.currency?" لم تتضح العملة.":""));
     },"تعذّرت القراءة التلقائية. الأصل ما زال مرفقًا. الصق نص الفاتورة أو أكمل يدويًا.");
   }
-  function save(){
+  async function save(){
     if(!draft||!db)return;
     const raw=toLatinDigits(draft.amount.trim());
     if(/,\d{3}$/.test(raw))return say("هل الفاصلة للآلاف أم للكسور؟ اكتب بدون فاصل آلاف واستخدم نقطة للكسر.");
@@ -179,7 +180,7 @@ export default function Bills({owner,close,events=[],current,initialFiles,long,s
     const duplicate=rows.find(r=>r.id!==draft.id&&normalize(r.vendor)===normalize(draft.vendor)&&(
       (draft.ref.trim()&&normalize(r.ref)===normalize(draft.ref))||
       (r.date===draft.date&&r.currency===draft.currency&&Number(amount)>0&&Number(r.amount)===Number(amount)&&(!r.ref||!draft.ref||!!draft.receipt&&draft.receipt===r.receipt))));
-    if(duplicate&&!confirm("قد تتكرر الفاتورة مع رقم الأرشيف "+paperLabel(duplicate)+" لدى "+duplicate.vendor+". هل تريد المتابعة؟"))return;
+    if(duplicate&&!(await ask("قد تتكرر الفاتورة مع رقم الأرشيف "+paperLabel(duplicate)+" لدى "+duplicate.vendor+". هل تريد المتابعة؟")))return;
     const products=draft.products.filter(p=>p.name.trim()||p.until||p.serial).map(p=>({...p,qty:qtyField(p.qty)}));
     if(draft.products.some(p=>p.qty?.trim()&&cleanQty(p.qty)==null))return say("الكمية لازم تكون رقم أكبر من صفر.");
     if(!draft.vendor.trim()||!draft.currency||!draft.date||products.some(p=>!p.name.trim()||(p.until&&p.until<draft.date)))return say("أكمل المتجر والعملة والتاريخ واسم كل منتج. تأكد أن الضمان لا ينتهي قبل الشراء.");
@@ -278,7 +279,7 @@ export default function Bills({owner,close,events=[],current,initialFiles,long,s
       <p>للحساب المتصل، تتزامن الفواتير ومرفقاتها المشفّرة تلقائيًا مع حسابك، بما في ذلك الحذف. انتظر ظهور «تمت المزامنة» قبل تغيير الجهاز.</p>
     </details>
         </>:<>
-        <article>{count>1&&<div className="bill-row my-2 items-center"><b>فاتورة {count-later.length} من {count}</b>{later.length>0&&<button type="button" onClick={()=>{if(edit&&!confirm("تتخطى هذي الفاتورة بدون حفظ؟"))return;next()}}>{edit?"تخطَّ":"التالية"} · بقي {later.length}</button>}</div>}{!edit&&<div className="rounded-2xl bg-teal-900 p-4 text-white"><h2>{unreadableLine(draft.vendor)?"اسم غير مقروء · راجع الأصل وعدّل المتجر":draft.vendor}</h2><p className="text-2xl font-bold">{draft.amount&&money(draft.amount,draft.currency)}</p>{draft.tax&&<p className="text-sm opacity-90">الضريبة {money(draft.tax,draft.currency)}</p>}<span>{draft.date}</span></div>}{(personal||draft.updated>0)&&<h2>رقم الأرشيف <bdi>{paperLabel(draft)}</bdi></h2>}
+        <article>{count>1&&<div className="bill-row my-2 items-center"><b>فاتورة {count-later.length} من {count}</b>{later.length>0&&<button type="button" onClick={async ()=>{if(edit&&!(await ask("تتخطى هذي الفاتورة بدون حفظ؟")))return;next()}}>{edit?"تخطَّ":"التالية"} · بقي {later.length}</button>}</div>}{!edit&&<div className="rounded-2xl bg-teal-900 p-4 text-white"><h2>{unreadableLine(draft.vendor)?"اسم غير مقروء · راجع الأصل وعدّل المتجر":draft.vendor}</h2><p className="text-2xl font-bold">{draft.amount&&money(draft.amount,draft.currency)}</p>{draft.tax&&<p className="text-sm opacity-90">الضريبة {money(draft.tax,draft.currency)}</p>}<span>{draft.date}</span></div>}{(personal||draft.updated>0)&&<h2>رقم الأرشيف <bdi>{paperLabel(draft)}</bdi></h2>}
         {!edit&&send&&<details><summary>نسخ إلى حدث أو مشروع</summary>
           {destinations}<button className="main w-full" disabled={!targets.length} onClick={()=>void run(()=>send(targets,draft),"تعذّر فتح الوجهات، راجع صلاحياتك.")}>مراجعة الوجهات</button>
         </details>}
@@ -323,7 +324,7 @@ export default function Bills({owner,close,events=[],current,initialFiles,long,s
           {p.until&&p.until>=localDay()&&<button onClick={()=>reminder(draft,p,i)}>إضافة الضمان للتقويم</button>}</section>)}
           <div className="bill-row"><button className="main" onClick={()=>setEdit(true)}>تعديل</button>
           <button onClick={()=>window.print()}>طباعة بطاقة الملف</button><button onClick={()=>void navigator.clipboard.writeText(paperLabel(draft)).then(()=>say("نُسخ رقم الأرشيف"),()=>say(paperLabel(draft)))}>نسخ الرقم</button>
-          <button onClick={()=>{if(confirm("حذف الفاتورة وأصلها؟ ينتقل الحذف إلى كل الأجهزة المرتبطة عند المزامنة."))void run(async()=>{await commit(db!,[{bill:draft}],"remove");setRows(rows.filter(x=>x.id!==draft.id));reset()})}}>حذف</button></div>
+          <button onClick={async ()=>{if((await ask("حذف الفاتورة وأصلها؟ ينتقل الحذف إلى كل الأجهزة المرتبطة عند المزامنة.")))void run(async()=>{await commit(db!,[{bill:draft}],"remove");setRows(rows.filter(x=>x.id!==draft.id));reset()})}}>حذف</button></div>
         </>}
         </article></>}
     </fieldset>

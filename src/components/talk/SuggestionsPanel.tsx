@@ -1,4 +1,5 @@
 "use client";
+import { ask } from "@/lib/dialog";
 
 import { useEffect, useState } from "react";
 import type { Profile } from "@/types/budget";
@@ -84,8 +85,8 @@ export function SuggestionsPanel({ eventId, profile, canAnswer }: { eventId: str
                 {(canAnswer || (s.authorId === profile.id && s.status === "new")) && (
                   <button
                     className="text-2xs text-over-600 hover:underline"
-                    onClick={() => {
-                      if (!confirm("حذف الاقتراح؟")) return;
+                    onClick={async () => {
+                      if (!(await ask("حذف الاقتراح؟"))) return;
                       deleteSuggestion(s.id)
                         .then(() => setList((l) => l.filter((x) => x.id !== s.id)))
                         .catch(() => setError("تعذّر الحذف"));

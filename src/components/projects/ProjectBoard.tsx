@@ -1,4 +1,5 @@
 "use client";
+import { ask, tell } from "@/lib/dialog";
 
 // لوحة المشروع: دائرة الإنجاز، المراحل كدوائر متصلة، الأقسام والمهام، والفريق بأدواره
 import {ProjectOverview,type PaymentAction} from "./ProjectOverview";
@@ -339,8 +340,8 @@ export function ProjectBoard({ paymentAction,taskFocus,onTaskSaved,
           role={role}
           mine={mine}
           onPatch={(patch) => patchPhase(selected.id, patch)}
-          onRemove={() => {
-            if (!confirm(`حذف مرحلة «${selected.title}»؟ مهامها ومصاريفها تبقى بدون مرحلة.`)) return;
+          onRemove={async () => {
+            if (!(await ask(`حذف مرحلة «${selected.title}»؟ مهامها ومصاريفها تبقى بدون مرحلة.`))) return;
             const next = removePhase(bundle, selected.id);
             onChange(next);
             for (const t of next.tasks ?? []) if (t.phaseId === null && tasks.find((o) => o.id === t.id)?.phaseId === selected.id) void storage.saveTask(t).then(saved=>onTaskSaved(saved,false)).catch(()=>notify("تعذّر تحديث ارتباط المهمة بالمرحلة. أعد فتح المشروع."));
@@ -476,7 +477,7 @@ function PhasePanel({
       </Field>
       <div className="grid gap-3 sm:grid-cols-3">
         <Field label="الحالة">
-          <Select disabled={!manage} value={phase.status} onChange={e=>{if(e.target.value==="done"&&own.some(t=>t.status!=="done"))return alert("أنهِ المهام واعتمدها قبل إغلاق المرحلة");onPatch({status:e.target.value as ProjectPhase["status"],pauseReason:e.target.value==="paused"?phase.pauseReason??"":null})}}>
+          <Select disabled={!manage} value={phase.status} onChange={e=>{if(e.target.value==="done"&&own.some(t=>t.status!=="done"))return void tell("أنهِ المهام واعتمدها قبل إغلاق المرحلة");onPatch({status:e.target.value as ProjectPhase["status"],pauseReason:e.target.value==="paused"?phase.pauseReason??"":null})}}>
             {PHASE_STATUSES.map((s) => (
               <option key={s} value={s}>
                 {WORK_STATUS[s]}
@@ -531,8 +532,8 @@ function PhasePanel({
                     size="sm"
                     variant="ghost"
                     aria-label={`حذف قسم ${section.title}`}
-                    onClick={() => {
-                      if (list.length && !confirm(`حذف قسم «${section.title}»؟ مهامه تنتقل إلى «عام».`)) return;
+                    onClick={async () => {
+                      if (list.length && !(await ask(`حذف قسم «${section.title}»؟ مهامه تنتقل إلى «عام».`))) return;
                       patchSections(sections.filter((s) => s.id !== section.id));
                     }}
                   >
@@ -837,8 +838,8 @@ function TaskForm({
           <Button
             size="lg"
             variant="ghost"
-            onClick={() => {
-              if (!confirm(`حذف «${task.title}»؟`)) return;
+            onClick={async () => {
+              if (!(await ask(`حذف «${task.title}»؟`))) return;
               void Promise.resolve(onDelete(task)).then(ok=>{if(ok)onClose()});
             }}
           >

@@ -1,4 +1,5 @@
 "use client";
+import { ask, tell, askText } from "@/lib/dialog";
 
 import dynamic from "next/dynamic";
 import { BrandSignature } from "@/components/brand/BrandMark";
@@ -251,8 +252,8 @@ export function EventsDashboard({ openBills,
       <Sheet open={!!actionsFor} onClose={() => setActionsFor(null)} title={actionsFor?.name ?? ""}>
         {actionsFor && (
           <div className="space-y-3">
-            {onDuplicate&&actionsFor.isOwner&&actionsFor.type!=="monthly"&&actionsFor.type!=="project"&&<Button className="w-full" variant="secondary" onClick={()=>{
-              const name=window.prompt("اسم الحدث الجديد. تُنسخ الميزانية والبنود المخططة بأسعارها السابقة دون المشاركين أو المواعيد أو المدفوعات.","نسخة من "+actionsFor.name)?.trim();
+            {onDuplicate&&actionsFor.isOwner&&actionsFor.type!=="monthly"&&actionsFor.type!=="project"&&<Button className="w-full" variant="secondary" onClick={async ()=>{
+              const name=(await askText("اسم الحدث الجديد. تُنسخ الميزانية والبنود المخططة بأسعارها السابقة دون المشاركين أو المواعيد أو المدفوعات.","نسخة من "+actionsFor.name))?.trim();
               if(name){setActionsFor(null);void onDuplicate(actionsFor.id,name)}
             }}>نسخ خطة الحدث</Button>}
             {onArchive && (
@@ -276,8 +277,8 @@ export function EventsDashboard({ openBills,
                 size="lg"
                 variant="danger"
                 className="w-full"
-                onClick={() => {
-                  if (!confirm(`حذف «${actionsFor.name}» نهائياً؟ تُحذف كل بنوده ومشاركيه وتسوياته، وما يمكن إرجاعه.`)) return;
+                onClick={async () => {
+                  if (!(await ask(`حذف «${actionsFor.name}» نهائياً؟ تُحذف كل بنوده ومشاركيه وتسوياته، ولا يمكن إرجاعه.`))) return;
                   onDeleteEvent(actionsFor.id);
                   setActionsFor(null);
                 }}
@@ -453,7 +454,7 @@ function NewEventForm({ onSubmit, kind }: { kind: NewKind; onSubmit: (input: New
     const base = { name, type, ...(participants.length ? { participants } : {}) };
     if (monthly) return onSubmit(base);
     const amounts=mode==="total"?[total]:rows.map(row=>row.amount);
-    if(amounts.some(raw=>raw.trim()&&parseAmountInput(raw)==null))return alert("راجع المبالغ. اكتب الآلاف دون فواصل والكسور بنقطة.");
+    if(amounts.some(raw=>raw.trim()&&parseAmountInput(raw)==null))return void tell("راجع المبالغ. اكتب الآلاف دون فواصل والكسور بنقطة.");
     if (mode === "total") {
       const t = amountOf(total);
       return onSubmit({ ...base, ...(t > 0 ? { budgetMode: "top_down" as const, totalBudget: t } : {}) });

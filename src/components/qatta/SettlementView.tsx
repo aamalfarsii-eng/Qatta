@@ -1,4 +1,5 @@
 "use client";
+import { ask, tell } from "@/lib/dialog";
 import {digitsFor} from "@/lib/receiptReview";
 
 import type { EventBundle, Settlement, Transfer } from "@/types/budget";
@@ -106,7 +107,7 @@ export function SettlementView({
       </div>
 
       {message&&<div className="space-y-2 rounded-xl bg-surface p-3"><label>راجع الرسالة قبل المشاركة<textarea className="w-full rounded-xl border p-2" rows={4} value={message} onChange={e=>setMessage(e.target.value)}/></label>
-      <button className="p-2 font-bold" onClick={async()=>{try{if(navigator.share)await navigator.share({text:message});else {await navigator.clipboard.writeText(message);alert("نُسخ التذكير")}}catch(e){if((e as Error).name!=="AbortError")alert("انسخ النص يدويًا")}}}>مشاركة أو نسخ</button>
+      <button className="p-2 font-bold" onClick={async()=>{try{if(navigator.share)await navigator.share({text:message});else {await navigator.clipboard.writeText(message);void tell("نُسخ التذكير")}}catch(e){if((e as Error).name!=="AbortError")void tell("انسخ النص يدويًا")}}}>مشاركة أو نسخ</button>
       <button className="p-2" onClick={()=>setMessage("")}>إغلاق</button></div>}
       <Card className="overflow-hidden">
         <div className="border-b border-sand-100 px-4 py-3 font-bold">أرصدة المشاركين</div>
@@ -192,8 +193,8 @@ export function SettlementView({
               size="lg"
               className="w-full"
               disabled={!(confirming.amount > 0)}
-              onClick={() => {
-                if(confirming.amount>confirming.t.amount&&!confirm("المبلغ أكبر من المطلوب. هل تريد تسجيل الزيادة؟"))return;
+              onClick={async () => {
+                if(confirming.amount>confirming.t.amount&&!(await ask("المبلغ أكبر من المطلوب. هل تريد تسجيل الزيادة؟")))return;
                 markDone(confirming.t, confirming.amount);
                 setConfirming(null);
               }}
@@ -213,8 +214,8 @@ export function SettlementView({
             <Button
               size="lg"
               className="w-full"
-              onClick={() => {
-                if(!(editing.amount>0)&&!confirm("حذف التحويل المسجل وإعادة حساب الرصيد؟"))return;
+              onClick={async () => {
+                if(!(editing.amount>0)&&!(await ask("حذف التحويل المسجل وإعادة حساب الرصيد؟")))return;
                 editAmount(editing.id, editing.amount);
                 setEditing(null);
               }}

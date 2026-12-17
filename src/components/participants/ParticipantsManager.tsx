@@ -1,4 +1,5 @@
 "use client";
+import { ask } from "@/lib/dialog";
 
 import { useEffect, useState } from "react";
 import type { EventBundle, Participant, Profile } from "@/types/budget";
@@ -162,10 +163,10 @@ export function ParticipantsManager({
     onChange({ ...bundle, participants: bundle.participants.map((p) => (p.id === id ? { ...p, ...patch } : p)) });
 
   // في القطة الشهرية تتغير الحصة من الشهر المفتوح وما بعده، والشهور السابقة تبقى بحصتها
-  const changeWeight = (p: Participant, weight: number) => {
+  const changeWeight = async (p: Participant, weight: number) => {
     if(event.type==="project"){
       if(weight===0&&!bundle.participants.some(x=>x.id!==p.id&&x.weight>0))return notify("يلزم شريك مالي واحد على الأقل");
-      if(weight!==p.weight&&bundle.items.length&&!confirm("تغيير الحصة يعيد حساب توزيع مصاريف المشروع السابقة والتسويات. متابعة؟"))return;
+      if(weight!==p.weight&&bundle.items.length&&!(await ask("تغيير الحصة يعيد حساب توزيع مصاريف المشروع السابقة والتسويات. متابعة؟")))return;
     }
     if (!monthKey) return updateParticipant(p.id, { weight });
     onChange(setWeightFrom(bundle, p.id, monthKey, weight));
@@ -177,16 +178,16 @@ export function ParticipantsManager({
     return !!full?.weightHistory?.some((s) => s.from === monthKey) && weightIn(full, prevMonthKey(monthKey)) !== p.weight;
   };
 
-  const remove = (p: Participant) => {
+  const remove = async (p: Participant) => {
     if (monthKey) {
-      if (!confirm(`إخراج ${p.displayName} من ${formatMonth(monthKey)} وما بعده؟ حسابات الشهور السابقة تبقى كما هي.`)) return;
+      if (!(await ask(`إخراج ${p.displayName} من ${formatMonth(monthKey)} وما بعده؟ حسابات الشهور السابقة تبقى كما هي.`))) return;
       onChange(removeFromMonth(bundle, p.id, monthKey));
       notify(`خرج ${p.displayName} من المصروف المشترك`);
       return;
     }
     const bal = balances.find((b) => b.participantId === p.id);
     if (bal && (bal.paid > 0 || bundle.settlements.some((s) => s.fromParticipantId === p.id || s.toParticipantId === p.id))) {
-      if (!confirm(`${p.displayName} لديه مدفوعات أو تحويلات مسجلة. حذفه سيلغي ربطها بالبنود. متابعة؟`)) return;
+      if (!(await ask(`${p.displayName} لديه مدفوعات أو تحويلات مسجلة. حذفه سيلغي ربطها بالبنود. متابعة؟`))) return;
     }
     onChange({
       ...bundle,

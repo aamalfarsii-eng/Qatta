@@ -1,4 +1,5 @@
 "use client";
+import { ask } from "@/lib/dialog";
 import {receiptLimit,receiptMarker,sameReceipt} from "@/lib/receiptReview";
 
 import { useEffect, useState } from "react";
@@ -181,14 +182,14 @@ export function EventWorkspace({ taskFocus,onTaskSaved, openBills,incoming,clear
               month={month}
               settled={monthSettled(full, monthKey)}
               pending={pendingTransfers}
-              onClose={viewOnly ? undefined : () => {
+              onClose={viewOnly ? undefined : async () => {
                 if(invalidSettlementItems(bundle).length)return notify("راجع البنود المعلّقة في التسوية قبل إقفال الشهر");
-                if (pendingTransfers && !confirm(`باقي ${pendingTransfers} تحويل في ${formatMonth(monthKey)}. يُقفل الشهر وينتقل الباقي للشهر التالي كرصيد سابق. متابعة؟`)) return;
+                if (pendingTransfers && !(await ask(`باقي ${pendingTransfers} تحويل في ${formatMonth(monthKey)}. يُقفل الشهر وينتقل الباقي للشهر التالي كرصيد سابق. متابعة؟`))) return;
                 onFullChange(closeMonth(full, monthKey, profile.displayName));
                 notify(`أُقفل ${formatMonth(monthKey)}`);
               }}
-              onReopen={viewOnly ? undefined : () => {
-                if (!confirm(`إعادة فتح ${formatMonth(monthKey)}؟ سيُسجّل أنك فتحته الآن.`)) return;
+              onReopen={viewOnly ? undefined : async () => {
+                if (!(await ask(`إعادة فتح ${formatMonth(monthKey)}؟ سيُسجّل أنك فتحته الآن.`))) return;
                 onFullChange(reopenMonth(full, monthKey, profile.displayName));
                 notify(`أُعيد فتح ${formatMonth(monthKey)}`);
               }}
@@ -238,7 +239,7 @@ export function EventWorkspace({ taskFocus,onTaskSaved, openBills,incoming,clear
               if(!marker)return notify("تعذّر التحقق من الفاتورة. أعد المحاولة.");
               const check=receiptLimit(bundle.items,marker,meta.currency,Number(incoming.amount),rows.map(r=>r.amount));
               if(check.exceeds)return notify("سبق تسجيل "+check.prior+" والمتبقي "+check.remaining+" "+meta.currency+" من الفاتورة.");
-              if(bundle.items.some(i=>sameReceipt(i.notes,marker))&&!confirm("سبق إضافة بنود من هذه الفاتورة. هل تريد إضافة المزيد؟"))return;
+              if(bundle.items.some(i=>sameReceipt(i.notes,marker))&&!(await ask("سبق إضافة بنود من هذه الفاتورة. هل تريد إضافة المزيد؟")))return;
               const rate=meta.rate;
               clearIncoming();
               const items = rows.map((r) =>

@@ -10,6 +10,7 @@ import { siteIndexable } from "@/lib/seo";
 import { THEME_BOOT } from "@/lib/theme";
 import { GalleryWall } from "@/components/art/GalleryWall";
 import { NativeContactPicker } from "@/components/participants/NativeContactPicker";
+import { DialogHost } from "@/components/DialogHost";
 
 // العناوين بخط المسيري (خط فني بروح المعارض)، والنص بـ IBM Plex Sans Arabic (مرتب ومتماسك)، والأرقام بـ Readex Pro
 
@@ -60,6 +61,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <GalleryWall />
         {children}
         <NativeContactPicker />
+        <DialogHost />
       </body>
     </html>
   );

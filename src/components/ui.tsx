@@ -1,8 +1,9 @@
 "use client";
+import { tell } from "@/lib/dialog";
 
 // مكونات واجهة أساسية مشتركة
 
-import { useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { formatMoney, parseAmountInput } from "@/lib/format";
 import { Icon, IconChip } from "./Icon";
@@ -39,7 +40,7 @@ export function Button({
   className,
   children,
   ...rest
-}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant; size?: "sm" | "md" | "lg" }) {
+}: React.ComponentProps<"button"> & { variant?: Variant; size?: "sm" | "md" | "lg" }) {
   const v: Record<Variant, string> = {
     primary:
       "btn-primary hover:brightness-110",
@@ -127,7 +128,7 @@ export function AmountInput({
     if (parsed == null) {
       if (text.trim()) {
         setText(value == null ? "" : String(value));
-        alert("لم يتغير المبلغ. اكتب الآلاف دون فواصل واستخدم النقطة للكسور، مثل 12345 أو 12.345");
+        void tell("لم يتغير المبلغ. اكتب الآلاف دون فواصل واستخدم النقطة للكسور، مثل 12345 أو 12.345");
         return;
       }
       if (nullable) onCommit(null);

@@ -1,4 +1,5 @@
 "use client";
+import { tell } from "@/lib/dialog";
 
 import {PlanEditor} from "./PlanEditor";
 import { useEffect, useState } from "react";
@@ -165,7 +166,7 @@ export function TravelAssistant({ owner,bundle, onAdd }: { owner:string;bundle: 
 
   const add = (ids: string[]) => {
     if (!plan||saving||editing) return;
-    if(plan.currency!==cur){alert("عملة الخطة مختلفة عن عملة الرحلة. لا يمكن إضافة المبالغ دون تحويلها.");return;}
+    if(plan.currency!==cur){void tell("عملة الخطة مختلفة عن عملة الرحلة. لا يمكن إضافة المبالغ دون تحويلها.");return;}
     const fresh = ids.filter((id) => !added.has(id));
     const rows = planItemsToExpenses(event, plan, fresh);
     if (!rows.length) return;

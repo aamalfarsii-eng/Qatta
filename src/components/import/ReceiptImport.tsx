@@ -1,4 +1,5 @@
 "use client";
+import { tell } from "@/lib/dialog";
 
 import { useRef, useState } from "react";
 import type { BudgetEvent, CategoryKey } from "@/types/budget";
@@ -43,7 +44,7 @@ export function ReceiptImport({
   const [long,setLong]=useState(false);
   const addFiles=(l:FileList|null)=>{
     const all=[...files,...Array.from(l||[])];
-    if(all.length>10)return alert("الحد 10 فواتير في المرة");
+    if(all.length>10)return void tell("الحد 10 فواتير في المرة");
     setFiles(all);
   };
   const pages=files.length>1&&files.length<=5&&files.every(f=>f.type.startsWith("image/"));

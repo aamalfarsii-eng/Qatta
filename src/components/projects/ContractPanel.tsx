@@ -1,4 +1,5 @@
 "use client";
+import { ask } from "@/lib/dialog";
 import {useState} from "react";
 import type {EventBundle,ExpenseItem} from "@/types/budget";
 import {contractProgress,contractTotals,type Agreement} from "@/lib/contract";
@@ -18,14 +19,14 @@ export function ContractPanel({b,contract:c,update,edit}:{b:EventBundle;contract
  const selected=avail.find(i=>i.id===existing);
  const amount=selected?itemPlannedBase(selected,currency):toBase(parseAmountInput(value)??0,1,currency);
  const valid=amount>0&&unallocated!=null&&toBase(amount-unallocated,1,currency)<=0&&(!phase||phases.some(p=>p.id===phase));
- function assign(){
+ async function assign(){
   if(!valid||existing&&!selected)return;
   if(selected){
-   if(!confirm("ربط البند الحالي بالعقد دون تكراره؟ ستبقى مرحلته ومبالغه كما هي."))return;
+   if(!(await ask("ربط البند الحالي بالعقد دون تكراره؟ ستبقى مرحلته ومبالغه كما هي.")))return;
    update(b.items.map(i=>i.id===existing?{...i,contractId:c.id,updatedAt:new Date().toISOString()}:i));
   }else{
    const title=c.title+" · "+(phases.find(p=>p.id===phase)?.title||"دفعة عامة");
-   if(avail.some(i=>i.vendor===vendor||i.title===title)&&!confirm("توجد بنود مشابهة غير مرتبطة. راجعها أولاً لتجنب التكرار. هل تريد إنشاء بند جديد؟"))return;
+   if(avail.some(i=>i.vendor===vendor||i.title===title)&&!(await ask("توجد بنود مشابهة غير مرتبطة. راجعها أولاً لتجنب التكرار. هل تريد إنشاء بند جديد؟")))return;
    update([...b.items,createItem(b.event,{title,vendor,contractId:c.id,categoryKey:b.categories[0]?.key??"supplies",plannedAmount:amount,status:"planned",phaseId:phase||null,dueDate:date||null})]);
   }
   setValue("");setDate("");pick("");
@@ -47,7 +48,7 @@ export function ContractPanel({b,contract:c,update,edit}:{b:EventBundle;contract
  <strong>{phases.find(p=>p.id===i.phaseId)?.title||"بدون مرحلة"}</strong> · {i.title}
  <small className="block">المخطط {fmt(itemPlannedBase(i,currency))} · المدفوع {fmt(itemActualBase(i,currency)??0)}</small>
  <span className="font-bold text-teal-800">تعديل أو تسجيل سداد</span></button>
- <button className="mt-2 text-xs underline" onClick={()=>{if(confirm("فك الربط فقط؟ سيبقى البند في ميزانية المشروع."))update(b.items.map(x=>x.id===i.id?{...x,contractId:null,updatedAt:new Date().toISOString()}:x))}}>فك الربط</button>
+ <button className="mt-2 text-xs underline" onClick={async ()=>{if((await ask("فك الربط فقط؟ سيبقى البند في ميزانية المشروع.")))update(b.items.map(x=>x.id===i.id?{...x,contractId:null,updatedAt:new Date().toISOString()}:x))}}>فك الربط</button>
  </div>)}
  {unallocated!=null&&unallocated>0&&<details className="mt-3">
  <summary className="cursor-pointer font-bold text-teal-800">توزيع دفعة أو ربط مصروف</summary>

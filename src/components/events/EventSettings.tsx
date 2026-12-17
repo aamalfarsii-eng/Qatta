@@ -1,4 +1,5 @@
 "use client";
+import { ask, askText } from "@/lib/dialog";
 
 import type { BudgetEvent, EventBundle, EventType } from "@/types/budget";
 import { EVENT_TYPE_ICONS, EVENT_TYPE_LABELS, SUPPORTED_CURRENCIES } from "@/types/budget";
@@ -21,11 +22,11 @@ export function EventSettings({
   const project = event.type === "project";
   const set = (patch: Partial<BudgetEvent>) => onChange({ ...bundle, event: { ...event, ...patch } });
 
-  const changeBase = (base: string) => {
+  const changeBase = async (base: string) => {
     if (base === event.baseCurrency) return;
-    const factor=parseAmountInput(prompt("قيمة وحدة "+event.baseCurrency+" بعملة "+base+" لإعادة حساب الميزانية والبنود، استخدم نقطة للكسر")||"");
+    const factor=parseAmountInput((await askText("قيمة وحدة "+event.baseCurrency+" بعملة "+base+" لإعادة حساب الميزانية والبنود، استخدم نقطة للكسر"))||"");
     if(!factor||factor<=0||!Number.isFinite(factor))return;
-    if(!confirm("سيتم تحويل الميزانية والتصنيفات والتسويات بما فيها الشهور المغلقة، وتحديث أسعار صرف البنود. متابعة؟"))return;
+    if(!(await ask("سيتم تحويل الميزانية والتصنيفات والتسويات بما فيها الشهور المغلقة، وتحديث أسعار صرف البنود. متابعة؟")))return;
     onChange({
       ...bundle,
       event: { ...event, baseCurrency: base,totalBudget:toBase(event.totalBudget,factor,base) },
@@ -91,8 +92,8 @@ export function EventSettings({
           <Button
             variant="danger"
             className="w-full"
-            onClick={() => {
-              if (confirm(`حذف «${event.name}» نهائياً مع كل بنوده؟`)) onDelete();
+            onClick={async () => {
+              if ((await ask(`حذف «${event.name}» نهائياً مع كل بنوده؟`))) onDelete();
             }}
           >
             {project ? "حذف المشروع" : "حذف الحدث"}
