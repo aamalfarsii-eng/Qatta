@@ -55,6 +55,7 @@ export function EventsDashboard({ openBills,
   otp,
   onPasswordChanged,
   onRename,
+  onExport,
   home,
   projectsTop,
 }: {
@@ -83,6 +84,8 @@ export function EventsDashboard({ openBills,
   otp?: OtpAuth;
   onPasswordChanged?: () => void;
   onRename: (name: string) => Promise<void>;
+  /** تنزيل نسخة JSON من كل الأحداث والمشاريع التي يراها المستخدم */
+  onExport?: () => Promise<void>;
 }) {
   const projects = section === "projects";
   const isHome = section === "home";
@@ -295,6 +298,7 @@ export function EventsDashboard({ openBills,
       <Sheet open={!!account} onClose={() => setAccount(null)} title={ACCOUNT_TITLES[account ?? "menu"]}>
         {account === "menu" && (
           <AccountMenu
+            onExport={onExport}
             profile={profile}
             isAdmin={isAdmin}
             canFeedback={mode === "cloud"}
@@ -709,8 +713,9 @@ function SmsLink({ otp, phone }: { otp: OtpAuth; phone: string }) {
 }
 const ACCOUNT_TITLES: Record<AccountView, string> = { menu: "حسابي", theme: "المظهر", password: "تغيير الرمز السري", name: "تعديل الاسم", feedback: "اقترح علينا", sms: "الدخول برسالة SMS" };
 
-function AccountMenu({ profile, isAdmin, canFeedback, canSms, onPick, onSignOut }: { profile: Profile; isAdmin: boolean; canFeedback: boolean; canSms: boolean; onPick: (v: AccountView) => void; onSignOut: () => void }) {
+function AccountMenu({ profile, isAdmin, canFeedback, canSms, onPick, onSignOut, onExport }: { profile: Profile; isAdmin: boolean; canFeedback: boolean; canSms: boolean; onPick: (v: AccountView) => void; onSignOut: () => void; onExport?: () => Promise<void> }) {
   const row = "press flex w-full items-center gap-3 px-4 py-3.5 text-right text-sm font-semibold hover:bg-surface/60";
+  const [exporting, setExporting] = useState(false);
   return (
     <div className="space-y-4">
       <div className="hero-bg flex items-center gap-3 rounded-[20px] p-4 text-white">
@@ -745,6 +750,25 @@ function AccountMenu({ profile, isAdmin, canFeedback, canSms, onPick, onSignOut 
           <button className={row} onClick={() => onPick("feedback")}>
             <IconChip name="bulb" size={18} className="sm" />
             <span className="flex-1">اقترح علينا</span>
+          </button>
+        )}
+        {onExport && (
+          <button
+            className={row}
+            disabled={exporting}
+            onClick={async () => {
+              setExporting(true);
+              try {
+                await onExport();
+              } catch {
+                void tell("تعذّر تجهيز الملف. تحقق من الاتصال وأعد المحاولة.");
+              } finally {
+                setExporting(false);
+              }
+            }}
+          >
+            <IconChip name="file" size={18} className="sm" />
+            <span className="flex-1">{exporting ? "جارٍ تجهيز الملف…" : "تصدير بياناتي"}</span>
           </button>
         )}
         {isAdmin && (

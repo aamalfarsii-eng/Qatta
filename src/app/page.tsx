@@ -403,6 +403,17 @@ export default function Home() {
           onChangePassword={(cur, next) => storage.changePassword(cur, next)}
           otp={storage.otp}
           onPasswordChanged={() => notify("تم تغيير الرمز السري")}
+          onExport={async () => {
+            await flush();
+            const bundles = (await Promise.all(events.map((e) => storage.getBundle(e.id)))).filter((b): b is EventBundle => !!b);
+            const data = { app: "حسبة", version: 1, exportedAt: new Date().toISOString(), profile: { displayName: profile.displayName, phone: profile.phoneNormalized }, events: bundles };
+            const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }));
+            const a = document.createElement("a");
+            a.href = url;
+            a.download = `hasba-${new Date().toISOString().slice(0, 10)}.json`;
+            a.click();
+            setTimeout(() => URL.revokeObjectURL(url), 5000);
+          }}
           onRename={async (name) => {
             setProfile(await storage.updateDisplayName(name));
             notify("تم حفظ الاسم");
