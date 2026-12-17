@@ -118,6 +118,8 @@ export interface OtpAuth {
   linkVerify(phone: string, token: string): Promise<void>;
   /** الرقم المربوط للدخول برسالة، أو null */
   linkedPhone(): Promise<string | null>;
+  /** حساب جديد سجّل بالرمز السري ولم يؤكد رقمه برسالة بعد */
+  needsVerify(): Promise<boolean>;
 }
 
 export function summarize(bundle: EventBundle, profile: Profile | null): EventSummary {
@@ -748,7 +750,8 @@ class SupabaseAdapter implements StorageAdapter {
     const { data, error } = await this.sb.auth.signUp({
       email: phoneToAuthEmail(normalized),
       password,
-      options: { data: { phone: normalized, display_name: displayName.trim() } },
+      // الأرقام السعودية تؤكد الرقم برسالة قبل دخول التطبيق (طلب المالك 17 ديسمبر)
+      options: { data: { phone: normalized, display_name: displayName.trim(), ...(saudiMobile(normalized) ? { verify_phone: true } : {}) } },
     });
     if (error) {
       if (/user already registered|already been registered/i.test(error.message)) throw new Error("هذا الرقم مسجّل من قبل — اختر «دخول»");
@@ -827,6 +830,11 @@ class SupabaseAdapter implements StorageAdapter {
       const { data } = await this.sb.auth.getUser();
       const ph = data.user?.phone;
       return ph && data.user?.phone_confirmed_at ? "+" + ph.replace(/^\+/, "") : null;
+    },
+    needsVerify: async () => {
+      const { data } = await this.sb.auth.getUser();
+      const u = data.user;
+      return !!u && u.user_metadata?.verify_phone === true && !u.phone_confirmed_at;
     },
   };
 

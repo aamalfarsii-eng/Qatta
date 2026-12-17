@@ -7,6 +7,8 @@ import { BrandMark } from "@/components/brand/BrandMark";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { EventBundle, EventSummary, Profile } from "@/types/budget";
 import { PhoneLogin } from "@/components/auth/PhoneLogin";
+import { VerifyPhone } from "@/components/auth/VerifyPhone";
+import { smsLoginEnabled } from "@/lib/smsFlag";
 import type { DashboardSection } from "@/components/events/EventsDashboard";
 import type { TalkFocus } from "@/lib/talkCore";
 import { useToast } from "@/components/ui";
@@ -302,6 +304,18 @@ export default function Home() {
     setBundle(null);
   };
 
+  // حساب جديد لم يؤكد رقمه برسالة: نطلب التأكيد قبل اللوحة
+  const [verifyPhone, setVerifyPhone] = useState(false);
+  useEffect(() => {
+    setVerifyPhone(false);
+    if (!profile || demo || !storage.otp || !smsLoginEnabled()) return;
+    let live = true;
+    storage.otp.needsVerify().then((v) => live && setVerifyPhone(v)).catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [profile, demo, storage]);
+
   if (booting) {
     return (
       <div className="hero-bg grid min-h-dvh place-items-center">
@@ -311,6 +325,7 @@ export default function Home() {
   }
 
   if (!profile) return <PhoneLogin key={loginMode} initialMode={loginMode} storage={storage} onSignedIn={setProfile} onDemo={enterDemo} />;
+  if (verifyPhone && storage.otp) return <VerifyPhone otp={storage.otp} profile={profile} onVerified={() => setVerifyPhone(false)} onSignOut={() => void signOut()} />;
 
   return (
     <>

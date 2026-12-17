@@ -237,7 +237,7 @@ export function PhoneLogin({ storage, onSignedIn, onDemo, initialMode = "signin"
               حسابك وبياناتك محفوظة على هذا الجهاز. لتدخل من جهاز ثاني نحتاج تفعيل المزامنة السحابية.
             </p>
           )}
-          <p className="text-center text-xs leading-relaxed">رقمك للدخول إلى حسابك. احتفظ برمزك السري ولا تشاركه مع أحد.</p>
+          <p className="text-center text-xs leading-relaxed">{mode === "signup" && sms ? "بعد إنشاء الحساب نرسل رمزًا إلى جوالك لتأكيد رقمك. احتفظ برمزك السري ولا تشاركه مع أحد." : "رقمك للدخول إلى حسابك. احتفظ برمزك السري ولا تشاركه مع أحد."}</p>
           <p className="text-center text-xs leading-relaxed text-ink-500">
             {mode === "signup" ? "بإنشاء الحساب أنت توافق على " : "باستخدام حسبة أنت توافق على "}
             <a href="/terms" className="font-semibold text-teal-700 underline">الشروط</a> و
