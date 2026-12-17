@@ -23,6 +23,7 @@ import { toLatinDigits } from "@/lib/phone";
 import type { OtpAuth } from "@/lib/storage";
 import { SmsCode } from "../auth/SmsCode";
 import { smsLoginEnabled } from "@/lib/smsFlag";
+import { dashboardAlerts } from "@/lib/alerts";
 
 // لون حافة الكرت حسب النوع، مثل كتب AllinLingo
 const SPINE: Record<EventType, string> = {
@@ -164,6 +165,7 @@ export function EventsDashboard({ openBills,
             <Button size="sm" variant="ghost" onClick={() => setShowArchive(false)}>رجوع للقائمة</Button>
           </div>
         )}
+        {showList && !loading && !showArchive && <AlertsCard events={listed} onOpen={onOpen} />}
         {showList && !loading && listed.length === 0 && !showArchive && (
           <EmptyState art={shared ? <ArtTwoBoats /> : <ArtCalmBoat />} title={EMPTY[listKind].title}>
             {EMPTY[listKind].body}
@@ -797,5 +799,32 @@ function RenameForm({ current, onSubmit, onDone }: { current: string; onSubmit: 
         {busy ? "لحظة…" : "حفظ الاسم"}
       </Button>
     </form>
+  );
+}
+
+/** تنبيهات مالية أعلى القائمة: دفعات متأخرة أو قريبة، وتجاوز الميزانية */
+function AlertsCard({ events, onOpen }: { events: EventSummary[]; onOpen: (id: string) => void }) {
+  const alerts = dashboardAlerts(events);
+  if (!alerts.length) return null;
+  const shown = alerts.slice(0, 4);
+  return (
+    <section aria-label="تنبيهات مالية" className="rounded-2xl border border-saffron-500/40 bg-saffron-100/70 p-3">
+      <h2 className="mb-1 flex items-center gap-2 text-sm font-bold text-saffron-800">
+        <Icon name="bell" size={16} /> تنبيهات ({alerts.length})
+      </h2>
+      <ul className="divide-y divide-saffron-500/20">
+        {shown.map((a) => (
+          <li key={a.eventId + a.kind}>
+            <button type="button" onClick={() => onOpen(a.eventId)} className="press flex min-h-11 w-full items-center justify-between gap-3 py-2 text-start text-sm">
+              <span className="min-w-0">
+                <b className={cx("block", a.kind === "overdue" || a.kind === "over" ? "text-over-600" : "text-saffron-800")}>{a.text}</b>
+                <span className="block truncate text-xs text-ink-700">{a.name}</span>
+              </span>
+              <span className="num shrink-0 font-semibold text-ink-900">{formatMoney(a.amount, a.currency)}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }

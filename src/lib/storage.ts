@@ -5,6 +5,7 @@
 // الواجهات تتعامل مع StorageAdapter فقط ولا تعرف أي وضع يعمل.
 // ============================================================
 
+import { dueInfo } from "./alerts.ts";
 import { DEMO_KEY, clearDemo, seedDemo } from "./demo.ts";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type {
@@ -150,6 +151,7 @@ export function summarize(bundle: EventBundle, profile: Profile | null): EventSu
     updatedAt: bundle.event.updatedAt,
     isOwner: !!profile && bundle.event.ownerId === profile.id,
     archivedAt: bundle.event.archivedAt ?? null,
+    due: bundle.event.type === "monthly" ? undefined : dueInfo(bundle),
   };
 }
 

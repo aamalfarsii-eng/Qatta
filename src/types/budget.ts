@@ -212,6 +212,8 @@ export interface EventSummary {
   updatedAt: string;
   isOwner: boolean;
   archivedAt: string | null;
+  /** دفعات متأخرة أو خلال 7 أيام (للتنبيهات) */
+  due?: { overdue: number; soon: number; amount: number; next: string | null };
 }
 
 // ---------- مخرجات المحرك المحاسبي ----------

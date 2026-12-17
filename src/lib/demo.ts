@@ -57,7 +57,7 @@ export function buildDemoDb(): DemoDb {
   project.items = [
     createItem(project.event, { title: "دفعة المقاول الأولى", categoryKey: pk, phaseId: phases[0].id, plannedAmount: 20000, actualAmount: 20000, status: "paid", paidByParticipantId: owner.id, vendor: "مؤسسة البناء (مثال)" }),
     createItem(project.event, { title: "حديد وخرسانة", categoryKey: pk, phaseId: phases[1].id, plannedAmount: 18000, actualAmount: 19350, status: "paid", paidByParticipantId: owner.id }),
-    createItem(project.event, { title: "دفعة المقاول الثانية", categoryKey: pk, phaseId: phases[1].id, plannedAmount: 20000, actualAmount: null, status: "booked", dueDate: isoDay(10) }),
+    createItem(project.event, { title: "دفعة المقاول الثانية", categoryKey: pk, phaseId: phases[1].id, plannedAmount: 20000, actualAmount: null, status: "booked", dueDate: isoDay(5) }),
     createItem(project.event, { title: "بلاط ودهان", categoryKey: pk, phaseId: phases[2].id, plannedAmount: 15000, actualAmount: null, status: "planned" }),
   ];
 
