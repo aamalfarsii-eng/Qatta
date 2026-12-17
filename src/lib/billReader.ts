@@ -36,7 +36,7 @@ export async function readBill(file:Blob,name:string,report:(v:string)=>void,onl
   const hint=qr?qr.vendor+"\nDate: "+qr.date+"\n":"";
   if(qr&&!online&&!deep){
     const parsed=parseBill(hint,name);
-    return {...parsed,vendor:base?.vendor||parsed.vendor||qr.vendor,invoiceNumber:base?.invoiceNumber||parsed.invoiceNumber,amount:qr.amount,date:qr.date,currency:base?.currency||parsed.currency,products:base?.products||[]};
+    return {...parsed,vendor:base?.vendor||parsed.vendor||qr.vendor,invoiceNumber:base?.invoiceNumber||parsed.invoiceNumber,amount:qr.amount,date:qr.date,currency:base?.currency||parsed.currency,products:base?.products||[],tax:base?.tax??parsed.tax};
   }
   if(!online&&!deep)return base||parseBill("",name);
   // In a tabular receipt, restrict recognition to the header and transaction grid.
@@ -118,7 +118,7 @@ export async function readBill(file:Blob,name:string,report:(v:string)=>void,onl
    try{
     await page.render({canvas,viewport}).promise;
     const o=await imageResult(r);
-    return {receipt:r.receipt,vendor:r.vendor||o.vendor,date:r.date||o.date,currency:r.currency||o.currency,amount:r.amount??o.amount,invoiceNumber:r.invoiceNumber||o.invoiceNumber,products:r.products.length?r.products:o.products};
+    return {receipt:r.receipt,vendor:r.vendor||o.vendor,date:r.date||o.date,currency:r.currency||o.currency,amount:r.amount??o.amount,invoiceNumber:r.invoiceNumber||o.invoiceNumber,products:r.products.length?r.products:o.products,tax:r.tax??o.tax};
    }catch(e){if(online)throw e;return r}
   }finally{await task.destroy()}
  }

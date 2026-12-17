@@ -6,6 +6,7 @@ import { formatMoney } from "@/lib/format";
 import type {Bill} from "@/lib/bills";
 import {digitsFor,receiptSummary} from "@/lib/receiptReview";
 import { type ParsedReceipt } from "@/lib/receipt";
+import {spreadTax} from "@/lib/receiptTax";
 
 import { AmountInput, Button, Card, SectionTitle, Select, TextInput, cx } from "../ui";
 import {useRate} from "../budget/useRate";
@@ -18,13 +19,13 @@ export interface ReceiptRow {
   categoryKey: CategoryKey;
 }
 
-/** صورة أو أكثر لنفس الفاتورة، تطلع أسطرها بنود تراجعها قبل الحفظ */
+/** فاتورة أو أكثر، كل ملف فاتورة لحاله، وتطلع أسطرها بنود تراجعها قبل الحفظ */
 export function ReceiptImport({
   event,incoming,openBills,cancel,
   categories,
   onAdd,
 }: {
-  incoming?:Bill;openBills:(files?:File[])=>void;cancel:()=>void;event: BudgetEvent;
+  incoming?:Bill;openBills:(files?:File[],seed?:Partial<Bill>,long?:boolean)=>void;cancel:()=>void;event: BudgetEvent;
   categories: { key: CategoryKey; label: string }[];
   onAdd: (rows: ReceiptRow[], meta: { vendor: string | null; date: string | null; currency: string;rate:number }) => void;
 }) {
@@ -38,14 +39,22 @@ export function ReceiptImport({
     const products=incoming.products.length?incoming.products:[{name:incoming.vendor,price:incoming.amount}];
     return products.map(p=>({title:p.name,amount:Number(p.price)||(products.length===1?Number(incoming.amount)||0:0),categoryKey:fallback,on:true}));
   });
+  const [long,setLong]=useState(false);
   const addFiles=(l:FileList|null)=>{
     const all=[...files,...Array.from(l||[])];
-    if(all.length>5||all.length>1&&all.some(f=>f.type==="application/pdf"))return alert("اختر حتى ٥ صور أو ملف PDF واحد");
+    if(all.length>10)return alert("الحد ١٠ فواتير في المرة");
     setFiles(all);
   };
+  const pages=files.length>1&&files.length<=5&&files.every(f=>f.type.startsWith("image/"));
+  // الضريبة حقل لحاله في الفاتورة. عند إضافة البنود نوزعها عليها عشان المجموع يطابق المدفوع
+  const tax=incoming&&Number(incoming.tax)>0?Number(incoming.tax):null;
+  const base=incoming?.products.length?incoming.products.reduce((s,p)=>s+(Number(p.price)||0),0):0;
+  const [withTax,setWithTax]=useState(true);
   const currency = result?.currency || event.baseCurrency;
   const {rate,hint,setRate}=useRate(currency,event.baseCurrency);
-  const chosen = rows.filter((r) => r.on && r.amount > 0 && r.title.trim());
+  const picked = rows.filter((r) => r.on && r.amount > 0 && r.title.trim());
+  const shared = tax&&base>0&&withTax?spreadTax(picked.map(r=>r.amount),tax,base,currency):null;
+  const chosen = shared?picked.map((r,i)=>({...r,amount:shared[i]})):picked;
   const [phase,setPhase]=useState("");
   const phases=event.type==="project"?event.phases??[]:[];
   const {sum,gap,mixed,phase:single}=receiptSummary(chosen,currency,result?.total??null,phase);
@@ -63,7 +72,7 @@ export function ReceiptImport({
   return (
     <div className="space-y-4">
       {!incoming&&<Card className="p-4">
-        <SectionTitle hint="صوّر الفاتورة، ولو طويلة صوّرها على أكثر من صورة. تطلع لك الأسطر بنود تراجعها قبل الحفظ">فاتورة فيها أكثر من بند</SectionTitle>
+        <SectionTitle>فواتير</SectionTitle>
         <button
           onClick={() => fileRef.current?.click()}
           className={cx(
@@ -72,8 +81,7 @@ export function ReceiptImport({
           )}
         >
           <IconChip name="receipt" size={24} className="!size-14" />
-          <span className="mt-2">{files.length ? `${files.length} ${files.length === 1 ? "صورة" : "صور"}، اضغط تضيف ثانية` : "صوّر الفاتورة أو اختر صورها"}</span>
-          <span className="text-xs text-ink-500">لحد 5 صور، أو ملف PDF</span>
+          <span className="mt-2">{files.length ? `${files.length} ${files.length === 1 ? "فاتورة" : "فواتير"} · أضف` : "ارفع"}</span>
         </button>
         <input ref={fileRef} type="file" multiple accept="image/jpeg,image/png,image/webp,application/pdf" className="hidden" onChange={(e) => { addFiles(e.target.files); e.target.value = ""; }} />
         {files.length > 0 && (
@@ -85,8 +93,8 @@ export function ReceiptImport({
             ))}
           </div>
         )}
-        {files.length>1&&<p>ستُجمع الصور بالترتيب في صورة واحدة.</p>}
-        <Button className="mt-3 w-full" onClick={()=>openBills(files)} disabled={!files.length}>اقرأ الفاتورة</Button>
+        {pages&&<label className="mt-2 flex items-center gap-2 text-sm"><input type="checkbox" className="accent-teal-700" checked={long} onChange={e=>setLong(e.target.checked)}/>صفحات لفاتورة وحدة</label>}
+        <Button className="mt-3 w-full" onClick={()=>openBills(files,undefined,pages&&long)} disabled={!files.length}>اقرأ</Button>
         <Button className="mt-2 w-full" variant="secondary" onClick={()=>openBills()}>اختيار من فواتيري</Button>
       </Card>}
       {incoming&&<div className="p-3"><b>مراجعة الإضافة إلى {event.name}</b><p>راجع الأسعار قبل تسجيل المصروف.</p><button onClick={cancel}>إلغاء والعودة للفاتورة</button></div>}
@@ -128,6 +136,10 @@ export function ReceiptImport({
             <span className="text-ink-500">المختار {chosen.length} من {rows.length}</span>
             <span className="tabular-nums">{formatMoney(sum, currency)}</span>
           </div>
+          {tax!=null&&<div className="mt-1 flex items-baseline justify-between text-sm text-ink-500">
+            {base>0?<label className="flex items-center gap-2"><input type="checkbox" className="accent-teal-700" checked={withTax} onChange={e=>setWithTax(e.target.checked)}/>الضريبة على البنود</label>:<span>الضريبة</span>}
+            <span className="tabular-nums">{formatMoney(tax, currency)}</span>
+          </div>}
           {gap != null && gap !== 0 && (
             <p className="mt-1 text-xs text-ink-500">
               مجموع الفاتورة {formatMoney(result.total ?? 0, currency)}، والفرق <span className={gap > 0 ? "text-over-600" : "text-save-600"}>{formatMoney(Math.abs(gap), currency)}</span>. راجع الأسطر قبل التأكيد.

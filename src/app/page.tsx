@@ -42,7 +42,7 @@ export default function Home() {
   const [events, setEvents] = useState<EventSummary[]>([]);
   const [loadingEvents, setLoadingEvents] = useState(false);
   const [bundle, setBundle] = useState<EventBundle | null>(null);
-  const [archive,showArchive]=useState<{files?:File[],seed?:Partial<Bill>}|null>(null);
+  const [archive,showArchive]=useState<{files?:File[],seed?:Partial<Bill>,long?:boolean}|null>(null);
   const [review,reviewBill]=useState<{bill:Bill;group:EventBundle[]}|null>(null);
   const [incoming,receive]=useState<{id:string,bill:Bill}|null>(null);
   const [syncLabel,label]=useState("");
@@ -51,8 +51,8 @@ export default function Home() {
     label("");
     if(uid&&storage.mode==="cloud")return listenBills(uid,label);
   },[uid,storage]);
-  function openBills(files?:File[],seed?:Partial<Bill>){
-    showArchive({files,seed});window.scrollTo(0,0);
+  function openBills(files?:File[],seed?:Partial<Bill>,long?:boolean){
+    showArchive({files,seed,long});window.scrollTo(0,0);
   }
   const [sync, setSync] = useState<SyncState>("idle");
   const [isAdmin, setIsAdmin] = useState(false);
@@ -290,10 +290,11 @@ export default function Home() {
         const updated=touch({...latest,items:[...latest.items,...additions]});
         await storage.saveBundle(updated);
         if(bundle?.event.id===b.event.id)setBundle(updated);
-        if(b.event.id===review.group.at(-1)?.event.id)showArchive(null);
+        // شاشة الفواتير تقرر: تفتح الفاتورة التالية لو باقي ملفات، وإلا تقفل
+        if(b.event.id===review.group.at(-1)?.event.id)window.dispatchEvent(new CustomEvent("bills-sent"));
         notify("حُفظت البنود في "+b.event.name);
       }}/>}
-      {archive?<div hidden={!!review}><Bills key={profile.id} owner={profile.id} close={()=>showArchive(null)} events={events} current={bundle?.event.id} initialFiles={archive.files} seed={archive.seed} syncLabel={storage.mode==="cloud"?syncLabel||"جارٍ التحقق من المزامنة…":"محفوظ على هذا الجهاز فقط"} send={async(ids,bill)=>{
+      {archive?<div hidden={!!review}><Bills key={profile.id} owner={profile.id} close={()=>showArchive(null)} events={events} current={bundle?.event.id} initialFiles={archive.files} long={archive.long} seed={archive.seed} syncLabel={storage.mode==="cloud"?syncLabel||"جارٍ التحقق من المزامنة…":"محفوظ على هذا الجهاز فقط"} send={async(ids,bill)=>{
         await flush();
         const group=await Promise.all(ids.map(async id=>{
         const b=await storage.getBundle(id);

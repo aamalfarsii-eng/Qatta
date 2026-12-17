@@ -1,0 +1,69 @@
+import {minorUnits} from "./minorUnits.ts";
+// الضريبة مو صنف: نطلعها من أسطر الفاتورة ونعرضها سطر لحالها تحت الإجمالي.
+// دوال صافية بدون اتصال، تنفع للخادم والمتصفح والاختبارات.
+
+const TAX=/(?:^|[^\p{L}])(?:vat|tax|gst)(?:[^\p{L}]|$)|ضريبة|الضريبة|ض\.\s*ق\.\s*م/iu;
+const NOT_TAX=/(?:excl|incl|before|after|exempt|free|شامل|قبل|بعد|معف|بدون|رقم|سجل|(?:^|[^\p{L}])(?:no|number|id|reg|registration|summary)(?:[^\p{L}]|$))/iu;
+
+/** هل السطر ضريبة وليس منتج؟ مثل «ضريبة القيمة المضافة 15%» أو «VAT» */
+export function isTaxLine(text:string|null|undefined):boolean{
+ const t=(text??"").trim();
+ return !!t&&t.length<=60&&TAX.test(t)&&!NOT_TAX.test(t);
+}
+
+const digitsOf=(currency:string)=>currency==="JPY"?0:["KWD","BHD","OMR"].includes(currency)?3:2;
+
+/**
+ * يشيل أسطر الضريبة من المنتجات ويجمعها في حقل الضريبة.
+ * لو القارئ أعطى ضريبة صريحة نعتمدها، ولا نضيف عليها أسطر الضريبة عشان ما تنحسب مرتين.
+ */
+export function splitTax<T extends {name:string;printed?:string;price?:string}>(products:T[],tax:number|null|undefined,currency="SAR"){
+ const scale=10**digitsOf(currency);
+ const kept:T[]=[];let found=0;
+ for(const p of products){
+  if(isTaxLine(p.name)||isTaxLine(p.printed)){found+=minorUnits(Number(p.price)||0,scale);continue}
+  kept.push(p);
+ }
+ const given=typeof tax==="number"&&Number.isFinite(tax)&&tax>0?minorUnits(tax,scale):0;
+ const cents=given||found;
+ return {products:kept,tax:cents>0?cents/scale:null};
+}
+
+/**
+ * يوزّع الضريبة على البنود المختارة بنسبة سعر كل بند، عشان مجموع البنود يساوي المدفوع.
+ * base = مجموع كل أسطر الفاتورة قبل الضريبة. لو اخترت بعض البنود تاخذ نصيبها من الضريبة بس.
+ */
+export function spreadTax(amounts:number[],tax:number|null,base:number,currency="SAR"):number[]{
+ const scale=10**digitsOf(currency);
+ const units=amounts.map(a=>minorUnits(a,scale));
+ const all=minorUnits(base,scale),t=tax?minorUnits(tax,scale):0;
+ const chosen=units.reduce((s,u)=>s+u,0);
+ if(!t||all<=0||chosen<=0)return amounts.map(a=>minorUnits(a,scale)/scale);
+ const share=Math.round(t*Math.min(chosen,all)/all);
+ const raw=units.map(u=>share*u/chosen);
+ const floor=raw.map(Math.floor);
+ let left=share-floor.reduce((s,f)=>s+f,0);
+ const order=raw.map((r,i)=>[r-floor[i],i] as const).sort((a,b)=>b[0]-a[0]||a[1]-b[1]);
+ for(const [,i] of order){if(left<=0)break;floor[i]++;left--}
+ return units.map((u,i)=>(u+floor[i])/scale);
+}
+
+/**
+ * يلقى مبلغ الضريبة في نص الفاتورة (قراءة الجهاز). يرجّع null لو ما وضح أو تعارضت الأرقام.
+ */
+export function taxFromLines(lines:string[]):number|null{
+ const found:{rank:number;value:number}[]=[];
+ for(const l of lines){
+  if(l.length>90||!TAX.test(l)||NOT_TAX.test(l))continue;
+  const clean=l.replace(/\d+(?:[.,٫]\d+)?\s*[%٪]/g," ");
+  const nums=clean.match(/\d+(?:[.٫]\d{2,3})(?!\d)/g);
+  const last=nums?.at(-1);
+  if(!last)continue;
+  const value=Number(last.replace("٫","."));
+  if(!(value>0))continue;
+  found.push({rank:/total|إجمالي|اجمالي|مجموع/i.test(l)?2:1,value});
+ }
+ const top=Math.max(0,...found.map(f=>f.rank));
+ const values=new Set(found.filter(f=>f.rank===top).map(f=>f.value));
+ return values.size===1?[...values][0]:null;
+}
