@@ -527,11 +527,11 @@ function NewEventForm({ onSubmit, kind }: { kind: NewKind; onSubmit: (input: New
       </Field>
       {!monthly && !project && (
         <div className="grid grid-cols-2 gap-3">
-          <Field label="من">
+          <Field label="من تاريخ">
             <TextInput type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
             <QuickDates value={from} items={[{ label: "بكرة", value: addDays(isoLocal(new Date()), 1) }, { label: "الخميس الجاي", value: nextThursday(isoLocal(new Date())) }]} onPick={setFrom} />
           </Field>
-          <Field label="إلى" error={badDates ? "تاريخ النهاية قبل البداية" : null} errorId="new-event-to">
+          <Field label="إلى تاريخ" error={badDates ? "تاريخ النهاية قبل البداية" : null} errorId="new-event-to">
             <TextInput type="date" value={to} min={from || undefined} onChange={(e) => setTo(e.target.value)} aria-invalid={badDates} />
             {from && <QuickDates value={to} items={[{ label: "3 أيام", value: addDays(from, 2) }, { label: "أسبوع", value: addDays(from, 6) }, { label: "أسبوعين", value: addDays(from, 13) }]} onPick={setTo} />}
           </Field>

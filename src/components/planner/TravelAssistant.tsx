@@ -195,10 +195,10 @@ export function TravelAssistant({ owner,bundle, onAdd }: { owner:string;bundle: 
           <Field label="الوجهة" className="col-span-2">
             <TextInput value={destination} onChange={(e) => setDestination(e.target.value)} placeholder="مثلاً: إسطنبول، أو جورجيا من الرياض" />
           </Field>
-          <Field label="من">
+          <Field label="من تاريخ">
             <TextInput type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} />
           </Field>
-          <Field label="إلى">
+          <Field label="إلى تاريخ">
             <TextInput type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} />
           </Field>
           <Field label="عدد المسافرين">

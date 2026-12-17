@@ -8,7 +8,7 @@ import { useEffect } from "react";
 import { getLang, translate } from "@/lib/i18n";
 
 const ATTRS = ["placeholder", "title", "aria-label"];
-const SKIP = new Set(["SCRIPT", "STYLE", "TEXTAREA", "INPUT", "SELECT", "CODE", "PRE"]);
+const SKIP = new Set(["SCRIPT", "STYLE", "TEXTAREA", "INPUT", "CODE", "PRE"]);
 
 export function LiveTranslate() {
   useEffect(() => {
