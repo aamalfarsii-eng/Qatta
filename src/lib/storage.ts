@@ -92,6 +92,8 @@ export interface StorageAdapter {
   adminCreateUser(phone: string, displayName: string, password: string): Promise<void>;
   /** الأدمن يفعّل حساباً عالقاً بشاشة تأكيد الرقم */
   adminActivateUser(phone: string): Promise<void>;
+  /** الأدمن يحذف حساب مستخدم نهائياً */
+  adminDeleteUser(phone: string): Promise<void>;
   listEvents(profile: Profile): Promise<EventSummary[]>;
   getBundle(eventId: string): Promise<EventBundle | null>;
   /** نسخة محفوظة في الذاكرة (بدون شبكة) لفتح الحدث فوراً، ثم يتحدّث من الخادم */
@@ -324,6 +326,10 @@ class LocalAdapter implements StorageAdapter {
   }
 
   async adminActivateUser(): Promise<void> {
+    throw new Error("لوحة الأدمن تحتاج المزامنة السحابية (Supabase)");
+  }
+
+  async adminDeleteUser(): Promise<void> {
     throw new Error("لوحة الأدمن تحتاج المزامنة السحابية (Supabase)");
   }
 
@@ -923,6 +929,7 @@ class SupabaseAdapter implements StorageAdapter {
     if (error) {
       if (/not allowed/i.test(error.message)) throw new Error("هذه العملية للأدمن فقط");
       if (/user not found/i.test(error.message)) throw new Error("ما لقيت حساب بهذا الرقم");
+      if (/could not find the function/i.test(error.message)) throw new Error("إعادة تعيين الرمز غير مفعّلة بعد في قاعدة البيانات");
       fail(error, "تعذّر إعادة تعيين الرمز");
     }
   }
@@ -947,6 +954,18 @@ class SupabaseAdapter implements StorageAdapter {
       if (/user not found/i.test(error.message)) throw new Error("ما لقيت حساب بهذا الرقم");
       if (/could not find the function/i.test(error.message)) throw new Error("التفعيل غير مفعّل بعد في قاعدة البيانات");
       fail(error, "تعذّر تفعيل المستخدم");
+    }
+  }
+
+  async adminDeleteUser(phone: string): Promise<void> {
+    const { error } = await this.sb.rpc("admin_delete_user", { target_phone: phone });
+    if (error) {
+      if (/not allowed/i.test(error.message)) throw new Error("هذه العملية للأدمن فقط");
+      if (/user not found/i.test(error.message)) throw new Error("ما لقيت حساب بهذا الرقم");
+      if (/cannot delete yourself/i.test(error.message)) throw new Error("ما تقدر تحذف حسابك من هنا");
+      if (/cannot delete an admin/i.test(error.message)) throw new Error("ما تقدر تحذف حساب أدمن");
+      if (/could not find the function/i.test(error.message)) throw new Error("حذف المستخدمين غير مفعّل بعد في قاعدة البيانات");
+      fail(error, "تعذّر حذف المستخدم");
     }
   }
 

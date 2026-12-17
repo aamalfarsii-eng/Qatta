@@ -19,6 +19,7 @@ export default function AdminPage() {
   const [state, setState] = useState<State>({ kind: "loading" });
   const [q, setQ] = useState("");
   const [resetFor, setResetFor] = useState<AdminUserRow | null>(null);
+  const [deleteFor, setDeleteFor] = useState<AdminUserRow | null>(null);
 
   useEffect(() => {
     document.title = "لوحة الأدمن — حسبة";
@@ -108,6 +109,9 @@ export default function AdminPage() {
                         <button onClick={() => setResetFor(u)} className="press rounded-full bg-sand-100 px-3 py-1 font-semibold text-teal-800 hover:bg-teal-50">
                           إعادة تعيين الرمز
                         </button>
+                        <button onClick={() => setDeleteFor(u)} className="press rounded-full bg-over-50 px-3 py-1 font-semibold text-over-600 hover:bg-over-100">
+                          حذف
+                        </button>
                       </div>
                     </li>
                   ))}
@@ -120,6 +124,19 @@ export default function AdminPage() {
 
       <Sheet open={!!resetFor} onClose={() => setResetFor(null)} title="إعادة تعيين الرمز">
         {resetFor && <ResetPassword user={resetFor} onReset={(pw) => storage.adminResetPassword(resetFor.phone, pw)} />}
+      </Sheet>
+
+      <Sheet open={!!deleteFor} onClose={() => setDeleteFor(null)} title="حذف مستخدم">
+        {deleteFor && (
+          <DeleteUser
+            user={deleteFor}
+            onDelete={async () => {
+              await storage.adminDeleteUser(deleteFor.phone);
+              setDeleteFor(null);
+              setState({ kind: "ready", data: await storage.adminOverview() });
+            }}
+          />
+        )}
       </Sheet>
     </div>
   );
@@ -199,6 +216,41 @@ function ResetPassword({ user, onReset }: { user: AdminUserRow; onReset: (pw: st
         {busy ? "لحظة…" : "تعيين الرمز المؤقت"}
       </Button>
     </form>
+  );
+}
+
+function DeleteUser({ user, onDelete }: { user: AdminUserRow; onDelete: () => Promise<void> }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  return (
+    <div className="space-y-4">
+      <p className="text-sm leading-relaxed text-ink-700">
+        حذف حساب <b>{user.displayName}</b> <bdi dir="ltr" className="num text-ink-500">{formatPhoneDisplay(user.phone)}</bdi> نهائياً؟
+        بينحذف حسابه ومناسباته ومشاريعه التي يملكها، وما فيه تراجع.
+      </p>
+      {error && (
+        <p role="alert" className="text-sm font-semibold text-over-600">
+          {error}
+        </p>
+      )}
+      <Button
+        size="lg"
+        className="w-full !bg-over-600 hover:!bg-over-700"
+        disabled={busy}
+        onClick={async () => {
+          setBusy(true);
+          setError(null);
+          try {
+            await onDelete();
+          } catch (err) {
+            setError(err instanceof Error ? err.message : "تعذّر حذف المستخدم");
+            setBusy(false);
+          }
+        }}
+      >
+        {busy ? "لحظة…" : "حذف نهائي"}
+      </Button>
+    </div>
   );
 }
 
