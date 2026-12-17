@@ -5,6 +5,7 @@ import {receiptLimit,receiptMarker,sameReceipt} from "@/lib/receiptReview";
 
 import { useMemo, useEffect, useState } from "react";
 import type { TalkFocus } from "@/lib/talkCore";
+import { TripBookings } from "../trip/TripBookings";
 import type { CategoryKey, EventBundle, ExpenseItem, Profile } from "@/types/budget";
 import { CATEGORY_LABELS, EVENT_TYPE_ICONS, EVENT_TYPE_LABELS } from "@/types/budget";
 import { createItem } from "@/lib/factory";
@@ -241,6 +242,7 @@ export function EventWorkspace({ taskFocus,onTaskSaved, openBills,incoming,clear
         {tab === "budget" && (
           <>
             {!project&&!monthly&&<EventSummaryPanel bundle={bundle}/>}
+            {event.type === "trip" && <TripBookings bundle={bundle} readOnly={ro} mode={storage.mode} onChange={onChange} />}
             <MyBalanceCard bundle={bundle} meId={me?.id} onOpenSettlement={() => setTab("qatta")} />
             <UpcomingPayments bundle={bundle} onOpenItem={(item) => !ro && setEditing({ draft: item, isNew: false })} />
             {event.budgetMode === "top_down" && !viewOnly && <CategoryAllocation bundle={bundle} onChange={(categories) => onChange({ ...bundle, categories })} />}

@@ -7,9 +7,11 @@ import {today} from "@/lib/project";
 import type {EventBundle} from "@/types/budget";
 import {finalReport,finalReportTable,itinerary} from "@/lib/tripReport";
 import {formatDate} from "@/lib/format";
+import {bookingsOn,cityOn} from "@/lib/bookings";
 import {getLang,t as tr} from "@/lib/i18n";
 import {downloadText,printHtml,tableCsv,tablePrintHtml} from "@/lib/tableExport";
 export function EventSummaryPanel({bundle:b}:{bundle:EventBundle}){
+ const bookings=b.event.bookings??[];
  const e=b.event,t=computeTotals(b),cur=e.baseCurrency,fmt=(n:number)=>formatMoney(n,cur);
  const dated=e.type==="trip"&&e.startDate&&e.endDate&&e.startDate<=e.endDate;
  const days=dated?eventDays(e.startDate,e.endDate):0;
@@ -56,9 +58,10 @@ export function EventSummaryPanel({bundle:b}:{bundle:EventBundle}){
  }
  return <details className="rounded-2xl bg-surface p-4 text-sm"><summary className="cursor-pointer font-bold">{e.type==="trip"?"ملخص الرحلة والميزانية اليومية":"تقرير الحدث"}</summary>
  <div className="space-y-2 pt-3">{summary.map((row,i)=><p key={i}>{row}</p>)}
- {days>0&&plan.days.some(d=>d.items.length)&&<details aria-label="يومية الرحلة"><summary className="cursor-pointer font-semibold">يومية الرحلة يومًا بيوم</summary>
+ {days>0&&(plan.days.some(d=>d.items.length)||bookings.length>0)&&<details aria-label="يومية الرحلة"><summary className="cursor-pointer font-semibold">يومية الرحلة يومًا بيوم</summary>
  <ol className="mt-2 space-y-2">{plan.days.map(d=>{const over=d.index>0&&daily>0&&Math.max(d.actual,d.planned)>daily;return <li key={d.date} className={"rounded-xl border px-3 py-2 "+(d.index===0?"border-dashed":"border-sand-200")}>
-  <p className="flex flex-wrap items-baseline justify-between gap-x-2"><b>{d.index>0?`اليوم ${d.index}`:d.date<e.startDate!?"قبل الرحلة":"بعد الرحلة"} · {formatDate(d.date)}</b>{d.items.length>0&&<span className={"num text-xs "+(over?"font-bold text-over-600":"text-ink-500")}>{"المخطط "+fmt(d.planned)+(d.actual?" · الفعلي "+fmt(d.actual):"")}</span>}</p>
+  <p className="flex flex-wrap items-baseline justify-between gap-x-2"><b>{d.index>0?`اليوم ${d.index}`:d.date<e.startDate!?"قبل الرحلة":"بعد الرحلة"} · {formatDate(d.date)}{cityOn(bookings,d.date)&&<span className="font-normal text-teal-800" translate="no"> · {cityOn(bookings,d.date)}</span>}</b>{d.items.length>0&&<span className={"num text-xs "+(over?"font-bold text-over-600":"text-ink-500")}>{"المخطط "+fmt(d.planned)+(d.actual?" · الفعلي "+fmt(d.actual):"")}</span>}</p>
+  {bookingsOn(bookings,d.date).map(({booking:x,edge})=><p key={x.id+edge} className="text-xs text-teal-900"><bdi>{(edge==="end"?"خروج: ":"")+x.title}{x.startTime&&edge==="start"?" · "+x.startTime:""}</bdi></p>)}
   {d.items.length?d.items.map(x=><p key={x.id} className="flex justify-between gap-2 text-xs"><bdi className="min-w-0 truncate">{x.title}</bdi><span className="num shrink-0">{x.actual!=null?fmt(x.actual):fmt(x.planned)}</span></p>):<p className="text-xs text-ink-500">لا بنود مؤرخة</p>}
   {over&&<p className="text-xs text-over-600">{"فوق متوسط اليوم "+fmt(daily)}</p>}
  </li>})}</ol>
