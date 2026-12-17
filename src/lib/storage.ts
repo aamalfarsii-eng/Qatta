@@ -5,6 +5,7 @@
 // الواجهات تتعامل مع StorageAdapter فقط ولا تعرف أي وضع يعمل.
 // ============================================================
 
+import { DEMO_KEY, clearDemo, seedDemo } from "./demo.ts";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type {
   AdminOverview,
@@ -67,6 +68,8 @@ async function hashPassword(password: string, saltHex?: string): Promise<{ salt:
 
 export interface StorageAdapter {
   readonly mode: StorageMode;
+  /** وضع التجربة قبل التسجيل: بيانات نموذجية محلية فقط */
+  readonly demo?: boolean;
   getCurrentProfile(): Promise<Profile | null>;
   /** حساب جديد برقم الجوال ورمز سري */
   signUp(phone: string, password: string, displayName: string): Promise<Profile>;
@@ -180,12 +183,18 @@ const LOCAL_KEY = "qatta:v1:db";
 
 class LocalAdapter implements StorageAdapter {
   readonly mode = "local" as const;
+  private readonly key: string;
+  readonly demo: boolean;
+  constructor(key: string = LOCAL_KEY, demo = false) {
+    this.key = key;
+    this.demo = demo;
+  }
 
   private read(): LocalDb {
     const empty: LocalDb = { version: 1, currentProfileId: null, profiles: [], bundles: {} };
     if (typeof window === "undefined") return empty;
     try {
-      const raw = window.localStorage.getItem(LOCAL_KEY);
+      const raw = window.localStorage.getItem(this.key);
       if (!raw) return empty;
       const db = JSON.parse(raw) as LocalDb;
       return { ...empty, ...db };
@@ -197,7 +206,7 @@ class LocalAdapter implements StorageAdapter {
   private write(db: LocalDb): void {
     if (typeof window === "undefined") return;
     try {
-      window.localStorage.setItem(LOCAL_KEY, JSON.stringify(db));
+      window.localStorage.setItem(this.key, JSON.stringify(db));
     } catch {
       throw new Error("تعذّر الحفظ محلياً (قد تكون مساحة المتصفح ممتلئة)");
     }
@@ -1028,6 +1037,16 @@ class SupabaseAdapter implements StorageAdapter {
 let adapter: StorageAdapter | null = null;
 
 /** يعيد طبقة التخزين المناسبة تلقائياً */
+/** تخزين وضع التجربة: يجهّز البيانات النموذجية عند أول استخدام */
+export function getDemoStorage(): StorageAdapter {
+  seedDemo(window.localStorage);
+  return new LocalAdapter(DEMO_KEY, true);
+}
+
+export function exitDemo(): void {
+  clearDemo(window.localStorage);
+}
+
 export function getStorage(): StorageAdapter {
   if (!adapter) {
     const sb = getSupabase();

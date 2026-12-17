@@ -11,7 +11,7 @@ import { SeaHorizon, WaveRule } from "../art/SeaArt";
 import { SmsCode } from "./SmsCode";
 import { smsLoginEnabled } from "@/lib/smsFlag";
 
-export function PhoneLogin({ storage, onSignedIn }: { storage: StorageAdapter; onSignedIn: (p: Profile) => void }) {
+export function PhoneLogin({ storage, onSignedIn, onDemo, initialMode = "signin" }: { storage: StorageAdapter; onSignedIn: (p: Profile) => void; onDemo?: () => void; initialMode?: "signin" | "signup" }) {
   const [demo,example]=useState(false);
   const [third,include]=useState(false);
   const [country, setCountry] = useState(DEFAULT_COUNTRY_CODE);
@@ -19,7 +19,7 @@ export function PhoneLogin({ storage, onSignedIn }: { storage: StorageAdapter; o
   const [name, setName] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-  const [mode, setMode] = useState<"signup" | "signin">("signin");
+  const [mode, setMode] = useState<"signup" | "signin">(initialMode);
   const [busy, setBusy] = useState(false);
   const [theming, setTheming] = useState(false);
   const sms = !!storage.otp && smsLoginEnabled();
@@ -245,7 +245,8 @@ export function PhoneLogin({ storage, onSignedIn }: { storage: StorageAdapter; o
           </p>
         </form>
           )}
-        <button type="button" className="mt-2 min-h-11 w-full text-sm font-semibold" onClick={()=>example(true)}>جرّب قسمة قبل التسجيل</button>
+        {onDemo&&<Button variant="secondary" className="mt-3 w-full" onClick={onDemo}>جرّب التطبيق ببيانات نموذجية</Button>}
+        <button type="button" className="mt-1 min-h-11 w-full text-sm font-semibold" onClick={()=>example(true)}>مثال سريع لقسمة القطة</button>
         <button type="button" onClick={() => setTheming(true)} className="min-h-11 w-full text-xs font-semibold text-ink-500 hover:text-ink-700">
           تغيير المظهر
         </button>

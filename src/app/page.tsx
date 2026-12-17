@@ -4,14 +4,14 @@
 // الحفظ تلقائي (مع تأخير بسيط) عبر طبقة التخزين الموحدة (Supabase أو محلي).
 
 import { BrandMark } from "@/components/brand/BrandMark";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { EventBundle, EventSummary, Profile } from "@/types/budget";
 import { PhoneLogin } from "@/components/auth/PhoneLogin";
 import type { DashboardSection } from "@/components/events/EventsDashboard";
 import type { TalkFocus } from "@/lib/talkCore";
 import { useToast } from "@/components/ui";
 import { copyEventPlan,createEventBundle, touch, type NewEventInput } from "@/lib/factory";
-import { getStorage, summarize } from "@/lib/storage";
+import { exitDemo, getDemoStorage, getStorage, summarize } from "@/lib/storage";
 import { runHousekeeping } from "@/lib/housekeeping";
 import { clearPlanSnapshot, warmPlan } from "@/lib/planCache";
 import { getPlanStore } from "@/lib/planStorage";
@@ -34,7 +34,10 @@ const DestinationReview=dynamic(()=>import("@/components/bills/DestinationReview
 type SyncState = "idle" | "saving" | "saved" | "error";
 
 export default function Home() {
-  const storage = useMemo(() => getStorage(), []);
+  // وضع التجربة يبدّل التخزين إلى بيانات نموذجية محلية، ويبقى بعد إعادة تحميل الصفحة في نفس الجلسة
+  const [storage, setStorage] = useState(() => (typeof window !== "undefined" && window.sessionStorage.getItem("qatta-demo") === "1" ? getDemoStorage() : getStorage()));
+  const demo = !!storage.demo;
+  const [loginMode, setLoginMode] = useState<"signin" | "signup">("signin");
   const [dashboardSection, setDashboardSection] = useState<DashboardSection>(() => {
     if (typeof window === "undefined") return "events";
     const s = window.localStorage.getItem("qatta-section");
@@ -57,6 +60,7 @@ export default function Home() {
     if(uid&&storage.mode==="cloud")return listenBills(uid,label);
   },[uid,storage]);
   function openBills(files?:File[],seed?:Partial<Bill>,long?:boolean){
+    if(demo){notify("الفواتير تحتاج حسابًا. أنشئ حسابًا لحفظ فواتيرك.");return}
     showArchive({files,seed,long});window.scrollTo(0,0);
   }
   const [sync, setSync] = useState<SyncState>("idle");
@@ -111,7 +115,7 @@ export default function Home() {
     if(net?.saveData||["slow-2g","2g","3g"].includes(net?.effectiveType||""))return;
     prefetchEventTools();
     // مصروف البيت يتجهز بالخلفية، عشان أول ما تفتحه يطلع على طول
-    if (window.localStorage.getItem("qatta-section") !== "home") {
+    if (!demo && window.localStorage.getItem("qatta-section") !== "home") {
       const warm = () => void warmPlan(profile, getPlanStore());
       if ("requestIdleCallback" in window) window.requestIdleCallback(warm, { timeout: 4000 });
       else setTimeout(warm, 1500);
@@ -270,7 +274,26 @@ export default function Home() {
     }
   };
 
+  const enterDemo = () => {
+    window.sessionStorage.setItem("qatta-demo", "1");
+    setDashboardSection("events");
+    setBooting(true);
+    setStorage(getDemoStorage());
+  };
+
+  const leaveDemo = (next: "signin" | "signup") => {
+    window.sessionStorage.removeItem("qatta-demo");
+    exitDemo();
+    setLoginMode(next);
+    showArchive(null);receive(null);setProfile(null);
+    setEvents([]);
+    setBundle(null);
+    window.history.replaceState(null, "", "/");
+    setStorage(getStorage());
+  };
+
   const signOut = async () => {
+    if (demo) return leaveDemo("signin");
     await flush();
     await storage.signOut();
     clearPlanSnapshot();
@@ -287,10 +310,17 @@ export default function Home() {
     );
   }
 
-  if (!profile) return <PhoneLogin storage={storage} onSignedIn={setProfile} />;
+  if (!profile) return <PhoneLogin key={loginMode} initialMode={loginMode} storage={storage} onSignedIn={setProfile} onDemo={enterDemo} />;
 
   return (
     <>
+      {demo && (
+        <div role="status" className="sticky top-0 z-40 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 bg-saffron-100 px-4 py-2 text-center text-sm text-saffron-800" style={{ paddingTop: "max(env(safe-area-inset-top), 0.5rem)" }}>
+          <span>هذه بيانات تجريبية على جهازك فقط، وتُمسح عند الخروج.</span>
+          <button type="button" className="min-h-11 rounded-full bg-teal-700 px-4 font-semibold text-white" onClick={() => leaveDemo("signup")}>أنشئ حسابًا لحفظ بياناتك</button>
+          <button type="button" className="min-h-11 px-2 font-semibold underline" onClick={() => leaveDemo("signin")}>خروج من التجربة</button>
+        </div>
+      )}
       {review&&<DestinationReview {...review} close={()=>{reviewBill(null);void refreshEvents(profile);window.scrollTo(0,0)}} save={async b=>{
         const before=review.group.find(x=>x.event.id===b.event.id);
         const latest=await storage.getBundle(b.event.id);
@@ -345,7 +375,7 @@ export default function Home() {
             setDashboardSection(s);
             window.localStorage.setItem("qatta-section", s);
           }}
-          home={<PlanHome profile={profile} events={events} storage={storage} notify={notify} />}
+          home={demo ? <p className="p-6 text-center text-sm">مصروف البيت الشهري يحتاج حسابًا. أنشئ حسابًا من الشريط أعلاه لتجربته.</p> : <PlanHome profile={profile} events={events} storage={storage} notify={notify} />}
           projectsTop={<MyTasks profile={profile} storage={storage} onOpen={(id,taskId)=>void openEvent(id,undefined,taskId)} reloadKey={events} />}
           events={events}
           loading={loadingEvents}

@@ -22,3 +22,7 @@ test("housekeeping never removes the login session", async () => {
   const { staleKeys } = await import("../src/lib/housekeeping.ts");
   assert.deepEqual(staleKeys(["qatta-auth", "qatta-auth-code-verifier", "qatta-auth-user", "qatta:old"]), ["qatta:old"]);
 });
+
+test("التنظيف لا يمسح بيانات التجربة ولا حدود رسائل SMS", () => {
+  assert.deepEqual(staleKeys(["qatta:demo:db", "qatta:otp:+966500000000", "qatta-fx-cache"]), []);
+});
