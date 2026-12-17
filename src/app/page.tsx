@@ -418,6 +418,12 @@ export default function Home() {
           onChangePassword={(cur, next) => storage.changePassword(cur, next)}
           otp={storage.otp}
           onPasswordChanged={() => notify("تم تغيير الرمز السري")}
+          onDeleteAccount={storage.mode === "cloud" && storage.deleteAccount ? async () => {
+            await storage.deleteAccount!();
+            clearPlanSnapshot();
+            showArchive(null);receive(null);setProfile(null);setEvents([]);setBundle(null);
+            notify("حُذف حسابك. شكرًا لاستخدامك حسبة.");
+          } : undefined}
           onExport={async () => {
             await flush();
             const bundles = (await Promise.all(events.map((e) => storage.getBundle(e.id)))).filter((b): b is EventBundle => !!b);

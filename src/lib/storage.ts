@@ -80,6 +80,8 @@ export interface StorageAdapter {
   updateDisplayName(name: string): Promise<Profile>;
   /** تغيير الرمز السري بعد التحقق من الرمز الحالي */
   changePassword(current: string, next: string): Promise<void>;
+  /** حذف الحساب نهائيًا (سحابة فقط). يرمي خطأ عربيًا إذا الميزة غير مفعلة في قاعدة البيانات */
+  deleteAccount?(): Promise<void>;
   /** هل المستخدم الحالي أدمن؟ (السحابي فقط) */
   isAdmin(): Promise<boolean>;
   /** إحصاءات ومستخدمو التطبيق للأدمن */
@@ -837,6 +839,16 @@ class SupabaseAdapter implements StorageAdapter {
       return !!u && u.user_metadata?.verify_phone === true && !u.phone_confirmed_at;
     },
   };
+
+  async deleteAccount(): Promise<void> {
+    const { error } = await this.sb.rpc("delete_my_account");
+    if (error) {
+      if (error.code === "PGRST202" || /could not find the function/i.test(error.message)) throw new Error("حذف الحساب غير متاح بعد. تواصل معنا وسنحذفه لك.");
+      fail(error, "تعذّر حذف الحساب");
+    }
+    this.cache.clear();
+    await this.sb.auth.signOut({ scope: "local" }).catch(() => undefined);
+  }
 
   async changePassword(current: string, next: string): Promise<void> {
     requirePassword(next);

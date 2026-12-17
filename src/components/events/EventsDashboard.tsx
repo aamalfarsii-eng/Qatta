@@ -58,6 +58,7 @@ export function EventsDashboard({ openBills,
   onPasswordChanged,
   onRename,
   onExport,
+  onDeleteAccount,
   home,
   projectsTop,
 }: {
@@ -88,6 +89,7 @@ export function EventsDashboard({ openBills,
   onRename: (name: string) => Promise<void>;
   /** تنزيل نسخة JSON من كل الأحداث والمشاريع التي يراها المستخدم */
   onExport?: () => Promise<void>;
+  onDeleteAccount?: () => Promise<void>;
 }) {
   const projects = section === "projects";
   const isHome = section === "home";
@@ -303,6 +305,7 @@ export function EventsDashboard({ openBills,
         {account === "menu" && (
           <AccountMenu
             onExport={onExport}
+            onDeleteAccount={onDeleteAccount}
             profile={profile}
             isAdmin={isAdmin}
             canFeedback={mode === "cloud"}
@@ -717,7 +720,7 @@ function SmsLink({ otp, phone }: { otp: OtpAuth; phone: string }) {
 }
 const ACCOUNT_TITLES: Record<AccountView, string> = { menu: "حسابي", theme: "المظهر", password: "تغيير الرمز السري", name: "تعديل الاسم", feedback: "اقترح علينا", sms: "الدخول برسالة SMS" };
 
-function AccountMenu({ profile, isAdmin, canFeedback, canSms, onPick, onSignOut, onExport }: { profile: Profile; isAdmin: boolean; canFeedback: boolean; canSms: boolean; onPick: (v: AccountView) => void; onSignOut: () => void; onExport?: () => Promise<void> }) {
+function AccountMenu({ profile, isAdmin, canFeedback, canSms, onPick, onSignOut, onExport, onDeleteAccount }: { profile: Profile; isAdmin: boolean; canFeedback: boolean; canSms: boolean; onPick: (v: AccountView) => void; onSignOut: () => void; onExport?: () => Promise<void>; onDeleteAccount?: () => Promise<void> }) {
   const row = "press flex w-full items-center gap-3 px-4 py-3.5 text-right text-sm font-semibold hover:bg-surface/60";
   const [exporting, setExporting] = useState(false);
   return (
@@ -790,6 +793,24 @@ function AccountMenu({ profile, isAdmin, canFeedback, canSms, onPick, onSignOut,
       <Button variant="danger" className="w-full" onClick={onSignOut}>
         تسجيل الخروج
       </Button>
+      {onDeleteAccount && (
+        <button
+          type="button"
+          className="mx-auto block min-h-11 px-3 text-sm font-semibold text-over-700 underline"
+          onClick={async () => {
+            const typed = await askText("حذف الحساب نهائي ولا يمكن إرجاعه. تُحذف الأحداث والمشاريع والميزانيات التي أنشأتها لكل المشاركين، ورسائلك وفواتيرك المتزامنة. نزّل نسخة من «تصدير بياناتي» قبلها إن احتجت.\n\nاكتب كلمة «حذف» للتأكيد:", "", { ok: "حذف الحساب" });
+            if (typed == null) return;
+            if (typed.trim() !== "حذف") return void tell("لم يُحذف الحساب: اكتب كلمة «حذف» بالضبط.");
+            try {
+              await onDeleteAccount();
+            } catch (e) {
+              void tell(e instanceof Error ? e.message : "تعذّر حذف الحساب");
+            }
+          }}
+        >
+          حذف الحساب نهائيًا
+        </button>
+      )}
     </div>
   );
 }
