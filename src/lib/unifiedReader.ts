@@ -28,7 +28,15 @@ function clean<T extends {products:Product[];tax?:number|null;currency?:string|n
  const split=splitTax(r.products,r.tax,r.currency||"SAR");
  return {...r,products:split.products,tax:split.tax};
 }
+/** يقرأ الفاتورة، وإذا فيها رمز QR ضريبي سعودي يعتمد منه اسم المتجر والتاريخ والإجمالي لأنها أدق من قراءة الصورة */
 export async function unifiedReader(file:Blob,name:string,report:(s:string)=>void){
+ const qr=await import("./zatcaQr").then(m=>m.readZatcaQr(file)).catch(()=>null);
+ const out=await readAll(file,name,report);
+ if(!qr)return out;
+ const r=out.r as typeof out.r&{vendor?:string|null;date?:string|null;amount?:number|null;currency?:string|null};
+ return {...out,r:{...r,vendor:r.vendor||qr.seller,date:qr.date||r.date,amount:qr.total,currency:r.currency||"SAR"},info:out.info+" · الإجمالي والتاريخ من رمز QR الضريبي"};
+}
+async function readAll(file:Blob,name:string,report:(s:string)=>void){
  const start=performance.now();
  const fast=clean(await readBill(file,name,report).catch(()=>parseBill("",name)));
  const unitFast=10**digitsFor(fast.currency||"SAR");

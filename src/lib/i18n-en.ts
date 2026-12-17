@@ -1816,6 +1816,10 @@ export const EN: Record<string, string> = {
   "لا بنود مؤرخة": "No dated items",
   "فوق متوسط اليوم {0}": "Above the daily average of {0}",
   "{0} بند بلا تاريخ. حدّد تاريخ البند ليظهر في يومه.": "{0} items have no date. Set a date to show them on their day.",
+
+  // bills
+  "الإجمالي والتاريخ من رمز QR الضريبي": "Total and date from the tax QR code",
+  "· الإجمالي والتاريخ من رمز QR الضريبي": "· Total and date from the tax QR code",
 };
 
 /** نصوص فيها أرقام أو أسماء متغيرة */
