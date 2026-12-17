@@ -24,12 +24,16 @@ import type { Bill } from "@/lib/bills";
 import {listenBills} from "@/lib/autoBills";
 import {myRole,canLead} from "@/lib/project";
 // أقسام التطبيق لا تُحمَّل في شاشة الدخول: تنزل بعد الدخول فقط (تقليل جافاسكربت أول زيارة)
-const Loading=()=> <p className="p-6 text-center text-sm opacity-70">جارٍ الفتح…</p>;
+// هيكل لامع بشكل الصفحة بدل نص «جارٍ الفتح» حتى يبان التطبيق سريع ومرتب
+const Loading=()=> <div role="status" aria-label="جارٍ الفتح" className="min-h-dvh">
+  <div className="hero-bg h-44 rounded-b-[28px] opacity-90" />
+  <div className="mx-auto max-w-5xl space-y-3 px-4 pt-5">{[0,1].map(k=> <div key={k} className="frame space-y-3 rounded-[22px] p-4"><span className="skeleton block h-4 w-24" /><span className="skeleton block h-6 w-48" /><span className="skeleton block h-2 w-full" /></div>)}</div>
+</div>;
 const EventsDashboard=dynamic(()=>import("@/components/events/EventsDashboard").then(m=>m.EventsDashboard),{ssr:false,loading:Loading});
 const EventWorkspace=dynamic(()=>import("@/components/events/EventWorkspace").then(m=>m.EventWorkspace),{ssr:false,loading:Loading});
 const PlanHome=dynamic(()=>import("@/components/plan/PlanHome").then(m=>m.PlanHome),{ssr:false,loading:Loading});
 const MyTasks=dynamic(()=>import("@/components/projects/MyTasks").then(m=>m.MyTasks),{ssr:false});
-const Bills=dynamic(()=>import("@/components/bills/Bills"),{ssr:false,loading:()=> <p>جارٍ فتح فواتيري…</p>});
+const Bills=dynamic(()=>import("@/components/bills/Bills"),{ssr:false,loading:Loading});
 import {isMonthly,latestMonthKey} from "@/lib/monthly";
 import {watchAutoTheme} from "@/lib/theme";
 const DestinationReview=dynamic(()=>import("@/components/bills/DestinationReview"),{ssr:false});

@@ -122,7 +122,7 @@ export function EventsDashboard({ openBills,
 
 
   return (
-    <div className="mx-auto min-h-dvh max-w-6xl">
+    <div className="screen-back mx-auto min-h-dvh max-w-6xl">
       <header className="safe-top relative overflow-hidden hero-bg pt-6 text-white">
         <span aria-hidden className="water-light" />
         <div className="relative flex items-center justify-between gap-3 px-5">
@@ -167,7 +167,16 @@ export function EventsDashboard({ openBills,
         )}
         {isHome && !shared && home}
         {projects && !showArchive && projectsTop}
-        {showList && loading && <Card className="p-6 text-center text-sm text-ink-500">جارٍ التحميل…</Card>}
+        {showList && loading && (
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3" role="status" aria-label="جارٍ التحميل">
+            {[0, 1, 2].map((k) => (
+              <Card key={k} className="space-y-3 p-4">
+                <div className="flex items-center gap-3"><span className="skeleton block h-10 w-10 !rounded-full" /><span className="flex-1 space-y-2"><span className="skeleton block h-3 w-16" /><span className="skeleton block h-5 w-40" /></span></div>
+                <span className="skeleton block h-2 w-full" />
+              </Card>
+            ))}
+          </div>
+        )}
         {showList && showArchive && (
           <div className="flex items-center justify-between gap-2 rounded-2xl bg-sand-100 px-4 py-3">
             <p className="text-sm font-bold text-ink-700"><Icon name="archive" size={16} /> الأرشيف: {archivedCount}</p>
@@ -218,7 +227,7 @@ export function EventsDashboard({ openBills,
               </div>
               {e.projectStats && <div className="mt-3 text-sm">
                 <div className="flex justify-between font-bold"><span>{e.projectStats.restricted?"إنجاز مهامي":"إنجاز المشروع"}</span><span>{e.projectStats.progress}٪</span></div>
-                <div className="my-2 h-2 overflow-hidden rounded-full bg-sand-100"><div className="h-full bg-teal-700" style={{width:e.projectStats.progress+"%"}} /></div>
+                <div className="my-2 h-2 overflow-hidden rounded-full bg-sand-100"><div className={cx("h-full rounded-full bg-teal-700", e.projectStats.progress > 0 && "bar-grow bar-grow-soft")} style={{width:e.projectStats.progress+"%"}} /></div>
                 <div className="flex flex-wrap gap-3 text-xs">
                   {!!e.projectStats.late && <span className="n-down">متأخرة {e.projectStats.late}</span>}
                   {!!e.projectStats.review && <span>بانتظار الاعتماد {e.projectStats.review}</span>}
@@ -233,7 +242,7 @@ export function EventsDashboard({ openBills,
                 </span>
               </div>
               <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-teal-900/[0.07]">
-                <div className={cx("bar-fill h-full rounded-full", over ? "bg-over-600" : "bg-teal-700")} style={{ width: `${pct}%` }} />
+                <div className={cx("bar-fill h-full rounded-full", pct > 0 && "bar-grow bar-grow-soft", over ? "bg-over-600" : "bg-teal-700")} style={{ width: `${pct}%`, animationDelay: `${Math.min(i, 8) * 60 + 250}ms` }} />
               </div>
               </>}
             </Card>

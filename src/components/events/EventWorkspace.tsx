@@ -149,7 +149,7 @@ export function EventWorkspace({ taskFocus,onTaskSaved, openBills,incoming,clear
     setEditing({ draft: { ...draft, categoryKey: categoryKey ?? bundle.categories[0]?.key ?? "supplies", autoCategory: categoryKey == null && draft.categoryKey == null }, isNew: true });
 
   return (
-    <div className="min-h-dvh">
+    <div className="screen-in min-h-dvh">
       <header className="safe-top event-head px-5 pt-7">
         <div className="mx-auto flex max-w-5xl items-center gap-3 pb-2">
           <button onClick={onBack} className="press grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white/8 hover:bg-white/15" aria-label="رجوع">
