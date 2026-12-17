@@ -4,7 +4,8 @@ import {projectDates} from "@/lib/projectDates";
 import {ProjectPrint,Analysis} from "./ProjectExtras";
 import {useMemo,useState} from "react";
 import type {EventBundle,ExpenseItem} from "@/types/budget";
-import {projectReport} from "@/lib/projectReport";
+import {projectReport,vendorKey} from "@/lib/projectReport";
+import {VendorDirectory} from "./VendorDirectory";
 import {formatMoney,formatDate} from "@/lib/format";
 
 export type PaymentAction=(item?:ExpenseItem,vendor?:string)=>void;
@@ -71,14 +72,17 @@ export function ProjectOverview({updateItems,add,bundle,edit,openTask,openPhase}
  <span className="flex justify-between gap-2 font-bold"><span>{p.title}</span><b>{p.progress}٪</b></span>
  <span className="text-xs">{p.startDate?formatDate(p.startDate):"بداية غير محددة"} — {p.endDate?formatDate(p.endDate):"نهاية غير محددة"} {p.late?" · متأخرة":""}</span>
  <span className="mt-2 block h-1.5 overflow-hidden rounded-full bg-sand-100"><span className="block h-full bg-teal-700" style={{width:p.progress+"%"}}/></span>
- {breakdown(p)}{p.spent>p.planned&&<span className="n-down text-xs">فوق المخطط بمقدار {money(p.spent-p.planned)}</span>}</button>)}
+ {breakdown(p)}{p.spent>p.planned&&<span className="n-down text-xs">فوق المخطط بمقدار {money(p.spent-p.planned)}</span>}
+ {p.budget?<span className={"block text-xs "+(Math.max(p.planned,p.spent)>p.budget?"n-down":"text-ink-500")}>ميزانية المرحلة {money(p.budget)}{Math.max(p.planned,p.spent)>p.budget?` · تجاوز بـ ${money(Math.max(p.planned,p.spent)-p.budget)}`:` · متاح ${money(p.budget-Math.max(p.planned,p.spent))}`}</span>:null}</button>)}
  {r.unassigned&&<div className="pt-3">بنود بدون مرحلة{breakdown(r.unassigned)}</div>}</>}
  {tab===2&&<div className="pt-3">{edit&&<button className={link} onClick={()=>edit()}>+ جدولة دفعة</button>}
  {!r.payments.length&&<p className="py-4">لا توجد دفعات مفتوحة بمبلغ متبقٍ.</p>}{r.payments.map(payment)}</div>}
- {tab===3&&<div className="pt-3"><p className="text-xs text-ink-500">تُجمع البنود حسب اسم الجهة المسجل في المصروف.</p>
+ {tab===3&&<div className="pt-3"><p className="text-xs text-ink-500">تُجمع البنود حسب اسم الجهة، والأسماء المتقاربة إملائيًا تُعدّ جهة واحدة. أضف المقاول كمشارك بدور «مقاول» ليظهر جواله هنا.</p>
  {bundle.participants.filter(p=>p.projectRole==="contractor"&&edit).map(p=><button className={link+" mt-2 me-1"} key={p.id} onClick={()=>edit?.(undefined,p.displayName)}>+ دفعة إلى {p.displayName}</button>)}
+ <VendorDirectory eventId={bundle.event.id} names={r.vendors.map(v=>v.name).filter(Boolean)} canEdit={!!edit}/>
  {!r.vendors.length&&<p className="py-3">تظهر الجهات بعد تسجيل أول بند.</p>}
  {r.vendors.map(v=><details key={v.name} className="border-b border-sand-100 py-3"><summary className="cursor-pointer font-bold">{v.name||"بدون جهة"} ({v.items.length}){breakdown(v)}</summary>
+ {(()=>{const c=bundle.participants.find(p=>p.projectRole==="contractor"&&p.phoneNormalized&&vendorKey(p.displayName)===vendorKey(v.name));return c?<p className="flex flex-wrap gap-2 py-2 text-sm"><a className={link} href={"tel:"+c.phoneNormalized} dir="ltr">{c.phoneNormalized}</a><a className={link} href={"https://wa.me/"+c.phoneNormalized!.replace(/\D/g,"")} target="_blank" rel="noopener noreferrer">واتساب</a></p>:null})()}
  {v.items.map(payment)}{edit&&v.name&&<button className={link} onClick={()=>edit(undefined,v.name)}>+ جدولة دفعة</button>}</details>)}</div>}
  </section>
 }

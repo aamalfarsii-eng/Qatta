@@ -4,17 +4,17 @@
 // الحفظ تلقائي (مع تأخير بسيط) عبر طبقة التخزين الموحدة (Supabase أو محلي).
 
 import { BrandMark } from "@/components/brand/BrandMark";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { EventBundle, EventSummary, Profile } from "@/types/budget";
 import { PhoneLogin } from "@/components/auth/PhoneLogin";
-import { EventsDashboard, type DashboardSection } from "@/components/events/EventsDashboard";
-import { PlanHome } from "@/components/plan/PlanHome";
-import { MyTasks } from "@/components/projects/MyTasks";
-import { EventWorkspace } from "@/components/events/EventWorkspace";
+import { VerifyPhone } from "@/components/auth/VerifyPhone";
+import { smsLoginEnabled } from "@/lib/smsFlag";
+import type { DashboardSection } from "@/components/events/EventsDashboard";
 import type { TalkFocus } from "@/lib/talkCore";
 import { useToast } from "@/components/ui";
+import { MascotLoader } from "@/components/art/Mascot";
 import { copyEventPlan,createEventBundle, touch, type NewEventInput } from "@/lib/factory";
-import { getStorage, summarize } from "@/lib/storage";
+import { exitDemo, getDemoStorage, getStorage, summarize } from "@/lib/storage";
 import { runHousekeeping } from "@/lib/housekeeping";
 import { clearPlanSnapshot, warmPlan } from "@/lib/planCache";
 import { getPlanStore } from "@/lib/planStorage";
@@ -24,13 +24,26 @@ import dynamic from "next/dynamic";
 import type { Bill } from "@/lib/bills";
 import {listenBills} from "@/lib/autoBills";
 import {myRole,canLead} from "@/lib/project";
-const Bills=dynamic(()=>import("@/components/bills/Bills"),{ssr:false,loading:()=> <p>جارٍ فتح فواتيري…</p>});
+// أقسام التطبيق لا تُحمَّل في شاشة الدخول: تنزل بعد الدخول فقط (تقليل جافاسكربت أول زيارة)
+// وقت الفتح: «حصّوله» تجمع العملات بدل نص ثابت
+const Loading=()=> <MascotLoader />;
+const EventsDashboard=dynamic(()=>import("@/components/events/EventsDashboard").then(m=>m.EventsDashboard),{ssr:false,loading:Loading});
+const EventWorkspace=dynamic(()=>import("@/components/events/EventWorkspace").then(m=>m.EventWorkspace),{ssr:false,loading:Loading});
+const PlanHome=dynamic(()=>import("@/components/plan/PlanHome").then(m=>m.PlanHome),{ssr:false,loading:Loading});
+const MyTasks=dynamic(()=>import("@/components/projects/MyTasks").then(m=>m.MyTasks),{ssr:false});
+const Bills=dynamic(()=>import("@/components/bills/Bills"),{ssr:false,loading:Loading});
 import {isMonthly,latestMonthKey} from "@/lib/monthly";
+import {watchAutoTheme} from "@/lib/theme";
+import {OUTBOX_KEY,dequeue,enqueue,isNetworkError,parseOutbox,type Outbox} from "@/lib/outbox";
+import {bundleChanged,mergeBundles} from "@/lib/merge";
 const DestinationReview=dynamic(()=>import("@/components/bills/DestinationReview"),{ssr:false});
-type SyncState = "idle" | "saving" | "saved" | "error";
+type SyncState = "idle" | "saving" | "saved" | "error" | "offline";
 
 export default function Home() {
-  const storage = useMemo(() => getStorage(), []);
+  // وضع التجربة يبدّل التخزين إلى بيانات نموذجية محلية، ويبقى بعد إعادة تحميل الصفحة في نفس الجلسة
+  const [storage, setStorage] = useState(() => (typeof window !== "undefined" && window.sessionStorage.getItem("qatta-demo") === "1" ? getDemoStorage() : getStorage()));
+  const demo = !!storage.demo;
+  const [loginMode, setLoginMode] = useState<"signin" | "signup">("signin");
   const [dashboardSection, setDashboardSection] = useState<DashboardSection>(() => {
     if (typeof window === "undefined") return "events";
     const s = window.localStorage.getItem("qatta-section");
@@ -47,11 +60,13 @@ export default function Home() {
   const [incoming,receive]=useState<{id:string,bill:Bill}|null>(null);
   const [syncLabel,label]=useState("");
   const uid=profile?.id;
+  useEffect(()=>watchAutoTheme(),[]);
   useEffect(()=>{
     label("");
     if(uid&&storage.mode==="cloud")return listenBills(uid,label);
   },[uid,storage]);
   function openBills(files?:File[],seed?:Partial<Bill>,long?:boolean){
+    if(demo){notify("الفواتير تحتاج حسابًا. أنشئ حسابًا لحفظ فواتيرك.");return}
     showArchive({files,seed,long});window.scrollTo(0,0);
   }
   const [sync, setSync] = useState<SyncState>("idle");
@@ -65,6 +80,12 @@ export default function Home() {
 
   // بدء التشغيل: استعادة الجلسة (العنوان الحقيقي يظهر فقط بعد تجاوز بوابة الوصول)
   useEffect(() => {
+    // مستخدم سبق له الدخول على هذا الجهاز: نبدأ تنزيل اللوحة بالتوازي مع استعادة الجلسة
+    try {
+      if (Object.keys(window.localStorage).some(k => k.startsWith("sb-") || k === "qatta:v1:db")) {
+        void import("@/components/events/EventsDashboard");
+      }
+    } catch {}
     storage
       .getCurrentProfile()
       .then(setProfile)
@@ -100,7 +121,7 @@ export default function Home() {
     if(net?.saveData||["slow-2g","2g","3g"].includes(net?.effectiveType||""))return;
     prefetchEventTools();
     // مصروف البيت يتجهز بالخلفية، عشان أول ما تفتحه يطلع على طول
-    if (window.localStorage.getItem("qatta-section") !== "home") {
+    if (!demo && window.localStorage.getItem("qatta-section") !== "home") {
       const warm = () => void warmPlan(profile, getPlanStore());
       if ("requestIdleCallback" in window) window.requestIdleCallback(warm, { timeout: 4000 });
       else setTimeout(warm, 1500);
@@ -123,17 +144,76 @@ export default function Home() {
   // الحفظ بالدور: كل حفظ ينتظر اللي قبله، فما يسبق تعديل جديد إنشاء الحدث على الخادم
   const saveChain = useRef<Promise<void>>(Promise.resolve());
   const inFlight = useRef(0);
+  // آخر نسخة متزامنة مع الخادم لكل حدث: «الأساس» للدمج عند إرسال تعديلات حُفظت دون اتصال
+  const synced = useRef(new Map<string, EventBundle>());
+  const boxKey = profile && storage.mode === "cloud" ? OUTBOX_KEY + ":" + profile.id : null;
+  const readBox = useCallback((): Outbox => { try { return boxKey ? parseOutbox(localStorage.getItem(boxKey)) : {}; } catch { return {}; } }, [boxKey]);
+  const writeBox = useCallback((box: Outbox) => { try { if (boxKey) Object.keys(box).length ? localStorage.setItem(boxKey, JSON.stringify(box)) : localStorage.removeItem(boxKey); } catch {} }, [boxKey]);
+  const offlineTold = useRef(false);
+
+  /** يرسل تعديلًا معلّقًا: يجلب نسخة الخادم ويدمج معها ثلاثيًا بدل الكتابة فوق تعديلات الآخرين */
+  const sendQueued = useCallback(async (id: string, latest?: EventBundle): Promise<EventBundle | null> => {
+    const box = readBox();
+    const entry = box[id];
+    if (!entry && !latest) return null;
+    const mine = latest ?? entry!.mine;
+    const base = entry ? entry.base : synced.current.get(id) ?? null;
+    const theirs = await storage.getBundle(id);
+    // حدث أُنشئ دون اتصال ولم يصل الخادم قط: يُرسل كما هو
+    if (!theirs && !base) {
+      await storage.saveBundle(mine);
+      writeBox(dequeue(readBox(), id));
+      synced.current.set(id, mine);
+      offlineTold.current = false;
+      notify("أُرسل «" + mine.event.name + "» المحفوظ على جهازك.");
+      return mine;
+    }
+    if (!theirs) { writeBox(dequeue(readBox(), id)); notify("لم يعد الحدث «" + mine.event.name + "» متاحًا، فلم تُرسل تعديلاته المحفوظة على جهازك."); return null; }
+    const { bundle: merged, conflicts } = base ? mergeBundles(base, mine, theirs!) : { bundle: mine, conflicts: [] };
+    await storage.saveBundle(merged);
+    writeBox(dequeue(readBox(), id));
+    synced.current.set(id, merged);
+    offlineTold.current = false;
+    notify(conflicts.length ? `أُرسلت تعديلاتك المحفوظة ودُمجت مع تعديلات الآخرين. ${conflicts.length} تعارض اعتُمد فيه الأحدث، راجعه.` : "أُرسلت تعديلاتك المحفوظة على جهازك.");
+    return merged;
+  }, [storage, readBox, writeBox, notify]);
+
   const persist = useCallback(
     (b: EventBundle, failMsg = "تعذّر الحفظ") => {
       inFlight.current += 1;
       setSync("saving");
       const job = saveChain.current.then(async () => {
         try {
-          await storage.saveBundle(b);
+          // تعديلات سابقة لم تصل: تُدمج مع الخادم بدل الكتابة فوقه
+          if (readBox()[b.event.id]) {
+            const merged = await sendQueued(b.event.id, b);
+            if (merged && !pending.current) setBundle((cur) => (cur?.event.id === merged.event.id ? merged : cur));
+          } else {
+            // غيري عدّل الحدث نفسه منذ فتحته؟ ندمج بدل أن نمسح تعديله (الحفظ يكتب الحدث كاملًا)
+            const base = storage.mode === "cloud" ? synced.current.get(b.event.id) : undefined;
+            const theirs = base ? await storage.getBundle(b.event.id) : null;
+            if (base && theirs && bundleChanged(base, theirs)) {
+              const { bundle: merged, conflicts } = mergeBundles(base, b, theirs);
+              await storage.saveBundle(merged);
+              synced.current.set(b.event.id, merged);
+              if (!pending.current) setBundle((cur) => (cur?.event.id === merged.event.id ? merged : cur));
+              notify(conflicts.length ? `عدّل غيرك هذا الحدث في نفس الوقت. دُمجت التعديلات، و${conflicts.length} تعارض اعتُمد فيه الأحدث.` : "عدّل غيرك هذا الحدث في نفس الوقت، ودُمجت تعديلاته مع تعديلاتك.");
+            } else {
+              await storage.saveBundle(b);
+              synced.current.set(b.event.id, b);
+            }
+          }
           if (inFlight.current === 1 && !pending.current) setSync("saved");
         } catch (e) {
-          setSync("error");
-          notify(e instanceof Error ? e.message : failMsg);
+          if (storage.mode === "cloud" && isNetworkError(e, navigator.onLine)) {
+            writeBox(enqueue(readBox(), b, synced.current.get(b.event.id) ?? null));
+            setSync("offline");
+            if (!offlineTold.current) notify("لا يوجد اتصال. حُفظ التعديل على جهازك ويُرسل تلقائيًا عند عودة الاتصال.");
+            offlineTold.current = true;
+          } else {
+            setSync("error");
+            notify(e instanceof Error ? e.message : failMsg);
+          }
         } finally {
           inFlight.current -= 1;
         }
@@ -141,8 +221,32 @@ export default function Home() {
       saveChain.current = job;
       return job;
     },
-    [storage, notify],
+    [storage, notify, readBox, writeBox, sendQueued],
   );
+
+  // عند عودة الاتصال (وعند بدء التشغيل): إرسال كل ما حُفظ على الجهاز
+  useEffect(() => {
+    if (!boxKey) return;
+    const drain = () => {
+      const ids = Object.keys(readBox());
+      if (!ids.length || !navigator.onLine) return;
+      saveChain.current = saveChain.current.then(async () => {
+        for (const id of ids) {
+          try {
+            const merged = await sendQueued(id);
+            if (merged && !pending.current) setBundle((cur) => (cur?.event.id === id ? merged : cur));
+          } catch (e) {
+            if (!isNetworkError(e, navigator.onLine)) notify(e instanceof Error ? e.message : "تعذّر إرسال التعديلات المحفوظة");
+            break;
+          }
+        }
+        setSync((s) => (Object.keys(readBox()).length ? s : s === "offline" ? "saved" : s));
+      });
+    };
+    drain();
+    window.addEventListener("online", drain);
+    return () => window.removeEventListener("online", drain);
+  }, [boxKey, readBox, sendQueued, notify]);
 
   const flush = useCallback(async () => {
     if (saveTimer.current) clearTimeout(saveTimer.current);
@@ -165,11 +269,13 @@ export default function Home() {
       const b = touch(next);
       setBundle(b);
       pending.current = b;
+      // بدون اتصال: نحفظ على الجهاز فورًا حتى لو أُغلقت الصفحة قبل محاولة الإرسال
+      if (storage.mode === "cloud" && !navigator.onLine) writeBox(enqueue(readBox(), b, synced.current.get(b.event.id) ?? null));
       setSync("saving");
       if (saveTimer.current) clearTimeout(saveTimer.current);
       saveTimer.current = setTimeout(() => void flush(), 500);
     },
-    [flush],
+    [flush, storage, readBox, writeBox],
   );
 
   // فتح الحدث فوراً من الذاكرة إن وُجد، ثم تحديثه من الخادم بهدوء
@@ -183,7 +289,9 @@ export default function Home() {
       setSync("idle");
       window.history.replaceState(null, "", `?event=${id}`);
     };
-    const cached = storage.peekBundle?.(id) ?? null;
+    const queued = readBox()[id]?.mine ?? null;
+    const cached = queued ?? storage.peekBundle?.(id) ?? null;
+    if (queued) setSync("offline");
     if (cached) {
       show(cached);
       window.scrollTo(0, 0);
@@ -197,6 +305,9 @@ export default function Home() {
       }
       // لا نستبدل ما على الشاشة إذا بدأ التعديل قبل وصول النسخة الجديدة
       if (cached && (pending.current || inFlight.current > 0)) return;
+      // تعديلات محفوظة دون اتصال: ندمجها مع نسخة الخادم ونرسلها بدل عرض نسخة الخادم القديمة
+      if (queued) { await persist(queued); return; }
+      synced.current.set(id, b);
       show(b);
       if (!cached) window.scrollTo(0, 0);
     } catch (e) {
@@ -259,7 +370,26 @@ export default function Home() {
     }
   };
 
+  const enterDemo = () => {
+    window.sessionStorage.setItem("qatta-demo", "1");
+    setDashboardSection("events");
+    setBooting(true);
+    setStorage(getDemoStorage());
+  };
+
+  const leaveDemo = (next: "signin" | "signup") => {
+    window.sessionStorage.removeItem("qatta-demo");
+    exitDemo();
+    setLoginMode(next);
+    showArchive(null);receive(null);setProfile(null);
+    setEvents([]);
+    setBundle(null);
+    window.history.replaceState(null, "", "/");
+    setStorage(getStorage());
+  };
+
   const signOut = async () => {
+    if (demo) return leaveDemo("signin");
     await flush();
     await storage.signOut();
     clearPlanSnapshot();
@@ -267,6 +397,18 @@ export default function Home() {
     setEvents([]);
     setBundle(null);
   };
+
+  // حساب جديد لم يؤكد رقمه برسالة: نطلب التأكيد قبل اللوحة
+  const [verifyPhone, setVerifyPhone] = useState(false);
+  useEffect(() => {
+    setVerifyPhone(false);
+    if (!profile || demo || !storage.otp || !smsLoginEnabled()) return;
+    let live = true;
+    storage.otp.needsVerify().then((v) => live && setVerifyPhone(v)).catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [profile, demo, storage]);
 
   if (booting) {
     return (
@@ -276,10 +418,18 @@ export default function Home() {
     );
   }
 
-  if (!profile) return <PhoneLogin storage={storage} onSignedIn={setProfile} />;
+  if (!profile) return <PhoneLogin key={loginMode} initialMode={loginMode} storage={storage} onSignedIn={setProfile} onDemo={enterDemo} />;
+  if (verifyPhone && storage.otp) return <VerifyPhone otp={storage.otp} profile={profile} onVerified={() => setVerifyPhone(false)} onSignOut={() => void signOut()} />;
 
   return (
     <>
+      {demo && (
+        <div role="status" className="sticky top-0 z-40 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 bg-saffron-100 px-4 py-2 text-center text-sm text-saffron-800" style={{ paddingTop: "max(env(safe-area-inset-top), 0.5rem)" }}>
+          <span>هذه بيانات تجريبية على جهازك فقط، وتُمسح عند الخروج.</span>
+          <button type="button" className="min-h-11 rounded-full bg-teal-700 px-4 font-semibold text-white" onClick={() => leaveDemo("signup")}>أنشئ حسابًا لحفظ بياناتك</button>
+          <button type="button" className="min-h-11 px-2 font-semibold underline" onClick={() => leaveDemo("signin")}>خروج من التجربة</button>
+        </div>
+      )}
       {review&&<DestinationReview {...review} close={()=>{reviewBill(null);void refreshEvents(profile);window.scrollTo(0,0)}} save={async b=>{
         const before=review.group.find(x=>x.event.id===b.event.id);
         const latest=await storage.getBundle(b.event.id);
@@ -291,10 +441,10 @@ export default function Home() {
         await storage.saveBundle(updated);
         if(bundle?.event.id===b.event.id)setBundle(updated);
         // شاشة الفواتير تقرر: تفتح الفاتورة التالية لو باقي ملفات، وإلا تقفل
-        if(b.event.id===review.group.at(-1)?.event.id)window.dispatchEvent(new CustomEvent("bills-sent"));
+        if(b.event.id===review.group.at(-1)?.event.id)window.dispatchEvent(new CustomEvent("bills-sent",{detail:{id:b.event.id,name:b.event.name}}));
         notify("حُفظت البنود في "+b.event.name);
       }}/>}
-      {archive?<div hidden={!!review}><Bills key={profile.id} owner={profile.id} close={()=>showArchive(null)} events={events} current={bundle?.event.id} initialFiles={archive.files} long={archive.long} seed={archive.seed} syncLabel={storage.mode==="cloud"?syncLabel||"جارٍ التحقق من المزامنة…":"محفوظ على هذا الجهاز فقط"} send={async(ids,bill)=>{
+      {archive?<div hidden={!!review}><Bills key={profile.id} owner={profile.id} close={()=>showArchive(null)} openEvent={id=>void openEvent(id)} events={events} current={bundle?.event.id} initialFiles={archive.files} long={archive.long} seed={archive.seed} syncLabel={storage.mode==="cloud"?syncLabel||"جارٍ التحقق من المزامنة…":"محفوظ على هذا الجهاز فقط"} send={async(ids,bill)=>{
         await flush();
         const group=await Promise.all(ids.map(async id=>{
         const b=await storage.getBundle(id);
@@ -334,7 +484,7 @@ export default function Home() {
             setDashboardSection(s);
             window.localStorage.setItem("qatta-section", s);
           }}
-          home={<PlanHome profile={profile} events={events} storage={storage} notify={notify} />}
+          home={demo ? <p className="p-6 text-center text-sm">مصروف البيت الشهري يحتاج حسابًا. أنشئ حسابًا من الشريط أعلاه لتجربته.</p> : <PlanHome profile={profile} events={events} storage={storage} notify={notify} />}
           projectsTop={<MyTasks profile={profile} storage={storage} onOpen={(id,taskId)=>void openEvent(id,undefined,taskId)} reloadKey={events} />}
           events={events}
           loading={loadingEvents}
@@ -360,7 +510,25 @@ export default function Home() {
           onSignOut={signOut}
           isAdmin={isAdmin}
           onChangePassword={(cur, next) => storage.changePassword(cur, next)}
+          otp={storage.otp}
           onPasswordChanged={() => notify("تم تغيير الرمز السري")}
+          onDeleteAccount={storage.mode === "cloud" && storage.deleteAccount ? async () => {
+            await storage.deleteAccount!();
+            clearPlanSnapshot();
+            showArchive(null);receive(null);setProfile(null);setEvents([]);setBundle(null);
+            notify("حُذف حسابك. شكرًا لاستخدامك حسبة.");
+          } : undefined}
+          onExport={async () => {
+            await flush();
+            const bundles = (await Promise.all(events.map((e) => storage.getBundle(e.id)))).filter((b): b is EventBundle => !!b);
+            const data = { app: "حسبة", version: 1, exportedAt: new Date().toISOString(), profile: { displayName: profile.displayName, phone: profile.phoneNormalized }, events: bundles };
+            const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }));
+            const a = document.createElement("a");
+            a.href = url;
+            a.download = `hasba-${new Date().toISOString().slice(0, 10)}.json`;
+            a.click();
+            setTimeout(() => URL.revokeObjectURL(url), 5000);
+          }}
           onRename={async (name) => {
             setProfile(await storage.updateDisplayName(name));
             notify("تم حفظ الاسم");

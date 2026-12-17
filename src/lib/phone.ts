@@ -23,6 +23,30 @@ export const COUNTRY_OPTIONS: CountryOption[] = [
   { code: "962", name: "الأردن", flag: "🇯🇴", nationalLength: [9] },
   { code: "1", name: "أمريكا/كندا", flag: "🇺🇸", nationalLength: [10] },
   { code: "44", name: "بريطانيا", flag: "🇬🇧", nationalLength: [10] },
+  { code: "964", name: "العراق", flag: "🇮🇶", nationalLength: [10] },
+  { code: "961", name: "لبنان", flag: "🇱🇧", nationalLength: [7, 8] },
+  { code: "963", name: "سوريا", flag: "🇸🇾", nationalLength: [9] },
+  { code: "970", name: "فلسطين", flag: "🇵🇸", nationalLength: [9] },
+  { code: "967", name: "اليمن", flag: "🇾🇪", nationalLength: [9] },
+  { code: "249", name: "السودان", flag: "🇸🇩", nationalLength: [9] },
+  { code: "218", name: "ليبيا", flag: "🇱🇾", nationalLength: [9] },
+  { code: "216", name: "تونس", flag: "🇹🇳", nationalLength: [8] },
+  { code: "213", name: "الجزائر", flag: "🇩🇿", nationalLength: [9] },
+  { code: "212", name: "المغرب", flag: "🇲🇦", nationalLength: [9] },
+  { code: "90", name: "تركيا", flag: "🇹🇷", nationalLength: [10] },
+  { code: "92", name: "باكستان", flag: "🇵🇰", nationalLength: [10] },
+  { code: "91", name: "الهند", flag: "🇮🇳", nationalLength: [10] },
+  { code: "880", name: "بنغلاديش", flag: "🇧🇩", nationalLength: [10] },
+  { code: "62", name: "إندونيسيا", flag: "🇮🇩", nationalLength: [9, 10, 11, 12] },
+  { code: "60", name: "ماليزيا", flag: "🇲🇾", nationalLength: [9, 10] },
+  { code: "63", name: "الفلبين", flag: "🇵🇭", nationalLength: [10] },
+  { code: "49", name: "ألمانيا", flag: "🇩🇪", nationalLength: [10, 11] },
+  { code: "33", name: "فرنسا", flag: "🇫🇷", nationalLength: [9] },
+  { code: "34", name: "إسبانيا", flag: "🇪🇸", nationalLength: [9] },
+  { code: "39", name: "إيطاليا", flag: "🇮🇹", nationalLength: [9, 10] },
+  { code: "41", name: "سويسرا", flag: "🇨🇭", nationalLength: [9] },
+  { code: "31", name: "هولندا", flag: "🇳🇱", nationalLength: [9] },
+  { code: "61", name: "أستراليا", flag: "🇦🇺", nationalLength: [9] },
 ];
 
 const ARABIC_INDIC = "٠١٢٣٤٥٦٧٨٩";
@@ -110,6 +134,11 @@ export function guessCountryCode(): string {
     const map: Record<string, string> = {
       "Asia/Riyadh": "966", "Asia/Dubai": "971", "Asia/Kuwait": "965", "Asia/Qatar": "974",
       "Asia/Bahrain": "973", "Asia/Muscat": "968", "Africa/Cairo": "20", "Asia/Amman": "962", "Europe/London": "44",
+      "Asia/Baghdad": "964", "Asia/Beirut": "961", "Asia/Damascus": "963", "Asia/Gaza": "970", "Asia/Hebron": "970", "Asia/Aden": "967",
+      "Africa/Khartoum": "249", "Africa/Tripoli": "218", "Africa/Tunis": "216", "Africa/Algiers": "213", "Africa/Casablanca": "212",
+      "Europe/Istanbul": "90", "Asia/Karachi": "92", "Asia/Kolkata": "91", "Asia/Dhaka": "880", "Asia/Jakarta": "62",
+      "Asia/Kuala_Lumpur": "60", "Asia/Manila": "63", "Europe/Berlin": "49", "Europe/Paris": "33", "Europe/Madrid": "34",
+      "Europe/Rome": "39", "Europe/Zurich": "41", "Europe/Amsterdam": "31", "Australia/Sydney": "61",
     };
     if (map[tz]) return map[tz];
     if (tz.startsWith("America/")) return "1";

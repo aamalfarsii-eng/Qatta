@@ -1,4 +1,5 @@
 "use client";
+import { tell } from "@/lib/dialog";
 import {useEffect,useState,useRef} from "react";
 import {createPortal} from "react-dom";
 import type {EventBundle} from "@/types/budget";
@@ -27,7 +28,7 @@ export function Analysis({bundle,r,topic,keep}:Props&{topic:number;keep:(v:strin
    const res=await fetch("/api/project-analysis",{method:"POST",body,signal:ctl.signal,headers:{"Content-Type":"application/json",Authorization:"Bearer "+token}});
    const data=await res.json();
    if(!ctl.signal.aborted)setOk(res.ok);
-   if(!ctl.signal.aborted)setAnswer(res.ok?data.answer:res.status===429?"انتظر ١٢ ثانية ثم أعد المحاولة.":res.status===403?"التحليل متاح لمالك المشروع ومديره.":res.status===401?"أعد تسجيل الدخول.":"تعذر التحليل السحابي. التوصية المحلية متاحة أعلاه.");
+   if(!ctl.signal.aborted)setAnswer(res.ok?data.answer:res.status===429?"انتظر 12 ثانية ثم أعد المحاولة.":res.status===403?"التحليل متاح لمالك المشروع ومديره.":res.status===401?"أعد تسجيل الدخول.":"تعذر التحليل السحابي. التوصية المحلية متاحة أعلاه.");
   }catch{if(!ctl.signal.aborted)setAnswer("تعذر الاتصال. حاول مجددًا.")}
   finally{clearTimeout(timer);if(active.current===ctl){setBusy(false);if(ctl.signal.aborted)setAnswer("انتهت مهلة الاتصال.")}}
  }
@@ -63,7 +64,7 @@ export function ProjectPrint({bundle,r}:Props){
    link.download="حسبة-"+r.day+".xlsx";
    link.click();
    setTimeout(()=>URL.revokeObjectURL(link.href),30000);
-  }catch{alert("تعذر إنشاء ملف Excel. تحقق من الاتصال وأعد المحاولة.")}
+  }catch{void tell("تعذر إنشاء ملف Excel. تحقق من الاتصال وأعد المحاولة.")}
   finally{setExporting(false)}
  }
  const cost=(x:{planned:number;spent:number;due:number})=>[money(x.planned),money(x.spent),money(x.due)];

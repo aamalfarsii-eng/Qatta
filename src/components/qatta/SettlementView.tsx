@@ -1,21 +1,27 @@
 "use client";
+import { Mascot } from "@/components/art/Mascot";
+import { ask, tell } from "@/lib/dialog";
 import {digitsFor} from "@/lib/receiptReview";
 
 import type { EventBundle, Settlement, Transfer } from "@/types/budget";
-import { invalidSettlementItems, computeBalances, computeTransfers, isQattaItem, organizerOf } from "@/lib/accounting";
+import { invalidSettlementItems, itemSplitIssue, computeBalances, computeTransfers, isQattaItem, organizerOf } from "@/lib/accounting";
 import { currencySymbol, formatDate, formatMoney, formatNumber } from "@/lib/format";
 import { nowIso, uuid } from "@/lib/ids";
-import { ArtAnchor, ArtShell, ArtTwoBoats } from "../art/SeaArt";
 import { useState } from "react";
-import { AmountInput, Button, Card, EmptyState, Field, SectionTitle, Sheet, cx } from "../ui";
+import { AmountInput, Avatar, Button, Card, EmptyState, Field, SectionTitle, Sheet, cx } from "../ui";
 import { Icon } from "../Icon";
+import { celebrate } from "../motion";
+import { splitsV2Enabled } from "@/lib/features";
 
 export function SettlementView({
   bundle,
   readOnly = false,
   highlightParticipantId,
   onChange,
+  proofs,
 }: {
+  /** صورة إثبات التحويل: رفعها وفتحها (السحابة: حاوية الحدث الخاصة؛ المحلي: على الجهاز) */
+  proofs?: { upload: (file: File) => Promise<string>; open: (path: string) => Promise<string> };
   bundle: EventBundle;
   readOnly?: boolean;
   highlightParticipantId?: string | null;
@@ -32,16 +38,37 @@ export function SettlementView({
   // الصندوق المشترك: كل التحويلات لمنشئ الصندوق، والزيادة تبقى رصيداً لصاحبها
   const fund = event.type === "monthly" ? organizerOf(bundle) : undefined;
   const credits = fund ? balances.filter((b) => b.participantId !== fund.id && b.net > 0.0004) : [];
-  const unassigned = bundle.items.filter((i) => i.actualAmount != null && i.actualAmount !== 0 && !i.paidByParticipantId);
+  const unassigned = bundle.items.filter((i) => i.actualAmount != null && i.actualAmount !== 0 && !i.paidByParticipantId && !i.payers?.length);
 
   // «تم التحويل» يفتح المبلغ نفسه جاهزاً، ويمكن تعديله قبل الحفظ (تحويل جزئي مثلاً)
-  const [confirming, setConfirming] = useState<{ t: Transfer; amount: number } | null>(null);
+  const [confirming, setConfirming] = useState<{ t: Transfer; amount: number; note: string; file?: File | null } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const showProof = async (path: string) => {
+    // نفتح النافذة قبل الانتظار حتى لا يمنعها المتصفح
+    const w = window.open("", "_blank");
+    try {
+      const url = await proofs!.open(path);
+      if (w) w.location.href = url;
+      else window.location.assign(url);
+    } catch (e) {
+      w?.close();
+      void tell(e instanceof Error ? e.message : "تعذّر فتح الصورة");
+    }
+  };
   const [editing, setEditing] = useState<{ id: string; amount: number } | null>(null);
-  const markDone = (t: Transfer, amount: number) => {
+  const v2 = splitsV2Enabled();
+  // التحويل يدخل الرصيد فور تسجيله، ويبقى «بانتظار تأكيد المستلم» حتى يؤكده المستلم أو من يدير الحدث
+  const markDone = (t: Transfer, amount: number, note = "", proofPath?: string) => {
     if (!(amount > 0)) return;
-    const s: Settlement = { id: uuid(), eventId: event.id, fromParticipantId: t.fromParticipantId, toParticipantId: t.toParticipantId, amount, completedAt: nowIso() };
+    const byRecipient = !!highlightParticipantId && highlightParticipantId === t.toParticipantId;
+    const s: Settlement = {
+      id: uuid(), eventId: event.id, fromParticipantId: t.fromParticipantId, toParticipantId: t.toParticipantId, amount, completedAt: nowIso(),
+      ...(v2 ? { confirmation: byRecipient ? "confirmed" as const : "pending" as const, confirmedAt: byRecipient ? nowIso() : null, ...(note.trim() ? { note: note.trim().slice(0, 500) } : {}), ...(proofPath ? { proofPath } : {}) } : {}),
+    };
     onChange?.({ ...bundle, settlements: [...bundle.settlements, s] });
   };
+  const confirmReceipt = (id: string) =>
+    onChange?.({ ...bundle, settlements: bundle.settlements.map((s) => (s.id === id ? { ...s, confirmation: "confirmed", confirmedAt: nowIso() } : s)) });
   const undo = (id: string) => onChange?.({ ...bundle, settlements: bundle.settlements.filter((s) => s.id !== id) });
   const editAmount = (id: string, amount: number) => {
     if (!(amount > 0)) return undo(id);
@@ -49,9 +76,9 @@ export function SettlementView({
   };
 
   const invalid=invalidSettlementItems(bundle);
-  if(invalid.length) return <div role="alert" className="rounded-xl border p-4"><strong>التسوية معلّقة</strong><p>راجع الدافع والمشاركين في هذه البنود من الميزانية. لازم يكون الدافع موجود، ويشارك في كل بند شخص واحد على الأقل بحصة موجبة.</p><ul>{invalid.map(i=><li key={i.id} className="break-words">• {i.title}</li>)}</ul></div>;
+  if(invalid.length) return <div role="alert" className="rounded-xl border p-4"><strong>التسوية معلّقة</strong><p>راجع الدافع والمشاركين في هذه البنود من الميزانية. لازم يكون الدافع موجود، ويشارك في كل بند شخص واحد على الأقل بحصة موجبة.</p><ul>{invalid.map(i=>{const why="splitRule" in i||"payers" in i||"paidByParticipantId" in i?itemSplitIssue(i as never,participants):null;return <li key={i.id} className="break-words">• {i.title}{why?<span className="text-xs text-ink-500"> — {why}</span>:null}</li>})}</ul></div>;
   if (participants.length < 2) {
-    return <EmptyState art={<ArtTwoBoats />} title="أضف مشاركين أولاً">القطة تحتاج مشاركَين على الأقل.</EmptyState>;
+    return <EmptyState art={<Mascot mood="hello" size={140} className="mx-auto" />} title="أضف مشاركين أولاً">القطة تحتاج مشاركَين على الأقل.</EmptyState>;
   }
 
   return (
@@ -59,7 +86,7 @@ export function SettlementView({
       <div>
         <SectionTitle hint={fund ? `كل التحويلات تروح لـ${fund.displayName}، ومن دفع زيادة تبقى له رصيداً` : "تحويلات مقترحة لتصفية الأرصدة بأقل خطوات ممكنة"}>التحويلات المطلوبة</SectionTitle>
         {transfers.length === 0 ? (
-          <EmptyState art={qattaItems.length ? <ArtAnchor /> : <ArtShell />} title={qattaItems.length ? "الحسابات مصفّاة" : "لا توجد مدفوعات بعد"}>
+          <EmptyState art={<Mascot mood={qattaItems.length ? "party" : "think"} size={140} className="mx-auto" />} title={qattaItems.length ? "الحسابات مصفّاة" : "لا توجد مدفوعات بعد"}>
             {qattaItems.length ? "لا أحد مدين لأحد." : "سجّل المبلغ الفعلي ومن دفعه في أي بند ليظهر هنا."}
           </EmptyState>
         ) : (
@@ -67,21 +94,31 @@ export function SettlementView({
             {transfers.map((t) => {
               const mine = highlightParticipantId && (t.fromParticipantId === highlightParticipantId || t.toParticipantId === highlightParticipantId);
               return (
-                <Card key={t.fromParticipantId + t.toParticipantId} className={cx("flex items-center gap-3 p-3", mine && "border-saffron-500 ring-2 ring-saffron-100")}>
-                  <div className="min-w-0 flex-1">
-                    <p className="flex flex-wrap items-baseline gap-x-1.5 text-sm">
-                      <b>{name(t.fromParticipantId)}</b>
-                      <span className="text-ink-500">يحوّل إلى ←</span>
-                      <b>{name(t.toParticipantId)}</b>
-                    </p>
-                    <p className="num text-lg font-black text-teal-800">{formatMoney(t.amount, cur)}</p>
-                    <button className="text-xs underline py-2" onClick={()=>setMessage("تذكير بتسوية "+event.name+" — "+name(t.fromParticipantId)+"، المبلغ المتبقي عليك لصالح "+name(t.toParticipantId)+" هو "+formatMoney(t.amount,cur)+". إذا تم التحويل أرسل التأكيد، وشكرًا.")}>تجهيز تذكير</button>
+                <Card key={t.fromParticipantId + t.toParticipantId} className={cx("p-3.5", mine && "border-saffron-500 ring-2 ring-saffron-100")}>
+                  {/* من ← إلى: نقاط تمشي في اتجاه التحويل */}
+                  <div className="flex items-center gap-2">
+                    <span className="flex min-w-0 flex-col items-center gap-1">
+                      <Avatar name={name(t.fromParticipantId)} size={40} />
+                      <b className="max-w-[5.5rem] truncate text-xs">{name(t.fromParticipantId)}</b>
+                    </span>
+                    <span className="flex min-w-0 flex-1 flex-col items-center">
+                      <span className="num text-xl font-bold text-teal-800">{formatMoney(t.amount, cur)}</span>
+                      <span className="money-flow" aria-hidden><i /><i /><i /></span>
+                      <span className="sr-only">يحوّل إلى</span>
+                    </span>
+                    <span className="flex min-w-0 flex-col items-center gap-1">
+                      <Avatar name={name(t.toParticipantId)} size={40} />
+                      <b className="max-w-[5.5rem] truncate text-xs">{name(t.toParticipantId)}</b>
+                    </span>
                   </div>
-                  {!readOnly && (
-                    <Button size="sm" variant="secondary" onClick={() => setConfirming({ t, amount: t.amount })}>
-                      <Icon name="tick" size={15} /> تم التحويل
-                    </Button>
-                  )}
+                  <div className="mt-3 flex items-center justify-between gap-2 border-t border-sand-100 pt-2.5">
+                    <button className="press inline-flex min-h-9 items-center gap-1 rounded-full px-3 text-xs font-semibold text-ink-700 hover:bg-sand-50" onClick={()=>setMessage("تذكير بتسوية "+event.name+" — "+name(t.fromParticipantId)+"، المبلغ المتبقي عليك لصالح "+name(t.toParticipantId)+" هو "+formatMoney(t.amount,cur)+". إذا تم التحويل أرسل التأكيد، وشكرًا.")}><Icon name="chat" size={14} /> تجهيز تذكير</button>
+                    {!readOnly && (
+                      <Button size="sm" onClick={() => setConfirming({ t, amount: t.amount, note: "" })}>
+                        <Icon name="tick" size={15} /> تم التحويل
+                      </Button>
+                    )}
+                  </div>
                 </Card>
               );
             })}
@@ -106,7 +143,7 @@ export function SettlementView({
       </div>
 
       {message&&<div className="space-y-2 rounded-xl bg-surface p-3"><label>راجع الرسالة قبل المشاركة<textarea className="w-full rounded-xl border p-2" rows={4} value={message} onChange={e=>setMessage(e.target.value)}/></label>
-      <button className="p-2 font-bold" onClick={async()=>{try{if(navigator.share)await navigator.share({text:message});else {await navigator.clipboard.writeText(message);alert("نُسخ التذكير")}}catch(e){if((e as Error).name!=="AbortError")alert("انسخ النص يدويًا")}}}>مشاركة أو نسخ</button>
+      <button className="p-2 font-bold" onClick={async()=>{try{if(navigator.share)await navigator.share({text:message});else {await navigator.clipboard.writeText(message);void tell("نُسخ التذكير")}}catch(e){if((e as Error).name!=="AbortError")void tell("انسخ النص يدويًا")}}}>مشاركة أو نسخ</button>
       <button className="p-2" onClick={()=>setMessage("")}>إغلاق</button></div>}
       <Card className="overflow-hidden">
         <div className="border-b border-sand-100 px-4 py-3 font-bold">أرصدة المشاركين</div>
@@ -114,7 +151,7 @@ export function SettlementView({
           <table className="w-full text-xs sm:text-sm">
             <thead className="bg-sand-50 text-xs text-ink-500">
               <tr>
-                <th className="px-3 py-2 text-right font-semibold">المشارك</th>
+                <th className="px-3 py-2 text-start font-semibold">المشارك</th>
                 {hasCarry && <th className="px-1.5 py-2 text-left font-semibold">رصيد سابق</th>}
                 <th className="px-1.5 py-2 text-left font-semibold">دفع</th>
                 <th className="px-1.5 py-2 text-left font-semibold">عليه</th>
@@ -124,7 +161,7 @@ export function SettlementView({
             <tbody className="divide-y divide-sand-100">
               {balances.map((b) => (
                 <tr key={b.participantId} className={cx(highlightParticipantId === b.participantId && "bg-saffron-100/50")}>
-                  <td className="px-3 py-2.5 font-semibold">{b.displayName}</td>
+                  <td className="px-3 py-2.5 font-semibold"><span className="flex items-center gap-2"><Avatar name={b.displayName} size={26} /><span className="min-w-0 truncate">{b.displayName}</span></span></td>
                   {hasCarry && (
                     <td className={cx("whitespace-nowrap px-1.5 py-2.5 text-left", b.carried > 0.0004 ? "text-save-600" : b.carried < -0.0004 ? "text-over-600" : "text-ink-500")}>
                       <span className="num">
@@ -163,9 +200,22 @@ export function SettlementView({
                   <Icon name="check" size={17} className="stamp me-1.5 text-save-600" />
                   {name(s.fromParticipantId)} ← {name(s.toParticipantId)} <span className="num font-bold">{formatMoney(s.amount, cur)}</span>
                   <span className="block text-xs text-ink-500">{formatDate(s.completedAt)}</span>
+                  {s.confirmation === "pending" && <span className="block text-xs font-semibold text-saffron-800">بانتظار تأكيد {name(s.toParticipantId)} للاستلام</span>}
+                  {s.confirmation === "confirmed" && s.confirmedAt && <span className="block text-xs text-save-600">أكد الاستلام {formatDate(s.confirmedAt)}</span>}
+                  {s.note && <span className="block break-words text-xs text-ink-500">{s.note}</span>}
+                  {s.proofPath && proofs && (
+                    <button type="button" onClick={() => void showProof(s.proofPath!)} className="mt-0.5 inline-flex min-h-8 items-center gap-1 text-xs font-semibold text-teal-700 hover:underline">
+                      <Icon name="camera" size={14} /> صورة التحويل
+                    </button>
+                  )}
                 </span>
                 {!readOnly && (
-                  <span className="flex shrink-0 gap-3">
+                  <span className="flex shrink-0 flex-wrap justify-end gap-3">
+                    {s.confirmation === "pending" && (
+                      <button onClick={() => confirmReceipt(s.id)} className="text-xs font-bold text-save-600 hover:underline">
+                        {highlightParticipantId === s.toParticipantId ? "تأكيد الاستلام" : "تأكيد نيابةً عنه"}
+                      </button>
+                    )}
                     <button onClick={() => setEditing({ id: s.id, amount: s.amount })} className="text-xs font-semibold text-teal-700 hover:underline">
                       تعديل المبلغ
                     </button>
@@ -188,17 +238,42 @@ export function SettlementView({
             <Field label="المبلغ المحوّل" hint={`المطلوب ${formatMoney(confirming.t.amount, cur)}. إذا حوّل جزءاً، اكتب ما حوّله والباقي يبقى مطلوباً.`}>
               <AmountInput precision={digitsFor(cur)} value={confirming.amount} onCommit={(v) => setConfirming((c) => (c ? { ...c, amount: v ?? 0 } : c))} ariaLabel="المبلغ المحوّل" className="h-12 text-lg" />
             </Field>
+            {v2 && (
+              <Field label="رقم العملية أو ملاحظة (اختياري)" hint="يساعد المستلم على مطابقة التحويل قبل تأكيده">
+                <input className="h-11 w-full rounded-xl border border-sand-200 bg-surface px-3" maxLength={500} value={confirming.note} onChange={(e) => setConfirming((c) => (c ? { ...c, note: e.target.value } : c))} />
+              </Field>
+            )}
+            {v2 && proofs && (
+              <Field label="صورة التحويل (اختياري)" hint="لقطة من تطبيق البنك. يراها أعضاء الحدث فقط.">
+                <label className="press flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-dashed border-sand-300 px-3 text-sm">
+                  <Icon name="camera" size={18} />
+                  <span className="min-w-0 truncate">{confirming.file ? confirming.file.name : "اختر صورة"}</span>
+                  <input type="file" accept="image/*" className="sr-only" onChange={(e) => { const f = e.target.files?.[0] ?? null; e.target.value = ""; setConfirming((c) => (c ? { ...c, file: f } : c)); }} />
+                </label>
+              </Field>
+            )}
             <Button
               size="lg"
               className="w-full"
-              disabled={!(confirming.amount > 0)}
-              onClick={() => {
-                if(confirming.amount>confirming.t.amount&&!confirm("المبلغ أكبر من المطلوب. هل تريد تسجيل الزيادة؟"))return;
-                markDone(confirming.t, confirming.amount);
+              disabled={!(confirming.amount > 0) || busy}
+              onClick={async (e) => {
+                const at = { x: e.clientX, y: e.clientY };
+                if(confirming.amount>confirming.t.amount&&!(await ask("المبلغ أكبر من المطلوب. هل تريد تسجيل الزيادة؟")))return;
+                let proofPath: string | undefined;
+                if (confirming.file && proofs) {
+                  setBusy(true);
+                  try { proofPath = await proofs.upload(confirming.file); }
+                  catch (err) { setBusy(false); if (!(await ask((err instanceof Error ? err.message : "تعذّر رفع الصورة") + ". حفظ التحويل بدون صورة؟"))) return; }
+                  setBusy(false);
+                }
+                markDone(confirming.t, confirming.amount, confirming.note, proofPath);
                 setConfirming(null);
+                // احتفال صغير بكل تحويل، وأكبر لما تكتمل القطة كلها
+                celebrate(at.x || undefined, at.y || undefined);
+                if (transfers.length === 1 && confirming.amount >= confirming.t.amount - 0.004) window.setTimeout(() => celebrate(), 420);
               }}
             >
-              حفظ التحويل
+              {busy ? "جارٍ رفع الصورة…" : "حفظ التحويل"}
             </Button>
           </div>
         )}
@@ -213,8 +288,8 @@ export function SettlementView({
             <Button
               size="lg"
               className="w-full"
-              onClick={() => {
-                if(!(editing.amount>0)&&!confirm("حذف التحويل المسجل وإعادة حساب الرصيد؟"))return;
+              onClick={async () => {
+                if(!(editing.amount>0)&&!(await ask("حذف التحويل المسجل وإعادة حساب الرصيد؟")))return;
                 editAmount(editing.id, editing.amount);
                 setEditing(null);
               }}

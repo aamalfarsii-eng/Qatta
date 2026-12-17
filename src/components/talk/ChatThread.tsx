@@ -1,4 +1,5 @@
 "use client";
+import { ask } from "@/lib/dialog";
 
 import { useEffect, useRef, useState } from "react";
 import type { Participant, Profile } from "@/types/budget";
@@ -190,7 +191,7 @@ export function ChatThread({
                     {splitMentions(m.body, names).map((part, i) => (part.mention ? <span key={i} className="text-teal-700">{part.text}</span> : <span key={i}>{part.text}</span>))}
                   </p>
                 )}
-                <div className="mt-0.5 flex items-center gap-2 text-[10px] text-ink-500">
+                <div className="mt-0.5 flex items-center gap-2 text-2xs text-ink-500">
                   {m.pinned && <span aria-label="مثبت"><Icon name="pin" size={13} /></span>}
                   <span>{timeAgo(m.createdAt)}</span>
                   {m.editedAt && <span>معدّلة</span>}
@@ -202,8 +203,8 @@ export function ChatThread({
                   {(mine || isOwner) && (
                     <button
                       className="hover:text-over-600"
-                      onClick={() => {
-                        if (!confirm("حذف الرسالة؟")) return;
+                      onClick={async () => {
+                        if (!(await ask("حذف الرسالة؟"))) return;
                         deleteMessage(m.id, m.attachment?.path)
                           .then(() => setMessages((list) => list.filter((x) => x.id !== m.id)))
                           .catch(() => setError("تعذّر الحذف"));

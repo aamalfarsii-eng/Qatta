@@ -1,5 +1,6 @@
 "use client";
 
+import { Mascot, MascotLoader } from "@/components/art/Mascot";
 import { BrandSignature } from "@/components/brand/BrandMark";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { EventBundle, ExpenseItem } from "@/types/budget";
@@ -14,7 +15,6 @@ import { BudgetLedger } from "../budget/BudgetLedger";
 import { ItemForm, type ItemDraft } from "../budget/ItemForm";
 import { VarianceBar } from "../budget/VarianceBar";
 import { SettlementView } from "../qatta/SettlementView";
-import { ArtLighthouse } from "../art/SeaArt";
 import { NavBar } from "../NavBar";
 import { Badge, Button, Card, EmptyState, Segmented, Select, Sheet, TextInput, copyText, cx, useToast } from "../ui";
 import { Glyph, Icon } from "../Icon";
@@ -69,12 +69,19 @@ export function SharedEventView({ token }: { token: string }) {
   };
 
   if (state === "loading") {
-    return <div className="grid min-h-dvh place-items-center text-sm text-ink-500">جارٍ التحميل…</div>;
+    return <div className="grid min-h-dvh place-items-center"><MascotLoader /></div>;
   }
   if (state === "missing" || !loaded) {
     return (
       <div className="mx-auto max-w-md px-4 py-20">
-        <EmptyState art={<ArtLighthouse />} title="الرابط غير صالح أو انتهت صلاحيته">اطلب من منظّم الحدث إرسال رابط جديد.</EmptyState>
+        <EmptyState art={<Mascot mood="think" size={140} className="mx-auto" />} title="الرابط غير صالح أو انتهت صلاحيته">اطلب من منظّم الحدث إرسال رابط جديد.</EmptyState>
+        <p className="mt-2 text-center text-sm leading-relaxed text-ink-700">
+          حسبة تطبيق لتخطيط ميزانية الرحلات والمناسبات وتقسيم المصاريف بين الأصحاب بأقل عدد من التحويلات.
+        </p>
+        <div className="mt-5 grid gap-2">
+          <a href="/" className="btn-primary press inline-flex min-h-12 items-center justify-center rounded-[14px] px-4 font-semibold">افتح حسبة</a>
+          <a href="/privacy" className="press inline-flex min-h-11 items-center justify-center rounded-[14px] bg-sand-100 px-4 text-sm font-semibold text-teal-900">كيف نحمي بياناتك</a>
+        </div>
       </div>
     );
   }
@@ -179,7 +186,7 @@ export function SharedEventView({ token }: { token: string }) {
                 <div className="flex items-center justify-between">
                   <p className="font-bold">
                     حصة {mine.participant.displayName}
-                    {mine.participant.weight !== 1 && <span className="num ms-1 text-xs text-ink-500">({mine.participant.weight} حصص)</span>}
+                    {mine.participant.weight !== 1 && <span className="num ms-1 text-xs text-ink-500">({mine.participant.weight === 2 ? "حصتان" : `${mine.participant.weight} حصص`})</span>}
                   </p>
                   <button onClick={() => choose(null)} className="text-xs text-teal-700 hover:underline">
                     لست أنا
@@ -251,6 +258,7 @@ export function SharedEventView({ token }: { token: string }) {
       <Sheet open={!!editing} onClose={() => setEditing(null)} title={editing?.isNew ? "مصروف جديد" : "تعديل البند"}>
         {editing && (
           <ItemForm
+            advancedSplits={false}
             key={editing.draft.id ?? "new"}
             event={event}
             participants={monthKey ? activeParticipants(loaded, monthKey) : participants}

@@ -1,8 +1,11 @@
 "use client";
 
-import {spendingAlerts} from "@/lib/plan";
+import { Mascot } from "@/components/art/Mascot";
+import {savingTips,spendingAlerts,upcomingFixed} from "@/lib/plan";
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { LineKind, MoneyLine } from "@/types/plan";
+import type { LineKind, MoneyLine, MoneyLineEntry } from "@/types/plan";
+import { uuid } from "@/lib/ids";
+import { ask } from "@/lib/dialog";
 import { LINE_KIND_LABELS } from "@/types/plan";
 import {
   buildClose,
@@ -21,10 +24,11 @@ import {
 } from "@/lib/plan";
 import { participantSummary } from "@/lib/accounting";
 import { formatMonth, monthView, prevMonthKey } from "@/lib/monthly";
-import { ArtMoonTides, ArtShell, WaveRule } from "../art/SeaArt";
-import { AmountInput, Badge, Button, canAutoFocus, Card, EmptyState, Field, Segmented, Select, Sheet, TextInput, cx } from "../ui";
+import { WaveRule } from "../art/SeaArt";
+import { AmountInput, Badge, Button, canAutoFocus, Card, EmptyState, Field, QuickDates, Segmented, Select, Sheet, TextInput, cx } from "../ui";
 import type { PlanCtx } from "./PlanHome";
 import { Icon, IconChip } from "../Icon";
+import { dateLocale } from "@/lib/i18n";
 
 const KIND_HINTS: Record<LineKind, string> = {
   income: "رواتب وأي دخل متوقع هذا الشهر",
@@ -48,6 +52,8 @@ export function MonthBoard({ ctx, lastKnown }: { ctx: PlanCtx; lastKnown: string
   const current=key===String(now.getFullYear())+"-"+String(now.getMonth()+1).padStart(2,"0");
   const forecast=t.variable.actual*days/day;
   const alerts=spendingAlerts(plan.lines,key,plan.household.id);
+  const tips=savingTips(plan.lines,key,plan.household.id);
+  const dueSoon=current?upcomingFixed(plan.lines,key,day):[];
   const priorKey=prevMonthKey(key);
   const prior=plan.months.some(m=>m.key===priorKey)||plan.lines.some(l=>l.monthKey===priorKey)||plan.hidden.some(l=>l.monthKey===priorKey)?monthTotals(plan,priorKey):null;
   const diff=prior?Math.round((t.spent-prior.spent)*100)/100:0;
@@ -107,10 +113,26 @@ export function MonthBoard({ ctx, lastKnown }: { ctx: PlanCtx; lastKnown: string
 
   return (
     <div className="space-y-4">
+      {!needsStart&&dueSoon.length>0&&<section aria-label="التزامات قريبة" className="rounded-2xl border border-saffron-500/40 bg-saffron-100/70 p-3 text-sm">
+        <p className="mb-1 font-bold text-saffron-800">التزامات واشتراكات قريبة · {dueSoon.length}</p>
+        {dueSoon.slice(0,5).map(d=>{const line=plan.lines.find(l=>l.id===d.id);return <div key={d.id} className="flex items-center justify-between gap-2 border-t border-saffron-500/20 py-1.5">
+          <span className="min-w-0"><bdi className="font-semibold">{d.title}</bdi> <span className={d.late?"text-over-600":"text-ink-500"}>· {d.late?"متأخر، يوم "+d.day:d.day===day?"اليوم":"يوم "+d.day}</span></span>
+          <span className="flex shrink-0 items-center gap-2"><span className="num">{money(d.amount)}</span>{line&&canEditLine(line)&&<button type="button" className="min-h-11 rounded-full bg-surface px-3 text-xs font-semibold text-teal-800" onClick={()=>setPaying(line)}>تم الدفع</button>}</span>
+        </div>})}
+      </section>}
       {!needsStart&&alerts.length>0&&<details className="rounded-2xl bg-surface p-4 text-sm">
         <summary className="cursor-pointer font-bold">مصروفات أعلى من المعتاد · {alerts.length}</summary>
-        <p className="my-2">مصروفات غير خاصة زادت ٥٠٪ على الأقل عن وسيط الأشهر الثلاثة السابقة لنفس الاسم والنوع. قد تكون الزيادة مقصودة.</p>
+        <p className="my-2">مصروفات غير خاصة زادت 50٪ على الأقل عن وسيط الأشهر الثلاثة السابقة لنفس الاسم والنوع. قد تكون الزيادة مقصودة.</p>
         {alerts.map((a,i)=><p key={i} className="border-t py-2 break-words"><bdi>{a.title}</bdi> · {money(a.current)} مقارنةً بـ {money(a.typical)} · زيادة {money(a.increase)}</p>)}
+      </details>}
+      {!needsStart&&tips.count>0&&<details className="rounded-2xl bg-surface p-4 text-sm" aria-label="فرص التوفير">
+        <summary className="cursor-pointer font-bold">فرص التوفير · {tips.count}</summary>
+        <p className="my-2 text-xs text-ink-500">من أرقامكم فقط، والأسطر الخاصة لا تدخل.</p>
+        {tips.recurring.length>0&&<div className="border-t py-2"><p className="font-semibold">{"الالتزامات المتكررة تكلّف "+money(tips.recurringYearly)+" في السنة"}</p>
+          <p className="text-xs text-ink-500">راجع الاشتراكات التي لا تستخدمها. الأكبر:</p>
+          {tips.recurring.slice(0,3).map((r,i)=><p key={i} className="break-words text-xs"><bdi>{r.title}</bdi> · {money(r.monthly)} {"شهريًا"} · {money(r.yearly)} {"سنويًا"}</p>)}</div>}
+        {tips.overCap.map((o,i)=><p key={i} className="border-t py-2 break-words"><bdi className="font-semibold">{o.title}</bdi>{` تجاوز سقفه في ${o.months} من آخر 3 أشهر بمجموع `}{money(o.excess)}{". اجعل السقف واقعيًا أو حدّد سببًا للتقليل."}</p>)}
+        {tips.trim&&<p className="border-t py-2 break-words">{"أكبر مصروف متغيّر هذا الشهر "}<bdi className="font-semibold">{tips.trim.title}</bdi>{" · خفضه 10٪ يوفّر "}{money(tips.trim.yearly)}{" في السنة."}</p>}
       </details>}
       {!needsStart&&lines.length>0&&<details className="rounded-2xl bg-surface p-4 text-sm">
        <summary className="cursor-pointer font-bold">{t.plannedRemaining<0?"عجز في الخطة · "+money(-t.plannedRemaining):"مراجعة الخطة ومقارنة المصروف"}</summary>
@@ -130,7 +152,7 @@ export function MonthBoard({ ctx, lastKnown }: { ctx: PlanCtx; lastKnown: string
       {needsStart && !ctx.canEdit && (
         <Card className="overflow-hidden">
           <div className="flex items-center gap-4 p-4">
-            <ArtMoonTides className="w-24 shrink-0" />
+            <Mascot mood="think" size={88} className="shrink-0" />
             <div className="min-w-0">
               <p className="font-display text-lg font-bold text-teal-900">{formatMonth(key)} لسا ما بدأ</p>
               <p className="text-xs text-ink-500">ننسخ لك الدخل والمصاريف المتكررة من {formatMonth(lastKnown < key ? lastKnown : key)}، والمبالغ الفعلية تبدأ فاضية.</p>
@@ -154,7 +176,7 @@ export function MonthBoard({ ctx, lastKnown }: { ctx: PlanCtx; lastKnown: string
 
       {!needsStart && lines.length === 0 && t.prevCarry === 0 && (
         <Card>
-          <EmptyState art={<ArtShell />} title="شهر فاضي">
+          <EmptyState art={<Mascot mood="hello" size={140} className="mx-auto" />} title="شهر فاضي">
             أضف الدخل المتوقع ثم المصاريف. الثابت منها يتكرر الشهور الجاية تلقائياً.
           </EmptyState>
         </Card>
@@ -297,7 +319,7 @@ function KindCard({
           const pct = l.kind === "variable" && l.planned > 0 ? Math.min(100, ((l.actual ?? 0) / l.planned) * 100) : 0;
           return (
             <li key={l.id} className="flex items-center gap-3 px-4 py-3">
-              <button type="button" className="min-w-0 flex-1 text-right" onClick={() => editable && onOpen(l)} disabled={!editable}>
+              <button type="button" className="min-w-0 flex-1 text-start" onClick={() => editable && onOpen(l)} disabled={!editable}>
                 <p className="truncate text-sm font-semibold text-ink-900">
                   {l.isPrivate && <span title="خاص" aria-label="خاص"><Icon name="lock" size={13} /> </span>}
                   {l.title}
@@ -308,6 +330,11 @@ function KindCard({
                 {l.kind === "variable" && l.planned > 0 && (
                   <span className="mt-1.5 block h-1 overflow-hidden rounded-full bg-teal-900/[0.07]">
                     <span className={cx("bar-fill block h-full rounded-full", lineOver ? "bg-over-600" : "bg-teal-700")} style={{ width: `${pct}%` }} />
+                  </span>
+                )}
+                {lineOver && l.actual != null && l.planned > 0 && (
+                  <span role="status" className="mt-1 block text-xs font-semibold text-over-600">
+                    تجاوزت {l.kind === "variable" ? "السقف" : "المخطط"} بـ <span className="num">{money(l.actual - l.planned)}</span>
                   </span>
                 )}
               </button>
@@ -499,6 +526,20 @@ function PayForm({ ctx, line, onDone }: { ctx: PlanCtx; line: MoneyLine; onDone:
   const [total, setTotal] = useState<number | null>(line.actual);
   const stamp = new Date().toISOString();
   const left = line.planned - (line.actual ?? 0);
+  const today = localDay();
+  const [day, setDay] = useState(today);
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
+  /** null: سجل الحركات غير متاح (لم يُنشأ جدوله بعد) */
+  const [log, setLog] = useState<MoneyLineEntry[] | null>(null);
+  useEffect(() => {
+    if (!variable) return;
+    let live = true;
+    ctx.entries.listEntries(line).then((l) => live && setLog(l)).catch(() => live && setLog(null));
+    return () => {
+      live = false;
+    };
+  }, [ctx.entries, line, variable]);
 
   if (variable) {
     return (
@@ -507,18 +548,78 @@ function PayForm({ ctx, line, onDone }: { ctx: PlanCtx; line: MoneyLine; onDone:
         <Field label="صرفت الحين" hint={line.planned > 0 ? `باقي من السقف ${ctx.money(left)}` : undefined}>
           <AmountInput value={amount} onCommit={setAmount} nullable ariaLabel="مبلغ الصرف" className="h-12 text-lg" />
         </Field>
+        {log && (
+          <div className="grid grid-cols-[8.5rem_minmax(0,1fr)] gap-2">
+            <Field label="التاريخ">
+              <TextInput type="date" value={day} max={today} onChange={(e) => setDay(e.target.value)} aria-label="تاريخ الصرف" />
+              <QuickDates mode="past" value={day} max={today} onPick={setDay} />
+            </Field>
+            <Field label="ملاحظة (اختياري)">
+              <TextInput value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} placeholder="مثل: بنزين، سوبرماركت" aria-label="ملاحظة الصرف" />
+            </Field>
+          </div>
+        )}
         <Button
           size="lg"
           className="w-full"
-          disabled={!amount || amount <= 0}
+          disabled={!amount || amount <= 0 || busy}
           onClick={async () => {
-            if (await ctx.saveLines([{ ...line, actual: Math.round(((line.actual ?? 0) + (amount ?? 0)) * 100) / 100, updatedAt: stamp }], "سُجّل")) onDone();
+            const value = amount ?? 0;
+            setBusy(true);
+            try {
+              if (!(await ctx.saveLines([{ ...line, actual: Math.round(((line.actual ?? 0) + value) * 100) / 100, updatedAt: stamp }], "سُجّل"))) return;
+              if (log) {
+                const entry: MoneyLineEntry = { id: uuid(), householdId: line.householdId, lineId: line.id, amount: value, spentOn: day || today, note: note.trim() || null, createdBy: null, createdAt: stamp };
+                await ctx.entries.addEntry(entry).catch(() => ctx.notify("سُجّل المبلغ، لكن تعذّر حفظ تفاصيل الحركة"));
+              }
+              onDone();
+            } finally {
+              setBusy(false);
+            }
           }}
         >
           أضف للمصروف
         </Button>
-        <div className="rounded-2xl bg-sand-100/70 p-3">
-          <Field label="أو عدّل المجموع كاملاً">
+        {log && log.length > 0 && (
+          <section aria-label="آخر الحركات" className="space-y-1">
+            <p className="text-sm font-semibold text-ink-700">آخر الحركات</p>
+            <ul className="divide-y divide-sand-100 rounded-2xl border border-sand-200">
+              {log.slice(0, 20).map((e) => (
+                <li key={e.id} className="flex items-center gap-2 px-3 py-2 text-sm">
+                  <span className="num w-20 shrink-0 text-xs text-ink-500">{e.spentOn}</span>
+                  <span className="min-w-0 flex-1 truncate">{e.note || "بدون ملاحظة"}</span>
+                  <span className="num shrink-0 font-semibold">{ctx.money(e.amount)}</span>
+                  {ctx.canEdit && (
+                    <button
+                      type="button"
+                      className="grid size-11 shrink-0 place-items-center rounded-full text-ink-500 hover:bg-over-50"
+                      aria-label={`حذف حركة ${ctx.money(e.amount)}`}
+                      disabled={busy}
+                      onClick={async () => {
+                        if (!(await ask(`حذف حركة ${ctx.money(e.amount)}؟ يُطرح المبلغ من مجموع ${line.title}.`))) return;
+                        setBusy(true);
+                        try {
+                          await ctx.entries.deleteEntry(e);
+                          const next = Math.max(0, Math.round(((line.actual ?? 0) - e.amount) * 100) / 100);
+                          if (await ctx.saveLines([{ ...line, actual: next, updatedAt: new Date().toISOString() }], "حُذفت الحركة")) onDone();
+                        } catch {
+                          ctx.notify("تعذّر حذف الحركة");
+                        } finally {
+                          setBusy(false);
+                        }
+                      }}
+                    >
+                      ✕
+                    </button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+        <details className="rounded-2xl bg-sand-100/70 p-3">
+          <summary className="min-h-11 cursor-pointer content-center text-sm font-semibold text-ink-700">تصحيح المجموع (للأخطاء فقط)</summary>
+          <Field label={`المجموع الحالي ${ctx.money(line.actual ?? 0)}`}>
             <div className="flex gap-2">
               <AmountInput value={total} onCommit={setTotal} nullable ariaLabel="مجموع المصروف" />
               <Button
@@ -531,7 +632,7 @@ function PayForm({ ctx, line, onDone }: { ctx: PlanCtx; line: MoneyLine; onDone:
               </Button>
             </div>
           </Field>
-        </div>
+        </details>
       </div>
     );
   }
@@ -716,7 +817,7 @@ function ClosedCard({ ctx }: { ctx: PlanCtx }) {
     <Card className="p-4">
       <div className="flex items-center justify-between">
         <p className="font-display text-lg font-bold text-teal-900">الشهر مقفل</p>
-        <Badge tone="teal">{m.closedAt ? new Intl.DateTimeFormat("ar-SA-u-ca-gregory-nu-latn", { day: "numeric", month: "short" }).format(new Date(m.closedAt)) : "مقفل"}</Badge>
+        <Badge tone="teal">{m.closedAt ? new Intl.DateTimeFormat(dateLocale(), { day: "numeric", month: "short" }).format(new Date(m.closedAt)) : "مقفل"}</Badge>
       </div>
       <ul className="mt-2 space-y-1 text-sm">
         {ts.map((x) => (
@@ -758,3 +859,9 @@ function ClosedCard({ ctx }: { ctx: PlanCtx }) {
   );
 }
 
+
+/** تاريخ اليوم بتوقيت الجهاز YYYY-MM-DD */
+function localDay(d = new Date()): string {
+  const z = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}`;
+}

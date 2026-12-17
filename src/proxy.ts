@@ -2,14 +2,15 @@
 // المسموح بدون رمز: صفحة القفل نفسها، ملفات Next الثابتة، و(اختيارياً) روابط المشاركة /share/[token].
 
 import { NextResponse, type NextRequest } from "next/server";
+import { pathIndexable } from "./lib/seo";
 import { ACCESS_COOKIE, gateDisabled, isValidAccessCookie, shareLinksPublic } from "./lib/accessGate";
 
-const ALWAYS_OPEN = ["/unlock", "/api/unlock", "/robots.txt", "/manifest.webmanifest", "/icon-192.png", "/icon-512.png", "/apple-icon.png"];
+const ALWAYS_OPEN = ["/privacy", "/terms", "/unlock", "/api/unlock", "/robots.txt", "/sitemap.xml", "/manifest.webmanifest", "/icon-192.png", "/icon-512.png", "/apple-icon.png"];
 
 export async function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
   const res = await decide(request, pathname, search);
-  res.headers.set("X-Robots-Tag", "noindex, nofollow, noarchive");
+  if (!pathIndexable(pathname)) res.headers.set("X-Robots-Tag", "noindex, nofollow, noarchive");
   return res;
 }
 

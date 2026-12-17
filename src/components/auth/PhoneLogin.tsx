@@ -1,15 +1,19 @@
 "use client";
 
+import { Mascot } from "@/components/art/Mascot";
 import { BrandSignature } from "@/components/brand/BrandMark";
 import { useEffect, useState } from "react";
 import type { Profile } from "@/types/budget";
-import { COUNTRY_OPTIONS, DEFAULT_COUNTRY_CODE, formatPhoneDisplay, guessCountryCode, isValidPhone, normalizePhone, phoneProblem } from "@/lib/phone";
+import { COUNTRY_OPTIONS, DEFAULT_COUNTRY_CODE, formatPhoneDisplay, guessCountryCode, isValidPhone, normalizePhone, phoneProblem, toLatinDigits } from "@/lib/phone";
 import { MIN_PASSWORD_LENGTH, type StorageAdapter } from "@/lib/storage";
 import { Button, Field, Segmented, Select, Sheet, TextInput } from "../ui";
 import { ThemePicker } from "../theme/ThemePicker";
-import { SeaHorizon, WaveRule } from "../art/SeaArt";
+import { WaveRule } from "../art/SeaArt";
+import { SmsCode } from "./SmsCode";
+import { LangSwitch } from "../LangSwitch";
+import { smsLoginEnabled } from "@/lib/smsFlag";
 
-export function PhoneLogin({ storage, onSignedIn }: { storage: StorageAdapter; onSignedIn: (p: Profile) => void }) {
+export function PhoneLogin({ storage, onSignedIn, onDemo, initialMode = "signin" }: { storage: StorageAdapter; onSignedIn: (p: Profile) => void; onDemo?: () => void; initialMode?: "signin" | "signup" }) {
   const [demo,example]=useState(false);
   const [third,include]=useState(false);
   const [country, setCountry] = useState(DEFAULT_COUNTRY_CODE);
@@ -17,10 +21,18 @@ export function PhoneLogin({ storage, onSignedIn }: { storage: StorageAdapter; o
   const [name, setName] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-  const [mode, setMode] = useState<"signup" | "signin">("signin");
+  const [mode, setMode] = useState<"signup" | "signin">(initialMode);
   const [busy, setBusy] = useState(false);
   const [theming, setTheming] = useState(false);
+  const sms = !!storage.otp && smsLoginEnabled();
+  const [method, setMethod] = useState<"sms" | "password">(sms ? "sms" : "password");
   const [error, setError] = useState<string | null>(null);
+  /** الحقل الذي يخصه الخطأ، حتى تظهر الرسالة تحته مرة واحدة */
+  const [errorField, setErrorField] = useState<"name" | "phone" | "password" | null>(null);
+  const fail = (field: "name" | "phone" | "password" | null, msg: string) => {
+    setErrorField(field);
+    setError(msg);
+  };
 
   useEffect(() => setCountry(guessCountryCode()), []);
 
@@ -29,9 +41,12 @@ export function PhoneLogin({ storage, onSignedIn }: { storage: StorageAdapter; o
   const problem = phoneProblem(phone, country);
 
   // إذا كتب الرقم برمز دولة، نحدّث قائمة الدولة تلقائياً
-  const onPhone = (v: string) => {
+  const onPhone = (raw: string) => {
+    // الأرقام العربية بين مسافات تُعرض معكوسة حتى في حقل LTR (قاعدة اتجاه النص)، فنحوّلها للاتينية أثناء الكتابة
+    const v = toLatinDigits(raw);
     setPhone(v);
     setError(null);
+    setErrorField(null);
     const n = normalizePhone(v, country);
     if (n && isValidPhone(n)) {
       const d = n.slice(1);
@@ -41,18 +56,20 @@ export function PhoneLogin({ storage, onSignedIn }: { storage: StorageAdapter; o
   };
 
   const submit = async () => {
-    if (!normalized || !valid) return setError(problem ?? "اكتب رقم الجوال");
-    if (mode === "signup" && !name.trim()) return setError("اكتب اسمك ليظهر للمشاركين");
+    // نتحقق من الحقول بالترتيب الظاهر، ونعرض الخطأ تحت الحقل نفسه
+    if (mode === "signup" && !name.trim()) return fail("name", "اكتب اسمك ليظهر للمشاركين");
+    if (!normalized || !valid) return fail("phone", problem ?? "اكتب رقم الجوال");
     if (password.length < (mode === "signup" ? MIN_PASSWORD_LENGTH : 1)) {
-      return setError(mode === "signup" ? `الرمز السري لازم يكون ${MIN_PASSWORD_LENGTH} خانات أو أكثر` : "اكتب الرمز السري");
+      return fail("password", mode === "signup" ? `الرمز السري لازم يكون ${MIN_PASSWORD_LENGTH} خانات أو أكثر` : "اكتب الرمز السري");
     }
     setBusy(true);
     setError(null);
+    setErrorField(null);
     try {
       onSignedIn(mode === "signup" ? await storage.signUp(normalized, password, name) : await storage.signIn(normalized, password));
     } catch (e) {
       const msg = e instanceof Error ? e.message : "حدث خطأ";
-      setError(msg);
+      fail(null, msg);
       if (mode === "signup" && msg.includes("مسجّل")) setMode("signin");
     } finally {
       setBusy(false);
@@ -62,22 +79,16 @@ export function PhoneLogin({ storage, onSignedIn }: { storage: StorageAdapter; o
   return (
     <div className="hisaab-login-bg fixed inset-0 overflow-y-auto overscroll-none text-white">
       <span aria-hidden className="pointer-events-none fixed inset-0 overflow-hidden">
-        <span className="water-light" />
+        <span className="aurora"><i /><i /><i /></span>
       </span>
-      <button
-        type="button"
-        onClick={() => setTheming(true)}
-        className="press safe-top absolute left-4 top-4 z-20 rounded-full bg-white/10 px-3.5 py-1.5 text-xs font-semibold text-white shadow-[inset_0_1px_0_rgb(255_255_255/0.18)] hover:bg-white/20"
-      >
-        المظهر
-      </button>
       <div
-        className="login-compact stagger relative mx-auto flex min-h-full w-full max-w-md flex-col justify-center px-6"
+        className="login-compact stagger relative mx-auto flex min-h-full w-full max-w-md flex-col justify-center px-6 lg:grid lg:max-w-5xl lg:grid-cols-2 lg:items-center lg:gap-x-14 lg:px-10"
         style={{
-          paddingTop: "calc(env(safe-area-inset-top) + 4rem)",
+          paddingTop: "calc(env(safe-area-inset-top) + 2.5rem)",
           paddingBottom: "max(env(safe-area-inset-bottom), 1.5rem)",
         }}
       >
+        <div className="login-intro">
         <h1 className="space-y-4">
           <BrandSignature width={224} className="h-auto w-44 sm:w-56" priority />
           <span className="title-md block text-white">
@@ -92,16 +103,10 @@ export function PhoneLogin({ storage, onSignedIn }: { storage: StorageAdapter; o
             </li>
           ))}
         </ul>
-        <SeaHorizon className="login-art -mx-6 mt-4 block h-40 w-[calc(100%+3rem)] sm:h-44" />
+        <div className="login-art relative z-20 mt-4 flex justify-center lg:mt-8"><Mascot mood="hello" size={120} /></div>
+        </div>
 
-        <div className="login-card glass dock-in relative z-10 -mt-10 rounded-[28px] !bg-surface/90 px-6 pb-6 pt-7 text-ink-900">
-        <form
-          className="space-y-4"
-          onSubmit={(e) => {
-            e.preventDefault();
-            void submit();
-          }}
-        >
+        <div className="login-card glass dock-in relative z-10 -mt-10 rounded-[28px] lg:mt-0 !bg-surface/90 px-6 pb-6 pt-7 text-ink-900">
           <Segmented
             value={mode}
             onChange={(m) => {
@@ -112,18 +117,66 @@ export function PhoneLogin({ storage, onSignedIn }: { storage: StorageAdapter; o
               { value: "signup", label: "حساب جديد" },
               { value: "signin", label: "دخول" },
             ]}
-            className="grid w-full grid-cols-2"
+            className="mb-4 grid w-full grid-cols-2"
           />
+          {sms && mode === "signin" && (
+            <div className="mb-4 flex justify-center gap-1 text-xs" role="radiogroup" aria-label="طريقة الدخول">
+              {([["sms", "برسالة SMS"], ["password", "بالرمز السري"]] as const).map(([v, label]) => (
+                <button
+                  key={v}
+                  type="button"
+                  role="radio"
+                  aria-checked={method === v}
+                  onClick={() => setMethod(v)}
+                  className={method === v ? "min-h-11 rounded-full bg-teal-50 px-4 font-bold text-teal-900" : "min-h-11 rounded-full px-4 font-semibold text-ink-500"}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          )}
+          {sms && mode === "signin" && method === "sms" ? (
+            <>
+              <SmsCode otp={storage.otp!} purpose="login" onSignedIn={onSignedIn} onUsePassword={() => setMethod("password")} />
+              <p className="mt-3 text-center text-xs leading-relaxed text-ink-500">
+                باستخدام حسبة أنت توافق على <a href="/terms" className="font-semibold text-teal-700 underline">الشروط</a> و
+                <a href="/privacy" className="font-semibold text-teal-700 underline">سياسة الخصوصية</a>.
+              </p>
+            </>
+          ) : (
+        <form
+          className="space-y-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void submit();
+          }}
+        >
           {mode === "signup" && (
-            <Field label="اسمك">
-              <TextInput value={name} onChange={(e) => setName(e.target.value)} placeholder="مثال: محمد" autoComplete="name" />
+            <Field label="اسمك" error={errorField === "name" ? error : null} errorId="name-error">
+              <TextInput
+                value={name}
+                onChange={(e) => {
+                  setName(e.target.value);
+                  if (errorField === "name") fail(null, "");
+                }}
+                placeholder="مثال: محمد"
+                autoComplete="name"
+                aria-invalid={errorField === "name"}
+                aria-describedby={errorField === "name" ? "name-error" : undefined}
+              />
             </Field>
           )}
-          <Field group label="رقم الجوال" hint={normalized && valid ? <>✓ <bdi dir="ltr">{formatPhoneDisplay(normalized)}</bdi></> : phone.trim() && problem ? problem : "اختر الدولة ثم اكتب رقمك"}>
+          <Field
+            group
+            label="رقم الجوال"
+            error={errorField === "phone" ? error : null}
+            errorId="phone-error"
+            hint={normalized && valid ? <>✓ <bdi dir="ltr">{formatPhoneDisplay(normalized)}</bdi></> : phone.trim() && problem ? problem : "اختر الدولة ثم اكتب رقمك"}
+          >
             <div className="flex gap-2" dir="ltr">
               <Select value={country} onChange={(e) => setCountry(e.target.value)} className="shrink-0 !px-1" style={{ width: "6.4rem", flex: "0 0 6.4rem" }} aria-label="رمز الدولة">
                 {COUNTRY_OPTIONS.map((c) => (
-                  <option key={c.code} value={c.code}>
+                  <option key={c.code} value={c.code} title={c.name}>
                     {c.flag} +{c.code}
                   </option>
                 ))}
@@ -136,19 +189,26 @@ export function PhoneLogin({ storage, onSignedIn }: { storage: StorageAdapter; o
                 name="username"
                 placeholder={country === "966" ? "05x xxx xxxx" : "رقم الجوال"}
                 aria-label="رقم الجوال"
+                aria-invalid={errorField === "phone"}
+                aria-describedby={errorField === "phone" ? "phone-error" : undefined}
+                dir="ltr"
                 type="tel"
                 className="min-w-0 flex-1 text-left text-base tracking-wide"
               />
             </div>
           </Field>
-          <Field group label="الرمز السري" hint={mode === "signup" ? `${MIN_PASSWORD_LENGTH} خانات أو أكثر — احفظه، تحتاجه كل مرة تدخل` : undefined}>
+          <Field group label="الرمز السري" error={errorField === "password" ? error : null} errorId="password-error" hint={mode === "signup" ? `${MIN_PASSWORD_LENGTH} خانات أو أكثر — احفظه، تحتاجه كل مرة تدخل` : undefined}>
             <div className="relative">
               <TextInput
                 value={password}
                 onChange={(e) => {
                   setPassword(e.target.value);
                   setError(null);
+                  setErrorField(null);
                 }}
+                placeholder={mode === "signup" ? `${MIN_PASSWORD_LENGTH} خانات أو أكثر` : undefined}
+                aria-invalid={errorField === "password"}
+                aria-describedby={errorField === "password" ? "password-error" : undefined}
                 type={showPassword ? "text" : "password"}
                 name="password"
                 autoComplete={mode === "signup" ? "new-password" : "current-password"}
@@ -159,14 +219,14 @@ export function PhoneLogin({ storage, onSignedIn }: { storage: StorageAdapter; o
               <button
                 type="button"
                 onClick={() => setShowPassword((v) => !v)}
-                className="press absolute inset-y-1 left-1 rounded-[10px] px-3 text-xs font-semibold text-teal-700 hover:bg-teal-50"
+                className="press absolute inset-y-0 left-0 min-w-11 rounded-[10px] px-3 text-xs font-semibold text-teal-700 hover:bg-teal-50"
                 aria-pressed={showPassword}
               >
                 {showPassword ? "إخفاء" : "إظهار"}
               </button>
             </div>
           </Field>
-          {error && (
+          {error && !errorField && (
             <p role="alert" className="text-sm font-semibold text-over-600">
               {error}
             </p>
@@ -179,17 +239,28 @@ export function PhoneLogin({ storage, onSignedIn }: { storage: StorageAdapter; o
               حسابك وبياناتك محفوظة على هذا الجهاز. لتدخل من جهاز ثاني نحتاج تفعيل المزامنة السحابية.
             </p>
           )}
-          <p className="text-center text-xs leading-relaxed">رقمك للدخول إلى حسابك. احتفظ برمزك السري ولا تشاركه مع أحد.</p>
+          <p className="text-center text-xs leading-relaxed">{mode === "signup" && sms ? "بعد إنشاء الحساب نرسل رمزًا إلى جوالك لتأكيد رقمك. احتفظ برمزك السري ولا تشاركه مع أحد." : "رقمك للدخول إلى حسابك. احتفظ برمزك السري ولا تشاركه مع أحد."}</p>
+          <p className="text-center text-xs leading-relaxed text-ink-500">
+            {mode === "signup" ? "بإنشاء الحساب أنت توافق على " : "باستخدام حسبة أنت توافق على "}
+            <a href="/terms" className="font-semibold text-teal-700 underline">الشروط</a> و
+            <a href="/privacy" className="font-semibold text-teal-700 underline">سياسة الخصوصية</a>.
+          </p>
         </form>
-        <button type="button" className="mt-2 min-h-11 w-full text-sm font-semibold" onClick={()=>example(true)}>جرّب قسمة قبل التسجيل</button>
+          )}
+        {onDemo&&<Button variant="secondary" className="mt-3 w-full" onClick={onDemo}>جرّب التطبيق ببيانات نموذجية</Button>}
+        <button type="button" className="mt-1 min-h-11 w-full text-sm font-semibold" onClick={()=>example(true)}>مثال سريع لقسمة القطة</button>
+        <button type="button" onClick={() => setTheming(true)} className="min-h-11 w-full text-xs font-semibold text-ink-500 hover:text-ink-700">
+          تغيير المظهر
+        </button>
+        <div className="mt-1 flex justify-center"><LangSwitch /></div>
         </div>
       </div>
       <Sheet open={demo} onClose={()=>example(false)} title="تجربة قسمة لثلاثة أشخاص">
         <div className="space-y-4 pb-6">
-          <p>دفع أحمد ٣٠٠ ريال عن الجميع. الحساب ٢٤٠ ريالًا للوجبة و٦٠ ريالًا للحلوى.</p>
+          <p>دفع أحمد 300 ريال عن الجميع. الحساب 240 ريالًا للوجبة و60 ريالًا للحلوى.</p>
           <button className="min-h-12 w-full rounded-xl bg-teal-50 text-teal-900" aria-pressed={third} onClick={()=>include(!third)}>{third?"استبعد سارة من الحلوى":"أشرك سارة في الحلوى"}</button>
           <div aria-live="polite"><p>نصيب أحمد {third?100:110} ريال</p><p>يحوّل خالد لأحمد {third?100:110} ريال</p><p>تحوّل سارة لأحمد {third?100:80} ريال</p></div>
-          <p>{third?"الحلوى موزعة على الثلاثة، ٢٠ ريالًا لكل شخص.":"سارة تشارك في الوجبة فقط. الحلوى على أحمد وخالد بالتساوي."}</p>
+          <p>{third?"الحلوى موزعة على الثلاثة، 20 ريالًا لكل شخص.":"سارة تشارك في الوجبة فقط. الحلوى على أحمد وخالد بالتساوي."}</p>
           <Button className="w-full" onClick={()=>{example(false);setMode("signup")}}>إنشاء حساب</Button>
         </div>
       </Sheet>

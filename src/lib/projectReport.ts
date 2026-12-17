@@ -16,7 +16,7 @@ export function projectReport(b:EventBundle, day=today()){
   const due=(i:ExpenseItem)=>i.status==="paid"?0:Math.max(0,round(planned(i)-spent(i)));
   for(const i of b.items){
     group(phaseItems,i.phaseId&&phaseIds.has(i.phaseId)?i.phaseId:"",i);
-    group(vendors,i.vendor?.trim().replace(/\s+/g," ")??"",i);
+    group(vendors,vendorKey(i.vendor),i);
   }
   const sum=(items:ExpenseItem[],get:(i:ExpenseItem)=>number)=>round(items.reduce((n,i)=>n+get(i),0));
   const amounts=(items:ExpenseItem[])=>({planned:sum(items,planned),spent:sum(items,spent),due:sum(items,due)});
@@ -35,6 +35,19 @@ export function projectReport(b:EventBundle, day=today()){
   return {day,timeline,lateTasks,review,payments,latePayments,due,spent,forecast,gap,totals,
     remaining:sum(payments,due),lateAmount:sum(latePayments,due),
     unassigned:phaseItems.has("")?amounts(phaseItems.get("")!):null,
-    vendors:Array.from(vendors,([name,items])=>({name,items,...amounts(items)})).sort((a,b)=>b.due-a.due)
+    vendors:Array.from(vendors,([,items])=>({name:displayVendor(items),items,...amounts(items)})).sort((a,b)=>b.due-a.due)
   };
+}
+
+/** مفتاح موحّد للجهة: «مؤسسة  البناء» و«موسسة البناء» و«مؤسسة البناء » جهة واحدة */
+export function vendorKey(name:string|null|undefined):string{
+  return (name??"").trim().replace(/\s+/g," ").toLowerCase()
+    .replace(/[أإآٱ]/g,"ا").replace(/ؤ/g,"و").replace(/ئ/g,"ي").replace(/ى/g,"ي").replace(/ة/g,"ه").replace(/[\u064B-\u0652\u0640]/g,"");
+}
+
+/** الاسم الأكثر استخدامًا للجهة يُعرض بدل المفتاح */
+function displayVendor(items:ExpenseItem[]):string{
+  const count=new Map<string,number>();
+  for(const i of items){const n=(i.vendor??"").trim().replace(/\s+/g," ");count.set(n,(count.get(n)??0)+1)}
+  return [...count].sort((a,b)=>b[1]-a[1])[0]?.[0]??"";
 }

@@ -15,10 +15,42 @@ export const THEME_KEY = "qatta:theme";
 /** الثيم الافتراضي لمن لم يختر ثيماً (يطابق :root في globals.css) */
 export const DEFAULT_THEME: ThemeId = "sea";
 
+/** «تلقائي»: يتبع إعداد الجهاز، ليل الصحراء في الوضع الداكن والافتراضي في الفاتح */
+export const AUTO_THEME = "auto";
+export const AUTO_DARK: ThemeId = "night";
+
 /** يُنفّذ في <head> قبل الرسم حتى لا يومض الثيم الافتراضي */
 export const THEME_BOOT = `(function(){try{var t=localStorage.getItem("${THEME_KEY}");var m=${JSON.stringify(
   Object.fromEntries(THEMES.map((t) => [t.id, t.meta])),
-)};if(t&&m[t]){document.documentElement.dataset.theme=t;var x=document.querySelector('meta[name="theme-color"]');if(x)x.setAttribute("content",m[t]);}}catch(e){}})();`;
+)};if(t==="${AUTO_THEME}"){t=matchMedia("(prefers-color-scheme: dark)").matches?"${AUTO_DARK}":"${DEFAULT_THEME}";}if(t&&m[t]){document.documentElement.dataset.theme=t;var x=document.querySelector('meta[name="theme-color"]');if(x)x.setAttribute("content",m[t]);}}catch(e){}})();`;
+
+/** الاختيار المحفوظ كما اختاره المستخدم، ومنه «تلقائي» */
+export function storedTheme(): ThemeId | typeof AUTO_THEME {
+  try {
+    const t = localStorage.getItem(THEME_KEY);
+    if (t === AUTO_THEME) return AUTO_THEME;
+    if (THEMES.some((x) => x.id === t)) return t as ThemeId;
+  } catch {
+    /* وضع التصفح الخاص */
+  }
+  return currentTheme();
+}
+
+/** تفعيل «تلقائي»: يطبّق الثيم المناسب الآن ويتابع تغيّر إعداد الجهاز */
+export function applyAutoTheme(origin?: { x: number; y: number }): void {
+  const pick = () => (window.matchMedia("(prefers-color-scheme: dark)").matches ? AUTO_DARK : DEFAULT_THEME);
+  applyTheme(pick(), origin, AUTO_THEME);
+}
+
+/** يُستدعى مرة عند بدء التطبيق: إذا كان الاختيار «تلقائي» نتابع تغيّر الوضع الداكن في الجهاز */
+export function watchAutoTheme(): () => void {
+  const mq = window.matchMedia("(prefers-color-scheme: dark)");
+  const on = () => {
+    if (storedTheme() === AUTO_THEME) applyAutoTheme();
+  };
+  mq.addEventListener("change", on);
+  return () => mq.removeEventListener("change", on);
+}
 
 export function currentTheme(): ThemeId {
   if (typeof document === "undefined") return DEFAULT_THEME;
@@ -29,13 +61,13 @@ export function currentTheme(): ThemeId {
 type VTDocument = Document & { startViewTransition?: (cb: () => void) => { ready: Promise<void> } };
 
 /** تطبيق الثيم؛ مع origin تنتشر الألوان الجديدة كدائرة من نقطة اللمس */
-export function applyTheme(id: ThemeId, origin?: { x: number; y: number }): void {
+export function applyTheme(id: ThemeId, origin?: { x: number; y: number }, persist: ThemeId | typeof AUTO_THEME = id): void {
   const root = document.documentElement;
   const theme = THEMES.find((t) => t.id === id)!;
   const set = () => {
     root.dataset.theme = id;
     try {
-      localStorage.setItem(THEME_KEY, id);
+      localStorage.setItem(THEME_KEY, persist);
     } catch {
       /* وضع التصفح الخاص */
     }

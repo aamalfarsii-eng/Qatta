@@ -35,7 +35,7 @@
   --font-num: "Readex Pro Variable", "Noto Sans Arabic", system-ui, sans-serif;
 
   /* سلّم أحجام واحد بنسبة متدرجة: 2xs شارات · xs تسميات · sm نص ثانوي · base نص · lg-4xl عناوين */
-  --text-2xs: 0.6875rem;
+  --text-2xs: 0.75rem;
   --text-2xs--line-height: 1.45;
   --text-xs: 0.75rem;
   --text-xs--line-height: 1.55;
@@ -346,9 +346,7 @@ body::before {
   background: linear-gradient(120deg, var(--hero-3), var(--hero-2));
 }
 .hero-bg {
-  background:
-    url("/art/caustics-light.svg") repeat 0 0 / 240px 240px,
-    linear-gradient(120deg, var(--hero-3), var(--hero-2));
+  background: linear-gradient(150deg, var(--hero-1) -10%, var(--hero-2) 50%, var(--hero-3));
 }
 
 .glass {
@@ -427,7 +425,7 @@ header.event-head + * { margin-top: -1px; }
 .bubble-other { background: var(--color-sand-100); }
 .announce { background: var(--color-saffron-100); box-shadow: inset 0 0 0 1px rgb(217 154 30 / 0.25); }
 .composer { background: var(--color-surface); box-shadow: inset 0 0 0 1px rgb(29 128 119 / 0.16); }
-.bell-dot { min-width: 1.1rem; height: 1.1rem; font-size: 0.65rem; line-height: 1.1rem; }
+.bell-dot { min-width: 1.1rem; height: 1.1rem; font-size: 0.72rem; line-height: 1.1rem; }
 /* الرسالة اللي جاي لها من إشعار: حلقة هادئة تختفي */
 .msg-flash { animation: msg-flash 2.2s ease-out; }
 @keyframes msg-flash { 0%, 35% { box-shadow: 0 0 0 3px rgb(29 128 119 / 0.45); } 100% { box-shadow: 0 0 0 3px rgb(29 128 119 / 0); } }
@@ -684,7 +682,7 @@ h1, h2, h3, h4, p, li, figcaption { text-wrap: pretty; }
 .bill-book input:not([hidden]),.bill-book textarea,.bill-book select {display:block;width:100%;max-width:100%;min-width:0;margin-top:.3rem;border:1px solid var(--color-sand-300);background:var(--color-surface);color:inherit;padding:.65rem;border-radius:.75rem;font-size:16px}
 .bill-book label {min-width:0;flex:1 1 8rem}
 .bill-book .bill-msg:not(:empty){padding:.8rem;border-radius:.8rem;position:sticky;top:.5rem;z-index:2;background:var(--color-saffron-100);color:var(--color-saffron-800);margin-block:.6rem}
-@media(max-width:480px),(max-height:740px){
+@media(max-width:480px),(max-height:740px) and (max-width:1023px){
   .login-compact .benefits {display:none}
   .login-compact .login-art {height:5.5rem;margin-top:.25rem}
   .login-compact .login-card {padding:1rem;margin-top:-1.6rem}
@@ -695,3 +693,234 @@ h1, h2, h3, h4, p, li, figcaption { text-wrap: pretty; }
   .bill-book header,.bill-book>p,.bill-book .bill-msg,.bill-book button,.bill-book a,.bill-book img,.bill-book .bill-row {display:none!important}
   .bill-book article {border:1px dashed #333;background:white;color:black;break-inside:avoid}
 }
+
+/* شاشة الدخول على الكمبيوتر: الموج يتلاشى عند الحواف بدل الحد الحاد */
+@media (min-width:1024px){
+  .login-compact .login-art{-webkit-mask-image:linear-gradient(90deg,transparent,#000 14%,#000 86%,transparent);mask-image:linear-gradient(90deg,transparent,#000 14%,#000 86%,transparent)}
+}
+
+/* ============================================================
+   طبقة الحركة والإشارات التفاعلية (تجديد الواجهة)
+   ============================================================ */
+/* تموّج من نقطة اللمس */
+.ripple-host { overflow: hidden; isolation: isolate; }
+.ripple {
+  position: absolute; border-radius: 999px; pointer-events: none; z-index: 0;
+  background: radial-gradient(circle, rgb(255 255 255 / 0.38) 0%, rgb(255 255 255 / 0.12) 45%, transparent 70%);
+  transform: scale(0); animation: ripple 620ms var(--glide) forwards;
+}
+.bg-surface .ripple, .frame .ripple, [class*="bg-sand"] > .ripple, .press.bg-surface\/70 > .ripple {
+  background: radial-gradient(circle, color-mix(in srgb, var(--color-teal-600) 22%, transparent) 0%, transparent 70%);
+}
+@keyframes ripple { to { transform: scale(1); opacity: 0; } }
+
+/* احتفال القصاصات */
+.confetti-layer { position: fixed; inset: 0; pointer-events: none; z-index: 80; overflow: hidden; }
+.confetti-layer i {
+  position: absolute; width: 8px; height: 12px; border-radius: 2px; opacity: 0;
+  animation: confetti 1150ms cubic-bezier(0.2, 0.7, 0.3, 1) forwards;
+}
+@keyframes confetti {
+  0% { opacity: 1; transform: translate(-50%, -50%) scale(0.6) rotate(0); }
+  70% { opacity: 1; }
+  100% { opacity: 0; transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy) + 140px)) scale(1) rotate(var(--rot)); }
+}
+
+/* الرقم يتوهج عند تغيّره: أخضر للزيادة وأحمر للنقص */
+.num-flash-up { animation: num-up 1.2s var(--glide); }
+.num-flash-down { animation: num-down 1.2s var(--glide); }
+@keyframes num-up { 0%, 30% { text-shadow: 0 0 14px color-mix(in srgb, var(--color-save-600) 70%, transparent); transform: translateY(-1px); } }
+@keyframes num-down { 0%, 30% { text-shadow: 0 0 14px color-mix(in srgb, var(--color-over-600) 60%, transparent); transform: translateY(1px); } }
+
+/* اهتزاز الحقل عند الخطأ */
+@keyframes shake { 15%, 55% { transform: translateX(-6px); } 35%, 75% { transform: translateX(6px); } 90% { transform: translateX(-2px); } }
+.shake { animation: shake 420ms ease-in-out; }
+
+/* الحقول: رفعة وحلقة ناعمة عند التركيز، وعنوان الحقل يأخذ لون الثيم */
+label:focus-within > span:first-child, [role="group"]:focus-within > span:first-child { color: var(--color-teal-700); transition: color 200ms; }
+input:focus-visible, select:focus-visible, textarea:focus-visible { box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-teal-600) 14%, transparent), 0 6px 16px -10px rgb(var(--shade-rgb) / 0.35); }
+
+/* معاينة الحاسبة داخل حقل المبلغ */
+.calc-wrap { position: relative; }
+.calc-chip {
+  position: absolute; right: 0.75rem; top: 0; transform: translateY(-55%);
+  box-shadow: 0 0 0 2px var(--color-surface);
+  border-radius: 999px; padding: 0.1rem 0.55rem; font-size: 0.75rem; font-weight: 600;
+  background: var(--color-teal-50); color: var(--color-teal-800); pointer-events: none;
+  animation: pop-in 320ms var(--spring) both;
+}
+.calc-chip.bad { background: var(--color-over-50); color: var(--color-over-600); }
+.calc-done { animation: calc-done 900ms var(--glide); }
+@keyframes calc-done { 0% { background-color: var(--color-save-50); box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-save-600) 25%, transparent); } }
+
+/* المفتاح المنزلق في الاختيارات المجزأة */
+.seg { position: relative; isolation: isolate; }
+.seg-thumb {
+  position: absolute; top: 0.25rem; bottom: 0.25rem; z-index: -1; border-radius: 0.5rem;
+  background: var(--color-surface); box-shadow: 0 1px 2px rgb(var(--shade-rgb) / 0.08), 0 4px 10px -4px rgb(var(--shade-rgb) / 0.18);
+  transition: inset-inline-start 380ms var(--spring), width 380ms var(--spring);
+}
+
+/* النافذة: مقبض السحب، وخروج ناعم */
+.sheet-grip { width: 40px; height: 5px; border-radius: 999px; background: var(--color-sand-300); margin: 0.55rem auto 0; opacity: 0.8; }
+@keyframes sheet-down { to { transform: translateY(60px) scale(0.98); opacity: 0; } }
+@keyframes veil-out { to { opacity: 0; } }
+.sheet-out { animation: sheet-down 220ms var(--glide) both !important; }
+.veil-out { animation: veil-out 220ms var(--glide) both !important; }
+
+/* الإشعار: علامة صح ترسم نفسها وشريط وقت */
+.toast-check path { stroke-dasharray: 24; stroke-dashoffset: 24; animation: draw 420ms 160ms var(--glide) forwards; }
+@keyframes draw { to { stroke-dashoffset: 0; } }
+.toast-timer { position: absolute; inset-inline: 14px; bottom: 3px; height: 2px; border-radius: 2px; background: rgb(255 255 255 / 0.35); transform-origin: right; animation: toast-timer 2200ms linear forwards; }
+@keyframes toast-timer { to { transform: scaleX(0); } }
+
+/* هيكل التحميل اللامع */
+.skeleton { position: relative; overflow: hidden; background: var(--color-sand-100); border-radius: 14px; }
+.skeleton::after {
+  content: ""; position: absolute; inset: 0; transform: translateX(100%);
+  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.55), transparent);
+  animation: shimmer 1.3s infinite;
+}
+@keyframes shimmer { to { transform: translateX(-100%); } }
+
+/* مؤشر الشريط السفلي: نقطة مضيئة تنزلق تحت العنصر الفعّال */
+.nav-item { position: relative; }
+.nav-item::after {
+  content: ""; position: absolute; bottom: 5px; left: 50%; width: 18px; height: 3px; border-radius: 3px;
+  background: var(--color-saffron-500); transform: translateX(-50%) scaleX(0); opacity: 0;
+  transition: transform 420ms var(--spring), opacity 200ms;
+  box-shadow: 0 0 10px var(--color-saffron-500);
+}
+.nav-item.is-on::after { transform: translateX(-50%) scaleX(1); opacity: 1; }
+.nav-item.is-on .ico { animation: nav-pop 420ms var(--spring); }
+.nav-add .ico { transition: transform 420ms var(--spring); }
+.nav-add:hover .ico, .nav-add:active .ico { transform: rotate(90deg); }
+
+/* حلقة التقدم */
+.ring-track { stroke: rgb(255 255 255 / 0.14); }
+.ring-fill { transition: stroke-dashoffset 1100ms var(--spring), stroke 500ms; }
+
+@media (prefers-reduced-motion: reduce) {
+  .ripple, .confetti-layer, .toast-timer { display: none !important; }
+  .num-flash-up, .num-flash-down, .shake, .calc-done, .skeleton::after { animation: none !important; }
+}
+/* شريط التقدم ينمو من الصفر أول ما يظهر، وبطرفه وميض خفيف */
+.bar-grow { transform-origin: right; animation: bar-grow 1100ms var(--spring) 200ms both; position: relative; }
+[dir="ltr"] .bar-grow { transform-origin: left; }
+@keyframes bar-grow { from { transform: scaleX(0); } }
+.bar-grow::after { content: ""; position: absolute; inset-block: 0; inset-inline-end: 0; width: 14px; border-radius: 999px; background: rgb(255 255 255 / 0.7); filter: blur(3px); animation: bar-tip 2.4s ease-in-out 1.3s infinite; opacity: 0; }
+@keyframes bar-tip { 0%, 100% { opacity: 0; } 50% { opacity: 0.8; } }
+@media (prefers-reduced-motion: reduce) { .bar-grow, .bar-grow::after { animation: none !important; } }
+/* التصنيف المقترح من الاسم: نجمة صغيرة تلمع، والشريحة المختارة تنبض مرة */
+.cat-on { animation: pop-in 360ms var(--spring); }
+.guess-spark { color: var(--color-saffron-500); animation: spark 1.6s ease-in-out infinite; display: inline-block; }
+@keyframes spark { 50% { transform: scale(1.35) rotate(20deg); opacity: 0.6; } }
+@media (prefers-reduced-motion: reduce) { .cat-on, .guess-spark { animation: none !important; } }
+/* مسار التحويل: نقاط تتحرك من المحوِّل إلى المستلم (من اليمين لليسار) */
+.money-flow { position: relative; display: block; width: 100%; height: 10px; margin-top: 2px; }
+.money-flow::before { content: ""; position: absolute; inset-inline: 6px; top: 50%; border-top: 2px dashed color-mix(in srgb, var(--color-teal-600) 35%, transparent); }
+.money-flow::after { content: ""; position: absolute; left: 0; top: 50%; width: 8px; height: 8px; border-left: 2px solid var(--color-teal-600); border-bottom: 2px solid var(--color-teal-600); transform: translateY(-50%) rotate(45deg); }
+.money-flow i { position: absolute; top: 50%; width: 6px; height: 6px; margin-top: -3px; border-radius: 99px; background: var(--color-saffron-500); animation: flow 2.4s linear infinite; opacity: 0; }
+.money-flow i:nth-child(2) { animation-delay: 0.8s; }
+.money-flow i:nth-child(3) { animation-delay: 1.6s; }
+@keyframes flow { 0% { right: 4px; opacity: 0; } 15% { opacity: 1; } 85% { opacity: 1; } 100% { right: calc(100% - 10px); opacity: 0; } }
+.avatar { box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.35), 0 4px 10px -4px rgb(var(--shade-rgb) / 0.35); }
+@media (prefers-reduced-motion: reduce) { .money-flow i { animation: none; opacity: 0; } }
+.bar-grow-soft::after { display: none; }
+/* الانتقال بين الشاشات: الدخول لحدث ينزلق من جهة القراءة، والرجوع يهدأ للأعلى */
+@keyframes screen-in { from { opacity: 0; transform: translateX(-28px); } }
+@keyframes screen-back { from { opacity: 0; transform: translateY(10px) scale(0.99); } }
+.screen-in { animation: screen-in 460ms var(--glide) backwards; }
+.screen-back { animation: screen-back 420ms var(--glide) backwards; }
+@media (prefers-reduced-motion: reduce) { .screen-in, .screen-back { animation: none !important; } }
+/* البند المحفوظ للتو: وهج يمرّ عليه مرة */
+.row-saved { animation: row-saved 1.6s var(--glide); }
+@keyframes row-saved { 0%, 25% { background-color: color-mix(in srgb, var(--color-saffron-500) 16%, transparent); box-shadow: inset -3px 0 0 var(--color-saffron-500); } 100% { background-color: transparent; box-shadow: inset -3px 0 0 transparent; } }
+@media (prefers-reduced-motion: reduce) { .row-saved { animation: none; } }
+
+/* ============ شخصية حسبة «حصّوله» ============ */
+.mascot g, .mascot path, .mascot ellipse { transform-box: fill-box; }
+.mascot .m-body { transform-origin: 50% 100%; animation: m-breathe 3.2s ease-in-out infinite; }
+.mascot .m-shadow { transform-origin: center; }
+.mascot .m-eyes { transform-origin: center; animation: m-blink 4.2s infinite; }
+@keyframes m-breathe { 0%, 100% { transform: scale(1, 1); } 50% { transform: scale(1.015, 0.985); } }
+@keyframes m-blink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(0.1); } }
+/* انتظار: العملات تسقط في الفتحة، والجسم ينضغط مع كل عملة */
+.mascot-wait .m-coin { animation: m-coin 1.5s cubic-bezier(0.5, 0, 0.9, 0.6) infinite; opacity: 0; }
+.mascot-wait .m-coin-1 { animation-delay: 0.5s; }
+.mascot-wait .m-coin-2 { animation-delay: 1s; }
+@keyframes m-coin { 0% { transform: translateY(-14px); opacity: 0; } 15% { opacity: 1; } 70% { transform: translateY(32px); opacity: 1; } 80%, 100% { transform: translateY(36px) scaleX(0.4); opacity: 0; } }
+.mascot-wait .m-body { animation: m-gulp 0.5s ease-in-out infinite; }
+@keyframes m-gulp { 0%, 100% { transform: scale(1, 1); } 55% { transform: scale(1.03, 0.96); } }
+.mascot-wait .m-pupil { animation: m-look-up 1.5s ease-in-out infinite; }
+@keyframes m-look-up { 0%, 100% { transform: translateY(-2px); } 50% { transform: translateY(1px); } }
+/* ترحيب: اليد تلوّح */
+.mascot-hello .m-arm-r { transform-origin: 0% 100%; animation: m-wave 1.6s ease-in-out infinite; }
+@keyframes m-wave { 0%, 60%, 100% { transform: rotate(0); } 15%, 45% { transform: rotate(-28deg); } 30% { transform: rotate(8deg); } }
+.mascot-hello .m-body { animation: m-breathe 3.2s ease-in-out infinite, m-sway 6s ease-in-out infinite; }
+@keyframes m-sway { 0%, 100% { rotate: -2deg; } 50% { rotate: 2deg; } }
+/* فرح: قفزات والذراعان فوق */
+.mascot-party .m-body { animation: m-jump 0.9s cubic-bezier(0.3, 0, 0.4, 1) infinite; }
+.mascot-party .m-shadow { animation: m-shadow 0.9s cubic-bezier(0.3, 0, 0.4, 1) infinite; }
+.mascot-party .m-arm-l { transform-origin: 100% 100%; transform: rotate(40deg); }
+.mascot-party .m-arm-r { transform-origin: 0% 100%; transform: rotate(-40deg); }
+.mascot-party .m-sparks { animation: m-twinkle 0.9s ease-in-out infinite alternate; transform-origin: center; }
+@keyframes m-jump { 0%, 100% { transform: translateY(0) scale(1.04, 0.95); } 45% { transform: translateY(-18px) scale(0.97, 1.04); } }
+@keyframes m-shadow { 0%, 100% { transform: scale(1); opacity: 1; } 45% { transform: scale(0.7); opacity: 0.5; } }
+@keyframes m-twinkle { to { opacity: 0.4; transform: scale(0.9); } }
+/* تفكير: نقاط تطلع والعيون تروح فوق */
+.mascot-think .m-dots circle { animation: m-dot 1.8s ease-in-out infinite; opacity: 0; }
+.mascot-think .m-dots circle:nth-child(2) { animation-delay: 0.3s; }
+.mascot-think .m-dots circle:nth-child(3) { animation-delay: 0.6s; }
+@keyframes m-dot { 20%, 70% { opacity: 1; } 100% { opacity: 0; } }
+.mascot-think .m-pupil { transform: translate(2px, -3px); }
+@media (prefers-reduced-motion: reduce) {
+  .mascot *, .mascot { animation: none !important; }
+  .mascot-wait .m-coin-0 { opacity: 1; }
+}
+
+/* ============ الرأس الحي والخلفية الجديدة (بدل السحاب والشمس) ============ */
+.hero-live { background: linear-gradient(160deg, var(--hero-1) 0%, var(--hero-2) 55%, var(--hero-3) 100%); isolation: isolate; }
+.aurora { position: absolute; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
+.aurora i { position: absolute; width: 70%; aspect-ratio: 1; border-radius: 50%; filter: blur(42px); opacity: 0.55; mix-blend-mode: screen; }
+.aurora i:nth-child(1) { background: var(--hero-1); top: -40%; right: -15%; animation: aur-a 16s ease-in-out infinite alternate; }
+.aurora i:nth-child(2) { background: color-mix(in srgb, var(--blob) 60%, #fff); bottom: -55%; left: -20%; opacity: 0.22; animation: aur-b 19s ease-in-out infinite alternate; }
+.aurora i:nth-child(3) { background: color-mix(in srgb, var(--blob) 80%, #fff); top: 10%; left: 25%; width: 45%; opacity: 0.25; animation: aur-c 23s ease-in-out infinite alternate; }
+@keyframes aur-a { to { transform: translate(-30%, 25%) scale(1.15); } }
+@keyframes aur-b { to { transform: translate(35%, -20%) scale(1.25); } }
+@keyframes aur-c { to { transform: translate(-25%, 30%) scale(0.85); } }
+.hero-chip { background: rgb(255 255 255 / 0.13); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.12); backdrop-filter: blur(6px); }
+.hero-chip.is-warn { background: color-mix(in srgb, var(--color-over-600) 45%, transparent); }
+.live-dot { width: 7px; height: 7px; border-radius: 99px; background: #6ee7a8; box-shadow: 0 0 0 0 #6ee7a8; animation: live 1.8s ease-out infinite; }
+@keyframes live { 0% { box-shadow: 0 0 0 0 rgb(110 231 168 / 0.7); } 100% { box-shadow: 0 0 0 8px rgb(110 231 168 / 0); } }
+
+/* خلفية الصفحات: ضوءان ناعمان يتحركان ببطء، بلا نقوش ولا رسومات */
+.gallery-wall .caustic { -webkit-mask: none !important; mask: none !important; inset: auto; width: 80vmax; aspect-ratio: 1; border-radius: 50%; filter: blur(60px); }
+.gallery-wall .c1 { background: color-mix(in srgb, var(--tint-a) 12%, transparent) !important; top: -30vmax; right: -25vmax; animation: aur-a 30s ease-in-out infinite alternate !important; }
+.gallery-wall .c2 { background: color-mix(in srgb, var(--tint-b) 9%, transparent) !important; bottom: -35vmax; left: -30vmax; animation: aur-b 36s ease-in-out infinite alternate !important; }
+.event-head { background: var(--head-bg) !important; }
+@media (prefers-reduced-motion: reduce) { .aurora i, .live-dot { animation: none !important; } }
+
+/* شاشة الدخول: الشخصية فوق البطاقة بدل الموج، بدون تداخل */
+.login-art { height: auto !important; margin-bottom: 2.5rem; -webkit-mask-image: none !important; mask-image: none !important; }
+@media (max-width:480px), (max-height:740px) and (max-width:1023px) { .login-compact .login-art svg { width: 92px; height: 92px; } .login-compact .login-art { margin-bottom: 1.9rem; } }
+/* الفواتير: رأس حي مثل باقي الأقسام، وعدّاد الفلاتر كشارة */
+.bill-book .bill-hero { margin-bottom: 0.75rem; }
+.bill-book .bill-back { background: rgb(255 255 255 / 0.16) !important; color: #fff !important; border-radius: 999px !important; }
+.bill-book .bill-filter { display: flex; align-items: center; justify-content: center; gap: 0.4rem; }
+.bill-count { min-width: 1.4rem; padding: 0 0.4rem; border-radius: 99px; font-size: 0.72rem; line-height: 1.35rem; background: rgb(var(--shade-rgb) / 0.08); }
+.bill-book button[aria-pressed=true] .bill-count { background: rgb(255 255 255 / 0.2); }
+/* قائمة الفواتير المختصرة: سطر واحد للمحل والمبلغ */
+.bill-book .bill-compact { display: flex !important; align-items: center; gap: 0.7rem; width: 100%; padding: 0.85rem 1rem !important; background: var(--color-surface) !important; box-shadow: 0 1px 0 var(--color-sand-200), 0 6px 14px -10px rgb(var(--shade-rgb) / 0.25); margin-block: 0.4rem; }
+.bill-dot { width: 9px; height: 9px; border-radius: 99px; background: var(--color-teal-600); flex: none; }
+.bill-dot.is-soon { background: var(--color-saffron-500); box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-saffron-500) 22%, transparent); }
+.bill-dot.is-off { background: var(--color-sand-300); }
+.bill-book .bill-export button { min-height: 36px; padding: 0.35rem 0.9rem; border-radius: 999px; }
+
+/* اللغة الإنجليزية (اتجاه من اليسار): نعكس ما له جهة ثابتة */
+[dir="ltr"] .ico[data-icon="back"] { transform: scaleX(-1); }
+[dir="ltr"] .money-flow { transform: scaleX(-1); }
+[dir="ltr"] .screen-in { animation-name: screen-in-ltr; }
+@keyframes screen-in-ltr { from { opacity: 0; transform: translateX(28px); } }
+[dir="ltr"] .calc-chip { right: auto; left: 0.75rem; }
+html:not([lang="en"]) .en-only { display: none; }

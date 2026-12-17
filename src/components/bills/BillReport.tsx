@@ -7,7 +7,6 @@ import {digitsFor} from "@/lib/receiptReview";
 import {formatMoney} from "@/lib/format";
 export default function BillReport({rows,open}:{rows:Bill[],open:(b:Bill)=>void}){
  const [month,pick]=useState(localDay().slice(0,7)),[query,ask]=useState("");
- const due=useMemo(()=>rows.flatMap(b=>b.products.map(p=>({p,b,n:remaining(p.until)}))).filter(x=>x.n!==null&&x.n>=0&&x.n<=30).sort((a,b)=>a.n!-b.n!),[rows]);
  const prev=month?localDay(new Date(Number(month.slice(0,4)),Number(month.slice(5))-2,1)).slice(0,7):"";
  const [answer,result]=useState<{term:string;month:string;intent:string}|null>(null);
  const [busy,lock]=useState(false),[notice,show]=useState("");
@@ -34,7 +33,6 @@ export default function BillReport({rows,open}:{rows:Bill[],open:(b:Bill)=>void}
  const intent=answer?.intent??(/آخر|اخر|أحدث/.test(query)?"latest":/أكبر|اكبر|أعلى/.test(query)?"largest":/عدد/.test(query)?"count":"sum");
  const latest=hits.slice().sort((a,b)=>b.date.localeCompare(a.date)||b.updated-a.updated)[0];
  return <>
- {due.length>0&&<details className="my-3"><summary>ينتهي خلال ٣٠ يومًا · {due.length} ضمان</summary>{due.map(({b,p,n},i)=><button key={i} className="bill-item" onClick={()=>open(b)}>{p.name} · {n? "بعد "+n+" يوم":"اليوم"} · {paperLabel(b)}</button>)}</details>}
  <details className="my-3"><summary>مساعد فواتيري · تقرير الشهر والضمانات</summary>
  <label>شهر الشراء<input type="month" value={month} onChange={e=>{if(e.target.value){pick(e.target.value);ask("");result(null);show("")}}}/></label>
  <form onSubmit={e=>{e.preventDefault();void submit()}}>

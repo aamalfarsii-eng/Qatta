@@ -3,17 +3,17 @@
 // ميزانية البيت: خطة الشهر، الجيوب والخزينة، العائلة، والسنة.
 // الحفظ لكل سطر وحركة على حدة (متفائل: تظهر فوراً ثم تُحفظ، ولو فشل الحفظ نعيد التحميل).
 
+import { Mascot } from "@/components/art/Mascot";
 import { pruneHouseholdMarks } from "@/lib/housekeeping";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { EventSummary, Profile } from "@/types/budget";
 import type { Household, HouseholdMember, MoneyLine, MoneyMonth, MoneyTransfer, PlanBundle, Pocket } from "@/types/plan";
 import type { StorageAdapter } from "@/lib/storage";
 import { readPlanSnapshot, writePlanSnapshot } from "@/lib/planCache";
-import { getPlanStore } from "@/lib/planStorage";
+import { getPlanStore, type PlanStore } from "@/lib/planStorage";
 import { isManager, memberFor, monthTotals, planMonthKeys, roleOf, canEdit as canEditRole, isClosed } from "@/lib/plan";
 import { addMonths, formatMonth, monthKeyOf } from "@/lib/monthly";
 import { formatMoney } from "@/lib/format";
-import { ArtMoonTides } from "../art/SeaArt";
 import { Badge, Button, Card, EmptyState, Sheet, cx } from "../ui";
 import { MonthBoard } from "./MonthBoard";
 import { PocketsView } from "./PocketsView";
@@ -44,6 +44,8 @@ export interface PlanCtx {
   nameOf: (memberId: string | null | undefined) => string;
   money: (v: number) => string;
   saveLines: (lines: MoneyLine[], ok?: string) => Promise<boolean>;
+  /** حركات المصروف المتغير (null = غير متاحة بعد) */
+  entries: Pick<PlanStore, "listEntries" | "addEntry" | "deleteEntry">;
   removeLines: (ids: string[], ok?: string) => Promise<boolean>;
   saveMonth: (m: MoneyMonth, ok?: string) => Promise<boolean>;
   saveTransfers: (ts: MoneyTransfer[], ok?: string) => Promise<boolean>;
@@ -240,14 +242,14 @@ export function PlanHome({
     return (
       <>
         <Card className="overflow-hidden">
-          <EmptyState art={<ArtMoonTides />} title="مصروف البيت، شهراً بشهر">
+          <EmptyState art={<Mascot mood="hello" size={150} className="mx-auto" />} title="مصروف البيت، شهراً بشهر">
             دخلك ومصاريفك الثابتة والمتغيرة، وكم تدّخر للطوارئ والاستثمار. وفي آخر الشهر يروح المتبقي للخزينة، وتشاركها عائلتك إذا حبيت.
           </EmptyState>
           <div className="px-5 pb-6">
             <Button size="lg" className="w-full" onClick={() => setSetupOpen(true)}>
               ابدأ خطة البيت
             </Button>
-            <p className="mt-3 text-center text-xs text-ink-500">ثلاثة أسئلة سريعة، وتقدر تعدّل كل شيء بعدها.</p>
+            <p className="mt-3 text-center text-xs text-ink-500">أسئلة سريعة، وتقدر تعدّل كل شيء بعدها.</p>
           </div>
         </Card>
         <Sheet open={setupOpen} onClose={() => setSetupOpen(false)} title="خطة البيت">
@@ -281,6 +283,7 @@ export function PlanHome({
     notify,
     nameOf,
     money,
+    entries: store,
     saveLines: (lines, ok) => mutate((p) => ({ ...p, lines: upsertBy(p.lines, lines, (l) => l.id) }), () => store.upsertLines(lines), ok),
     removeLines: (ids, ok) => mutate((p) => ({ ...p, lines: p.lines.filter((l) => !ids.includes(l.id)) }), () => store.deleteLines(ids), ok),
     saveMonth: (m, ok) => mutate((p) => ({ ...p, months: upsertBy(p.months, [m], (x) => x.key) }), () => store.upsertMonth(m), ok),
@@ -370,6 +373,11 @@ export function PlanHome({
         <div className="relative mt-4 text-center">
           <p className="text-xs text-white/70">{closed ? "أُقفل والمتبقي توزّع" : "المتبقي الآن"}</p>
           <p className={cx("num mt-0.5 font-display text-4xl font-bold", t.remaining < 0 && "text-[#ffb3a3]")}>{money(t.remaining)}</p>
+          {!closed && t.income.actual <= 0 && t.income.planned > 0 && (
+            <p className="mt-1 text-xs text-white/80">
+              المتوقع بعد وصول الدخل <span className="num font-bold">{money(t.remaining + t.income.planned)}</span> · سجّل وصول الراتب من «الدخل»
+            </p>
+          )}
           <div className="mx-auto mt-3 h-1.5 max-w-xs overflow-hidden rounded-full bg-white/15">
             <div className="bar-fill h-full rounded-full bg-saffron-500" style={{ width: `${spentPct}%` }} />
           </div>

@@ -1,16 +1,20 @@
 "use client";
 
-import { useState } from "react";
-import type { BudgetCategory, BudgetEvent, CategoryKey, ExpenseItem, Participant } from "@/types/budget";
+import { useEffect, useRef, useState } from "react";
+import type { BudgetCategory, BudgetEvent, CategoryKey, ExpenseItem, ItemPayer, ItemSplitRule, Participant } from "@/types/budget";
 import { CATEGORY_ICONS, CATEGORY_KEYS, CATEGORY_LABELS, SUPPORTED_CURRENCIES } from "@/types/budget";
-import { toBase } from "@/lib/accounting";
+import { currencyDecimals, itemSplitIssue, toBase } from "@/lib/accounting";
+import { PayersEditor, SplitEditor } from "./SplitEditor";
+import { splitsV2Enabled } from "@/lib/features";
 import {useRate} from "./useRate";
 import { createItem } from "@/lib/factory";
 import { formatMoney } from "@/lib/format";
-import { AmountInput, Button, canAutoFocus, Field, Select, TextInput, cx } from "../ui";
+import { guessCategory } from "@/lib/categoryGuess";
+import { AmountInput, Button, canAutoFocus, Field, QuickDates, Select, TextInput, cx } from "../ui";
 import { Glyph } from "../Icon";
 
-export type ItemDraft = Partial<ExpenseItem>;
+/** autoCategory: التصنيف افتراضي فقط، فنقترحه من اسم البند */
+export type ItemDraft = Partial<ExpenseItem> & { autoCategory?: boolean };
 
 /** هل بدأ الحدث؟ قبل بدايته نفترض أن البند مخطط، وبعدها نفترض أنه مدفوع */
 function startedAlready(event: BudgetEvent): boolean {
@@ -34,7 +38,13 @@ export function ItemForm({
   initial,
   onSave,
   onDelete,
+  knownVendors = [],
+  advancedSplits = true,
 }: {
+  /** أسماء الجهات المستخدمة سابقًا في الحدث، للاختيار بدل الكتابة (تجنّب جهة مكررة بخطأ إملائي) */
+  knownVendors?: string[];
+  /** صفحة المشاركة للضيوف لا تحفظ التقسيم المخصص */
+  advancedSplits?: boolean;
   event: BudgetEvent;
   participants: Participant[];
   categories?: BudgetCategory[];
@@ -67,6 +77,36 @@ export function ItemForm({
     initial?.paidByParticipantId ?? (meParticipantId && participants.some((p) => p.id === meParticipantId) ? meParticipantId : participants.length === 1 ? participants[0].id : "");
   const [paidBy, setPaidBy] = useState<string>(defaultPayer);
   const [categoryKey, setCategoryKey] = useState<CategoryKey>(initial?.categoryKey ?? categories?.[0]?.key ?? "supplies");
+  // التصنيف يُقترح من الاسم أثناء الكتابة، إلى أن يختاره المستخدم بنفسه
+  const [catPicked, setCatPicked] = useState(editing || (!!initial?.categoryKey && !initial?.autoCategory));
+  const [catGuessed, setCatGuessed] = useState(false);
+  const pickCategory = (k: CategoryKey) => {
+    setCategoryKey(k);
+    setCatPicked(true);
+    setCatGuessed(false);
+  };
+  const onTitle = (v: string) => {
+    setTitle(v);
+    if (catPicked) return;
+    const g = guessCategory(v, categories);
+    if (g && g !== categoryKey) {
+      setCategoryKey(g);
+      setCatGuessed(true);
+    }
+  };
+  const chipRow = useRef<HTMLDivElement>(null);
+  // الشريحة المختارة تنزلق إلى مجال الرؤية داخل صفها (بدون تحريك النافذة)
+  useEffect(() => {
+    const row = chipRow.current;
+    const on = row?.querySelector<HTMLElement>('[aria-checked="true"]');
+    if (!row || !on) return;
+    const r = row.getBoundingClientRect();
+    const c = on.getBoundingClientRect();
+    if (c.left < r.left || c.right > r.right) row.scrollBy({ left: c.left - r.left - (r.width - c.width) / 2, behavior: "smooth" });
+  }, [categoryKey]);
+  const chipCats: { key: CategoryKey; name: string; icon?: string }[] = categories?.length
+    ? categories.map((c) => ({ key: c.key, name: c.name }))
+    : CATEGORY_KEYS.map((k) => ({ key: k, name: CATEGORY_LABELS[k], icon: CATEGORY_ICONS[k] }));
   const [excluded, setExcluded] = useState<string[]>(initial?.excludedParticipantIds ?? []);
   const [currency, setCurrency] = useState(initial?.currency ?? event.baseCurrency);
   const {rate,setRate,hint,resetRate}=useRate(currency,event.baseCurrency,editing?initial?.exchangeRate:null);
@@ -74,16 +114,20 @@ export function ItemForm({
   const [dueDate, setDueDate] = useState(initial?.dueDate ?? "");
   const [phaseId, setPhaseId] = useState(initial?.phaseId ?? "");
   const [notes, setNotes] = useState(initial?.notes ?? "");
-  const [details, setDetails] = useState(event.type==="project");
+  const [details, setDetails] = useState(event.type==="project"||!!initial?.splitRule||!!initial?.payers?.length);
+  const [splitRule, setSplitRule] = useState<ItemSplitRule | null>(initial?.splitRule && initial.splitRule.mode !== "weight" ? initial.splitRule : null);
+  const [payers, setPayers] = useState<ItemPayer[] | null>(initial?.payers?.length ? initial.payers : null);
+  const [issue, setIssue] = useState<string | null>(null);
 
-  const precision=currency==="JPY"?0:["OMR","KWD","BHD"].includes(currency)?3:2;
+  const precision=currencyDecimals(currency);
+  const v2 = advancedSplits && splitsV2Enabled();
   const foreign = currency !== event.baseCurrency;
   const changeCurrency = (c: string) => {
     setCurrency(c);
     resetRate();
   };
 
-  const needsPayer = paid && (amount ?? 0) > 0 && participants.length > 0 && !paidBy;
+  const needsPayer = paid && (amount ?? 0) > 0 && participants.length > 0 && !paidBy && !payers?.length;
   const sharing = participants.filter((p) => !excluded.includes(p.id));
   const payerName = participants.find((p) => p.id === paidBy)?.displayName;
   const categoryName = categories?.find((c) => c.key === categoryKey)?.name ?? CATEGORY_LABELS[categoryKey] ?? "مصروف";
@@ -99,7 +143,12 @@ export function ItemForm({
     const base = editing ? ({ ...(initial as ExpenseItem) } as ExpenseItem) : createItem(event, { title: title || "بند", categoryKey, monthKey });
     const value = amount ?? 0;
     const planned = paid ? planOverride ?? keptPlan ?? value : value;
-    onSave({
+    const multiPayers = paid && payers?.length ? payers.filter((p) => p.amount > 0) : null;
+    // نرسل الحقول الجديدة فقط عند استخدامها أو عند مسح قيمة سابقة
+    const extra: Partial<ExpenseItem> = {};
+    if (splitRule || initial?.splitRule) extra.splitRule = splitRule;
+    if (multiPayers?.length || initial?.payers?.length) extra.payers = multiPayers?.length ? multiPayers : null;
+    const draft = {
       ...base,
       title: title.trim() || categoryName,
       ...(event.type === "project" ? { phaseId: phaseId || null } : {}),
@@ -115,20 +164,67 @@ export function ItemForm({
       dueDate: dueDate || null,
       notes: notes.trim() || null,
       excludedParticipantIds: excluded,
+      ...extra,
+      ...(multiPayers?.length ? { paidByParticipantId: multiPayers[0].participantId } : {}),
       updatedAt: new Date().toISOString(),
-    });
+    } as ExpenseItem;
+    const problem = participants.length ? itemSplitIssue(draft, participants) : null;
+    if (problem && (splitRule || multiPayers?.length)) {
+      setIssue(problem);
+      setDetails(true);
+      return;
+    }
+    setIssue(null);
+    onSave(draft);
   };
 
+  // Enter في أي حقل يحفظ البند: نُخرج المؤشر أولًا ليُعتمد المبلغ المكتوب، ثم نحفظ بعد تحديث الحالة
+  const saveRef = useRef(save);
+  saveRef.current = save;
   return (
-    <div className="space-y-4">
+    <div
+      className="space-y-4"
+      onKeyDown={(e) => {
+        const t = e.target;
+        if (e.key !== "Enter" || e.nativeEvent.isComposing || !(t instanceof HTMLInputElement) || ["checkbox", "radio", "file"].includes(t.type)) return;
+        e.preventDefault();
+        t.blur();
+        window.setTimeout(() => saveRef.current(), 0);
+      }}
+    >
       <Field label="وش المصروف؟">
         <TextInput
           value={title}
-          onChange={(e) => setTitle(e.target.value)}
+          onChange={(e) => onTitle(e.target.value)}
           placeholder={monthly ? "مثال: فاتورة الكهرباء" : event.type === "trip" ? "مثال: عشاء أول ليلة" : "مثال: دفعة المورد"}
           autoFocus={!editing && canAutoFocus()}
         />
       </Field>
+
+      {chipCats.length > 1 && (
+        <div ref={chipRow} className="-mx-1 -mt-2 flex gap-1.5 overflow-x-auto px-1 pb-1 scrollbar-none" role="radiogroup" aria-label="التصنيف">
+          {chipCats.map((c) => {
+            const on = c.key === categoryKey;
+            return (
+              <button
+                key={c.key}
+                type="button"
+                role="radio"
+                aria-checked={on}
+                onClick={() => pickCategory(c.key)}
+                className={cx(
+                  "press flex h-9 shrink-0 items-center gap-1 rounded-full border px-3 text-xs font-semibold transition-colors",
+                  on ? "cat-on border-teal-600 bg-teal-50 text-teal-900" : "border-sand-200 bg-surface text-ink-700",
+                )}
+              >
+                {c.icon && <Glyph e={c.icon} size={16} />}
+                {c.name}
+                {on && catGuessed && <span className="guess-spark" aria-label="مقترح من الاسم">✦</span>}
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       <div className="flex items-end gap-2">
         <Field label={`المبلغ (${currency})`} className="flex-1" hint={foreign && amount && rate && rate>0 ? `≈ ${formatMoney(toBase(amount, rate, event.baseCurrency), event.baseCurrency)}` : undefined}>
@@ -164,14 +260,14 @@ export function ItemForm({
         onClick={() => setDetails(!details)}
         aria-expanded={details}
         className={cx(
-          "flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-right text-xs",
+          "flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-start text-xs",
           needsPayer ? "bg-saffron-100 text-saffron-800" : "bg-sand-50 text-ink-700",
         )}
       >
         <span className="min-w-0">
           <span className="font-semibold">{categoryName}</span>
-          {paid && <> · {needsPayer ? "حدد من دفع" : `دفعها ${paidBy && paidBy === meParticipantId ? "أنت" : payerName ?? "—"}`}</>}
-          {participants.length > 1 && <> · {excluded.length ? `على ${sharing.length} من ${participants.length}` : "على الكل"}</>}
+          {paid && <> · {needsPayer ? "حدد من دفع" : payers?.length ? `دفعها ${payers.length} أشخاص` : `دفعها ${paidBy && paidBy === meParticipantId ? "أنت" : payerName ?? "—"}`}</>}
+          {participants.length > 1 && <> · {splitRule ? (splitRule.mode === "percent" ? "بنسب محددة" : "بمبالغ محددة") : excluded.length ? `على ${sharing.length} من ${participants.length}` : "على الكل"}</>}
           {foreign && <> · {currency}</>}
         </span>
         <span className="shrink-0 font-bold text-teal-700">{details ? "إخفاء" : "تفاصيل"}</span>
@@ -179,9 +275,9 @@ export function ItemForm({
 
       {details && (
         <div className="space-y-4 rounded-2xl border border-sand-200 p-3">
-          {categories?.length ? (
+          {chipCats.length > 1 ? null : categories?.length ? (
             <Field label="البند الرئيسي">
-              <Select value={categoryKey} onChange={(e) => setCategoryKey(e.target.value as CategoryKey)}>
+              <Select value={categoryKey} onChange={(e) => pickCategory(e.target.value as CategoryKey)}>
                 {categories.map((category) => (
                   <option key={category.id} value={category.key}>
                     {category.name}
@@ -195,7 +291,7 @@ export function ItemForm({
                 <button
                   key={k}
                   type="button"
-                  onClick={() => setCategoryKey(k)}
+                  onClick={() => pickCategory(k)}
                   className={cx(
                     "rounded-xl border px-1 py-2 text-center text-2xs font-semibold leading-tight transition",
                     categoryKey === k ? "border-teal-600 bg-teal-50 text-teal-900" : "border-sand-200 text-ink-700",
@@ -209,17 +305,18 @@ export function ItemForm({
           )}
 
           {paid && participants.length > 0 && (
-            <Field label="مين دفع؟">
-              <Select value={paidBy} onChange={(e) => setPaidBy(e.target.value)}>
-                <option value="">— لم يُحدد —</option>
-                {participants.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.displayName}
-                    {p.id === meParticipantId ? " (أنت)" : ""}
-                  </option>
-                ))}
-              </Select>
-            </Field>
+            <PayersEditor
+              allowMulti={v2}
+              participants={participants}
+              meParticipantId={meParticipantId}
+              paidBy={paidBy}
+              setPaidBy={setPaidBy}
+              payers={payers}
+              setPayers={setPayers}
+              amount={amount}
+              currency={currency}
+              precision={precision}
+            />
           )}
 
           {participants.length > 1 && (
@@ -246,6 +343,18 @@ export function ItemForm({
             </Field>
           )}
 
+          {v2 && participants.length > 1 && (
+            <SplitEditor
+              participants={participants}
+              excluded={excluded}
+              rule={splitRule}
+              onChange={setSplitRule}
+              amount={amount}
+              currency={currency}
+              precision={precision}
+            />
+          )}
+
           <div className="grid grid-cols-2 gap-3">
             <Field label="العملة">
               <Select value={currency} onChange={(e) => changeCurrency(e.target.value)}>
@@ -255,12 +364,13 @@ export function ItemForm({
               </Select>
             </Field>
             {foreign ? (
-              <Field label={`1 ${currency} = ? ${event.baseCurrency}`} hint={hint}>
+              <Field label={`سعر الصرف \u20661 ${currency} = ${rate && rate > 0 ? Number(rate.toFixed(4)) : "?"} ${event.baseCurrency}\u2069`} hint={hint}>
                 <AmountInput precision={8} value={rate} onCommit={setRate} nullable />
               </Field>
             ) : (
               <Field label="تاريخ الاستحقاق">
                 <TextInput type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
+                <QuickDates value={dueDate} onPick={setDueDate} />
               </Field>
             )}
             {paid && (
@@ -271,11 +381,12 @@ export function ItemForm({
             {foreign && (
               <Field label="تاريخ الاستحقاق">
                 <TextInput type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
+                <QuickDates value={dueDate} onPick={setDueDate} />
               </Field>
             )}
             <Field label={event.type==="project"?"المقاول أو الجهة":"الجهة"} className={paid === foreign ? "col-span-2" : ""}>
-              {event.type==="project"&&<datalist id="project-vendors">{participants.filter(p=>p.projectRole==="contractor").map(p=><option key={p.id} value={p.displayName}/>)}</datalist>}
-              <TextInput list={event.type==="project"?"project-vendors":undefined} value={vendor} onChange={(e) => setVendor(e.target.value)} placeholder="متجر، شركة…" />
+              <datalist id="known-vendors">{Array.from(new Set([...participants.filter(p=>p.projectRole==="contractor").map(p=>p.displayName),...knownVendors].map(v=>v.trim()).filter(Boolean))).map(v=><option key={v} value={v}/>)}</datalist>
+              <TextInput list="known-vendors" value={vendor} onChange={(e) => setVendor(e.target.value)} placeholder="متجر، شركة…" />
             </Field>
           </div>
 
@@ -298,6 +409,7 @@ export function ItemForm({
         </div>
       )}
 
+      {issue && <p role="alert" className="rounded-xl bg-saffron-100 px-3 py-2 text-sm font-semibold text-saffron-800">{issue}</p>}
       {foreign&&!details&&<button type="button" onClick={()=>setDetails(true)}>{hint} · تعديل سعر الصرف</button>}
       <div className="flex gap-2 pt-1">
         <Button size="lg" className="h-14 flex-1 text-lg" onClick={save}>

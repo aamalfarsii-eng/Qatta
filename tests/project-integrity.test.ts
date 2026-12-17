@@ -89,3 +89,17 @@ test("contract installments across phases count existing expenses once",()=>{
  const r=contractTotals(b,c);
  assert.equal(r.planned,100000);assert.equal(r.balance,85000);assert.equal(r.unallocated,0);assert.equal(r.items.length,3);
 });
+
+import {progressClaim,withChanges} from "../src/lib/contract.ts";
+test("المستخلص: المستحق حسب نسب الإنجاز ناقص المحتجز والمدفوع، وأوامر التغيير ترفع قيمة العقد",()=>{
+ const b=create(),c={id:"c",title:"a",amount:100000,phase:null};
+ b.items=[40000,60000].map((n,i)=>({...b.items[0],id:String(i),phaseId:"p"+i,contractId:c.id,plannedAmount:n,actualAmount:i===0?10000:null,currency:b.event.baseCurrency}));
+ const r=progressClaim(b,c,{p0:50,p1:10},10);
+ assert.equal(r.earned,26000); // 20000 + 6000
+ assert.equal(r.retention,2600);
+ assert.equal(r.paid,10000);
+ assert.equal(r.net,13400);
+ assert.equal(progressClaim(b,c,{p0:150},0).rows.find(x=>x.phaseId==="p0")!.percent,100);
+ assert.equal(withChanges(c,[{amount:5000},{amount:null}]).amount,105000);
+ assert.equal(withChanges({...c,amount:null},[{amount:5000}]).amount,null);
+});

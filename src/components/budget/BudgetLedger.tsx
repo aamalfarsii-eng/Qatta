@@ -1,4 +1,5 @@
 "use client";
+import { Mascot } from "@/components/art/Mascot";
 import {digitsFor} from "@/lib/receiptReview";
 
 import { useState, type ReactNode } from "react";
@@ -6,7 +7,6 @@ import type { CategoryKey, EventBundle, ExpenseItem, ItemStatus } from "@/types/
 import { CATEGORY_ICONS, STATUS_LABELS } from "@/types/budget";
 import { computeCategoryBreakdown, computeItemSplits, itemActualBase, itemPlannedBase, toggleExclusion } from "@/lib/accounting";
 import { formatDate, formatMoney } from "@/lib/format";
-import { ArtShell } from "../art/SeaArt";
 import { AmountInput, Badge, Button, Card, EmptyState, Field, Select, Sheet, cx } from "../ui";
 import { Glyph, Icon } from "../Icon";
 
@@ -21,9 +21,12 @@ export function BudgetLedger({
   onAddItem,
   meParticipantId,
   onComment,
+  onSaveBill,
 }: {
   bundle: EventBundle;
   readOnly?: boolean;
+  /** حفظ البند كفاتورة في «فواتيري» (للضمان والأرشيف) */
+  onSaveBill?: (item: ExpenseItem) => void;
   onUpdateItem?: (item: ExpenseItem) => void;
   onEditItem?: (item: ExpenseItem) => void;
   onAddItem?: (categoryKey: CategoryKey) => void;
@@ -41,7 +44,7 @@ export function BudgetLedger({
 
   if (items.length === 0) {
     return (
-      <EmptyState art={<ArtShell />} title="لا توجد بنود بعد">
+      <EmptyState art={<Mascot mood="hello" size={140} className="mx-auto" />} title="لا توجد بنود بعد">
         {readOnly ? "لم يُضف أي مصروف حتى الآن." : "أضف بندًا مخططًا أو سجّل مصروفًا فعليًا."}
       </EmptyState>
     );
@@ -83,6 +86,7 @@ export function BudgetLedger({
                   onEdit={onEditItem}
                   onPay={onUpdateItem ? setPaying : undefined}
                   onComment={onComment}
+                  onSaveBill={onSaveBill}
                 />
               ))}
             </ul>
@@ -197,8 +201,10 @@ function LedgerRow({
   onEdit,
   onPay,
   onComment,
+  onSaveBill,
 }: {
   bundle: EventBundle;
+  onSaveBill?: (item: ExpenseItem) => void;
   item: ExpenseItem;
   readOnly: boolean;
   expanded: boolean;
@@ -222,9 +228,9 @@ function LedgerRow({
   const update = (patch: Partial<ExpenseItem>) => onUpdate?.({ ...item, ...patch, updatedAt: new Date().toISOString() });
 
   return (
-    <li className={cx("px-4 py-3", item.status === "paid" && !expanded && "is-done")}>
+    <li data-item={item.id} className={cx("px-4 py-3", item.status === "paid" && !expanded && "is-done")}>
       <div className="flex items-start justify-between gap-2">
-        <button className="min-w-0 flex-1 text-right" onClick={onToggleExpand} aria-expanded={expanded}>
+        <button className="min-w-0 flex-1 text-start" onClick={onToggleExpand} aria-expanded={expanded}>
           <p className="truncate text-sm font-medium">{item.title}</p>
           <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-ink-500">
             {item.vendor && <span>{item.vendor}</span>}
@@ -253,7 +259,7 @@ function LedgerRow({
 
       {readOnly || onPay ? (
         <div className="mt-2.5 flex items-stretch gap-3">
-          <div className="flex shrink-0 flex-col justify-center text-right">
+          <div className="flex shrink-0 flex-col justify-center text-start">
             <p className="text-2xs text-ink-500">المخطط</p>
             <p className="num text-sm text-ink-700">{formatMoney(item.plannedAmount, item.currency)}</p>
             {foreign && <p className="num text-2xs text-ink-500">≈ {formatMoney(plannedBase, cur)}</p>}
@@ -335,6 +341,11 @@ function LedgerRow({
                 تعديل كامل البند
               </Button>
             )}
+            {!readOnly && onSaveBill && (
+              <Button size="sm" variant="ghost" onClick={() => onSaveBill(item)}>
+                <Icon name="receipt" size={14} /> حفظ في فواتيري
+              </Button>
+            )}
             {onComment && (
               <Button size="sm" variant="ghost" onClick={() => onComment(item)}>
                 <Icon name="chat" size={14} /> تعليقات
@@ -350,7 +361,7 @@ function LedgerRow({
 function PaidBox({ as, onClick, label, children }: { as: "div" | "button"; onClick?: () => void; label: string; children: ReactNode }) {
   const inner = (
     <>
-      <span className="min-w-0 text-right">
+      <span className="min-w-0 text-start">
         <span className="block truncate text-2xs text-ink-500">{label}</span>
         <span className="flex flex-wrap items-baseline gap-x-2">{children}</span>
       </span>

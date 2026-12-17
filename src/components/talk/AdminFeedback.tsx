@@ -33,7 +33,7 @@ export function AdminFeedback() {
       <ul className="divide-y divide-sand-100">
         {shown.map((f) => (
           <li key={f.id} className="px-4 py-3">
-            <button className="flex w-full items-start gap-3 text-right" onClick={() => setOpen(open === f.id ? null : f.id)}>
+            <button className="flex w-full items-start gap-3 text-start" onClick={() => setOpen(open === f.id ? null : f.id)}>
               <div className="min-w-0 flex-1">
                 <p className={cx("whitespace-pre-wrap text-sm text-ink-900", open !== f.id && "line-clamp-2")}>{f.body}</p>
                 <p className="mt-0.5 text-2xs text-ink-500">

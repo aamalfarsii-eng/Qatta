@@ -1,4 +1,5 @@
 "use client";
+import { tell } from "@/lib/dialog";
 
 import { useRef, useState } from "react";
 import type { BudgetEvent, CategoryKey } from "@/types/budget";
@@ -6,7 +7,7 @@ import { formatMoney } from "@/lib/format";
 import type {Bill} from "@/lib/bills";
 import {digitsFor,receiptSummary} from "@/lib/receiptReview";
 import { type ParsedReceipt } from "@/lib/receipt";
-import {spreadTax} from "@/lib/receiptTax";
+import {inclusivePrices} from "@/lib/receiptTax";
 import {cleanQty,qtyOf,rescale,unitPrice,withQty} from "@/lib/quantity";
 
 import { AmountInput, Button, Card, SectionTitle, Select, TextInput, cx } from "../ui";
@@ -33,33 +34,36 @@ export function ReceiptImport({
   const [files, setFiles] = useState<File[]>([]);
   const fallback=categories[0]?.key??"supplies";
   const fileRef=useRef<HTMLInputElement>(null);
+  const cameraRef=useRef<HTMLInputElement>(null);
   const result:ParsedReceipt|null=incoming?{vendor:incoming.vendor,date:incoming.date,currency:incoming.currency,total:Number(incoming.amount)||null,lines:[],confidence:"medium"}:null;
   const [vendor,setVendor]=useState(incoming?.vendor||"");
   const [rows,setRows]=useState<(ReceiptRow & {on:boolean;qty:number})[]>(()=>{
     if(!incoming)return [];
     const products=incoming.products.length?incoming.products:[{name:incoming.vendor,price:incoming.amount}];
-    return products.map(p=>({title:p.name,qty:qtyOf(p as {qty?:string}),amount:Number(p.price)||(products.length===1?Number(incoming.amount)||0:0),categoryKey:fallback,on:true}));
+    const raw=products.map(p=>Number(p.price)||(products.length===1?Number(incoming.amount)||0:0));
+    // كل بند ينزل بسعره شامل الضريبة، ومجموعها = إجمالي الفاتورة
+    const prices=inclusivePrices(raw,Number(incoming.amount)||null,Number(incoming.tax)||null,incoming.currency||event.baseCurrency);
+    return products.map((p,i)=>({title:p.name,qty:qtyOf(p as {qty?:string}),amount:prices[i],categoryKey:fallback,on:true}));
   });
   const [long,setLong]=useState(false);
   const addFiles=(l:FileList|null)=>{
     const all=[...files,...Array.from(l||[])];
-    if(all.length>10)return alert("الحد ١٠ فواتير في المرة");
+    if(all.length>10)return void tell("الحد 10 فواتير في المرة");
     setFiles(all);
   };
   const pages=files.length>1&&files.length<=5&&files.every(f=>f.type.startsWith("image/"));
-  // الضريبة حقل لحاله في الفاتورة. عند إضافة البنود نوزعها عليها عشان المجموع يطابق المدفوع
-  const tax=incoming&&Number(incoming.tax)>0?Number(incoming.tax):null;
-  const base=incoming?.products.length?incoming.products.reduce((s,p)=>s+(Number(p.price)||0),0):0;
-  const [withTax,setWithTax]=useState(true);
+  const [acceptGap,setAcceptGap]=useState(false);
   const currency = result?.currency || event.baseCurrency;
   const {rate,hint,setRate}=useRate(currency,event.baseCurrency);
   const picked = rows.filter((r) => r.on && r.amount > 0 && r.title.trim());
-  const shared = tax&&base>0&&withTax?spreadTax(picked.map(r=>r.amount),tax,base,currency):null;
-  const chosen = shared?picked.map((r,i)=>({...r,amount:shared[i]})):picked;
+  const chosen = picked;
   const [phase,setPhase]=useState("");
   const phases=event.type==="project"?event.phases??[]:[];
   const {sum,gap,mixed,phase:single}=receiptSummary(chosen,currency,result?.total??null,phase);
   const incomplete=rows.some(r=>r.on&&(!r.title.trim()||!(r.amount>0)));
+  // مجموع البنود أكبر من الفاتورة، أو كل البنود مختارة ولا تطابق الإجمالي: نطلب تأكيدًا صريحًا قبل الحفظ
+  const allPicked=chosen.length===rows.length;
+  const needsConfirm=gap!=null&&(gap<0||(allPicked&&gap!==0));
   const patch = (i: number, p: Partial<ReceiptRow & { on: boolean; qty: number }>) => setRows((list) => list.map((r, j) => (j === i ? { ...r, ...p } : r)));
 
   const save = (asOne: boolean) => {
@@ -73,7 +77,7 @@ export function ReceiptImport({
   return (
     <div className="space-y-4">
       {!incoming&&<Card className="p-4">
-        <SectionTitle>فواتير</SectionTitle>
+        <SectionTitle>إضافة فاتورة</SectionTitle>
         <button
           onClick={() => fileRef.current?.click()}
           className={cx(
@@ -82,7 +86,7 @@ export function ReceiptImport({
           )}
         >
           <IconChip name="receipt" size={24} className="!size-14" />
-          <span className="mt-2">{files.length ? `${files.length} ${files.length === 1 ? "فاتورة" : "فواتير"} · أضف` : "ارفع"}</span>
+          <span className="mt-2">{files.length ? `${files.length} ${files.length === 1 ? "فاتورة" : "فواتير"} · أضف` : "ارفع صورة أو PDF"}</span>
         </button>
         <input ref={fileRef} type="file" multiple accept="image/jpeg,image/png,image/webp,application/pdf" className="hidden" onChange={(e) => { addFiles(e.target.files); e.target.value = ""; }} />
         {files.length > 0 && (
@@ -95,8 +99,12 @@ export function ReceiptImport({
           </div>
         )}
         {pages&&<label className="mt-2 flex items-center gap-2 text-sm"><input type="checkbox" className="accent-teal-700" checked={long} onChange={e=>setLong(e.target.checked)}/>صفحات لفاتورة وحدة</label>}
-        <Button className="mt-3 w-full" onClick={()=>openBills(files,undefined,pages&&long)} disabled={!files.length}>اقرأ</Button>
-        <Button className="mt-2 w-full" variant="secondary" onClick={()=>openBills()}>اختيار من فواتيري</Button>
+        <input ref={cameraRef} type="file" accept="image/*" capture="environment" className="hidden" aria-label="كاميرا" onChange={(e) => { const f=e.target.files?.[0]; e.target.value = ""; if(f)openBills([f]); }} />
+        {files.length>0&&<Button className="mt-3 w-full" onClick={()=>openBills(files,undefined,pages&&long)}>{files.length>1?`اقرأ ${files.length} فواتير`:"اقرأ"}</Button>}
+        <div className="mt-2 grid grid-cols-2 gap-2">
+          <Button variant="secondary" onClick={()=>cameraRef.current?.click()}>تصوير فاتورة</Button>
+          <Button variant="secondary" onClick={()=>openBills()}>اختيار من فواتيري</Button>
+        </div>
       </Card>}
       {incoming&&<div className="p-3"><b>مراجعة الإضافة إلى {event.name}</b><p>راجع الأسعار قبل تسجيل المصروف.</p><button onClick={cancel}>إلغاء والعودة للفاتورة</button></div>}
       {result && (
@@ -139,10 +147,6 @@ export function ReceiptImport({
             <span className="text-ink-500">المختار {chosen.length} من {rows.length}</span>
             <span className="tabular-nums">{formatMoney(sum, currency)}</span>
           </div>
-          {tax!=null&&<div className="mt-1 flex items-baseline justify-between text-sm text-ink-500">
-            {base>0?<label className="flex items-center gap-2"><input type="checkbox" className="accent-teal-700" checked={withTax} onChange={e=>setWithTax(e.target.checked)}/>الضريبة على البنود</label>:<span>الضريبة</span>}
-            <span className="tabular-nums">{formatMoney(tax, currency)}</span>
-          </div>}
           {gap != null && gap !== 0 && (
             <p className="mt-1 text-xs text-ink-500">
               مجموع الفاتورة {formatMoney(result.total ?? 0, currency)}، والفرق <span className={gap > 0 ? "text-over-600" : "text-save-600"}>{formatMoney(Math.abs(gap), currency)}</span>. راجع الأسطر قبل التأكيد.
@@ -151,8 +155,9 @@ export function ReceiptImport({
           {result.confidence === "low" && <p className="mt-1 text-xs text-over-600">الصورة مو واضحة مرة، راجع المبالغ زين.</p>}
           {mixed&&<p className="text-sm">للحفاظ على توزيع المراحل، أضف البنود منفصلة.</p>}
           {incomplete&&<p role="alert">أكمل اسم وسعر كل بند محدد أو ألغِ اختياره.</p>}
+          {needsConfirm&&<label className="mt-2 flex items-start gap-2 rounded-xl bg-saffron-100 p-3 text-sm text-saffron-800"><input type="checkbox" className="mt-1 accent-teal-700" checked={acceptGap} onChange={e=>setAcceptGap(e.target.checked)}/>المجموع {formatMoney(sum,currency)} لا يطابق إجمالي الفاتورة {formatMoney(result.total??0,currency)}. أؤكد الإضافة بهذا الفرق.</label>}
           <div className="mt-4 grid gap-2 sm:grid-cols-2">
-            <Button onClick={() => save(false)} disabled={incomplete||!rate||rate<=0||!chosen.length}>
+            <Button onClick={() => save(false)} disabled={incomplete||!rate||rate<=0||!chosen.length||(needsConfirm&&!acceptGap)}>
               أضف {chosen.length} {chosen.length === 1 ? "بند" : "بنود"}
             </Button>
             <Button variant="secondary" onClick={() => save(true)} disabled={mixed||!rate||rate<=0||(!result.total&&!chosen.length)}>

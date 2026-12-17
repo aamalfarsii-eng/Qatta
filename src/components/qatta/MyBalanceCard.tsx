@@ -21,7 +21,7 @@ export function MyBalanceCard({ bundle, meId, onOpenSettlement }: { bundle: Even
 
   return (
     <Card className="p-4">
-      <button onClick={onOpenSettlement} className="flex w-full items-center justify-between gap-3 text-right">
+      <button onClick={onOpenSettlement} className="flex w-full items-center justify-between gap-3 text-start">
         <div className="min-w-0">
           <p className="text-xs text-ink-500">{owe ? "عليك" : owed ? "لك" : "حسابك"}</p>
           <p className={cx("num text-2xl font-black", owe ? "text-over-600" : owed ? "text-save-600" : "text-ink-900")}>

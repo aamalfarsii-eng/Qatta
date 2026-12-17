@@ -1,4 +1,7 @@
 "use client";
+import { Snags } from "./Snags";
+import { Mascot } from "@/components/art/Mascot";
+import { ask, tell } from "@/lib/dialog";
 
 // لوحة المشروع: دائرة الإنجاز، المراحل كدوائر متصلة، الأقسام والمهام، والفريق بأدواره
 import {ProjectOverview,type PaymentAction} from "./ProjectOverview";
@@ -39,8 +42,7 @@ import {
   sortedPhases,
   visibleTasks,
 } from "@/lib/project";
-import { ArtLighthouse } from "../art/SeaArt";
-import { Badge, Button, Card, Field, Select, Sheet, TextInput, cx } from "../ui";
+import { AmountInput, Badge, Button, Card, Field, Select, Sheet, TextInput, cx } from "../ui";
 import { Icon } from "../Icon";
 
 const RING: Record<WorkStatus, string> = {
@@ -248,13 +250,14 @@ export function ProjectBoard({ paymentAction,taskFocus,onTaskSaved,
         setPicked(id);
         requestAnimationFrame(()=>document.getElementById("project-phase-details")?.scrollIntoView({block:"start"}));
       }}/>
+      {phases.length > 0 && <Snags bundle={bundle} tasks={shown} role={role} actorName={profile.displayName} mine={mine} commit={commitTask} nextSort={nextSort(tasks)} />}
       <div id="project-phase-details" className="scroll-mt-24"/>
       {/* القوالب لما يكون المشروع فاضي */}
       {phases.length === 0 && (
         <Card className="space-y-4 p-5">
           <div className="flex items-center gap-4">
             <div className="w-24 shrink-0">
-              <ArtLighthouse />
+              <Mascot mood="hello" size={96} />
             </div>
             <div>
               <p className="title-md">ابدأ من قالب</p>
@@ -271,7 +274,7 @@ export function ProjectBoard({ paymentAction,taskFocus,onTaskSaved,
                       const next = applyTemplate(event, t);
                       onChange({ ...bundle, event: next });
                       setPicked(next.phases?.[0]?.id ?? null);
-                      notify(`أُضيفت مراحل «${t.name}»`);
+                      notify(next.phases?.some((p) => p.budget && !event.phases?.some((e) => e.id === p.id)) ? `أُضيفت مراحل «${t.name}» ووُزّعت الميزانية عليها حسب القالب` : `أُضيفت مراحل «${t.name}»`);
                     }}
                     className="press rounded-2xl border border-sand-200 bg-surface p-3 text-start hover:border-teal-600"
                   >
@@ -339,8 +342,8 @@ export function ProjectBoard({ paymentAction,taskFocus,onTaskSaved,
           role={role}
           mine={mine}
           onPatch={(patch) => patchPhase(selected.id, patch)}
-          onRemove={() => {
-            if (!confirm(`حذف مرحلة «${selected.title}»؟ مهامها ومصاريفها تبقى بدون مرحلة.`)) return;
+          onRemove={async () => {
+            if (!(await ask(`حذف مرحلة «${selected.title}»؟ مهامها ومصاريفها تبقى بدون مرحلة.`))) return;
             const next = removePhase(bundle, selected.id);
             onChange(next);
             for (const t of next.tasks ?? []) if (t.phaseId === null && tasks.find((o) => o.id === t.id)?.phaseId === selected.id) void storage.saveTask(t).then(saved=>onTaskSaved(saved,false)).catch(()=>notify("تعذّر تحديث ارتباط المهمة بالمرحلة. أعد فتح المشروع."));
@@ -471,12 +474,15 @@ function PhasePanel({
         </div>
       </div>
 
-      <Field label="وزن المرحلة في الإنجاز" hint="الوزن ٢ يعادل ضعف مرحلة وزنها ١. كل المراحل تبدأ بوزن متساوٍ.">
+      <Field label="ميزانية المرحلة (اختياري)" hint={phase.budget ? (planned > phase.budget ? `المخطط في البنود أعلى من الميزانية بـ ${formatMoney(planned - phase.budget, bundle.event.baseCurrency)}` : `باقي للتخطيط ${formatMoney(phase.budget - planned, bundle.event.baseCurrency)}${actual > phase.budget ? ` · المدفوع تجاوزها بـ ${formatMoney(actual - phase.budget, bundle.event.baseCurrency)}` : ""}`) : "حدّد سقفًا لتظهر المقارنة بالمخطط والمدفوع"}>
+        <AmountInput key={phase.id + "-b-" + (phase.budget ?? "")} value={phase.budget ?? null} nullable disabled={!manage} ariaLabel="ميزانية المرحلة" onCommit={(v) => { if (v !== (phase.budget ?? null) && (v === null || v >= 0)) onPatch({ budget: v }); }} />
+      </Field>
+      <Field label="وزن المرحلة في الإنجاز" hint="الوزن 2 يعادل ضعف مرحلة وزنها 1. كل المراحل تبدأ بوزن متساوٍ.">
         <TextInput key={phase.id+"-"+phase.progressWeight} type="number" min={1} max={100} disabled={!manage} defaultValue={phase.progressWeight||1} onBlur={e=>{const n=Number(e.target.value);if(n>=1&&n<=100&&Number.isInteger(n))onPatch({progressWeight:n});else e.target.value=String(phase.progressWeight||1)}}/>
       </Field>
       <div className="grid gap-3 sm:grid-cols-3">
         <Field label="الحالة">
-          <Select disabled={!manage} value={phase.status} onChange={e=>{if(e.target.value==="done"&&own.some(t=>t.status!=="done"))return alert("أنهِ المهام واعتمدها قبل إغلاق المرحلة");onPatch({status:e.target.value as ProjectPhase["status"],pauseReason:e.target.value==="paused"?phase.pauseReason??"":null})}}>
+          <Select disabled={!manage} value={phase.status} onChange={e=>{if(e.target.value==="done"&&own.some(t=>t.status!=="done"))return void tell("أنهِ المهام واعتمدها قبل إغلاق المرحلة");onPatch({status:e.target.value as ProjectPhase["status"],pauseReason:e.target.value==="paused"?phase.pauseReason??"":null})}}>
             {PHASE_STATUSES.map((s) => (
               <option key={s} value={s}>
                 {WORK_STATUS[s]}
@@ -531,8 +537,8 @@ function PhasePanel({
                     size="sm"
                     variant="ghost"
                     aria-label={`حذف قسم ${section.title}`}
-                    onClick={() => {
-                      if (list.length && !confirm(`حذف قسم «${section.title}»؟ مهامه تنتقل إلى «عام».`)) return;
+                    onClick={async () => {
+                      if (list.length && !(await ask(`حذف قسم «${section.title}»؟ مهامه تنتقل إلى «عام».`))) return;
                       patchSections(sections.filter((s) => s.id !== section.id));
                     }}
                   >
@@ -837,8 +843,8 @@ function TaskForm({
           <Button
             size="lg"
             variant="ghost"
-            onClick={() => {
-              if (!confirm(`حذف «${task.title}»؟`)) return;
+            onClick={async () => {
+              if (!(await ask(`حذف «${task.title}»؟`))) return;
               void Promise.resolve(onDelete(task)).then(ok=>{if(ok)onClose()});
             }}
           >

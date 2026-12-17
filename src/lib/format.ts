@@ -1,4 +1,15 @@
-const dateFormat = new Intl.DateTimeFormat("ar-SA-u-ca-gregory-nu-latn", { day: "numeric", month: "short", year: "numeric" });
+import { getLang } from "./i18n.ts";
+
+const dateFormats = new Map<string, Intl.DateTimeFormat>();
+function dateFormat(): Intl.DateTimeFormat {
+  const lang = getLang();
+  let f = dateFormats.get(lang);
+  if (!f) {
+    f = new Intl.DateTimeFormat(lang === "en" ? "en-GB" : "ar-SA-u-ca-gregory-nu-latn", { day: "numeric", month: "short", year: "numeric" });
+    dateFormats.set(lang, f);
+  }
+  return f;
+}
 const formats = new Map<string,Intl.NumberFormat>();
 function numberFormat(min:number,max:number){
   const key=min+"-"+max;
@@ -16,18 +27,27 @@ const CURRENCY_AR: Record<string, string> = {
   QAR: "ر.ق", BHD: "د.ب", OMR: "ر.ع", EGP: "ج.م", TRY: "₺", JPY: "¥",
 };
 
+// بالإنجليزي: الرموز المعروفة عالميًا، وغيرها بالرمز الدولي (SAR)
+const CURRENCY_EN: Record<string, string> = { USD: "$", EUR: "€", GBP: "£", JPY: "¥", TRY: "₺" };
+
 export function currencySymbol(code: string): string {
+  if (getLang() === "en") return CURRENCY_EN[code] ?? code;
   return CURRENCY_AR[code] ?? code;
 }
 
 /** 15,000.50 ر.س — نستخدم أرقاماً إنجليزية لسهولة القراءة والنسخ */
 export function formatMoney(amount: number, currency = "SAR", opts: { decimals?: boolean } = {}): string {
+  return `${formatAmount(amount, currency, opts)} ${currencySymbol(currency)}`;
+}
+
+/** المبلغ بدون رمز العملة وبنفس دقة formatMoney: هللات فقط إذا وُجدت */
+export function formatAmount(amount: number, currency = "SAR", opts: { decimals?: boolean } = {}): string {
   const v = Number.isFinite(amount) ? amount : 0;
   const precision = currency==="JPY"?0:["KWD","BHD","OMR"].includes(currency)?3:2;
-  const hasFraction = !Number.isInteger(v);
+  const scaled = Math.round(v * 10 ** precision) / 10 ** precision;
+  const hasFraction = !Number.isInteger(scaled);
   const digits = opts.decimals === false ? 0 : hasFraction ? precision : 0;
-  const s = numberFormat(digits,digits).format(v);
-  return `${s} ${currencySymbol(currency)}`;
+  return numberFormat(digits,digits).format(scaled);
 }
 
 export function formatNumber(v: number, maxFraction = 2): string {
@@ -44,7 +64,7 @@ export function formatDate(iso: string | null | undefined): string {
   if (!iso) return "—";
   const d = new Date(iso.length === 10 ? iso + "T00:00:00" : iso);
   if (Number.isNaN(d.getTime())) return iso;
-  return dateFormat.format(d);
+  return dateFormat().format(d);
 }
 
 /** تحويل نص رقمي (قد يحتوي أرقاماً عربية وفواصل) إلى رقم */
@@ -64,3 +84,17 @@ export function parseAmountInput(raw: string): number | null {
   return Number.isFinite(n) ? n : null;
 }
 
+
+const hijriFormats = new Map<string, Intl.DateTimeFormat>();
+/** التاريخ الهجري (أم القرى) الموافق لتاريخ ميلادي yyyy-mm-dd، مثل «4 رجب 1448 هـ» */
+export function hijriLabel(iso: string | null | undefined, lang: "ar" | "en" = getLang()): string {
+  if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return "";
+  const d = new Date(iso + "T12:00:00");
+  if (Number.isNaN(d.getTime())) return "";
+  let f = hijriFormats.get(lang);
+  if (!f) {
+    f = new Intl.DateTimeFormat(lang === "en" ? "en-u-ca-islamic-umalqura" : "ar-SA-u-ca-islamic-umalqura-nu-latn", { day: "numeric", month: "long", year: "numeric" });
+    hijriFormats.set(lang, f);
+  }
+  return f.format(d);
+}

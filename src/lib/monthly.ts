@@ -7,6 +7,7 @@
 import type { EventBundle, ExpenseItem, Participant, QattaMonth } from "../types/budget.ts";
 import { invalidSettlementItems, computeBalances, money } from "./accounting.ts";
 import { nowIso, uuid } from "./ids.ts";
+import { dateLocale } from "./i18n.ts";
 
 // ---------- مفاتيح الشهور YYYY-MM ----------
 
@@ -34,7 +35,7 @@ export const prevMonthKey = (key: string): string => addMonths(key, -1);
 export function formatMonth(key: string): string {
   const [y, m] = key.split("-").map(Number);
   try {
-    return new Intl.DateTimeFormat("ar-SA-u-ca-gregory-nu-latn", { month: "long", year: "numeric" }).format(new Date(y, m - 1, 1));
+    return new Intl.DateTimeFormat(dateLocale(), { month: "long", year: "numeric" }).format(new Date(y, m - 1, 1));
   } catch {
     return key;
   }
@@ -249,6 +250,14 @@ function hasHistoryBefore(bundle: EventBundle, p: Participant, key: string, toda
     }) ||
     bundle.settlements.some((s) => monthOf(s) < key && (s.fromParticipantId === p.id || s.toParticipantId === p.id))
   );
+}
+
+/** مدفوعات أو تحويلات للمشارك من هذا الشهر وما بعده: إخراجه يلغيها ويغيّر أرصدة الآخرين */
+export function moneyFromMonth(bundle: EventBundle, participantId: string, key: string, today: Date = new Date()): number {
+  const fallback = latestMonthKey(bundle, today);
+  const paid = bundle.items.filter((i) => itemMonthKey(i, fallback) >= key && (i.paidByParticipantId === participantId || (i.payers ?? []).some((x) => x.participantId === participantId)) && i.actualAmount);
+  const moved = bundle.settlements.filter((s) => itemMonthKey(s, fallback) >= key && (s.fromParticipantId === participantId || s.toParticipantId === participantId));
+  return paid.length + moved.length;
 }
 
 /**

@@ -1,15 +1,18 @@
 "use client";
+import { ask, tell } from "@/lib/dialog";
 
 import { useEffect, useState } from "react";
 import type { EventBundle, Participant, Profile } from "@/types/budget";
 import { computeBalances } from "@/lib/accounting";
 import { createParticipant } from "@/lib/factory";
 import { formatMoney } from "@/lib/format";
-import { activeParticipants, formatMonth, monthlyBalances, prevMonthKey, removeFromMonth, setWeightFrom, weightIn } from "@/lib/monthly";
-import { DEFAULT_COUNTRY_CODE, formatPhoneDisplay, isValidPhone, looksLikePhone, normalizePhone } from "@/lib/phone";
+import { participantLinks, removeParticipantSafely } from "@/lib/accounting";
+import { splitsV2Enabled } from "@/lib/features";
+import { moneyFromMonth, activeParticipants, formatMonth, monthlyBalances, prevMonthKey, removeFromMonth, setWeightFrom, weightIn } from "@/lib/monthly";
+import { DEFAULT_COUNTRY_CODE, formatPhoneDisplay, isValidPhone, looksLikePhone, normalizePhone, toLatinDigits } from "@/lib/phone";
 import type { ContactResult, StorageAdapter } from "@/lib/storage";
 import { contactsSupported, inviteText, isIOS, pickContacts, pickProblem, smsTo, whatsappTo } from "@/lib/contacts";
-import { Badge, Button, Card, SectionTitle, TextInput, cx } from "../ui";
+import { Avatar, Badge, Button, Card, SectionTitle, TextInput, cx } from "../ui";
 import { Icon } from "../Icon";
 
 export function ParticipantsManager({
@@ -162,10 +165,10 @@ export function ParticipantsManager({
     onChange({ ...bundle, participants: bundle.participants.map((p) => (p.id === id ? { ...p, ...patch } : p)) });
 
   // في القطة الشهرية تتغير الحصة من الشهر المفتوح وما بعده، والشهور السابقة تبقى بحصتها
-  const changeWeight = (p: Participant, weight: number) => {
+  const changeWeight = async (p: Participant, weight: number) => {
     if(event.type==="project"){
       if(weight===0&&!bundle.participants.some(x=>x.id!==p.id&&x.weight>0))return notify("يلزم شريك مالي واحد على الأقل");
-      if(weight!==p.weight&&bundle.items.length&&!confirm("تغيير الحصة يعيد حساب توزيع مصاريف المشروع السابقة والتسويات. متابعة؟"))return;
+      if(weight!==p.weight&&bundle.items.length&&!(await ask("تغيير الحصة يعيد حساب توزيع مصاريف المشروع السابقة والتسويات. متابعة؟")))return;
     }
     if (!monthKey) return updateParticipant(p.id, { weight });
     onChange(setWeightFrom(bundle, p.id, monthKey, weight));
@@ -177,27 +180,29 @@ export function ParticipantsManager({
     return !!full?.weightHistory?.some((s) => s.from === monthKey) && weightIn(full, prevMonthKey(monthKey)) !== p.weight;
   };
 
-  const remove = (p: Participant) => {
+  const remove = async (p: Participant) => {
     if (monthKey) {
-      if (!confirm(`إخراج ${p.displayName} من ${formatMonth(monthKey)} وما بعده؟ حسابات الشهور السابقة تبقى كما هي.`)) return;
+      if (moneyFromMonth(bundle, p.id, monthKey)) {
+        await tell(`${p.displayName} له مدفوعات أو تحويلات في ${formatMonth(monthKey)}. إخراجه الآن يلغيها ويغيّر أرصدة الباقين. غيّر الدافع أو احذف التحويل أولاً، أو أخرجه من الشهر التالي.`);
+        return;
+      }
+      if (!(await ask(`إخراج ${p.displayName} من ${formatMonth(monthKey)} وما بعده؟ حسابات الشهور السابقة تبقى كما هي.`))) return;
       onChange(removeFromMonth(bundle, p.id, monthKey));
       notify(`خرج ${p.displayName} من المصروف المشترك`);
       return;
     }
-    const bal = balances.find((b) => b.participantId === p.id);
-    if (bal && (bal.paid > 0 || bundle.settlements.some((s) => s.fromParticipantId === p.id || s.toParticipantId === p.id))) {
-      if (!confirm(`${p.displayName} لديه مدفوعات أو تحويلات مسجلة. حذفه سيلغي ربطها بالبنود. متابعة؟`)) return;
+    // المرتبط بمبالغ لا يُحذف حتى لا تتغير أرصدة الآخرين: يبقى بحصة صفر وتُجمّد أنصبته السابقة
+    const links = participantLinks(bundle, p.id);
+    if (links.linked && !splitsV2Enabled()) {
+      await tell(`${p.displayName} مرتبط بمبالغ أو تحويلات، وحذفه يغيّر أرصدة الآخرين. استبعده من البنود الجديدة أو سوِّ حساباته أولاً.`);
+      return;
     }
-    onChange({
-      ...bundle,
-      participants: participants.filter((x) => x.id !== p.id),
-      items: bundle.items.map((i) => ({
-        ...i,
-        paidByParticipantId: i.paidByParticipantId === p.id ? null : i.paidByParticipantId,
-        excludedParticipantIds: i.excludedParticipantIds.filter((x) => x !== p.id),
-      })),
-      settlements: bundle.settlements.filter((s) => s.fromParticipantId !== p.id && s.toParticipantId !== p.id),
-    });
+    if (links.linked) {
+      if (!(await ask(`${p.displayName} مرتبط بـ ${links.paidItems.length + links.owedItems.length} بند و${links.settlements.length} تحويل. لن يُحذف حتى تبقى الحسابات صحيحة: سيخرج من البنود الجديدة وتبقى مبالغه السابقة كما هي. متابعة؟`))) return;
+    } else if (!(await ask(`حذف ${p.displayName}؟`))) return;
+    const result = removeParticipantSafely(bundle, p.id);
+    onChange(result.bundle);
+    notify(result.mode === "deleted" ? `حُذف ${p.displayName}` : `أُخرج ${p.displayName} من البنود الجديدة وبقيت حساباته السابقة`);
   };
 
   const totalWeight = participants.reduce((a, p) => a + p.weight, 0);
@@ -227,7 +232,7 @@ export function ParticipantsManager({
               key={(r.profileId ?? "") + (r.phoneNormalized ?? r.displayName)}
               onClick={() => addContact(r)}
               disabled={alreadyIn(r.phoneNormalized)}
-              className="flex w-full items-center justify-between rounded-xl border border-sand-200 px-3 py-2 text-right hover:border-teal-600 disabled:opacity-50"
+              className="flex w-full items-center justify-between rounded-xl border border-sand-200 px-3 py-2 text-start hover:border-teal-600 disabled:opacity-50"
             >
               <span>
                 <span className="block text-sm font-semibold">{r.displayName}</span>
@@ -273,7 +278,7 @@ export function ParticipantsManager({
             return (
               <li key={p.id} className="px-4 py-3">
                 <div className="flex items-start gap-3">
-                <div className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-teal-50 font-bold text-teal-800">{p.displayName.slice(0, 1)}</div>
+                <Avatar name={p.displayName} size={40} />
                 <div className="min-w-0 flex-1">
                   <p className="flex flex-wrap items-center gap-1.5 text-sm font-semibold">
                     <bdi className="min-w-0 break-words">{p.displayName}</bdi>
@@ -434,9 +439,10 @@ function GuestPhone({
     <div className="flex gap-2" dir="ltr">
       <TextInput
         value={value}
-        onChange={(e) => setValue(e.target.value)}
+        onChange={(e) => setValue(toLatinDigits(e.target.value))}
         inputMode="tel"
         type="tel"
+        dir="ltr"
         placeholder="05x xxx xxxx"
         aria-label={`رقم جوال ${name}`}
         className="h-9 min-w-0 flex-1 text-left"

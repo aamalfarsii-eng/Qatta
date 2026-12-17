@@ -1,4 +1,5 @@
 "use client";
+import { ask } from "@/lib/dialog";
 import {contractTotals} from "@/lib/contract";
 import {money,itemPlannedBase,itemActualBase} from "@/lib/accounting";
 import {ContractPanel} from "./ContractPanel";
@@ -10,6 +11,7 @@ import {uuid} from "@/lib/ids";
 import {today} from "@/lib/project";
 import {formatMoney,formatDate} from "@/lib/format";
 import type {EventBundle} from "@/types/budget";
+import { dateLocale } from "@/lib/i18n";
 
 type Kind="contract"|"plan"|"proof";
 type Entry={contractor?:string|null;id:string;kind:Kind;title:string;body:string;amount:number|null;warranty:string|null;phase:string|null;attachment:string|null;updated_at:string};
@@ -27,7 +29,7 @@ export function ProjectRecords({updateItems,editItem,bundle,seed,clear,add}:{upd
  const [msg,say]=useState(""),[busy,setBusy]=useState(false),[refresh,reload]=useState(0);
  const [open,show]=useState(false),[ready,setReady]=useState(false);
  function fresh(kind:Kind,body=""):Entry{return {kind,id:uuid(),title:"",body,amount:null,warranty:null,phase:null,attachment:null,updated_at:""}}
- useEffect(()=>{if(seed){if(draft&&!confirm("استبدال المسودة الحالية بالتوصية؟")){clear();return}show(true);search("");choose("");setTab("plan");setDraft(fresh("plan",seed));setFile(null);say("");clear();requestAnimationFrame(()=>document.getElementById("project-files")?.scrollIntoView({block:"start"}))}},[seed]);
+ useEffect(()=>{if(seed)void (async()=>{if(draft&&!(await ask("استبدال المسودة الحالية بالتوصية؟"))){clear();return}show(true);search("");choose("");setTab("plan");setDraft(fresh("plan",seed));setFile(null);say("");clear();requestAnimationFrame(()=>document.getElementById("project-files")?.scrollIntoView({block:"start"}))})()},[seed]);
  useEffect(()=>{
   if(!open||!db)return;
   let live=true;setReady(false);
@@ -49,7 +51,7 @@ export function ProjectRecords({updateItems,editItem,bundle,seed,clear,add}:{upd
    let attachment=draft.attachment;
    if(file){
     const ext=({"application/pdf":"pdf","image/jpeg":"jpg","image/png":"png","image/webp":"webp"} as Record<string,string>)[file.type];
-    if(!ext||file.size>10485760){say("اختر صورة أو PDF بحد أقصى ١٠ ميجابايت.");return}
+    if(!ext||file.size>10485760){say("اختر صورة أو PDF بحد أقصى 10 ميجابايت.");return}
     attachment=event_id+"/"+uuid()+"."+ext;
     const up=await db.storage.from("project-docs").upload(attachment,file);
     if(up.error){say("لم يُرفع الملف. تحقق من الاتصال والصلاحيات.");return}
@@ -68,7 +70,7 @@ export function ProjectRecords({updateItems,editItem,bundle,seed,clear,add}:{upd
  const patch=(x:Partial<Entry>)=>setDraft(d=>d?{...d,...x}:null);
  const [query,search]=useState(""),[filter,choose]=useState("");
  const day=today(),soon=new Date(Date.parse(day)+30*86400000).toISOString().slice(0,10);
- const status=(w:string|null)=>!w?"":w<day?"منتهٍ":w===day?"ينتهي اليوم":w<=soon?"ينتهي خلال ٣٠ يومًا":"ساري";
+ const status=(w:string|null)=>!w?"":w<day?"منتهٍ":w===day?"ينتهي اليوم":w<=soon?"ينتهي خلال 30 يومًا":"ساري";
  const norm=(s:string)=>s.toLowerCase().replace(/[أإآ]/g,"ا").replace(/[ً-ٟـ]/g,"").trim();
  const [supplier,selectSupplier]=useState("");
  const suppliers=new Map<string,Entry[]>();
@@ -92,10 +94,10 @@ export function ProjectRecords({updateItems,editItem,bundle,seed,clear,add}:{upd
  return <details id="project-files" className="scroll-mt-24 rounded-2xl border border-sand-200 bg-white p-3 text-sm" open={open} onToggle={e=>show(e.currentTarget.open)}>
  <summary className="cursor-pointer py-2 font-bold">ملف المشروع · العقود والتوثيق والتوصيات والسجل</summary>
  {!db?<p>يتطلب ملف المشروع تسجيل الدخول السحابي.</p>:<>
- <div className="my-2 flex flex-wrap gap-1">{(["contract","proof","plan","history"] as const).map((k,i)=><button key={k} disabled={busy} aria-pressed={tab===k} className={tab===k?"rounded-xl bg-teal-800 p-2 text-white":btn} onClick={()=>{if(draft&&!confirm("ترك التعديلات غير المحفوظة؟"))return;setDraft(null);setFile(null);search("");choose("");selectSupplier("");setTab(k);say("");reload(n=>n+1)}}>{["العقود","التوثيق","التوصيات","السجل"][i]}</button>)}</div>
+ <div className="my-2 flex flex-wrap gap-1">{(["contract","proof","plan","history"] as const).map((k,i)=><button key={k} disabled={busy} aria-pressed={tab===k} className={tab===k?"rounded-xl bg-teal-800 p-2 text-white":btn} onClick={async ()=>{if(draft&&!(await ask("ترك التعديلات غير المحفوظة؟")))return;setDraft(null);setFile(null);search("");choose("");selectSupplier("");setTab(k);say("");reload(n=>n+1)}}>{["العقود","التوثيق","التوصيات","السجل"][i]}</button>)}</div>
  <p role="status">{msg}</p>
- {tab==="history"?<><p>آخر ١٠٠ عملية على المهام والمصاريف وملف المشروع منذ تفعيل السجل</p>
- {ready&&logs.map(l=><p key={l.id} className="border-b border-sand-100 py-2">{l.actor_name||"غير محدد"} · {actions[l.action]} {names[l.source]} · {l.label}<small className="block">{new Date(l.created_at).toLocaleString("ar-SA-u-ca-gregory")}</small></p>)}
+ {tab==="history"?<><p>آخر 100 عملية على المهام والمصاريف وملف المشروع منذ تفعيل السجل</p>
+ {ready&&logs.map(l=><p key={l.id} className="border-b border-sand-100 py-2">{l.actor_name||"غير محدد"} · {actions[l.action]} {names[l.source]} · {l.label}<small className="block">{new Date(l.created_at).toLocaleString(dateLocale())}</small></p>)}
  {ready&&!logs.length&&<p>لا توجد عمليات بعد.</p>}</>:<>
  {tab==="contract"&&<p className="my-2">احفظ العقد ثم وزّع قيمته على المراحل أو اربط دفعات مسجّلة. تدخل البنود الموزّعة فقط في الميزانية.</p>}
  {ready&&!draft&&tab==="contract"&&suppliers.size>0&&<section className="my-3 space-y-2">
@@ -118,7 +120,7 @@ export function ProjectRecords({updateItems,editItem,bundle,seed,clear,add}:{upd
    <p>قيمة العقود {value===null?"غير مكتملة":fmt(value)} · المدفوع {fmt(paid)}</p>
    {balance!==null&&<p>{balance<0?"زيادة مدفوعة ":"المتبقي "}{fmt(Math.abs(balance))}</p>}
    {overdue.length>0&&<p className="font-bold text-red-800">دفعات متأخرة ({overdue.length}) · {fmt(sum(overdue.map(i=>itemPlannedBase(i,cur)-(itemActualBase(i,cur)??0))))}</p>}
-   {warranties.length>0&&<p>ضمانات تنتهي خلال ٣٠ يومًا · {warranties.length}</p>}
+   {warranties.length>0&&<p>ضمانات تنتهي خلال 30 يومًا · {warranties.length}</p>}
    {selected&&<><small>الملخص يشمل كل عقود الجهة بصرف النظر عن فلاتر القائمة.</small>
    {overdue.map(i=><button className="block w-full border-t py-2 text-start" key={i.id} onClick={()=>editItem(i)}>{bundle.event.phases?.find(p=>p.id===i.phaseId)?.title||"بدون مرحلة"} · {i.title} · {formatDate(i.dueDate)} · مراجعة الدفعة</button>)}
    {warranties.map(c=><p key={c.id}>{c.title} · نهاية الضمان {formatDate(c.warranty)}</p>)}</>}
@@ -127,7 +129,7 @@ export function ProjectRecords({updateItems,editItem,bundle,seed,clear,add}:{upd
  </section>}
  {!draft&&<div className="my-3 space-y-2">
  <input type="search" className={field} aria-label="بحث في القسم" placeholder="ابحث بالعنوان أو التفاصيل أو المرحلة" value={query} onChange={e=>search(e.target.value)}/>
- {tab==="contract"&&<select className={field} aria-label="تصفية الضمان" value={filter} onChange={e=>choose(e.target.value)}><option value="">كل العقود</option><option value="soon">ضمان ينتهي خلال ٣٠ يومًا</option><option value="expired">ضمان منتهٍ</option></select>}
+ {tab==="contract"&&<select className={field} aria-label="تصفية الضمان" value={filter} onChange={e=>choose(e.target.value)}><option value="">كل العقود</option><option value="soon">ضمان ينتهي خلال 30 يومًا</option><option value="expired">ضمان منتهٍ</option></select>}
  </div>}
  {tab==="proof"&&!draft&&<>
  <div className="mb-3 flex flex-wrap gap-2">
@@ -154,21 +156,21 @@ export function ProjectRecords({updateItems,editItem,bundle,seed,clear,add}:{upd
  {(tab==="contract"||tab==="proof")&&<><label className="block">المقاول أو المورد<input className={field} list="contractors-list" placeholder="الاسم فقط، لا يلزم حساب" maxLength={160} value={draft.contractor??""} onChange={e=>patch({contractor:e.target.value})}/><datalist id="contractors-list">{Array.from(new Set([...records.map(r=>r.contractor),...bundle.participants.filter(p=>p.projectRole==="contractor").map(p=>p.displayName)].filter(Boolean))).map(n=><option key={n} value={n!}/>)}</datalist></label><label className="block">{tab==="contract"?"قيمة العقد":"المبلغ للتوثيق فقط"} ({bundle.event.baseCurrency})<input className={field} type="number" min="0" step="any" value={draft.amount??""} onChange={e=>patch({amount:e.target.value?Number(e.target.value):null})}/></label>
  <label className="block">انتهاء الضمان<input className={field} type="date" value={draft.warranty||""} onChange={e=>patch({warranty:e.target.value||null})}/></label></>}
  {draft.attachment&&<p>المرفق محفوظ في التخزين. لا حاجة لإعادة رفعه.</p>}
- {!draft.attachment&&<label className="block">صورة أو PDF حتى ١٠ ميجابايت<input className={field} type="file" accept="image/jpeg,image/png,image/webp,application/pdf" onChange={e=>setFile(e.target.files?.[0]||null)}/></label>}
+ {!draft.attachment&&<label className="block">صورة أو PDF حتى 10 ميجابايت<input className={field} type="file" accept="image/jpeg,image/png,image/webp,application/pdf" onChange={e=>setFile(e.target.files?.[0]||null)}/></label>}
  <button className={btn} disabled={tab==="proof"&&draft.title.startsWith(quote)&&(!draft.contractor?.trim()||!draft.title.slice(quote.length).trim()||draft.amount==null)||!draft.title.trim()||(draft.amount??0)<0} onClick={()=>void save()}>{busy?"جارٍ الحفظ…":"حفظ"}</button>
  <button className="p-2" onClick={()=>{setDraft(null);setFile(null)}}>إلغاء</button>
  </fieldset>}
  {ready&&!list.length&&!draft&&<p className="py-2">{query||filter?"لا توجد نتائج مطابقة.":"لا توجد سجلات في هذا القسم."}</p>}
  {ready&&list.map(x=><div key={x.id} className="space-y-2 break-words border-t border-sand-200 py-3">
  <b>{x.title}</b> {bundle.event.phases?.find(p=>p.id===x.phase)?.title}
- {x.kind==="contract"&&<ContractPanel b={bundle} contract={x} update={updateItems} edit={editItem}/>}
+ {x.kind==="contract"&&<ContractPanel b={bundle} contract={x} update={updateItems} edit={editItem} changes={records.filter(r=>r.kind==="proof"&&r.title.startsWith("عمل إضافي")&&!!x.contractor?.trim()&&r.contractor?.trim()===x.contractor.trim())}/>}
  {x.kind!=="contract"&&x.amount!=null&&<p>{formatMoney(x.amount,bundle.event.baseCurrency)}</p>}
  {x.warranty&&<p>الضمان · {formatDate(x.warranty)} {"· "+status(x.warranty)}</p>}
  <p className="whitespace-pre-wrap">{x.body}</p>
  <div className="flex flex-wrap gap-1">
  {x.attachment&&<ProjectAttachment key={x.attachment} eventId={event_id} path={x.attachment} title={x.title}/>}
  <button disabled={!!draft||busy} className={btn} onClick={()=>{setDraft(x);say("");document.getElementById("project-files")?.scrollIntoView()}}>تعديل</button>
- {tab==="plan"&&<button disabled={busy||!!draft||bundle.tasks?.some(t=>t.title===x.title&&t.notes===x.body)} className={btn} onClick={async()=>{if(!confirm("ستظهر المهمة وتفاصيلها لمن يستطيع عرضها في الفريق. إضافة؟"))return;setBusy(true);try{if(await add(x.title,x.body,x.phase))say("أُضيفت المهمة")}finally{setBusy(false)}}}>تحويل إلى مهمة</button>}
+ {tab==="plan"&&<button disabled={busy||!!draft||bundle.tasks?.some(t=>t.title===x.title&&t.notes===x.body)} className={btn} onClick={async()=>{if(!(await ask("ستظهر المهمة وتفاصيلها لمن يستطيع عرضها في الفريق. إضافة؟")))return;setBusy(true);try{if(await add(x.title,x.body,x.phase))say("أُضيفت المهمة")}finally{setBusy(false)}}}>تحويل إلى مهمة</button>}
  </div></div>)}</>}
  </>}</details>
 }

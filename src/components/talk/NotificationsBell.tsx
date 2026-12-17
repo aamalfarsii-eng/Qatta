@@ -64,7 +64,7 @@ export function NotificationsBell({ userId, onOpenEvent }: { userId: string; onO
             {list.filter(n=>!onlyUnread||!n.readAt).map((n) => (
               <li key={n.id}>
                 <button
-                  className={cx("flex w-full items-start gap-3 py-3 text-right", n.readAt && "opacity-60")}
+                  className={cx("flex w-full items-start gap-3 py-3 text-start", n.readAt && "opacity-60")}
                   onClick={() => {
                     if (!n.readAt) {
                       setList((l) => l.map((x) => (x.id === n.id ? { ...x, readAt: new Date().toISOString() } : x)));
@@ -82,7 +82,7 @@ export function NotificationsBell({ userId, onOpenEvent }: { userId: string; onO
                   <span className="min-w-0 flex-1">
                     <span className="block text-sm text-ink-900">{n.title}</span>
                     {n.body && <span className="mt-0.5 block truncate text-xs text-ink-500">{n.body}</span>}
-                    <span className="mt-0.5 block text-[10px] text-ink-500">{timeAgo(n.createdAt)}</span>
+                    <span className="mt-0.5 block text-2xs text-ink-500">{timeAgo(n.createdAt)}</span>
                   </span>
                   {!n.readAt && <span aria-hidden className="mt-2 h-2 w-2 shrink-0 rounded-full bg-saffron-500" />}
                 </button>

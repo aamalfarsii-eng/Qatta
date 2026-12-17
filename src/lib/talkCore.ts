@@ -1,5 +1,6 @@
 // دوال التواصل الصرفة (بلا شبكة) — مختبرة في tests/talk.test.ts
 
+import { dateLocale } from "./i18n.ts";
 export interface MentionTarget { id: string; displayName: string }
 // ------------------------------------------------------------
 // دوال صرفة (مختبرة)
@@ -58,7 +59,7 @@ export function timeAgo(iso: string, now: Date = new Date()): string {
   const hours = Math.floor(mins / 60);
   if (hours < 24) return `قبل ${hours} س`;
   if (hours < 48) return "أمس";
-  return d.toLocaleDateString("ar", { day: "numeric", month: "short" });
+  return d.toLocaleDateString(dateLocale(), { day: "numeric", month: "short" });
 }
 
 /** إدراج رسالة جديدة أو محدّثة في القائمة بترتيب الوقت، بلا تكرار */

@@ -58,7 +58,7 @@ export function FeedbackForm() {
                   <span className={cx("shrink-0 text-xs", f.status === "done" ? "n-up" : f.status === "reviewing" ? "text-saffron-800" : "text-teal-700")}>{FEEDBACK_STATUS[f.status]}</span>
                 </div>
                 {f.adminReply && <p className="mt-1 rounded-xl bg-sand-50 px-3 py-1.5 text-xs text-ink-700">الرد: {f.adminReply}</p>}
-                <p className="mt-0.5 text-[10px] text-ink-500">{timeAgo(f.createdAt)}</p>
+                <p className="mt-0.5 text-2xs text-ink-500">{timeAgo(f.createdAt)}</p>
               </li>
             ))}
           </ul>

@@ -64,3 +64,37 @@ test("خمس فواتير وهمية: كل وحدة تنقرأ لحالها بإ
   assert.deepEqual(bills.map((b) => b.tax), [3, 6, 9, 12, 15]);
   assert.ok(bills.every((b) => b.products.every((p) => !/vat/i.test(p.name))));
 });
+
+test("C3: الأسعار تشمل الضريبة فلا تُضاف مرة ثانية (115 تبقى 115)", async () => {
+  const { taxPlacement } = await import("../src/lib/receiptTax.ts");
+  assert.equal(taxPlacement(115, 15, 115, "SAR", 1), "included");
+  assert.equal(taxPlacement(100, 15, 115, "SAR", 1), "excluded");
+  assert.equal(taxPlacement(90, 15, 115, "SAR", 1), "unknown");
+  assert.equal(taxPlacement(115, 15, null, "SAR", 1), "unknown");
+  assert.equal(taxPlacement(33.33 * 3, 15, 115, "SAR", 3), "excluded");
+  assert.equal(taxPlacement(114.99, 15, 115, "SAR", 3), "included");
+  assert.equal(taxPlacement(10.000, 1.5, 11.5, "KWD", 1), "excluded");
+});
+
+test("inclusivePrices: items always end at the invoice total with tax", async () => {
+  const { inclusivePrices } = await import("../src/lib/receiptTax.ts");
+  // أسعار قبل الضريبة 100 + 15 = 115
+  assert.deepEqual(inclusivePrices([60, 40], 115, 15), [69, 46]);
+  // أسعار تشمل الضريبة أصلًا: لا تتغير
+  assert.deepEqual(inclusivePrices([69, 46], 115, 15), [69, 46]);
+  // الإجمالي غير واضح التوزيع: يبقى المجموع = الإجمالي
+  const odd = inclusivePrices([33.33, 33.33, 33.33], 115, null);
+  assert.equal(Math.round(odd.reduce((s, x) => s + x, 0) * 100), 11500);
+  // بدون إجمالي: تُضاف الضريبة المقروءة
+  assert.deepEqual(inclusivePrices([100], null, 15), [115]);
+  // الإجمالي أقل من الأسطر (خصم): لا نغيّر الأسعار
+  assert.deepEqual(inclusivePrices([100, 50], 140, 0), [100, 50]);
+});
+
+test("inclusivePrices: zero-rated lines (Salla invoice) do not take VAT", async () => {
+  const { inclusivePrices } = await import("../src/lib/receiptTax.ts");
+  // فاتورة سلة: سطر النقل الدولي 0%، والباقي 15%. الإجمالي 1150.77 والضريبة 141.10
+  assert.deepEqual(inclusivePrices([69, 72, 782.58, 86.09], 1150.77, 141.1), [69, 82.8, 899.97, 99]);
+  // إذا قرأ الأسعار شاملة أصلًا: لا تتغير
+  assert.deepEqual(inclusivePrices([69, 82.8, 899.97, 99], 1150.77, 141.1), [69, 82.8, 899.97, 99]);
+});

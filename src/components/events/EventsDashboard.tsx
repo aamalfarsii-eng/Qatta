@@ -1,23 +1,36 @@
 "use client";
+import { ask, tell, askText } from "@/lib/dialog";
 
 import dynamic from "next/dynamic";
 import { BrandSignature } from "@/components/brand/BrandMark";
 import { useEffect, useState, type ClipboardEvent, type CSSProperties, type ReactNode } from "react";
 import type { EventSummary, EventType, Profile } from "@/types/budget";
-import { EVENT_TYPE_ICONS, EVENT_TYPE_LABELS } from "@/types/budget";
+import { EVENT_TYPE_ICONS, EVENT_TYPE_LABELS, SUPPORTED_CURRENCIES } from "@/types/budget";
 import type { NewEventInput } from "@/lib/factory";
 import { ChangePasswordForm } from "../auth/ChangePassword";
 import { ThemePicker } from "../theme/ThemePicker";
-import { formatDate, formatMoney, parseAmountInput } from "@/lib/format";
+import { currencySymbol, formatAmount, formatDate, formatMoney, parseAmountInput } from "@/lib/format";
 import { DEFAULT_COUNTRY_CODE, formatPhoneDisplay, isValidPhone, normalizePhone } from "@/lib/phone";
 import { STUCK_PICK, contactsSupported, isNativeApp, parsePastedPeople, pickContacts, pickProblem, type PickedContact } from "@/lib/contacts";
-import { ArtCalmBoat, ArtTwoBoats, SeaHorizon } from "../art/SeaArt";
-import { Badge, Button, canAutoFocus, Card, EmptyState, Field, Segmented, Sheet, TextInput, cx } from "../ui";
+import { Mascot, MascotLoader } from "../art/Mascot";
+import { daysLabel, heroStats } from "@/lib/heroStats";
+import { useCountUp } from "../motion";
+import { Badge, Button, canAutoFocus, Card, EmptyState, Field, QuickDates, Segmented, Select, Sheet, TextInput, cx } from "../ui";
+import { addDays, isoLocal, nextThursday } from "@/lib/quickDates";
 import { NotificationsBell } from "../talk/NotificationsBell";
 import type { TalkFocus } from "@/lib/talkCore";
 import { FeedbackForm } from "../talk/FeedbackForm";
 import { Glyph, Icon, IconChip } from "../Icon";
 import { NavBar } from "../NavBar";
+import { toLatinDigits } from "@/lib/phone";
+import type { OtpAuth } from "@/lib/storage";
+import { SmsCode } from "../auth/SmsCode";
+import { smsLoginEnabled } from "@/lib/smsFlag";
+import { dashboardAlerts, warrantyAlerts, type WarrantyAlert } from "@/lib/alerts";
+import { getStorage } from "@/lib/storage";
+import { LEGACY_LOCAL_KEY, legacyExport, legacySummary, type LegacySummary } from "@/lib/legacyLocal";
+import { LangSwitch } from "../LangSwitch";
+import { ALERT_KINDS, readAlertPrefs, writeAlertPrefs, type AlertPrefs } from "@/lib/alertPrefs";
 
 // لون حافة الكرت حسب النوع، مثل كتب AllinLingo
 const SPINE: Record<EventType, string> = {
@@ -46,8 +59,11 @@ export function EventsDashboard({ openBills,
   onSignOut,
   isAdmin = false,
   onChangePassword,
+  otp,
   onPasswordChanged,
   onRename,
+  onExport,
+  onDeleteAccount,
   home,
   projectsTop,
 }: {
@@ -72,8 +88,13 @@ export function EventsDashboard({ openBills,
   onSignOut: () => void;
   isAdmin?: boolean;
   onChangePassword: (current: string, next: string) => Promise<void>;
+  /** الدخول برسالة: ربط الرقم بالحساب الحالي */
+  otp?: OtpAuth;
   onPasswordChanged?: () => void;
   onRename: (name: string) => Promise<void>;
+  /** تنزيل نسخة JSON من كل الأحداث والمشاريع التي يراها المستخدم */
+  onExport?: () => Promise<void>;
+  onDeleteAccount?: () => Promise<void>;
 }) {
   const projects = section === "projects";
   const isHome = section === "home";
@@ -101,12 +122,14 @@ export function EventsDashboard({ openBills,
   // النوع اللي ننشئه الحين، و«اختيار» لما يكون الزر في الشهري (مصروف البيت)
   const [creating, setCreating] = useState<NewKind | "pick" | null>(null);
   const [account, setAccount] = useState<AccountView | null>(null);
+  // المستخدم اللي عنده بيانات ما يحتاج التعريف كل مرة: رأس مضغوط يترك المحتوى فوق الطيّة
+  const compact = events.length > 0;
 
 
   return (
-    <div className="mx-auto min-h-dvh max-w-6xl">
-      <header className="safe-top relative overflow-hidden hero-bg pt-6 text-white">
-        <span aria-hidden className="water-light" />
+    <div className="screen-back mx-auto min-h-dvh max-w-6xl">
+      <header className="safe-top hero-live relative overflow-hidden rounded-b-[32px] pb-5 pt-6 text-white">
+        <span aria-hidden className="aurora"><i /><i /><i /></span>
         <div className="relative flex items-center justify-between gap-3 px-5">
           <BrandSignature width={92} className="shrink-0" />
           <div className="flex items-center gap-2">
@@ -114,10 +137,10 @@ export function EventsDashboard({ openBills,
           {mode === "cloud" && <NotificationsBell userId={profile.id} onOpenEvent={onOpen} />}
           </div>
         </div>
-        <div className="relative px-5 pt-8">
+        <div className={cx("relative px-5", compact ? "pt-4" : "pt-8")}>
           <p className="text-sm text-teal-100">أهلاً {profile.displayName}</p>
           <h1 className="title-xl mt-1">{isHome ? "الشهري" : projects ? "مشاريعك" : "أحداثك"}</h1>
-          <p className="lede mt-2 max-w-[30ch] text-teal-100">
+          <p className={cx("lede mt-2 max-w-[30ch] text-teal-100", compact && "sr-only")}>
             {isHome
               ? "مصروف بيتك ومصاريفك المشتركة مع أهلك وربعك، شهراً بشهر."
               : projects
@@ -125,7 +148,7 @@ export function EventsDashboard({ openBills,
                 : "سفرة أو حفلة أو مناسبة: خطّط، وسجّل المدفوع، وقسّم بالعدل."}
           </p>
         </div>
-        <SeaHorizon className="relative -mb-px mt-2 block h-24 w-full sm:h-32" />
+        {showList && !loading && listed.length > 0 && !showArchive && <HeroPulse events={listed} />}
       </header>
 
       <main className="pb-nav space-y-5 px-4 pt-3">
@@ -149,16 +172,20 @@ export function EventsDashboard({ openBills,
         )}
         {isHome && !shared && home}
         {projects && !showArchive && projectsTop}
-        {showList && loading && <Card className="p-6 text-center text-sm text-ink-500">جارٍ التحميل…</Card>}
+        {showList && loading && <MascotLoader compact />}
         {showList && showArchive && (
           <div className="flex items-center justify-between gap-2 rounded-2xl bg-sand-100 px-4 py-3">
             <p className="text-sm font-bold text-ink-700"><Icon name="archive" size={16} /> الأرشيف: {archivedCount}</p>
             <Button size="sm" variant="ghost" onClick={() => setShowArchive(false)}>رجوع للقائمة</Button>
           </div>
         )}
+        {showList && !loading && !showArchive && <AlertsCard events={listed} onOpen={onOpen} owner={profile.id} openBills={openBills} />}
         {showList && !loading && listed.length === 0 && !showArchive && (
-          <EmptyState art={shared ? <ArtTwoBoats /> : <ArtCalmBoat />} title={EMPTY[listKind].title}>
+          <EmptyState art={<Mascot mood="hello" size={150} className="mx-auto" />} title={EMPTY[listKind].title}>
             {EMPTY[listKind].body}
+            <Button className="mx-auto mt-4 flex" onClick={() => setCreating(listKind)}>
+              <Icon name="plus" size={16} /> {NEW_LABEL[listKind]}
+            </Button>
           </EmptyState>
         )}
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -199,7 +226,7 @@ export function EventsDashboard({ openBills,
               </div>
               {e.projectStats && <div className="mt-3 text-sm">
                 <div className="flex justify-between font-bold"><span>{e.projectStats.restricted?"إنجاز مهامي":"إنجاز المشروع"}</span><span>{e.projectStats.progress}٪</span></div>
-                <div className="my-2 h-2 overflow-hidden rounded-full bg-sand-100"><div className="h-full bg-teal-700" style={{width:e.projectStats.progress+"%"}} /></div>
+                <div className="my-2 h-2 overflow-hidden rounded-full bg-sand-100"><div className={cx("h-full rounded-full bg-teal-700", e.projectStats.progress > 0 && "bar-grow bar-grow-soft")} style={{width:e.projectStats.progress+"%"}} /></div>
                 <div className="flex flex-wrap gap-3 text-xs">
                   {!!e.projectStats.late && <span className="n-down">متأخرة {e.projectStats.late}</span>}
                   {!!e.projectStats.review && <span>بانتظار الاعتماد {e.projectStats.review}</span>}
@@ -210,11 +237,11 @@ export function EventsDashboard({ openBills,
               <div className="mt-4 flex items-baseline justify-between gap-2">
                 <b className={cx("num text-lg font-bold", e.actualTotal <= 0.004 ? "text-ink-900" : over ? "n-down" : "n-up")}>{formatMoney(e.actualTotal, e.baseCurrency)}</b>
                 <span className="text-xs text-ink-500">
-                  من <span className="num">{formatMoney(e.plannedTotal, e.baseCurrency)}</span>
+                  من أصل <span className="num">{formatMoney(e.plannedTotal, e.baseCurrency)}</span>
                 </span>
               </div>
               <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-teal-900/[0.07]">
-                <div className={cx("bar-fill h-full rounded-full", over ? "bg-over-600" : "bg-teal-700")} style={{ width: `${pct}%` }} />
+                <div className={cx("bar-fill h-full rounded-full", pct > 0 && "bar-grow bar-grow-soft", over ? "bg-over-600" : "bg-teal-700")} style={{ width: `${pct}%`, animationDelay: `${Math.min(i, 8) * 60 + 250}ms` }} />
               </div>
               </>}
             </Card>
@@ -244,8 +271,8 @@ export function EventsDashboard({ openBills,
       <Sheet open={!!actionsFor} onClose={() => setActionsFor(null)} title={actionsFor?.name ?? ""}>
         {actionsFor && (
           <div className="space-y-3">
-            {onDuplicate&&actionsFor.isOwner&&actionsFor.type!=="monthly"&&actionsFor.type!=="project"&&<Button className="w-full" variant="secondary" onClick={()=>{
-              const name=window.prompt("اسم الحدث الجديد. تُنسخ الميزانية والبنود المخططة بأسعارها السابقة دون المشاركين أو المواعيد أو المدفوعات.","نسخة من "+actionsFor.name)?.trim();
+            {onDuplicate&&actionsFor.isOwner&&actionsFor.type!=="monthly"&&actionsFor.type!=="project"&&<Button className="w-full" variant="secondary" onClick={async ()=>{
+              const name=(await askText("اسم الحدث الجديد. تُنسخ الميزانية والبنود المخططة بأسعارها السابقة دون المشاركين أو المواعيد أو المدفوعات.","نسخة من "+actionsFor.name))?.trim();
               if(name){setActionsFor(null);void onDuplicate(actionsFor.id,name)}
             }}>نسخ خطة الحدث</Button>}
             {onArchive && (
@@ -269,8 +296,8 @@ export function EventsDashboard({ openBills,
                 size="lg"
                 variant="danger"
                 className="w-full"
-                onClick={() => {
-                  if (!confirm(`حذف «${actionsFor.name}» نهائياً؟ تُحذف كل بنوده ومشاركيه وتسوياته، وما يمكن إرجاعه.`)) return;
+                onClick={async () => {
+                  if (!(await ask(`حذف «${actionsFor.name}» نهائياً؟ تُحذف كل بنوده ومشاركيه وتسوياته، ولا يمكن إرجاعه.`))) return;
                   onDeleteEvent(actionsFor.id);
                   setActionsFor(null);
                 }}
@@ -285,9 +312,12 @@ export function EventsDashboard({ openBills,
       <Sheet open={!!account} onClose={() => setAccount(null)} title={ACCOUNT_TITLES[account ?? "menu"]}>
         {account === "menu" && (
           <AccountMenu
+            onExport={onExport}
+            onDeleteAccount={onDeleteAccount}
             profile={profile}
             isAdmin={isAdmin}
             canFeedback={mode === "cloud"}
+            canSms={!!otp && smsLoginEnabled()}
             onPick={setAccount}
             onSignOut={() => {
               setAccount(null);
@@ -296,6 +326,7 @@ export function EventsDashboard({ openBills,
           />
         )}
         {account === "theme" && <ThemePicker />}
+        {account === "alerts" && <AlertSettings />}
         {account === "feedback" && <FeedbackForm />}
         {account === "password" && (
           <ChangePasswordForm
@@ -306,6 +337,8 @@ export function EventsDashboard({ openBills,
             }}
           />
         )}
+        {account === "sms" && otp && <SmsLink otp={otp} phone={profile.phoneNormalized} />}
+        {account === "delete" && otp && onDeleteAccount && <DeleteAccount otp={otp} phone={profile.phoneNormalized} onDelete={onDeleteAccount} />}
         {account === "name" && <RenameForm current={profile.displayName} onSubmit={onRename} onDone={() => setAccount("menu")} />}
         {account && account !== "menu" && (
           <button onClick={() => setAccount("menu")} className="mt-4 w-full text-center text-xs font-semibold text-teal-700 hover:underline">
@@ -360,6 +393,11 @@ function NewEventForm({ onSubmit, kind }: { kind: NewKind; onSubmit: (input: New
   const [rows, setRows] = useState<{ id: number; title: string; amount: string }[]>([{ id: 1, title: "", amount: "" }]);
   const [people, setPeople] = useState<{ id: number; name: string; phone: string }[]>([]);
   const monthly = type === "monthly";
+  // التواريخ والعملة من البداية، حتى لا تبدأ رحلة سويسرا بالريال ثم تحتاج تحويلًا لاحقًا
+  const [currency, setCurrency] = useState("SAR");
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
+  const badDates = !!from && !!to && to < from;
   const phoneOf = (t: string) => (t.trim() ? normalizePhone(t, DEFAULT_COUNTRY_CODE) : null);
   const badPhone = people.some((p) => p.phone.trim() && !isValidPhone(phoneOf(p.phone)));
   const setPerson = (id: number, patch: Partial<{ name: string; phone: string }>) => setPeople((xs) => xs.map((p) => (p.id === id ? { ...p, ...patch } : p)));
@@ -434,17 +472,17 @@ function NewEventForm({ onSubmit, kind }: { kind: NewKind; onSubmit: (input: New
   const itemsSum = rows.reduce((a, r) => a + amountOf(r.amount), 0);
 
   const create = () => {
-    if (!name.trim() || badPhone) return;
+    if (!name.trim() || badPhone || badDates) return;
     const participants = people
       .filter((p) => p.name.trim() || p.phone.trim())
       .map((p) => {
         const ph = phoneOf(p.phone);
         return { name: p.name.trim() || formatPhoneDisplay(ph), phoneNormalized: ph };
       });
-    const base = { name, type, ...(participants.length ? { participants } : {}) };
+    const base = { name, type, ...(participants.length ? { participants } : {}), ...(!project && !monthly ? { baseCurrency: currency, startDate: from || null, endDate: to || from || null } : {}) };
     if (monthly) return onSubmit(base);
     const amounts=mode==="total"?[total]:rows.map(row=>row.amount);
-    if(amounts.some(raw=>raw.trim()&&parseAmountInput(raw)==null))return alert("راجع المبالغ. اكتب الآلاف دون فواصل والكسور بنقطة.");
+    if(amounts.some(raw=>raw.trim()&&parseAmountInput(raw)==null))return void tell("راجع المبالغ. اكتب الآلاف دون فواصل والكسور بنقطة.");
     if (mode === "total") {
       const t = amountOf(total);
       return onSubmit({ ...base, ...(t > 0 ? { budgetMode: "top_down" as const, totalBudget: t } : {}) });
@@ -490,6 +528,25 @@ function NewEventForm({ onSubmit, kind }: { kind: NewKind; onSubmit: (input: New
           enterKeyHint="next"
         />
       </Field>
+      {!monthly && !project && (
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="من تاريخ">
+            <TextInput type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
+            <QuickDates value={from} items={[{ label: "بكرة", value: addDays(isoLocal(new Date()), 1) }, { label: "الخميس الجاي", value: nextThursday(isoLocal(new Date())) }]} onPick={setFrom} />
+          </Field>
+          <Field label="إلى تاريخ" error={badDates ? "تاريخ النهاية قبل البداية" : null} errorId="new-event-to">
+            <TextInput type="date" value={to} min={from || undefined} onChange={(e) => setTo(e.target.value)} aria-invalid={badDates} />
+            {from && <QuickDates value={to} items={[{ label: "3 أيام", value: addDays(from, 2) }, { label: "أسبوع", value: addDays(from, 6) }, { label: "أسبوعين", value: addDays(from, 13) }]} onPick={setTo} />}
+          </Field>
+          <Field label="العملة الأساسية" className="col-span-2" hint="عملة الميزانية والتسوية. تقدر تسجل كل مصروف بعملته.">
+            <Select value={currency} onChange={(e) => setCurrency(e.target.value)}>
+              {SUPPORTED_CURRENCIES.map((c) => (
+                <option key={c} value={c}>{c}</option>
+              ))}
+            </Select>
+          </Field>
+        </div>
+      )}
       {!monthly && (
         <div className="space-y-3">
           <div className="flex items-center justify-between gap-3">
@@ -552,7 +609,7 @@ function NewEventForm({ onSubmit, kind }: { kind: NewKind; onSubmit: (input: New
                   className="press inline-flex items-center gap-1.5 rounded-full px-2 py-1 text-sm font-semibold text-teal-800 hover:bg-teal-50"
                 >
                   <Icon name="plus" size={14} />
-                  بند ثاني
+                  بند آخر
                 </button>
                 {itemsSum > 0 && <span className="num text-sm text-ink-500">المجموع {formatMoney(itemsSum, "SAR")}</span>}
               </div>
@@ -599,7 +656,7 @@ function NewEventForm({ onSubmit, kind }: { kind: NewKind; onSubmit: (input: New
                     inputMode="tel"
                     dir="ltr"
                     value={p.phone}
-                    onChange={(e) => setPerson(p.id, { phone: e.target.value })}
+                    onChange={(e) => setPerson(p.id, { phone: toLatinDigits(e.target.value) })}
                     placeholder="05x (اختياري)"
                     aria-label={`جوال المشارك ${i + 1}`}
                     aria-invalid={bad || undefined}
@@ -623,7 +680,7 @@ function NewEventForm({ onSubmit, kind }: { kind: NewKind; onSubmit: (input: New
               className="press inline-flex items-center gap-1.5 rounded-full px-2 py-1 text-sm font-semibold text-teal-800 hover:bg-teal-50"
             >
               <Icon name="plus" size={14} />
-              مشارك ثاني
+              مشارك آخر
             </button>
             {contactsBtn}
             </div>
@@ -643,11 +700,106 @@ function NewEventForm({ onSubmit, kind }: { kind: NewKind; onSubmit: (input: New
   );
 }
 
-type AccountView = "menu" | "theme" | "password" | "name" | "feedback";
-const ACCOUNT_TITLES: Record<AccountView, string> = { menu: "حسابي", theme: "المظهر", password: "تغيير الرمز السري", name: "تعديل الاسم", feedback: "اقترح علينا" };
+type AccountView = "menu" | "theme" | "password" | "name" | "feedback" | "sms" | "delete" | "alerts";
 
-function AccountMenu({ profile, isAdmin, canFeedback, onPick, onSignOut }: { profile: Profile; isAdmin: boolean; canFeedback: boolean; onPick: (v: AccountView) => void; onSignOut: () => void }) {
-  const row = "press flex w-full items-center gap-3 px-4 py-3.5 text-right text-sm font-semibold hover:bg-surface/60";
+/** ربط رقم الجوال بالحساب حتى يصير الدخول برسالة إلى نفس البيانات */
+function SmsLink({ otp, phone }: { otp: OtpAuth; phone: string }) {
+  const [linked, setLinked] = useState<string | null | undefined>(undefined);
+  useEffect(() => {
+    let live = true;
+    otp.linkedPhone().then((p) => live && setLinked(p)).catch(() => live && setLinked(null));
+    return () => {
+      live = false;
+    };
+  }, [otp]);
+  if (linked === undefined) return <p className="text-sm text-ink-500">لحظة…</p>;
+  if (linked)
+    return (
+      <p className="rounded-xl bg-save-50 px-3 py-3 text-sm font-semibold text-save-600">
+        رقمك <bdi dir="ltr">{formatPhoneDisplay(linked)}</bdi> مربوط. تقدر تدخل برسالة SMS وتصل لنفس بياناتك. الرمز السري يبقى يعمل.
+      </p>
+    );
+  return (
+    <div className="space-y-3">
+      <p className="text-sm leading-relaxed text-ink-700">نرسل رمزًا إلى رقمك المسجل للتأكد أنه لك. بعدها تقدر تدخل برسالة بدل الرمز السري، وتبقى بياناتك كما هي.</p>
+      {/^\+9665\d{8}$/.test(phone) ? (
+        <SmsCode otp={otp} purpose="link" initialPhone={phone} onLinked={() => setLinked(phone)} />
+      ) : (
+        <p className="rounded-xl bg-sand-100 px-3 py-2 text-sm">الدخول برسالة متاح حاليًا للأرقام السعودية فقط.</p>
+      )}
+    </div>
+  );
+}
+/** حذف الحساب بتأكيد رمز SMS إلى الرقم المربوط. إن لم يكن مربوطًا، ربطه برمز يكفي للتأكيد */
+function DeleteAccount({ otp, phone, onDelete }: { otp: OtpAuth; phone: string; onDelete: () => Promise<void> }) {
+  const [linked, setLinked] = useState<string | null | undefined>(undefined);
+  const [confirmed, setConfirmed] = useState(false);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    let live = true;
+    otp.linkedPhone().then((p) => live && setLinked(p)).catch(() => live && setLinked(null));
+    return () => {
+      live = false;
+    };
+  }, [otp]);
+  const warn = (
+    <p className="rounded-xl bg-over-50 px-3 py-3 text-sm leading-relaxed text-over-700">
+      حذف الحساب نهائي ولا يمكن إرجاعه. تُحذف الأحداث والمشاريع والميزانيات التي أنشأتها لكل المشاركين، ورسائلك وفواتيرك المتزامنة. نزّل نسخة من «تصدير بياناتي» قبلها إن احتجت.
+    </p>
+  );
+  if (linked === undefined) return <p className="text-sm text-ink-500">لحظة…</p>;
+  if (confirmed)
+    return (
+      <div className="space-y-3">
+        {warn}
+        <p className="text-sm font-semibold text-save-600">تأكدنا من رقمك. اضغط الزر لحذف الحساب الآن.</p>
+        <Button
+          variant="danger"
+          size="lg"
+          className="w-full"
+          disabled={busy}
+          onClick={async () => {
+            setBusy(true);
+            try {
+              await onDelete();
+            } catch (e) {
+              void tell(e instanceof Error ? e.message : "تعذّر حذف الحساب");
+            } finally {
+              setBusy(false);
+            }
+          }}
+        >
+          {busy ? "لحظة…" : "حذف الحساب نهائيًا"}
+        </Button>
+      </div>
+    );
+  if (linked)
+    return (
+      <div className="space-y-3">
+        {warn}
+        <p className="text-sm text-ink-700">للتأكد أنك صاحب الحساب نرسل رمزًا إلى رقمك المربوط.</p>
+        <SmsCode otp={otp} purpose="confirm" initialPhone={linked} onConfirmed={() => setConfirmed(true)} />
+      </div>
+    );
+  return (
+    <div className="space-y-3">
+      {warn}
+      {/^\+9665\d{8}$/.test(phone) ? (
+        <>
+          <p className="text-sm text-ink-700">للتأكد أنك صاحب الحساب نرسل رمزًا إلى رقمك، ويُربط الرقم بحسابك.</p>
+          <SmsCode otp={otp} purpose="link" initialPhone={phone} onLinked={() => setConfirmed(true)} />
+        </>
+      ) : (
+        <p className="rounded-xl bg-sand-100 px-3 py-2 text-sm">تأكيد الحذف برسالة متاح حاليًا للأرقام السعودية فقط. تواصل معنا من «اقترح علينا» لحذف الحساب.</p>
+      )}
+    </div>
+  );
+}
+const ACCOUNT_TITLES: Record<AccountView, string> = { menu: "حسابي", theme: "المظهر", password: "تغيير الرمز السري", name: "تعديل الاسم", feedback: "اقترح علينا", sms: "الدخول برسالة SMS", delete: "حذف الحساب", alerts: "التنبيهات" };
+
+function AccountMenu({ profile, isAdmin, canFeedback, canSms, onPick, onSignOut, onExport, onDeleteAccount }: { profile: Profile; isAdmin: boolean; canFeedback: boolean; canSms: boolean; onPick: (v: AccountView) => void; onSignOut: () => void; onExport?: () => Promise<void>; onDeleteAccount?: () => Promise<void> }) {
+  const row = "press flex w-full items-center gap-3 px-4 py-3.5 text-start text-sm font-semibold hover:bg-surface/60";
+  const [exporting, setExporting] = useState(false);
   return (
     <div className="space-y-4">
       <div className="hero-bg flex items-center gap-3 rounded-[20px] p-4 text-white">
@@ -668,14 +820,48 @@ function AccountMenu({ profile, isAdmin, canFeedback, onPick, onSignOut }: { pro
           <IconChip name="palette" size={18} className="sm" />
           <span className="flex-1">المظهر</span>
         </button>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2.5 text-sm font-semibold">
+          <IconChip name="globe" size={18} className="sm" />
+          <span className="grow whitespace-nowrap">اللغة</span>
+          <LangSwitch className="ms-auto shrink-0" />
+        </div>
+        <button className={row} onClick={() => onPick("alerts")}>
+          <IconChip name="bell" size={18} className="sm" />
+          <span className="flex-1">التنبيهات</span>
+        </button>
         <button className={row} onClick={() => onPick("password")}>
           <IconChip name="key" size={18} className="sm" />
           <span className="flex-1">الرمز السري</span>
         </button>
+        {canSms && (
+          <button className={row} onClick={() => onPick("sms")}>
+            <IconChip name="key" size={18} className="sm" />
+            <span className="flex-1">الدخول برسالة SMS</span>
+          </button>
+        )}
         {canFeedback && (
           <button className={row} onClick={() => onPick("feedback")}>
             <IconChip name="bulb" size={18} className="sm" />
             <span className="flex-1">اقترح علينا</span>
+          </button>
+        )}
+        {onExport && (
+          <button
+            className={row}
+            disabled={exporting}
+            onClick={async () => {
+              setExporting(true);
+              try {
+                await onExport();
+              } catch {
+                void tell("تعذّر تجهيز الملف. تحقق من الاتصال وأعد المحاولة.");
+              } finally {
+                setExporting(false);
+              }
+            }}
+          >
+            <IconChip name="file" size={18} className="sm" />
+            <span className="flex-1">{exporting ? "جارٍ تجهيز الملف…" : "تصدير بياناتي"}</span>
           </button>
         )}
         {isAdmin && (
@@ -685,10 +871,71 @@ function AccountMenu({ profile, isAdmin, canFeedback, onPick, onSignOut }: { pro
           </a>
         )}
       </Card>
+      <LegacyLocalData />
+      <p className="text-center text-xs text-ink-500">
+        <a href="/privacy" className="inline-flex min-h-11 items-center px-2 underline">سياسة الخصوصية</a>·
+        <a href="/terms" className="inline-flex min-h-11 items-center px-2 underline">شروط الاستخدام</a>
+      </p>
       <Button variant="danger" className="w-full" onClick={onSignOut}>
         تسجيل الخروج
       </Button>
+      {onDeleteAccount && (
+        <button
+          type="button"
+          className="mx-auto block min-h-11 px-3 text-sm font-semibold text-over-700 underline"
+          onClick={async () => {
+            if (canSms) return onPick("delete");
+            const typed = await askText("حذف الحساب نهائي ولا يمكن إرجاعه. تُحذف الأحداث والمشاريع والميزانيات التي أنشأتها لكل المشاركين، ورسائلك وفواتيرك المتزامنة. نزّل نسخة من «تصدير بياناتي» قبلها إن احتجت.\n\nاكتب كلمة «حذف» للتأكيد:", "", { ok: "حذف الحساب" });
+            if (typed == null) return;
+            if (typed.trim() !== "حذف") return void tell("لم يُحذف الحساب: اكتب كلمة «حذف» بالضبط.");
+            try {
+              await onDeleteAccount();
+            } catch (e) {
+              void tell(e instanceof Error ? e.message : "تعذّر حذف الحساب");
+            }
+          }}
+        >
+          حذف الحساب نهائيًا
+        </button>
+      )}
     </div>
+  );
+}
+
+/** بيانات الوضع المحلي القديم الباقية في هذا المتصفح (تظهر فقط في وضع السحابة) */
+function LegacyLocalData() {
+  const [info, setInfo] = useState<LegacySummary | null>(null);
+  useEffect(() => {
+    if (getStorage().mode !== "cloud" || window.sessionStorage.getItem("qatta-demo") === "1") return;
+    setInfo(legacySummary(window.localStorage.getItem(LEGACY_LOCAL_KEY)));
+  }, []);
+  if (!info) return null;
+  const download = () => {
+    const raw = window.localStorage.getItem(LEGACY_LOCAL_KEY);
+    if (!raw) return;
+    const url = URL.createObjectURL(new Blob([legacyExport(raw)], { type: "application/json" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `hasba-device-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+  };
+  const remove = async () => {
+    if (!(await ask("حذف البيانات القديمة من هذا المتصفح؟ لا تؤثر على حسابك، ولا يمكن إرجاعها إن لم تنزّل نسخة."))) return;
+    window.localStorage.removeItem(LEGACY_LOCAL_KEY);
+    setInfo(null);
+  };
+  return (
+    <Card className="space-y-2 p-4 text-sm">
+      <p className="font-semibold">بيانات قديمة محفوظة في هذا المتصفح فقط</p>
+      <p className="text-ink-500">
+        {info.events ? `${info.events} ${info.events === 1 ? "حدث" : "أحداث"}${info.names.length ? ": " + info.names.join("، ") : ""}` : "ملف شخصي بلا أحداث"}. هذه من نسخة سابقة للتطبيق ولا تظهر في حسابك. نزّلها إن احتجتها، ثم احذفها من الجهاز، خاصة إن كان الجهاز مشتركًا.
+      </p>
+      <div className="grid grid-cols-2 gap-2">
+        <Button variant="secondary" onClick={download}>تنزيل نسخة</Button>
+        <Button variant="danger" onClick={() => void remove()}>حذف من الجهاز</Button>
+      </div>
+    </Card>
   );
 }
 
@@ -726,5 +973,147 @@ function RenameForm({ current, onSubmit, onDone }: { current: string; onSubmit: 
         {busy ? "لحظة…" : "حفظ الاسم"}
       </Button>
     </form>
+  );
+}
+
+/** تنبيهات مالية أعلى القائمة: دفعات متأخرة أو قريبة، وتجاوز الميزانية */
+function useAlertPrefs(): AlertPrefs {
+  const [p, set] = useState<AlertPrefs>(() => readAlertPrefs());
+  useEffect(() => {
+    const on = () => set(readAlertPrefs());
+    window.addEventListener("qatta-alert-prefs", on);
+    return () => window.removeEventListener("qatta-alert-prefs", on);
+  }, []);
+  return p;
+}
+
+/** تشغيل وإيقاف كل نوع من التنبيهات */
+function AlertSettings() {
+  const prefs = useAlertPrefs();
+  return (
+    <div className="space-y-3">
+      <Card className="divide-y divide-sand-100 overflow-hidden">
+        {ALERT_KINDS.map((k) => (
+          <label key={k.id} className="flex cursor-pointer items-center gap-3 px-4 py-3">
+            <span className="min-w-0 flex-1">
+              <span className="block text-sm font-semibold">{k.label}</span>
+              <span className="block text-xs text-ink-500">{k.hint}</span>
+            </span>
+            <input
+              type="checkbox"
+              role="switch"
+              className="size-5 shrink-0 accent-teal-700"
+              checked={prefs[k.id]}
+              onChange={(e) => writeAlertPrefs({ ...prefs, [k.id]: e.target.checked })}
+            />
+          </label>
+        ))}
+      </Card>
+      <p className="text-xs leading-relaxed text-ink-500">تظهر التنبيهات أعلى قائمة الأحداث والمشاريع. الإعداد محفوظ على هذا الجهاز.</p>
+    </div>
+  );
+}
+
+/** ضمانات قريبة الانتهاء من أرشيف الفواتير على هذا الجهاز (لا يُنشئ الأرشيف إن لم يوجد) */
+function useWarranties(owner: string): WarrantyAlert[] {
+  const [list, setList] = useState<WarrantyAlert[]>([]);
+  useEffect(() => {
+    if (!owner || typeof indexedDB === "undefined" || window.sessionStorage.getItem("qatta-demo") === "1") return;
+    let live = true;
+    void (async () => {
+      const name = "hasba-bills-v1:" + owner;
+      if (typeof indexedDB.databases === "function" && !(await indexedDB.databases()).some((d) => d.name === name)) return;
+      const bills = await import("@/lib/bills");
+      const db = await bills.openArchive(owner);
+      try {
+        const rows = await bills.list(db);
+        if (live) setList(warrantyAlerts(rows, bills.localDay()));
+      } finally {
+        db.close();
+      }
+    })().catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [owner]);
+  return list;
+}
+
+function AlertsCard({ events, onOpen, owner, openBills }: { events: EventSummary[]; onOpen: (id: string) => void; owner: string; openBills: () => void }) {
+  const prefs = useAlertPrefs();
+  const alerts = dashboardAlerts(events).filter((a) => prefs[a.kind]);
+  const warranties = useWarranties(owner).filter(() => prefs.warranty);
+  if (!alerts.length && !warranties.length) return null;
+  const shown = alerts.slice(0, 4);
+  const wShown = warranties.slice(0, Math.max(1, 4 - shown.length));
+  return (
+    <section aria-label="تنبيهات مالية" className="rounded-2xl border border-saffron-500/40 bg-saffron-100/70 p-3">
+      <h2 className="mb-1 flex items-center gap-2 text-sm font-bold text-saffron-800">
+        <Icon name="bell" size={16} /> تنبيهات ({alerts.length + warranties.length})
+      </h2>
+      <ul className="divide-y divide-saffron-500/20">
+        {shown.map((a) => (
+          <li key={a.eventId + a.kind}>
+            <button type="button" onClick={() => onOpen(a.eventId)} className="press flex min-h-11 w-full items-center justify-between gap-3 py-2 text-start text-sm">
+              <span className="min-w-0">
+                <b className={cx("block", a.kind === "overdue" || a.kind === "over" ? "text-over-600" : "text-saffron-800")}>{a.text}</b>
+                <span className="block truncate text-xs text-ink-700">{a.name}</span>
+              </span>
+              <span className="num shrink-0 font-semibold text-ink-900">{formatMoney(a.amount, a.currency)}</span>
+            </button>
+          </li>
+        ))}
+        {wShown.map((w) => (
+          <li key={w.billId + w.product + w.until}>
+            <button type="button" onClick={() => { openBills(); window.scrollTo(0, 0); }} className="press flex min-h-11 w-full items-center justify-between gap-3 py-2 text-start text-sm">
+              <span className="min-w-0">
+                <b className="block text-saffron-800">{w.days === 0 ? "ينتهي الضمان اليوم" : `ينتهي الضمان بعد ${w.days} ${w.days === 1 ? "يوم" : w.days <= 10 ? "أيام" : "يومًا"}`}</b>
+                <span className="block truncate text-xs text-ink-700">{w.product}{w.vendor ? " · " + w.vendor : ""}</span>
+              </span>
+              <bdi className="num shrink-0 text-xs text-ink-700">{w.until}</bdi>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/** الرأس الحي: أرقام القائمة نفسها بدل صورة ثابتة، تعدّ عند الظهور */
+function HeroPulse({ events }: { events: EventSummary[] }) {
+  const s = heroStats(events, isoLocal(new Date()));
+  const [spent] = useCountUp(s.spent?.amount ?? 0, 900);
+  const chips: { k: string; label: ReactNode; tone?: "warn" | "live" }[] = [];
+  if (s.ongoing) chips.push({ k: "on", label: <>الآن: <b className="font-semibold">{s.ongoing}</b></>, tone: "live" });
+  else if (s.next) chips.push({ k: "next", label: <><b className="font-semibold">{s.next.name}</b> {daysLabel(s.next.days)}</> });
+  if (s.over) chips.push({ k: "over", label: `${s.over} فوق الميزانية`, tone: "warn" });
+  return (
+    <div className="relative mt-4 px-5">
+      <div className="hero-stat-row stagger flex items-end gap-5">
+        <div>
+          <p className="text-xs text-white/70">نشطة</p>
+          <p className="num text-3xl font-semibold leading-none">{s.active}</p>
+        </div>
+        {s.spent && (
+          <div className="min-w-0">
+            <p className="text-xs text-white/70">مصروف حتى الآن</p>
+            <p className="num truncate text-3xl font-semibold leading-none">
+              {formatAmount(Math.round(spent), s.spent.currency)}
+              <span className="ms-1 text-xs text-white/70">{currencySymbol(s.spent.currency)}</span>
+            </p>
+          </div>
+        )}
+      </div>
+      {chips.length > 0 && (
+        <div className="mt-3 flex flex-wrap gap-2">
+          {chips.map((c) => (
+            <span key={c.k} className={cx("hero-chip pop-in inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs", c.tone === "warn" && "is-warn")}>
+              {c.tone === "live" && <span className="live-dot" aria-hidden />}
+              {c.label}
+            </span>
+          ))}
+        </div>
+      )}
+    </div>
   );
 }

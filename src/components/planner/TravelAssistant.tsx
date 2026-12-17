@@ -1,4 +1,5 @@
 "use client";
+import { tell } from "@/lib/dialog";
 
 import {PlanEditor} from "./PlanEditor";
 import { useEffect, useState } from "react";
@@ -165,7 +166,7 @@ export function TravelAssistant({ owner,bundle, onAdd }: { owner:string;bundle: 
 
   const add = (ids: string[]) => {
     if (!plan||saving||editing) return;
-    if(plan.currency!==cur){alert("عملة الخطة مختلفة عن عملة الرحلة. لا يمكن إضافة المبالغ دون تحويلها.");return;}
+    if(plan.currency!==cur){void tell("عملة الخطة مختلفة عن عملة الرحلة. لا يمكن إضافة المبالغ دون تحويلها.");return;}
     const fresh = ids.filter((id) => !added.has(id));
     const rows = planItemsToExpenses(event, plan, fresh);
     if (!rows.length) return;
@@ -194,10 +195,10 @@ export function TravelAssistant({ owner,bundle, onAdd }: { owner:string;bundle: 
           <Field label="الوجهة" className="col-span-2">
             <TextInput value={destination} onChange={(e) => setDestination(e.target.value)} placeholder="مثلاً: إسطنبول، أو جورجيا من الرياض" />
           </Field>
-          <Field label="من">
+          <Field label="من تاريخ">
             <TextInput type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} />
           </Field>
-          <Field label="إلى">
+          <Field label="إلى تاريخ">
             <TextInput type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} />
           </Field>
           <Field label="عدد المسافرين">

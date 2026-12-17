@@ -1,4 +1,5 @@
 "use client";
+import { ask } from "@/lib/dialog";
 import {receiptLimit,receiptMarker,sameReceipt} from "@/lib/receiptReview";
 import {useState} from "react";
 import type {EventBundle} from "@/types/budget";
@@ -29,7 +30,7 @@ export default function DestinationReview({bill,group,save,close}:{bill:Bill;gro
  const marker=await receiptMarker(bill,event.id);
  const check=receiptLimit(b.items,marker,meta.currency,Number(bill.amount),rows.map(r=>r.amount));
  if(check.exceeds)return warn("أُضيف سابقًا "+check.prior+" والمتبقي "+check.remaining+" "+meta.currency+". اختر البنود المتبقية فقط أو عدّل المصروف السابق.");
- if(b.items.some(i=>sameReceipt(i.notes,marker))&&!confirm("أضيفت هذه الفاتورة سابقًا. هل تريد إضافة بنود أخرى؟"))return;
+ if(b.items.some(i=>sameReceipt(i.notes,marker))&&!(await ask("أضيفت هذه الفاتورة سابقًا. هل تريد إضافة بنود أخرى؟")))return;
  const items=rows.map(r=>createItem(event,{title:r.title,...(r.phaseId?{phaseId:r.phaseId}:{}),categoryKey:r.categoryKey,vendor:meta.vendor,currency:meta.currency,exchangeRate:meta.rate,plannedAmount:r.amount,actualAmount:r.amount,status:"paid",paidByParticipantId:payer||null,dueDate:meta.date,notes:marker,...(key?{monthKey:key}:{})}));
  await save(touch({...b,items:[...b.items,...items]}));
  if(index+1===group.length)close();else{next(index+1);pick("");window.scrollTo(0,0)}

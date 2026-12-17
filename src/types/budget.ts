@@ -91,9 +91,26 @@ export interface ExpenseItem {
   dueDate: string | null;
   /** المشاركون المستبعدون من هذا البند */
   excludedParticipantIds: string[];
+  /** طريقة تقسيم البند. غيابها = بالأوزان كما كان */
+  splitRule?: ItemSplitRule | null;
+  /** عدة دافعين للبند بمبالغ بعملة البند. غيابها = paidByParticipantId وحده دفع كامل المبلغ */
+  payers?: ItemPayer[] | null;
   notes: string | null;
   createdAt: string;
   updatedAt: string;
+}
+
+/** weight: بالأوزان. amount: مبالغ محددة بعملة البند. percent: نسب مئوية مجموعها 100 */
+export type SplitMode = "weight" | "amount" | "percent";
+export interface ItemSplitRule {
+  mode: SplitMode;
+  /** معرّف المشارك ← المبلغ أو النسبة. المستبعدون لا يدخلون */
+  shares: Record<string, number>;
+}
+export interface ItemPayer {
+  participantId: string;
+  /** بعملة البند */
+  amount: number;
 }
 
 /** حصة مشارك في بند (مشتقة من الأوزان والاستبعاد) */
@@ -115,10 +132,18 @@ export interface Settlement {
   completedAt: string;
   /** القطة الشهرية: الشهر الذي تمت فيه التسوية (YYYY-MM) */
   monthKey?: string | null;
+  /** تأكيد المستلم. غيابه = سُجل قبل ميزة التأكيد ويُعامل كمؤكد */
+  confirmation?: "pending" | "confirmed" | null;
+  confirmedAt?: string | null;
+  /** مسار إثبات التحويل في التخزين الخاص */
+  proofPath?: string | null;
+  note?: string | null;
 }
 
 export interface ProjectPhase {
   progressWeight?: number;
+  /** ميزانية المرحلة بالعملة الأساسية (اختياري؛ تُقارن بالمخطط والمدفوع في بنودها) */
+  budget?: number | null;
   id: string;
   title: string;
   status: "pending" | "active" | "done" | "paused";
@@ -212,6 +237,8 @@ export interface EventSummary {
   updatedAt: string;
   isOwner: boolean;
   archivedAt: string | null;
+  /** دفعات متأخرة أو خلال 7 أيام (للتنبيهات) */
+  due?: { overdue: number; soon: number; amount: number; next: string | null };
 }
 
 // ---------- مخرجات المحرك المحاسبي ----------
