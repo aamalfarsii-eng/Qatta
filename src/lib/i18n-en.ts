@@ -1902,6 +1902,15 @@ export const EN: Record<string, string> = {
   "قائمة الجهات": "Vendor list",
   "لا توجد جهة بهذا الاسم. اكتبه كاملًا وسيُحفظ مع البند.": "No vendor by that name. Type it in full and it will be saved with the item.",
   "لا توجد جهات محفوظة بعد. اكتب الاسم وسيظهر هنا في المرات القادمة.": "No saved vendors yet. Type the name and it will show here next time.",
+
+  // مصروف البيت
+  "إضافة لمصروف البيت": "Add to household budget",
+  "إضافة إلى {0}": "Add to {0}",
+  "مصروف (بقالة، بنزين، مطاعم…)": "Spending (groceries, fuel, dining…)",
+  "مصروف ثابت (إيجار، فواتير، أقساط…)": "Fixed cost (rent, bills, installments…)",
+  "دخل (راتب، دخل إضافي…)": "Income (salary, side income…)",
+  "هذا الشهر مقفل. افتحه من أسفل الصفحة أو انتقل للشهر الجاي لإضافة سطر.": "This month is closed. Reopen it at the bottom of the page or move to next month to add a line.",
+  "صلاحيتك هنا مشاهدة فقط.": "You have view-only access here.",
 };
 
 /** نصوص فيها أرقام أو أسماء متغيرة */

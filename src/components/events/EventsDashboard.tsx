@@ -33,6 +33,7 @@ import { LangSwitch } from "../LangSwitch";
 import { disablePush, enablePush, pushState, type PushState } from "@/lib/push";
 import { getSupabase } from "@/lib/supabase";
 import { getLang } from "@/lib/i18n";
+import { PLAN_ADD_EVENT } from "@/components/plan/planEvents";
 import { ALERT_KINDS, readAlertPrefs, writeAlertPrefs, type AlertPrefs } from "@/lib/alertPrefs";
 
 // لون حافة الكرت حسب النوع، مثل كتب AllinLingo
@@ -268,7 +269,11 @@ export function EventsDashboard({ openBills,
           { key: "home", label: "الشهري", icon: "home", active: isHome, onClick: () => onSectionChange("home") },
           { key: "account", label: "حسابي", icon: "user", active: !!account, onClick: () => setAccount("menu") },
         ]}
-        add={{ label: showList ? NEW_LABEL[listKind] : "إضافة جديد", onClick: () => setCreating(showList ? listKind : "pick") }}
+        add={{
+          label: showList ? NEW_LABEL[listKind] : "إضافة لمصروف البيت",
+          // داخل مصروف البيت: الزر يضيف سطرًا للشهر نفسه، لا حدثًا أو مشروعًا جديدًا
+          onClick: () => (showList ? setCreating(listKind) : mode === "cloud" && !demoMode() ? window.dispatchEvent(new Event(PLAN_ADD_EVENT)) : setCreating("pick")),
+        }}
       />
 
       <Sheet open={!!actionsFor} onClose={() => setActionsFor(null)} title={actionsFor?.name ?? ""}>
@@ -987,6 +992,8 @@ function useAlertPrefs(): AlertPrefs {
   }, []);
   return p;
 }
+
+const demoMode = () => typeof window !== "undefined" && window.sessionStorage.getItem("qatta-demo") === "1";
 
 /** إشعارات على هذا الجهاز (Web Push): رسائل المحادثة والإشارات والإعلانات تصل والتطبيق مغلق */
 function DevicePush() {
