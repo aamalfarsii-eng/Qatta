@@ -62,7 +62,7 @@ export function EventWorkspace({ taskFocus,onTaskSaved, openBills,incoming,clear
   focus?: (TalkFocus & { n: number }) | null;
   profile: Profile;
   storage: StorageAdapter;
-  syncState: "idle" | "saving" | "saved" | "error";
+  syncState: "idle" | "saving" | "saved" | "error" | "offline";
   onChange: (b: EventBundle) => void;
   onBack: () => void;
   onDelete: () => void;
@@ -183,6 +183,7 @@ export function EventWorkspace({ taskFocus,onTaskSaved, openBills,incoming,clear
               {syncState === "saving" && "، جارٍ الحفظ…"}
               {syncState === "error" && <span className="text-[#ff9b85]">، لم يُحفظ</span>}
             </p>
+            {syncState === "offline" && <p role="status" className="text-xs font-semibold text-[#ffd27a]">محفوظ على جهازك، يُرسل عند عودة الاتصال</p>}
           </div>
           {!limited && !viewOnly && (
             <button onClick={() => setBudgetSettings(true)} className="press shrink-0 rounded-full bg-white/8 px-3 py-2 text-xs hover:bg-white/15">

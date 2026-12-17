@@ -34,8 +34,10 @@ const MyTasks=dynamic(()=>import("@/components/projects/MyTasks").then(m=>m.MyTa
 const Bills=dynamic(()=>import("@/components/bills/Bills"),{ssr:false,loading:Loading});
 import {isMonthly,latestMonthKey} from "@/lib/monthly";
 import {watchAutoTheme} from "@/lib/theme";
+import {OUTBOX_KEY,dequeue,enqueue,isNetworkError,parseOutbox,type Outbox} from "@/lib/outbox";
+import {mergeBundles} from "@/lib/merge";
 const DestinationReview=dynamic(()=>import("@/components/bills/DestinationReview"),{ssr:false});
-type SyncState = "idle" | "saving" | "saved" | "error";
+type SyncState = "idle" | "saving" | "saved" | "error" | "offline";
 
 export default function Home() {
   // وضع التجربة يبدّل التخزين إلى بيانات نموذجية محلية، ويبقى بعد إعادة تحميل الصفحة في نفس الجلسة
@@ -142,17 +144,65 @@ export default function Home() {
   // الحفظ بالدور: كل حفظ ينتظر اللي قبله، فما يسبق تعديل جديد إنشاء الحدث على الخادم
   const saveChain = useRef<Promise<void>>(Promise.resolve());
   const inFlight = useRef(0);
+  // آخر نسخة متزامنة مع الخادم لكل حدث: «الأساس» للدمج عند إرسال تعديلات حُفظت دون اتصال
+  const synced = useRef(new Map<string, EventBundle>());
+  const boxKey = profile && storage.mode === "cloud" ? OUTBOX_KEY + ":" + profile.id : null;
+  const readBox = useCallback((): Outbox => { try { return boxKey ? parseOutbox(localStorage.getItem(boxKey)) : {}; } catch { return {}; } }, [boxKey]);
+  const writeBox = useCallback((box: Outbox) => { try { if (boxKey) Object.keys(box).length ? localStorage.setItem(boxKey, JSON.stringify(box)) : localStorage.removeItem(boxKey); } catch {} }, [boxKey]);
+  const offlineTold = useRef(false);
+
+  /** يرسل تعديلًا معلّقًا: يجلب نسخة الخادم ويدمج معها ثلاثيًا بدل الكتابة فوق تعديلات الآخرين */
+  const sendQueued = useCallback(async (id: string, latest?: EventBundle): Promise<EventBundle | null> => {
+    const box = readBox();
+    const entry = box[id];
+    if (!entry && !latest) return null;
+    const mine = latest ?? entry!.mine;
+    const base = entry ? entry.base : synced.current.get(id) ?? null;
+    const theirs = await storage.getBundle(id);
+    // حدث أُنشئ دون اتصال ولم يصل الخادم قط: يُرسل كما هو
+    if (!theirs && !base) {
+      await storage.saveBundle(mine);
+      writeBox(dequeue(readBox(), id));
+      synced.current.set(id, mine);
+      offlineTold.current = false;
+      notify("أُرسل «" + mine.event.name + "» المحفوظ على جهازك.");
+      return mine;
+    }
+    if (!theirs) { writeBox(dequeue(readBox(), id)); notify("لم يعد الحدث «" + mine.event.name + "» متاحًا، فلم تُرسل تعديلاته المحفوظة على جهازك."); return null; }
+    const { bundle: merged, conflicts } = base ? mergeBundles(base, mine, theirs!) : { bundle: mine, conflicts: [] };
+    await storage.saveBundle(merged);
+    writeBox(dequeue(readBox(), id));
+    synced.current.set(id, merged);
+    offlineTold.current = false;
+    notify(conflicts.length ? `أُرسلت تعديلاتك المحفوظة ودُمجت مع تعديلات الآخرين. ${conflicts.length} تعارض اعتُمد فيه الأحدث، راجعه.` : "أُرسلت تعديلاتك المحفوظة على جهازك.");
+    return merged;
+  }, [storage, readBox, writeBox, notify]);
+
   const persist = useCallback(
     (b: EventBundle, failMsg = "تعذّر الحفظ") => {
       inFlight.current += 1;
       setSync("saving");
       const job = saveChain.current.then(async () => {
         try {
-          await storage.saveBundle(b);
+          // تعديلات سابقة لم تصل: تُدمج مع الخادم بدل الكتابة فوقه
+          if (readBox()[b.event.id]) {
+            const merged = await sendQueued(b.event.id, b);
+            if (merged && !pending.current) setBundle((cur) => (cur?.event.id === merged.event.id ? merged : cur));
+          } else {
+            await storage.saveBundle(b);
+            synced.current.set(b.event.id, b);
+          }
           if (inFlight.current === 1 && !pending.current) setSync("saved");
         } catch (e) {
-          setSync("error");
-          notify(e instanceof Error ? e.message : failMsg);
+          if (storage.mode === "cloud" && isNetworkError(e, navigator.onLine)) {
+            writeBox(enqueue(readBox(), b, synced.current.get(b.event.id) ?? null));
+            setSync("offline");
+            if (!offlineTold.current) notify("لا يوجد اتصال. حُفظ التعديل على جهازك ويُرسل تلقائيًا عند عودة الاتصال.");
+            offlineTold.current = true;
+          } else {
+            setSync("error");
+            notify(e instanceof Error ? e.message : failMsg);
+          }
         } finally {
           inFlight.current -= 1;
         }
@@ -160,8 +210,32 @@ export default function Home() {
       saveChain.current = job;
       return job;
     },
-    [storage, notify],
+    [storage, notify, readBox, writeBox, sendQueued],
   );
+
+  // عند عودة الاتصال (وعند بدء التشغيل): إرسال كل ما حُفظ على الجهاز
+  useEffect(() => {
+    if (!boxKey) return;
+    const drain = () => {
+      const ids = Object.keys(readBox());
+      if (!ids.length || !navigator.onLine) return;
+      saveChain.current = saveChain.current.then(async () => {
+        for (const id of ids) {
+          try {
+            const merged = await sendQueued(id);
+            if (merged && !pending.current) setBundle((cur) => (cur?.event.id === id ? merged : cur));
+          } catch (e) {
+            if (!isNetworkError(e, navigator.onLine)) notify(e instanceof Error ? e.message : "تعذّر إرسال التعديلات المحفوظة");
+            break;
+          }
+        }
+        setSync((s) => (Object.keys(readBox()).length ? s : s === "offline" ? "saved" : s));
+      });
+    };
+    drain();
+    window.addEventListener("online", drain);
+    return () => window.removeEventListener("online", drain);
+  }, [boxKey, readBox, sendQueued, notify]);
 
   const flush = useCallback(async () => {
     if (saveTimer.current) clearTimeout(saveTimer.current);
@@ -184,11 +258,13 @@ export default function Home() {
       const b = touch(next);
       setBundle(b);
       pending.current = b;
+      // بدون اتصال: نحفظ على الجهاز فورًا حتى لو أُغلقت الصفحة قبل محاولة الإرسال
+      if (storage.mode === "cloud" && !navigator.onLine) writeBox(enqueue(readBox(), b, synced.current.get(b.event.id) ?? null));
       setSync("saving");
       if (saveTimer.current) clearTimeout(saveTimer.current);
       saveTimer.current = setTimeout(() => void flush(), 500);
     },
-    [flush],
+    [flush, storage, readBox, writeBox],
   );
 
   // فتح الحدث فوراً من الذاكرة إن وُجد، ثم تحديثه من الخادم بهدوء
@@ -202,7 +278,9 @@ export default function Home() {
       setSync("idle");
       window.history.replaceState(null, "", `?event=${id}`);
     };
-    const cached = storage.peekBundle?.(id) ?? null;
+    const queued = readBox()[id]?.mine ?? null;
+    const cached = queued ?? storage.peekBundle?.(id) ?? null;
+    if (queued) setSync("offline");
     if (cached) {
       show(cached);
       window.scrollTo(0, 0);
@@ -216,6 +294,9 @@ export default function Home() {
       }
       // لا نستبدل ما على الشاشة إذا بدأ التعديل قبل وصول النسخة الجديدة
       if (cached && (pending.current || inFlight.current > 0)) return;
+      // تعديلات محفوظة دون اتصال: ندمجها مع نسخة الخادم ونرسلها بدل عرض نسخة الخادم القديمة
+      if (queued) { await persist(queued); return; }
+      synced.current.set(id, b);
       show(b);
       if (!cached) window.scrollTo(0, 0);
     } catch (e) {

@@ -1734,6 +1734,15 @@ export const EN: Record<string, string> = {
   "لم يدخل {0} بند لأن تقسيمه غير مكتمل. راجعه في القطة.": "{0} items were left out because their split is incomplete. Check them in Qatta.",
   "التقرير الختامي لكل مشارك": "Final report per person",
   "الصافي": "Net",
+
+  // المزامنة دون اتصال
+  "أُرسل «{0}» المحفوظ على جهازك.": "Sent “{0}” that was saved on your device.",
+  "لم يعد الحدث «{0}» متاحًا، فلم تُرسل تعديلاته المحفوظة على جهازك.": "“{0}” is no longer available, so its changes saved on your device were not sent.",
+  "أُرسلت تعديلاتك المحفوظة على جهازك.": "Your changes saved on this device were sent.",
+  "لا يوجد اتصال. حُفظ التعديل على جهازك ويُرسل تلقائيًا عند عودة الاتصال.": "No connection. Your change is saved on this device and will be sent automatically when you're back online.",
+  "تعذّر إرسال التعديلات المحفوظة": "Couldn't send the saved changes",
+  "أُرسلت تعديلاتك المحفوظة ودُمجت مع تعديلات الآخرين. {0} تعارض اعتُمد فيه الأحدث، راجعه.": "Your saved changes were sent and merged with others' changes. {0} conflicts were resolved by keeping the newest; please review.",
+  "محفوظ على جهازك، يُرسل عند عودة الاتصال": "Saved on this device; will send when back online",
 };
 
 /** نصوص فيها أرقام أو أسماء متغيرة */
