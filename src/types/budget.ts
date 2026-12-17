@@ -167,7 +167,33 @@ export interface QattaMonth {
   reopenedBy?: string | null;
 }
 
+/** حجز في رحلة: طيران أو فندق أو تذكرة أو سيارة. التواريخ محلية YYYY-MM-DD والوقت HH:MM اختياري */
+export type BookingKind = "flight" | "hotel" | "ticket" | "car" | "other";
+export interface Booking {
+  id: string;
+  kind: BookingKind;
+  title: string;
+  /** المدينة (للفندق: مدينة الإقامة، وللطيران: مدينة الوصول) */
+  city: string;
+  /** للطيران: مدينة المغادرة */
+  fromCity?: string | null;
+  startDate: string;
+  startTime?: string | null;
+  endDate?: string | null;
+  endTime?: string | null;
+  /** رقم الحجز أو التأكيد */
+  confirmation?: string | null;
+  provider?: string | null;
+  notes?: string | null;
+  /** صورة مستند الحجز (مسار في مخزن الحدث، أو صورة مصغرة محليًا) */
+  attachment?: string | null;
+  /** البند المرتبط في الميزانية */
+  itemId?: string | null;
+}
+
 export interface BudgetEvent {
+  /** الرحلات: الحجوزات والمدن */
+  bookings?: Booking[];
   phases?: ProjectPhase[];
   /** الأرشيف: وقت الأرشفة (null أو غير موجود = ظاهر) */
   archivedAt?: string | null;

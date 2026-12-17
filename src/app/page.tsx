@@ -398,17 +398,20 @@ export default function Home() {
     setBundle(null);
   };
 
-  // حساب جديد لم يؤكد رقمه برسالة: نطلب التأكيد قبل اللوحة
+  // حساب جديد لم يؤكد رقمه برسالة: نطلب التأكيد قبل اللوحة، مع تخطٍّ مؤقت
+  // (خدمة الرسائل قيد المراجعة؛ من تخطّى مرة لا نعلّقه بالشاشة كل دخول)
   const [verifyPhone, setVerifyPhone] = useState(false);
+  const verifySkipKey = profile ? `qatta-verify-skip:${profile.id}` : null;
   useEffect(() => {
     setVerifyPhone(false);
     if (!profile || demo || !storage.otp || !smsLoginEnabled()) return;
+    if (verifySkipKey && window.localStorage.getItem(verifySkipKey)) return;
     let live = true;
     storage.otp.needsVerify().then((v) => live && setVerifyPhone(v)).catch(() => undefined);
     return () => {
       live = false;
     };
-  }, [profile, demo, storage]);
+  }, [profile, demo, storage, verifySkipKey]);
 
   if (booting) {
     return (
@@ -419,7 +422,7 @@ export default function Home() {
   }
 
   if (!profile) return <PhoneLogin key={loginMode} initialMode={loginMode} storage={storage} onSignedIn={setProfile} onDemo={enterDemo} />;
-  if (verifyPhone && storage.otp) return <VerifyPhone otp={storage.otp} profile={profile} onVerified={() => setVerifyPhone(false)} onSignOut={() => void signOut()} />;
+  if (verifyPhone && storage.otp) return <VerifyPhone otp={storage.otp} profile={profile} onVerified={() => setVerifyPhone(false)} onSkip={() => { if (verifySkipKey) window.localStorage.setItem(verifySkipKey, "1"); setVerifyPhone(false); }} onSignOut={() => void signOut()} />;
 
   return (
     <>

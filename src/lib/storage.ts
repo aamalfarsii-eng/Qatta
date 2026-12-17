@@ -88,6 +88,12 @@ export interface StorageAdapter {
   adminOverview(): Promise<AdminOverview>;
   /** الأدمن يضع رمزاً مؤقتاً لمستخدم نسي رمزه */
   adminResetPassword(phone: string, newPassword: string): Promise<void>;
+  /** الأدمن ينشئ حساباً برقم جوال ورمز مؤقت، مفعّلاً بدون رسالة تأكيد */
+  adminCreateUser(phone: string, displayName: string, password: string): Promise<void>;
+  /** الأدمن يفعّل حساباً عالقاً بشاشة تأكيد الرقم */
+  adminActivateUser(phone: string): Promise<void>;
+  /** الأدمن يحذف حساب مستخدم نهائياً */
+  adminDeleteUser(phone: string): Promise<void>;
   listEvents(profile: Profile): Promise<EventSummary[]>;
   getBundle(eventId: string): Promise<EventBundle | null>;
   /** نسخة محفوظة في الذاكرة (بدون شبكة) لفتح الحدث فوراً، ثم يتحدّث من الخادم */
@@ -315,6 +321,18 @@ class LocalAdapter implements StorageAdapter {
     throw new Error("لوحة الأدمن تحتاج المزامنة السحابية (Supabase)");
   }
 
+  async adminCreateUser(): Promise<void> {
+    throw new Error("لوحة الأدمن تحتاج المزامنة السحابية (Supabase)");
+  }
+
+  async adminActivateUser(): Promise<void> {
+    throw new Error("لوحة الأدمن تحتاج المزامنة السحابية (Supabase)");
+  }
+
+  async adminDeleteUser(): Promise<void> {
+    throw new Error("لوحة الأدمن تحتاج المزامنة السحابية (Supabase)");
+  }
+
   async updateDisplayName(name: string): Promise<Profile> {
     const db = this.read();
     const cur = db.profiles.find((p) => p.id === db.currentProfileId);
@@ -442,6 +460,8 @@ class LocalAdapter implements StorageAdapter {
 // ============================================================
 
 type Row = Record<string, unknown>;
+/** يُطلق إذا انحفظ الحدث بدون حجوزاته لأن قاعدة البيانات تحتاج ترحيل 202612190004 */
+export const BOOKINGS_PENDING_EVENT = "qatta-bookings-pending";
 const num = (v: unknown, d = 0): number => (v == null || v === "" ? d : Number(v));
 const str = (v: unknown): string | null => (v == null ? null : String(v));
 
@@ -449,6 +469,7 @@ function rowToEvent(r: Row): BudgetEvent {
   return {
     id: String(r.id),
     phases: Array.isArray(r.project_phases) ? r.project_phases as BudgetEvent["phases"] : undefined,
+    bookings: Array.isArray(r.trip_bookings) && r.trip_bookings.length ? (r.trip_bookings as BudgetEvent["bookings"]) : undefined,
     archivedAt: str(r.archived_at),
     months: Array.isArray(r.qatta_months) && r.qatta_months.length ? (r.qatta_months as BudgetEvent["months"]) : undefined,
     ownerId: String(r.owner_id),
@@ -470,6 +491,8 @@ function rowToEvent(r: Row): BudgetEvent {
 const eventToRow = (e: BudgetEvent): Row => ({
   id: e.id,
   ...(e.type === "project" ? { project_phases: e.phases ?? [] } : {}),
+  // الحجوزات تُرسل فقط إذا الحدث فيه حجوزات، حتى لا يتأثر الحفظ قبل تشغيل ترحيلها
+  ...(e.bookings !== undefined ? { trip_bookings: e.bookings } : {}),
   // أعمدة القطة الشهرية تُرسل فقط لهذا النوع حتى لا يتأثر الحفظ قبل تشغيل ترحيلها
   ...(e.type === "monthly" ? { qatta_months: e.months ?? [] } : {}),
   owner_id: e.ownerId,
@@ -911,7 +934,43 @@ class SupabaseAdapter implements StorageAdapter {
     if (error) {
       if (/not allowed/i.test(error.message)) throw new Error("هذه العملية للأدمن فقط");
       if (/user not found/i.test(error.message)) throw new Error("ما لقيت حساب بهذا الرقم");
+      if (/could not find the function/i.test(error.message)) throw new Error("إعادة تعيين الرمز غير مفعّلة بعد في قاعدة البيانات");
       fail(error, "تعذّر إعادة تعيين الرمز");
+    }
+  }
+
+  async adminCreateUser(phone: string, displayName: string, password: string): Promise<void> {
+    const normalized = requirePhone(phone);
+    requirePassword(password);
+    if (!displayName.trim()) throw new Error("اكتب اسم المستخدم");
+    const { error } = await this.sb.rpc("admin_create_user", { target_phone: normalized, display_name: displayName.trim(), new_password: password });
+    if (error) {
+      if (/not allowed/i.test(error.message)) throw new Error("هذه العملية للأدمن فقط");
+      if (/already exists/i.test(error.message)) throw new Error("هذا الرقم مسجّل من قبل");
+      if (/could not find the function/i.test(error.message)) throw new Error("إنشاء المستخدمين غير مفعّل بعد في قاعدة البيانات");
+      fail(error, "تعذّر إنشاء المستخدم");
+    }
+  }
+
+  async adminActivateUser(phone: string): Promise<void> {
+    const { error } = await this.sb.rpc("admin_activate_user", { target_phone: phone });
+    if (error) {
+      if (/not allowed/i.test(error.message)) throw new Error("هذه العملية للأدمن فقط");
+      if (/user not found/i.test(error.message)) throw new Error("ما لقيت حساب بهذا الرقم");
+      if (/could not find the function/i.test(error.message)) throw new Error("التفعيل غير مفعّل بعد في قاعدة البيانات");
+      fail(error, "تعذّر تفعيل المستخدم");
+    }
+  }
+
+  async adminDeleteUser(phone: string): Promise<void> {
+    const { error } = await this.sb.rpc("admin_delete_user", { target_phone: phone });
+    if (error) {
+      if (/not allowed/i.test(error.message)) throw new Error("هذه العملية للأدمن فقط");
+      if (/user not found/i.test(error.message)) throw new Error("ما لقيت حساب بهذا الرقم");
+      if (/cannot delete yourself/i.test(error.message)) throw new Error("ما تقدر تحذف حسابك من هنا");
+      if (/cannot delete an admin/i.test(error.message)) throw new Error("ما تقدر تحذف حساب أدمن");
+      if (/could not find the function/i.test(error.message)) throw new Error("حذف المستخدمين غير مفعّل بعد في قاعدة البيانات");
+      fail(error, "تعذّر حذف المستخدم");
     }
   }
 
@@ -981,12 +1040,20 @@ class SupabaseAdapter implements StorageAdapter {
 
     // الحفظ على مراحل، وكل ما لا يعتمد على غيره يُرسل في نفس اللحظة بدل واحد ورا الثاني
     // 1) الحدث: المالك يستخدم upsert، والعضو يستخدم update فقط (سياسات RLS)
-    if (event.ownerId === uid) {
-      await run(this.sb.from("events").upsert(eventToRow(event)), "تعذّر حفظ الحدث");
-    } else {
-      const { owner_id: _owner, ...rest } = eventToRow(event);
-      await run(this.sb.from("events").update(rest).eq("id", event.id), "تعذّر حفظ الحدث");
+    // قبل ترحيل الحجوزات (202612190004) ما فيه عمود trip_bookings: نحفظ الباقي ونبلّغ في الآخر
+    let bookingsPending = false;
+    const saveEvent = async (row: Row) => {
+      if (event.ownerId === uid) return (await this.sb.from("events").upsert(row)).error;
+      const { owner_id: _owner, ...rest } = row;
+      return (await this.sb.from("events").update(rest).eq("id", event.id)).error;
+    };
+    let eventError = await saveEvent(eventToRow(event));
+    if (eventError && "trip_bookings" in eventToRow(event) && /trip_bookings/.test(eventError.message)) {
+      const { trip_bookings: _b, ...without } = eventToRow(event);
+      eventError = await saveEvent(without);
+      bookingsPending = !eventError;
     }
+    fail(eventError, "تعذّر حفظ الحدث");
 
     // 2) المشاركون والتصنيفات معاً
     await Promise.all([
@@ -1020,6 +1087,13 @@ class SupabaseAdapter implements StorageAdapter {
 
     // 5) حذف المشاركين المحذوفين أخيراً
     await this.deleteMissing("event_participants", event.id, participants.map((p) => p.id));
+    if (bookingsPending) {
+      // الحجوزات ما انحفظت: نرجعها من النسخة المحلية ونبلّغ الواجهة بدل ما نفشل الحفظ كله
+      const { bookings: _b, ...plain } = event;
+      this.cache.set({ ...bundle, event: plain });
+      if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent(BOOKINGS_PENDING_EVENT));
+      return;
+    }
     this.cache.set(bundle);
   }
 
