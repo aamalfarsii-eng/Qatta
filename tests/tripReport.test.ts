@@ -36,3 +36,22 @@ test("البند غير الصالح يُحسب ضمن المتجاهَل ولا
  const r=finalReport(b);
  assert.equal(r.skipped,1);assert.equal(r.total,0);
 });
+
+test("يومية الرحلة: كل الأيام بالترتيب، والبنود خارجها تظهر، وغير المؤرخة تُعد",async()=>{
+ const {itinerary}=await import("../src/lib/tripReport.ts");
+ const b=createEventBundle(owner,{type:"trip",name:"t",baseCurrency:"SAR",participants:[]} as never);
+ b.event.startDate="2026-12-20";b.event.endDate="2026-12-22";
+ const [a]=b.participants;
+ b.items=[
+  createItem(b.event,{title:"فندق",categoryKey:"lodging",plannedAmount:600,actualAmount:650,status:"paid",paidByParticipantId:a.id,dueDate:"2026-12-20"}),
+  createItem(b.event,{title:"عشاء",categoryKey:"food",plannedAmount:100,actualAmount:null,status:"planned",dueDate:"2026-12-21"} as never),
+  createItem(b.event,{title:"تذاكر",categoryKey:"transport",plannedAmount:900,actualAmount:900,status:"paid",paidByParticipantId:a.id,dueDate:"2026-12-01"}),
+  createItem(b.event,{title:"هدايا",categoryKey:"supplies",plannedAmount:50,actualAmount:null,status:"planned"} as never),
+ ];
+ const r=itinerary(b);
+ assert.deepEqual(r.days.map(d=>[d.date,d.index]),[["2026-12-01",0],["2026-12-20",1],["2026-12-21",2],["2026-12-22",3]]);
+ assert.equal(r.undated,1);
+ assert.deepEqual([r.days[1].planned,r.days[1].actual],[600,650]);
+ assert.deepEqual([r.days[2].planned,r.days[2].actual,r.days[2].items[0].actual],[100,0,null]);
+ assert.equal(r.days[3].items.length,0);
+});

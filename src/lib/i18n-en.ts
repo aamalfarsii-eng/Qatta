@@ -1806,6 +1806,16 @@ export const EN: Record<string, string> = {
   "تجاوز سقفه في {0} من آخر 3 أشهر بمجموع": "went over its cap in {0} of the last 3 months, by",
   "من أرقامكم فقط، والأسطر الخاصة لا تدخل.": "Based only on your own numbers; private lines are excluded.",
   "راجع الاشتراكات التي لا تستخدمها. الأكبر:": "Review subscriptions you don't use. The biggest:",
+
+  // التقرير الختامي
+  "يومية الرحلة": "Trip day by day",
+  "يومية الرحلة يومًا بيوم": "Trip, day by day",
+  "قبل الرحلة": "Before the trip",
+  "بعد الرحلة": "After the trip",
+  "المخطط {0} · الفعلي {1}": "Planned {0} · actual {1}",
+  "لا بنود مؤرخة": "No dated items",
+  "فوق متوسط اليوم {0}": "Above the daily average of {0}",
+  "{0} بند بلا تاريخ. حدّد تاريخ البند ليظهر في يومه.": "{0} items have no date. Set a date to show them on their day.",
 };
 
 /** نصوص فيها أرقام أو أسماء متغيرة */

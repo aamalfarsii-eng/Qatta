@@ -5,7 +5,8 @@ import {formatMoney} from "@/lib/format";
 import {exportCsv} from "@/lib/exportCsv";
 import {today} from "@/lib/project";
 import type {EventBundle} from "@/types/budget";
-import {finalReport,finalReportTable} from "@/lib/tripReport";
+import {finalReport,finalReportTable,itinerary} from "@/lib/tripReport";
+import {formatDate} from "@/lib/format";
 import {getLang,t as tr} from "@/lib/i18n";
 import {downloadText,printHtml,tableCsv,tablePrintHtml} from "@/lib/tableExport";
 export function EventSummaryPanel({bundle:b}:{bundle:EventBundle}){
@@ -21,12 +22,6 @@ export function EventSummaryPanel({bundle:b}:{bundle:EventBundle}){
  for(const c of currencies.filter(c=>c!==cur)){
   const rows=b.items.filter(i=>i.currency===c);
   summary.push(formatMoney(rows.reduce((s,x)=>s+(x.actualAmount??0),0),c)+" ≈ "+fmt(rows.reduce((s,x)=>s+(itemActualBase(x,cur)??0),0)));
- }
- const dates=new Map<string,number>();
- if(days)for(const item of b.items){
-   if(item.actualAmount==null)continue;
-   const key=item.dueDate||"بدون تاريخ";
-   dates.set(key,(dates.get(key)??0)+(itemActualBase(item,cur)??0));
  }
  function spreadsheet(){
   const names=new Map(b.participants.map(p=>[p.id,p.displayName]));
@@ -47,6 +42,8 @@ export function EventSummaryPanel({bundle:b}:{bundle:EventBundle}){
   const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["\uFEFF"+rows.join("\n")],{type:"text/plain;charset=utf-8"}));a.download="ملخص "+e.name+".txt";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
  }
  const report=finalReport(b);
+ const plan=itinerary(b);
+ const daily=days?t.plannedWithContingency/days:0;
  function reportExport(kind:"csv"|"pdf"){
   if(kind==="csv"){
    const raw=finalReportTable(report);
@@ -59,8 +56,13 @@ export function EventSummaryPanel({bundle:b}:{bundle:EventBundle}){
  }
  return <details className="rounded-2xl bg-surface p-4 text-sm"><summary className="cursor-pointer font-bold">{e.type==="trip"?"ملخص الرحلة والميزانية اليومية":"تقرير الحدث"}</summary>
  <div className="space-y-2 pt-3">{summary.map((row,i)=><p key={i}>{row}</p>)}
- {dates.size>0&&<details><summary>مصروف الرحلة حسب تاريخ البند</summary>
- {[...dates].sort(([a],[b])=>a.localeCompare(b)).map(([d,v])=><p key={d} className="py-1"><bdi>{d}</bdi> · {fmt(v)} {d>=e.startDate!&&d<=e.endDate!&&v>t.plannedWithContingency/days?" · فوق المتوسط "+fmt(v-t.plannedWithContingency/days):""}</p>)}</details>}
+ {days>0&&plan.days.some(d=>d.items.length)&&<details aria-label="يومية الرحلة"><summary className="cursor-pointer font-semibold">يومية الرحلة يومًا بيوم</summary>
+ <ol className="mt-2 space-y-2">{plan.days.map(d=>{const over=d.index>0&&daily>0&&Math.max(d.actual,d.planned)>daily;return <li key={d.date} className={"rounded-xl border px-3 py-2 "+(d.index===0?"border-dashed":"border-sand-200")}>
+  <p className="flex flex-wrap items-baseline justify-between gap-x-2"><b>{d.index>0?`اليوم ${d.index}`:d.date<e.startDate!?"قبل الرحلة":"بعد الرحلة"} · {formatDate(d.date)}</b>{d.items.length>0&&<span className={"num text-xs "+(over?"font-bold text-over-600":"text-ink-500")}>{"المخطط "+fmt(d.planned)+(d.actual?" · الفعلي "+fmt(d.actual):"")}</span>}</p>
+  {d.items.length?d.items.map(x=><p key={x.id} className="flex justify-between gap-2 text-xs"><bdi className="min-w-0 truncate">{x.title}</bdi><span className="num shrink-0">{x.actual!=null?fmt(x.actual):fmt(x.planned)}</span></p>):<p className="text-xs text-ink-500">لا بنود مؤرخة</p>}
+  {over&&<p className="text-xs text-over-600">{"فوق متوسط اليوم "+fmt(daily)}</p>}
+ </li>})}</ol>
+ {plan.undated>0&&<p className="mt-2 text-xs text-ink-500">{`${plan.undated} بند بلا تاريخ. حدّد تاريخ البند ليظهر في يومه.`}</p>}</details>}
  {report.total>0&&b.participants.length>1&&<section aria-label="التقرير الختامي" className="space-y-2 border-t border-sand-100 pt-3">
   <p className="font-bold">التقرير الختامي لكل مشارك</p>
   <ul className="space-y-1.5">{report.people.map(p=><li key={p.participantId} className="flex flex-wrap items-baseline justify-between gap-x-3 rounded-xl bg-sand-50 px-3 py-2">

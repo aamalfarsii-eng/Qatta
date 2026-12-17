@@ -1,6 +1,6 @@
 // التقرير الختامي للحدث: تكلفة كل مشارك موزعة على الأقسام، وما دفعه، وصافي رصيده.
 // يعتمد على نفس قواعد القطة (الحصص والتقسيم المخصص وعدة دافعين) حتى تطابق الأرقام شاشة التسوية.
-import { computeBalances, isQattaItem, itemActualBase, itemSplitIssue, money, splitItemUnits } from "./accounting.ts";
+import { computeBalances, isQattaItem, itemActualBase, itemPlannedBase, itemSplitIssue, money, splitItemUnits } from "./accounting.ts";
 import { CATEGORY_LABELS } from "../types/budget.ts";
 import type { EventBundle } from "../types/budget.ts";
 
@@ -66,4 +66,45 @@ export function finalReportTable(r: FinalReport, fmt: (n: number) => string | nu
   const rows = r.people.map((p) => [p.name, ...r.categories.map((c) => fmt(p.byCategory[c.key] ?? 0)), fmt(p.cost), fmt(p.paid), fmt(p.net)]);
   const foot = ["المجموع", ...r.categories.map((c) => fmt(c.total)), fmt(r.total), fmt(r.people.reduce((a, p) => a + p.paid, 0)), ""];
   return { head, rows, foot };
+}
+
+export interface ItineraryDay {
+  date: string;
+  /** رقم اليوم داخل الرحلة (1…)، أو 0 لما قبلها/بعدها */
+  index: number;
+  items: { id: string; title: string; planned: number; actual: number | null }[];
+  planned: number;
+  actual: number;
+}
+
+/**
+ * يومية الرحلة: كل يوم من البداية للنهاية مع بنوده المؤرخة (المخطط والفعلي بعملة الحدث)،
+ * والبنود المؤرخة خارج الأيام تظهر قبلها أو بعدها، وغير المؤرخة تُعدّ فقط.
+ */
+export function itinerary(b: EventBundle): { days: ItineraryDay[]; undated: number } {
+  const { startDate: start, endDate: end, baseCurrency: cur } = b.event;
+  const { toCents, fromCents } = money(cur);
+  const days = new Map<string, ItineraryDay>();
+  const add = (d: Date) => d.toISOString().slice(0, 10);
+  if (start && end && start <= end) {
+    let i = 1;
+    for (let d = new Date(start + "T00:00:00Z"); add(d) <= end && i <= 366; d.setUTCDate(d.getUTCDate() + 1), i++) {
+      days.set(add(d), { date: add(d), index: i, items: [], planned: 0, actual: 0 });
+    }
+  }
+  let undated = 0;
+  const cents = new Map<string, { p: number; a: number }>();
+  for (const item of b.items) {
+    if (!item.dueDate) { undated++; continue; }
+    const day = days.get(item.dueDate) ?? { date: item.dueDate, index: 0, items: [], planned: 0, actual: 0 };
+    days.set(item.dueDate, day);
+    const plannedBase = toCents(itemPlannedBase(item, cur));
+    const actualBase = itemActualBase(item, cur);
+    day.items.push({ id: item.id, title: item.title, planned: fromCents(plannedBase), actual: actualBase });
+    const c = cents.get(item.dueDate) ?? { p: 0, a: 0 };
+    c.p += plannedBase; c.a += toCents(actualBase ?? 0);
+    cents.set(item.dueDate, c);
+  }
+  for (const [d, c] of cents) { const day = days.get(d)!; day.planned = fromCents(c.p); day.actual = fromCents(c.a); }
+  return { days: [...days.values()].sort((x, y) => x.date.localeCompare(y.date)), undated };
 }
