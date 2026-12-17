@@ -10,7 +10,7 @@ import { activeParticipants, formatMonth, monthlyBalances, prevMonthKey, removeF
 import { DEFAULT_COUNTRY_CODE, formatPhoneDisplay, isValidPhone, looksLikePhone, normalizePhone, toLatinDigits } from "@/lib/phone";
 import type { ContactResult, StorageAdapter } from "@/lib/storage";
 import { contactsSupported, inviteText, isIOS, pickContacts, pickProblem, smsTo, whatsappTo } from "@/lib/contacts";
-import { Badge, Button, Card, SectionTitle, TextInput, cx } from "../ui";
+import { Avatar, Badge, Button, Card, SectionTitle, TextInput, cx } from "../ui";
 import { Icon } from "../Icon";
 
 export function ParticipantsManager({
@@ -274,7 +274,7 @@ export function ParticipantsManager({
             return (
               <li key={p.id} className="px-4 py-3">
                 <div className="flex items-start gap-3">
-                <div className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-teal-50 font-bold text-teal-800">{p.displayName.slice(0, 1)}</div>
+                <Avatar name={p.displayName} size={40} />
                 <div className="min-w-0 flex-1">
                   <p className="flex flex-wrap items-center gap-1.5 text-sm font-semibold">
                     <bdi className="min-w-0 break-words">{p.displayName}</bdi>

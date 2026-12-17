@@ -136,7 +136,7 @@ export function SettlementView({
             <tbody className="divide-y divide-sand-100">
               {balances.map((b) => (
                 <tr key={b.participantId} className={cx(highlightParticipantId === b.participantId && "bg-saffron-100/50")}>
-                  <td className="px-3 py-2.5 font-semibold">{b.displayName}</td>
+                  <td className="px-3 py-2.5 font-semibold"><span className="flex items-center gap-2"><Avatar name={b.displayName} size={26} /><span className="min-w-0 truncate">{b.displayName}</span></span></td>
                   {hasCarry && (
                     <td className={cx("whitespace-nowrap px-1.5 py-2.5 text-left", b.carried > 0.0004 ? "text-save-600" : b.carried < -0.0004 ? "text-over-600" : "text-ink-500")}>
                       <span className="num">
