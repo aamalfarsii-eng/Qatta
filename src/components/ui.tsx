@@ -400,17 +400,20 @@ export function Segmented<T extends string>({ value, options, onChange, classNam
   );
 }
 
+/** كلمات تدل أن الإشعار تنبيه أو فشل، فيأخذ علامة «!» بدل الصح */
+const TOAST_BAD = /تعذ|خطأ|فشل|لا يمكن|ما يمكن|ما تقدر|غير متاح|غير مسموح|انتهت|لم ي|تحتاج|يحتاج|مطلوب|أولًا|أولاً/;
+
 /** إشعار مؤقت بسيط */
 export function useToast(): [ReactNode, (msg: string) => void] {
   const [msg, setMsg] = useState<string | null>(null);
   useEffect(() => {
     if (!msg) return;
-    haptic(/تعذ|خطأ|فشل|لا يمكن/.test(msg) ? "warn" : "success");
+    haptic(TOAST_BAD.test(msg) ? "warn" : "success");
     const t = setTimeout(() => setMsg(null), 2200);
     return () => clearTimeout(t);
   }, [msg]);
   // رسائل الفشل تأخذ علامة تنبيه بدل علامة الصح
-  const bad = !!msg && /تعذ|خطأ|فشل|لا يمكن|غير متاح|غير مسموح|انتهت|لم ي/.test(msg);
+  const bad = !!msg && TOAST_BAD.test(msg);
   const node = msg ? (
     <div className="pointer-events-none fixed inset-x-0 top-[max(env(safe-area-inset-top),0.75rem)] z-[60] flex justify-center px-4">
       <div role="status" className="glass-dark toast-in relative flex items-center gap-2 rounded-full py-2.5 pe-5 ps-3 text-sm font-semibold text-white">

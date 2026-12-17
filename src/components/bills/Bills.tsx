@@ -1,4 +1,5 @@
 "use client";
+import { cx } from "@/components/ui";
 import { Mascot } from "@/components/art/Mascot";
 import { ask } from "@/lib/dialog";
 
@@ -220,7 +221,17 @@ export default function Bills({owner,close,openEvent,events=[],current,initialFi
     {targets.length>0&&<small>تراجع البنود وتختار الدافع لكل وجهة. {!personal&&!draft?.updated&&"لن يُحفظ الملف الأصلي."}</small>}
   </section>;
   return <main onFocus={e=>{const x=e.target;if(x instanceof HTMLInputElement&&x.type==="search")setTimeout(()=>{if(document.activeElement===x&&x.getBoundingClientRect().bottom>(window.visualViewport?.height??innerHeight))x.scrollIntoView({block:"center"})},250)}} onKeyDown={e=>{if(e.key==="Enter"&&e.target instanceof HTMLInputElement&&e.target.type==="search"&&!e.target.form)e.target.blur()}} style={{paddingBottom:"8rem"}} className="bill-book mx-auto min-h-dvh max-w-3xl px-4 pb-24 safe-top">
-    <header><button type="button" onClick={back} disabled={busy}>{edit?"إلغاء":"رجوع"}</button><h1>{edit?"إدخال فاتورة":"الفواتير"}</h1></header>
+    <header className="bill-hero hero-live relative -mx-4 !mt-0 overflow-hidden rounded-b-[28px] px-5 pb-5 pt-5 text-white">
+      <span aria-hidden className="aurora"><i /><i /><i /></span>
+      <div className="flex w-full items-center justify-between gap-3">
+        <h1 className="!text-2xl !text-white">{edit?"إدخال فاتورة":"الفواتير"}</h1>
+        <button type="button" className="bill-back" onClick={back} disabled={busy}>{edit?"إلغاء":"رجوع"}</button>
+      </div>
+      {!draft&&rows.length>0&&<div className="stagger mt-3 flex w-full items-end gap-6">
+        <div><p className="text-xs text-white/70">فواتير محفوظة</p><p className="num text-3xl font-semibold leading-none">{rows.length}</p></div>
+        {alerts.length>0&&<div><p className="text-xs text-white/70">ضمانات تنتهي قريبًا</p><p className="num text-3xl font-semibold leading-none text-saffron-500">{alerts.length}</p></div>}
+      </div>}
+    </header>
     <p className="text-sm" role="status">{syncLabel}</p>
     {sent&&!draft&&<p className="bill-msg flex flex-wrap items-center gap-2" role="status">حُفظت البنود في {sent.name}.{openEvent&&<button type="button" className="font-semibold underline" onClick={()=>{const id=sent.id;close();openEvent(id)}}>افتح {sent.name}</button>}</p>}
     {syncLabel?.startsWith("المزامنة معلّقة")&&<button disabled={!db||busy} onClick={()=>window.dispatchEvent(new CustomEvent("bills-written",{detail:db?.name}))}>إعادة المزامنة الآن</button>}
@@ -254,9 +265,9 @@ export default function Bills({owner,close,openEvent,events=[],current,initialFi
         </button>)}
       </details>}
       {!draft?<><input type="search" aria-label="بحث الفواتير" placeholder="المتجر، المنتج، الرقم، مكان الورقة…" value={q} onChange={e=>search(e.target.value)}/>
-        <div className="my-3 grid grid-cols-2 gap-2 text-sm sm:grid-cols-3">{filters.map((f,i)=><button key={i} aria-pressed={filter===i} onClick={()=>select(i)}>{f} · {rows.filter(b=>matches(b,i)).length}</button>)}</div>
+        <div className="my-3 grid grid-cols-2 gap-2 text-sm sm:grid-cols-3">{filters.map((f,i)=>{const n=rows.filter(b=>matches(b,i)).length;return <button key={i} aria-pressed={filter===i} className={cx("bill-filter",!n&&filter!==i&&"opacity-60")} onClick={()=>select(i)}>{f} <span className="bill-count num">{n}</span></button>})}</div>
         {rows.length>0&&<BillReport rows={rows} open={open}/>}
-        {!found.length&&<p className="py-6 text-center">{!db?"":rows.length?"لا توجد نتائج مطابقة.":"أضف أول فاتورة ليظهر رقمها ومكانها وضمان منتجاتها هنا."}</p>}
+        {!found.length&&db&&<div className="py-6 text-center">{rows.length?<p>لا توجد نتائج مطابقة.</p>:<><Mascot mood="hello" size={120} className="mx-auto" /><p className="mt-1">أضف أول فاتورة ليظهر رقمها ومكانها وضمان منتجاتها هنا.</p></>}</div>}
         {found.map(b=>{
           const products=b.products.filter(p=>hits(p,filter));
           const due=products.map(p=>p.until).filter(d=>d&&d>=localDay()).sort()[0];

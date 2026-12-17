@@ -904,3 +904,9 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { box-shadow: 
 /* شاشة الدخول: الشخصية فوق البطاقة بدل الموج، بدون تداخل */
 .login-art { height: auto !important; margin-bottom: 2.5rem; -webkit-mask-image: none !important; mask-image: none !important; }
 @media (max-width:480px), (max-height:740px) and (max-width:1023px) { .login-compact .login-art svg { width: 92px; height: 92px; } .login-compact .login-art { margin-bottom: 1.9rem; } }
+/* الفواتير: رأس حي مثل باقي الأقسام، وعدّاد الفلاتر كشارة */
+.bill-book .bill-hero { margin-bottom: 0.75rem; }
+.bill-book .bill-back { background: rgb(255 255 255 / 0.16) !important; color: #fff !important; border-radius: 999px !important; }
+.bill-book .bill-filter { display: flex; align-items: center; justify-content: center; gap: 0.4rem; }
+.bill-count { min-width: 1.4rem; padding: 0 0.4rem; border-radius: 99px; font-size: 0.72rem; line-height: 1.35rem; background: rgb(var(--shade-rgb) / 0.08); }
+.bill-book button[aria-pressed=true] .bill-count { background: rgb(255 255 255 / 0.2); }
