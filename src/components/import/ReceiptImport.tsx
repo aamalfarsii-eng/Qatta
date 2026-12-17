@@ -7,6 +7,7 @@ import type {Bill} from "@/lib/bills";
 import {digitsFor,receiptSummary} from "@/lib/receiptReview";
 import { type ParsedReceipt } from "@/lib/receipt";
 import {spreadTax} from "@/lib/receiptTax";
+import {cleanQty,qtyOf,rescale,unitPrice,withQty} from "@/lib/quantity";
 
 import { AmountInput, Button, Card, SectionTitle, Select, TextInput, cx } from "../ui";
 import {useRate} from "../budget/useRate";
@@ -34,10 +35,10 @@ export function ReceiptImport({
   const fileRef=useRef<HTMLInputElement>(null);
   const result:ParsedReceipt|null=incoming?{vendor:incoming.vendor,date:incoming.date,currency:incoming.currency,total:Number(incoming.amount)||null,lines:[],confidence:"medium"}:null;
   const [vendor,setVendor]=useState(incoming?.vendor||"");
-  const [rows,setRows]=useState<(ReceiptRow & {on:boolean})[]>(()=>{
+  const [rows,setRows]=useState<(ReceiptRow & {on:boolean;qty:number})[]>(()=>{
     if(!incoming)return [];
     const products=incoming.products.length?incoming.products:[{name:incoming.vendor,price:incoming.amount}];
-    return products.map(p=>({title:p.name,amount:Number(p.price)||(products.length===1?Number(incoming.amount)||0:0),categoryKey:fallback,on:true}));
+    return products.map(p=>({title:p.name,qty:qtyOf(p as {qty?:string}),amount:Number(p.price)||(products.length===1?Number(incoming.amount)||0:0),categoryKey:fallback,on:true}));
   });
   const [long,setLong]=useState(false);
   const addFiles=(l:FileList|null)=>{
@@ -59,14 +60,14 @@ export function ReceiptImport({
   const phases=event.type==="project"?event.phases??[]:[];
   const {sum,gap,mixed,phase:single}=receiptSummary(chosen,currency,result?.total??null,phase);
   const incomplete=rows.some(r=>r.on&&(!r.title.trim()||!(r.amount>0)));
-  const patch = (i: number, p: Partial<ReceiptRow & { on: boolean }>) => setRows((list) => list.map((r, j) => (j === i ? { ...r, ...p } : r)));
+  const patch = (i: number, p: Partial<ReceiptRow & { on: boolean; qty: number }>) => setRows((list) => list.map((r, j) => (j === i ? { ...r, ...p } : r)));
 
   const save = (asOne: boolean) => {
     if(!rate||rate<=0)return;
     const meta = {rate, vendor: vendor.trim() || null, date: result?.date ?? null, currency };
     if(asOne&&mixed)return;
     if (asOne) onAdd([{phaseId:single||null, title: vendor.trim() || "فاتورة", amount: result?.total ?? sum, categoryKey: chosen[0]?.categoryKey ?? fallback }], meta);
-    else onAdd(chosen.map(({ title, amount, categoryKey,phaseId }) => ({phaseId:(phaseId??phase)||null, title: title.trim(), amount, categoryKey })), meta);
+    else onAdd(chosen.map(({ title, qty, amount, categoryKey,phaseId }) => ({phaseId:(phaseId??phase)||null, title: withQty(title.trim(),qty), amount, categoryKey })), meta);
   };
 
   return (
@@ -110,7 +111,7 @@ export function ReceiptImport({
           </label>}
           <ul className="mt-3 divide-y divide-sand-100">
             {rows.map((r, i) => (
-              <li key={i} className={cx("grid grid-cols-[auto_minmax(0,1fr)_5.5rem] items-center gap-2 py-2", !r.on && "opacity-45")}>
+              <li key={i} className={cx("grid grid-cols-[auto_minmax(0,1fr)_3.5rem_5.5rem] items-center gap-2 py-2", !r.on && "opacity-45")}>
                 <input type="checkbox" checked={r.on} onChange={(e) => patch(i, { on: e.target.checked })} className="accent-teal-700" aria-label={`ضمّن ${r.title}`} />
                 <div className="min-w-0 space-y-1">
                   <TextInput value={r.title} onChange={(e) => patch(i, { title: e.target.value })} className="h-9" aria-label="اسم البند" />
@@ -123,9 +124,11 @@ export function ReceiptImport({
                       ))}
                     </Select>
                   )}
+                  {r.qty!==1&&r.amount>0&&<p className="text-2xs text-ink-500 tabular-nums">سعر الوحدة {formatMoney(unitPrice(r.amount,r.qty,currency),currency)}</p>}
                 </div>
-                <AmountInput precision={digitsFor(currency)} value={r.amount} onCommit={(v) => patch(i, { amount: v ?? 0 })} ariaLabel="المبلغ" className="h-9 tabular-nums" />
-                {!!phases.length&&<Select className="col-span-2 col-start-2 min-w-0 text-sm" aria-label={"مرحلة "+r.title} value={r.phaseId??"default"} onChange={e=>patch(i,{phaseId:e.target.value==="default"?undefined:e.target.value})}>
+                <label className="text-center text-2xs text-ink-500">الكمية<AmountInput precision={3} value={r.qty} onCommit={(v) => { const to=cleanQty(v)??1; patch(i, { qty: to, amount: rescale(r.amount, r.qty, to, currency) }); }} ariaLabel={"كمية "+r.title} className="h-9 text-center tabular-nums" /></label>
+                <label className="text-center text-2xs text-ink-500">الإجمالي<AmountInput precision={digitsFor(currency)} value={r.amount} onCommit={(v) => patch(i, { amount: v ?? 0 })} ariaLabel="المبلغ" className="h-9 tabular-nums" /></label>
+                {!!phases.length&&<Select className="col-span-3 col-start-2 min-w-0 text-sm" aria-label={"مرحلة "+r.title} value={r.phaseId??"default"} onChange={e=>patch(i,{phaseId:e.target.value==="default"?undefined:e.target.value})}>
                   <option value="default">حسب الاختيار العام · {phases.find(p=>p.id===phase)?.title||"بدون مرحلة"}</option>
                   <option value="">بدون مرحلة</option>{phases.map(p=><option key={p.id} value={p.id}>{p.title}</option>)}
                 </Select>}

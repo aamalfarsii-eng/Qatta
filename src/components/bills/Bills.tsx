@@ -8,6 +8,7 @@ import { SUPPORTED_CURRENCIES } from "@/types/budget";
 import { toLatinDigits } from "@/lib/phone";
 import { cloudAvailable,transferArchive } from "@/lib/billCloud";
 import {productLabel} from "@/lib/productLabel";
+import {cleanQty,qtyField,qtyOf,rescale,unitPrice} from "@/lib/quantity";
 import { parseBill,unreadableLine } from "@/lib/billParse";
 import { duplicateGroups, backup, restore, openArchive, commit, original, list, numberForBill, paperLabel, nextPaper, normalize, remaining, localDay, expiry, files, limit, type Bill, type Product } from "@/lib/bills";
 
@@ -157,7 +158,7 @@ export default function Bills({owner,close,events=[],current,initialFiles,long,s
       say("جارٍ تجهيز الفاتورة…");
       const {r,info}=local?{r:parseBill(text),info:"من النص"}:await (await import("@/lib/unifiedReader")).unifiedReader(file!,draft.filename,say);
       if(!r.vendor&&!r.date&&!r.amount&&!r.invoiceNumber&&!r.products?.length){say(info+" · لم تتضح البيانات. جرّب ملف PDF الأصلي أو صورة أوضح.");return}
-      const ps:Product[]=Array.isArray(r.products)?r.products.filter((p:Product)=>p.name).map((p:Product)=>localize({name:p.name,printed:p.printed,sku:p.sku||"",price:p.price||"",serial:p.serial||"",until:p.until||""})):[];
+      const ps:Product[]=Array.isArray(r.products)?r.products.filter((p:Product)=>p.name).map((p:Product)=>localize({name:p.name,printed:p.printed,sku:p.sku||"",price:p.price||"",qty:qtyField(p.qty),serial:p.serial||"",until:p.until||""})):[];
       change({tax:r.tax!=null&&r.tax>0?String(r.tax):draft.tax,receipt:r.receipt||draft.receipt,vendor:r.vendor||draft.vendor,ref:r.invoiceNumber||(!local&&r.vendor==="مكتبة جرير"&&/^\d{4}$/.test(draft.ref)?"":draft.ref),date:r.date||draft.date,amount:r.amount!=null?String(r.amount):draft.amount,
         currency:SUPPORTED_CURRENCIES.find(c=>c===r.currency)||draft.currency,products:ps.length?ps:draft.products});
       say(info+" · راجع البيانات وعدد المنتجات مع الأصل قبل الحفظ." + (!r.invoiceNumber?" لم يتضح الرقم الكامل.":"")+ (r.amount==null?" الإجمالي غير واضح.":"")+(!ps.length?" أضف المنتجات يدويًا.":"") + (!r.date?" لم يتضح تاريخ الشراء.":"")+(!r.currency?" لم تتضح العملة.":""));
@@ -179,7 +180,8 @@ export default function Bills({owner,close,events=[],current,initialFiles,long,s
       (draft.ref.trim()&&normalize(r.ref)===normalize(draft.ref))||
       (r.date===draft.date&&r.currency===draft.currency&&Number(amount)>0&&Number(r.amount)===Number(amount)&&(!r.ref||!draft.ref||!!draft.receipt&&draft.receipt===r.receipt))));
     if(duplicate&&!confirm("قد تتكرر الفاتورة مع رقم الأرشيف "+paperLabel(duplicate)+" لدى "+duplicate.vendor+". هل تريد المتابعة؟"))return;
-    const products=draft.products.filter(p=>p.name.trim()||p.until||p.serial);
+    const products=draft.products.filter(p=>p.name.trim()||p.until||p.serial).map(p=>({...p,qty:qtyField(p.qty)}));
+    if(draft.products.some(p=>p.qty?.trim()&&cleanQty(p.qty)==null))return say("الكمية لازم تكون رقم أكبر من صفر.");
     if(!draft.vendor.trim()||!draft.currency||!draft.date||products.some(p=>!p.name.trim()||(p.until&&p.until<draft.date)))return say("أكمل المتجر والعملة والتاريخ واسم كل منتج. تأكد أن الضمان لا ينتهي قبل الشراء.");
     const bill={...draft,amount,tax:tax&&Number(tax)>0?tax:undefined,products,updated:Math.max(Date.now(),draft.updated+1)};
     void run(async()=>{
@@ -300,7 +302,8 @@ export default function Bills({owner,close,events=[],current,initialFiles,long,s
             <label>الصنف {i+1} كما في الفاتورة<input dir="auto" value={p.printed??p.name} onChange={e=>product(i,{printed:e.target.value,...(!p.name||p.name===p.printed?{name:e.target.value}:{})})}/></label>
             <label>الترجمة العربية<input value={p.name} onChange={e=>product(i,{printed:p.printed??p.name,name:e.target.value})}/></label>
             <div className="bill-row"><label>رقم الصنف<input dir="ltr" value={p.sku||""} onChange={e=>product(i,{sku:e.target.value})}/></label>
-            <label>إجمالي الصنف<input inputMode="decimal" value={p.price||""} onChange={e=>product(i,{price:e.target.value})}/></label></div>
+            <label>الكمية<input inputMode="decimal" placeholder="1" value={p.qty??""} onChange={e=>{const to=cleanQty(e.target.value)??1,total=Number(p.price);product(i,{qty:e.target.value,...(p.price&&Number.isFinite(total)&&to!==qtyOf(p)?{price:String(rescale(total,qtyOf(p),to,draft.currency))}:{})})}}/></label></div>
+            <label>إجمالي الصنف{qtyOf(p)!==1&&Number(p.price)>0&&<small> · سعر الوحدة {unitPrice(Number(p.price),qtyOf(p),draft.currency)}</small>}<input inputMode="decimal" value={p.price||""} onChange={e=>product(i,{price:e.target.value})}/></label>
             <label>الرقم التسلسلي<input value={p.serial} onChange={e=>product(i,{serial:e.target.value})}/></label>
             <label>انتهاء الضمان<input type="date" value={p.until} onChange={e=>product(i,{until:e.target.value})}/></label>
             <div className="bill-row">{[6,12,24].map(n=><button key={n} disabled={!draft.date} onClick={()=>product(i,{until:expiry(draft.date,n)})}>{n} شهر</button>)}<button onClick={()=>change({products:draft.products.filter((_,k)=>k!==i)})}>إزالة المنتج</button></div>
@@ -313,7 +316,7 @@ export default function Bills({owner,close,events=[],current,initialFiles,long,s
           <p>رقم الفاتورة · <bdi>{draft.ref||"غير محدد"}</bdi>{draft.receipt&&" · إيصال "+draft.receipt}</p>
           {draft.folder&&<p>مكان الورقة · {draft.folder}</p>}{draft.notes&&<p>{draft.notes}</p>}<h2>المنتجات والضمان</h2>
           {draft.products.map((p,i)=><section key={i}><b dir="auto">{p.printed||p.name}</b>{p.printed&&p.printed!==p.name&&<span>{p.name}</span>}
-            {p.price&&<p>{money(p.price,draft.currency)}</p>}
+            {p.price&&<p>{qtyOf(p)!==1&&<>الكمية {qtyOf(p)} × {money(String(unitPrice(Number(p.price),qtyOf(p),draft.currency)),draft.currency)} = </>}{money(p.price,draft.currency)}</p>}
             {p.sku&&<p>رقم الصنف · <bdi>{p.sku}</bdi></p>}
             {p.serial&&<p>الرقم التسلسلي · <bdi>{p.serial}</bdi></p>}
             <p>الضمان · {p.until} {badge(p.until)}</p>

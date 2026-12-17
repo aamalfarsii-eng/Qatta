@@ -4,6 +4,7 @@ import {expiry,type Product} from "./bills";
 import {readBill} from "./billReader";
 import {getSupabase} from "./supabase";
 import {splitTax} from "./receiptTax";
+import {qtyField} from "./quantity";
 
 export async function combine(files:File[]){
  if(files.length===1)return files[0];
@@ -42,7 +43,7 @@ export async function unifiedReader(file:Blob,name:string,report:(s:string)=>voi
    const res=await fetch("/api/parse-receipt",{method:"POST",headers:{Authorization:"Bearer "+token},body,signal:AbortSignal.timeout(52000)});
    if(!res.ok)throw Error();
    const a=await res.json(),date=fast.date||a.date;
-   const products:Product[]=a.products.map((p:Product&{months:number})=>({name:p.name,printed:p.printed,sku:p.sku||"",serial:p.serial||"",price:p.price,until:date&&Number.isInteger(p.months)&&p.months>0&&p.months<=240?expiry(date,p.months):""}));
+   const products:Product[]=a.products.map((p:Product&{months:number})=>({name:p.name,printed:p.printed,sku:p.sku||"",serial:p.serial||"",price:p.price,qty:qtyField(p.qty),until:date&&Number.isInteger(p.months)&&p.months>0&&p.months<=240?expiry(date,p.months):""}));
    const currency=fast.currency||a.currency;
    const cloud=clean({products,tax:typeof a.tax==="number"?a.tax:null,currency});
    if(!cloud.products.length)throw Error();
