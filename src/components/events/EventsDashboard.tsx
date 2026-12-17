@@ -23,7 +23,7 @@ import { toLatinDigits } from "@/lib/phone";
 import type { OtpAuth } from "@/lib/storage";
 import { SmsCode } from "../auth/SmsCode";
 import { smsLoginEnabled } from "@/lib/smsFlag";
-import { dashboardAlerts } from "@/lib/alerts";
+import { dashboardAlerts, warrantyAlerts, type WarrantyAlert } from "@/lib/alerts";
 import { getStorage } from "@/lib/storage";
 import { LEGACY_LOCAL_KEY, legacyExport, legacySummary, type LegacySummary } from "@/lib/legacyLocal";
 
@@ -172,7 +172,7 @@ export function EventsDashboard({ openBills,
             <Button size="sm" variant="ghost" onClick={() => setShowArchive(false)}>رجوع للقائمة</Button>
           </div>
         )}
-        {showList && !loading && !showArchive && <AlertsCard events={listed} onOpen={onOpen} />}
+        {showList && !loading && !showArchive && <AlertsCard events={listed} onOpen={onOpen} owner={profile.id} openBills={openBills} />}
         {showList && !loading && listed.length === 0 && !showArchive && (
           <EmptyState art={shared ? <ArtTwoBoats /> : <ArtCalmBoat />} title={EMPTY[listKind].title}>
             {EMPTY[listKind].body}
@@ -869,14 +869,41 @@ function RenameForm({ current, onSubmit, onDone }: { current: string; onSubmit: 
 }
 
 /** تنبيهات مالية أعلى القائمة: دفعات متأخرة أو قريبة، وتجاوز الميزانية */
-function AlertsCard({ events, onOpen }: { events: EventSummary[]; onOpen: (id: string) => void }) {
+/** ضمانات قريبة الانتهاء من أرشيف الفواتير على هذا الجهاز (لا يُنشئ الأرشيف إن لم يوجد) */
+function useWarranties(owner: string): WarrantyAlert[] {
+  const [list, setList] = useState<WarrantyAlert[]>([]);
+  useEffect(() => {
+    if (!owner || typeof indexedDB === "undefined" || window.sessionStorage.getItem("qatta-demo") === "1") return;
+    let live = true;
+    void (async () => {
+      const name = "hasba-bills-v1:" + owner;
+      if (typeof indexedDB.databases === "function" && !(await indexedDB.databases()).some((d) => d.name === name)) return;
+      const bills = await import("@/lib/bills");
+      const db = await bills.openArchive(owner);
+      try {
+        const rows = await bills.list(db);
+        if (live) setList(warrantyAlerts(rows, bills.localDay()));
+      } finally {
+        db.close();
+      }
+    })().catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [owner]);
+  return list;
+}
+
+function AlertsCard({ events, onOpen, owner, openBills }: { events: EventSummary[]; onOpen: (id: string) => void; owner: string; openBills: () => void }) {
   const alerts = dashboardAlerts(events);
-  if (!alerts.length) return null;
+  const warranties = useWarranties(owner);
+  if (!alerts.length && !warranties.length) return null;
   const shown = alerts.slice(0, 4);
+  const wShown = warranties.slice(0, Math.max(1, 4 - shown.length));
   return (
     <section aria-label="تنبيهات مالية" className="rounded-2xl border border-saffron-500/40 bg-saffron-100/70 p-3">
       <h2 className="mb-1 flex items-center gap-2 text-sm font-bold text-saffron-800">
-        <Icon name="bell" size={16} /> تنبيهات ({alerts.length})
+        <Icon name="bell" size={16} /> تنبيهات ({alerts.length + warranties.length})
       </h2>
       <ul className="divide-y divide-saffron-500/20">
         {shown.map((a) => (
@@ -887,6 +914,17 @@ function AlertsCard({ events, onOpen }: { events: EventSummary[]; onOpen: (id: s
                 <span className="block truncate text-xs text-ink-700">{a.name}</span>
               </span>
               <span className="num shrink-0 font-semibold text-ink-900">{formatMoney(a.amount, a.currency)}</span>
+            </button>
+          </li>
+        ))}
+        {wShown.map((w) => (
+          <li key={w.billId + w.product + w.until}>
+            <button type="button" onClick={() => { openBills(); window.scrollTo(0, 0); }} className="press flex min-h-11 w-full items-center justify-between gap-3 py-2 text-start text-sm">
+              <span className="min-w-0">
+                <b className="block text-saffron-800">{w.days === 0 ? "ينتهي الضمان اليوم" : `ينتهي الضمان بعد ${w.days} ${w.days === 1 ? "يوم" : w.days <= 10 ? "أيام" : "يومًا"}`}</b>
+                <span className="block truncate text-xs text-ink-700">{w.product}{w.vendor ? " · " + w.vendor : ""}</span>
+              </span>
+              <bdi className="num shrink-0 text-xs text-ink-700">{w.until}</bdi>
             </button>
           </li>
         ))}

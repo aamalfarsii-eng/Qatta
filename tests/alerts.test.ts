@@ -28,3 +28,13 @@ test("H5: الدفعة المتأخرة تتقدم على التجاوز", () =>
   assert.equal(a[1].amount, 30);
   assert.equal(a[0].text, "2 دفعات متأخرة");
 });
+
+test("warrantyAlerts lists warranties ending within 30 days", async () => {
+  const { warrantyAlerts } = await import("../src/lib/alerts.ts");
+  const bills = [
+    { id: "b1", vendor: "إكسترا", products: [{ name: "ثلاجة", until: "2026-12-30" }, { name: "قديم", until: "2026-12-01" }, { name: "بعيد", until: "2027-06-01" }, { name: "", until: "" }] },
+    { id: "b2", vendor: "جرير", products: [{ name: "", until: "2026-12-20" }] },
+  ];
+  const out = warrantyAlerts(bills, "2026-12-17");
+  assert.deepEqual(out.map((a) => [a.billId, a.product, a.days]), [["b2", "منتج", 3], ["b1", "ثلاجة", 13]]);
+});

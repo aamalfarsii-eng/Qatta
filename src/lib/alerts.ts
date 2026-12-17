@@ -47,3 +47,26 @@ export function dashboardAlerts(events: EventSummary[]): Alert[] {
   const rank = { overdue: 0, due: 1, over: 2 } as const;
   return out.sort((a, b) => rank[a.kind] - rank[b.kind]);
 }
+
+export const WARRANTY_WINDOW_DAYS = 30;
+
+export interface WarrantyAlert {
+  billId: string;
+  product: string;
+  vendor: string;
+  until: string;
+  days: number;
+}
+
+/** ضمانات تنتهي خلال 30 يومًا (من أرشيف الفواتير على الجهاز) */
+export function warrantyAlerts(bills: { id: string; vendor: string; products: { name: string; until: string }[] }[], today: string): WarrantyAlert[] {
+  const t = Date.parse(today);
+  return bills
+    .flatMap((b) =>
+      b.products
+        .filter((p) => p.until)
+        .map((p) => ({ billId: b.id, product: p.name || "منتج", vendor: b.vendor, until: p.until, days: Math.round((Date.parse(p.until) - t) / 86400000) })),
+    )
+    .filter((a) => Number.isFinite(a.days) && a.days >= 0 && a.days <= WARRANTY_WINDOW_DAYS)
+    .sort((a, b) => a.days - b.days);
+}
