@@ -24,6 +24,13 @@ export function haptic(kind: "tap" | "success" | "warn" = "tap") {
  * من نقطة اللمس، والأزرار الرئيسية تهتز اهتزازة خفيفة.
  */
 export function Interactions() {
+  // عامل الخدمة: يفتح التطبيق بدون اتصال (الإنتاج فقط، حتى لا يعلق التطوير بكاش قديم)
+  useEffect(() => {
+    if (process.env.NODE_ENV !== "production" || !("serviceWorker" in navigator)) return;
+    const go = () => void navigator.serviceWorker.register("/sw.js").catch(() => {});
+    if (document.readyState === "complete") go();
+    else window.addEventListener("load", go, { once: true });
+  }, []);
   useEffect(() => {
     const onDown = (e: PointerEvent) => {
       if (e.button !== 0) return;

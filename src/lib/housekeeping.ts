@@ -66,14 +66,14 @@ export function runHousekeeping(): void {
       if (Date.now() - last < DAY) return;
       window.localStorage.setItem(LAST_RUN_KEY, String(Date.now()));
       for (const k of staleKeys(allKeys())) window.localStorage.removeItem(k);
-      // التطبيق ما يستخدم عامل خدمة ولا Cache Storage، فأي شيء موجود منها بقايا قديمة
+      // عامل الخدمة الوحيد المعتمد هو /sw.js بكاشات qatta-sw-*، وأي شيء غيره بقايا قديمة
       if ("serviceWorker" in navigator) {
         const regs = await navigator.serviceWorker.getRegistrations();
-        await Promise.all(regs.map((r) => r.unregister()));
+        await Promise.all(regs.filter((r) => !(r.active?.scriptURL ?? r.installing?.scriptURL ?? r.waiting?.scriptURL ?? "").endsWith("/sw.js")).map((r) => r.unregister()));
       }
       if ("caches" in window) {
         const names = await caches.keys();
-        await Promise.all(names.map((n) => caches.delete(n)));
+        await Promise.all(names.filter((n) => !n.startsWith("qatta-sw-")).map((n) => caches.delete(n)));
       }
     } catch {
       /* تنظيف اختياري: أي خطأ يُتجاهل */
