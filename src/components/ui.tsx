@@ -9,6 +9,7 @@ import { formatMoney } from "@/lib/format";
 import { evalAmountExpr, isAmountExpr, readAmount } from "@/lib/amountExpr";
 import { Icon, IconChip } from "./Icon";
 import { haptic, useCountUp } from "./motion";
+import { isoLocal, quickDates } from "@/lib/quickDates";
 
 export function cx(...xs: (string | false | null | undefined)[]): string {
   return xs.filter(Boolean).join(" ");
@@ -473,5 +474,33 @@ export function Avatar({ name, size = 36, className }: { name: string; size?: nu
     >
       {letter}
     </span>
+  );
+}
+
+/** شرائح تاريخ سريعة تحت حقل التاريخ: اليوم، أمس… أو بكرة، الخميس الجاي… */
+export function QuickDates({ value, onPick, mode, max, min, items }: { value: string; onPick: (v: string) => void; mode?: "past" | "future"; max?: string; min?: string; items?: { label: string; value: string }[] }) {
+  const today = isoLocal(new Date());
+  const list = (items ?? quickDates(mode ?? "future", today)).filter((q) => (!max || q.value <= max) && (!min || q.value >= min));
+  if (!list.length) return null;
+  return (
+    <div className="mt-1.5 flex flex-wrap gap-1.5">
+      {list.map((q) => {
+        const on = q.value === value;
+        return (
+          <button
+            key={q.label}
+            type="button"
+            aria-pressed={on}
+            onClick={() => {
+              haptic("tap");
+              onPick(q.value);
+            }}
+            className={cx("press min-h-8 rounded-full px-2.5 text-xs font-semibold transition-colors", on ? "cat-on bg-teal-700 text-white" : "bg-sand-100 text-ink-700 hover:bg-sand-200")}
+          >
+            {q.label}
+          </button>
+        );
+      })}
+    </div>
   );
 }

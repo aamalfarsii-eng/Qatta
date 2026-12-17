@@ -24,7 +24,7 @@ import {
 import { participantSummary } from "@/lib/accounting";
 import { formatMonth, monthView, prevMonthKey } from "@/lib/monthly";
 import { ArtMoonTides, ArtShell, WaveRule } from "../art/SeaArt";
-import { AmountInput, Badge, Button, canAutoFocus, Card, EmptyState, Field, Segmented, Select, Sheet, TextInput, cx } from "../ui";
+import { AmountInput, Badge, Button, canAutoFocus, Card, EmptyState, Field, QuickDates, Segmented, Select, Sheet, TextInput, cx } from "../ui";
 import type { PlanCtx } from "./PlanHome";
 import { Icon, IconChip } from "../Icon";
 
@@ -540,6 +540,7 @@ function PayForm({ ctx, line, onDone }: { ctx: PlanCtx; line: MoneyLine; onDone:
           <div className="grid grid-cols-[8.5rem_minmax(0,1fr)] gap-2">
             <Field label="التاريخ">
               <TextInput type="date" value={day} max={today} onChange={(e) => setDay(e.target.value)} aria-label="تاريخ الصرف" />
+              <QuickDates mode="past" value={day} max={today} onPick={setDay} />
             </Field>
             <Field label="ملاحظة (اختياري)">
               <TextInput value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} placeholder="مثل: بنزين، سوبرماركت" aria-label="ملاحظة الصرف" />

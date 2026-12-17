@@ -13,7 +13,8 @@ import { formatDate, formatMoney, parseAmountInput } from "@/lib/format";
 import { DEFAULT_COUNTRY_CODE, formatPhoneDisplay, isValidPhone, normalizePhone } from "@/lib/phone";
 import { STUCK_PICK, contactsSupported, isNativeApp, parsePastedPeople, pickContacts, pickProblem, type PickedContact } from "@/lib/contacts";
 import { ArtCalmBoat, ArtTwoBoats, SeaHorizon } from "../art/SeaArt";
-import { Badge, Button, canAutoFocus, Card, EmptyState, Field, Segmented, Select, Sheet, TextInput, cx } from "../ui";
+import { Badge, Button, canAutoFocus, Card, EmptyState, Field, QuickDates, Segmented, Select, Sheet, TextInput, cx } from "../ui";
+import { addDays, isoLocal, nextThursday } from "@/lib/quickDates";
 import { NotificationsBell } from "../talk/NotificationsBell";
 import type { TalkFocus } from "@/lib/talkCore";
 import { FeedbackForm } from "../talk/FeedbackForm";
@@ -531,9 +532,11 @@ function NewEventForm({ onSubmit, kind }: { kind: NewKind; onSubmit: (input: New
         <div className="grid grid-cols-2 gap-3">
           <Field label="من">
             <TextInput type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
+            <QuickDates value={from} items={[{ label: "بكرة", value: addDays(isoLocal(new Date()), 1) }, { label: "الخميس الجاي", value: nextThursday(isoLocal(new Date())) }]} onPick={setFrom} />
           </Field>
           <Field label="إلى" error={badDates ? "تاريخ النهاية قبل البداية" : null} errorId="new-event-to">
             <TextInput type="date" value={to} min={from || undefined} onChange={(e) => setTo(e.target.value)} aria-invalid={badDates} />
+            {from && <QuickDates value={to} items={[{ label: "3 أيام", value: addDays(from, 2) }, { label: "أسبوع", value: addDays(from, 6) }, { label: "أسبوعين", value: addDays(from, 13) }]} onPick={setTo} />}
           </Field>
           <Field label="العملة الأساسية" className="col-span-2" hint="عملة الميزانية والتسوية. تقدر تسجل كل مصروف بعملته.">
             <Select value={currency} onChange={(e) => setCurrency(e.target.value)}>

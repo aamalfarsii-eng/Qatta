@@ -8,7 +8,7 @@ import {useRate} from "./useRate";
 import { createItem } from "@/lib/factory";
 import { formatMoney } from "@/lib/format";
 import { guessCategory } from "@/lib/categoryGuess";
-import { AmountInput, Button, canAutoFocus, Field, Select, TextInput, cx } from "../ui";
+import { AmountInput, Button, canAutoFocus, Field, QuickDates, Select, TextInput, cx } from "../ui";
 import { Glyph } from "../Icon";
 
 /** autoCategory: التصنيف افتراضي فقط، فنقترحه من اسم البند */
@@ -333,6 +333,7 @@ export function ItemForm({
             ) : (
               <Field label="تاريخ الاستحقاق">
                 <TextInput type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
+                <QuickDates value={dueDate} onPick={setDueDate} />
               </Field>
             )}
             {paid && (
@@ -343,6 +344,7 @@ export function ItemForm({
             {foreign && (
               <Field label="تاريخ الاستحقاق">
                 <TextInput type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
+                <QuickDates value={dueDate} onPick={setDueDate} />
               </Field>
             )}
             <Field label={event.type==="project"?"المقاول أو الجهة":"الجهة"} className={paid === foreign ? "col-span-2" : ""}>
