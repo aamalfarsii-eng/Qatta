@@ -1,6 +1,7 @@
 import {extractAmount,extractCurrency,extractDate,extractVendor} from "./parseExpense.ts";
 import {toLatinDigits} from "./phone.ts";
 import {expiry,localDay,type Product} from "./bills.ts";
+import {qtyField,qtyFromLine} from "./quantity.ts";
 import {isTaxLine,taxFromLines} from "./receiptTax.ts";
 
 // Some PDFs expose font glyph IDs instead of Unicode. Do not guess their mapping.
@@ -102,7 +103,7 @@ export function parseBill(input:string,filename="",ocr=false){
   const sku=jarir?detail.match(/(?:^|\n)(\d{2}-[A-Z0-9]{4,})\b/i)?.[1]:"";
   const price=l.match(/\s+\d{1,3}\s+\d+\.\d{2}(?:\s+\d+\.\d{2})*\s+(\d+\.\d{2})(?:\s+[A-Z])?$/i)?.[1];
   const serial=ocr||/Serial\s*#\s*[\w-]+\dشهر|Serial\s*#\s*[\w-]+\d\s+شهر/i.test(detail)?"":detail.match(/(?:Serial\s*#|S\/N|الرقم التسلسلي)\s*[:：]?\s*([A-Z0-9-]{4,})/i)?.[1]||"";
-  products.push({sku,price,name:name.split(/\s+\d+\s+\d+[.٫]/)[0].trim(),serial,until:end?extractDate(end)||"":date&&duration?expiry(date,duration):""});
+  products.push({sku,price,qty:qtyField(qtyFromLine(l,detail.split("\n").slice(1).join("\n"))),name:name.split(/\s+\d+\s+\d+[.٫]/)[0].trim(),serial,until:end?extractDate(end)||"":date&&duration?expiry(date,duration):""});
  }
  const receipt=jarir&&!ocr?text.match(/Receipt No\.?\s*:\s*(\d+)\b/i)?.[1]:"";
  const tax=taxFromLines(lines);
