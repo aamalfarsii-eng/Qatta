@@ -96,6 +96,38 @@ export function inclusivePrices(prices:number[],total:number|null|undefined,tax:
  const base=prices.reduce((s,p)=>s+minorUnits(p,scale),0)/scale;
  if(!(base>0))return prices;
  const T=total!=null&&total>0?minorUnits(total,scale):0, B=minorUnits(base,scale);
- if(T>0)return T>B?spreadTax(prices,(T-B)/scale,base,currency):prices;
- return tax&&tax>0?spreadTax(prices,tax,base,currency):prices;
+ const extra=T>0?(T>B?(T-B)/scale:0):(tax&&tax>0?tax:0);
+ if(!(extra>0))return prices;
+ // بعض الأسطر معفاة (0%): نوزّع الضريبة على الأسطر الخاضعة فقط لو قدرنا نعرفها
+ const taxed=taxedLines(prices,extra,currency);
+ if(!taxed)return spreadTax(prices,extra,base,currency);
+ const sub=taxed.map(i=>prices[i]);
+ const spread=spreadTax(sub,extra,sub.reduce((s,p)=>s+p,0),currency);
+ const out=prices.map(p=>minorUnits(p,scale)/scale);
+ taxed.forEach((i,k)=>{out[i]=spread[k]});
+ return out;
+}
+
+/**
+ * يحدد الأسطر الخاضعة للضريبة: مجموعة أسطر مجموعها × النسبة = الضريبة (15% ثم 5% ثم 10%).
+ * يرجّع null لو كل الأسطر خاضعة أو ما اتضح (فنوزّع على الكل).
+ */
+export function taxedLines(prices:number[],tax:number,currency="SAR"):number[]|null{
+ const n=prices.length;
+ if(n<2||n>16||!(tax>0))return null;
+ const scale=10**digitsOf(currency);
+ const units=prices.map(p=>minorUnits(p,scale)),t=minorUnits(tax,scale);
+ const all=units.reduce((s,u)=>s+u,0);
+ for(const rate of [0.15,0.05,0.1]){
+  const fits=(sum:number)=>Math.abs(Math.round(sum*rate)-t)<=n;
+  if(fits(all))return null;
+  let best:number[]|null=null;
+  for(let mask=1;mask<(1<<n)-1;mask++){
+   let sum=0;const idx:number[]=[];
+   for(let i=0;i<n;i++)if(mask&(1<<i)){sum+=units[i];idx.push(i)}
+   if(fits(sum)&&(!best||idx.length>best.length))best=idx;
+  }
+  if(best)return best;
+ }
+ return null;
 }

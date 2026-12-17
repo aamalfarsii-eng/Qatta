@@ -90,3 +90,11 @@ test("inclusivePrices: items always end at the invoice total with tax", async ()
   // الإجمالي أقل من الأسطر (خصم): لا نغيّر الأسعار
   assert.deepEqual(inclusivePrices([100, 50], 140, 0), [100, 50]);
 });
+
+test("inclusivePrices: zero-rated lines (Salla invoice) do not take VAT", async () => {
+  const { inclusivePrices } = await import("../src/lib/receiptTax.ts");
+  // فاتورة سلة: سطر النقل الدولي 0%، والباقي 15%. الإجمالي 1150.77 والضريبة 141.10
+  assert.deepEqual(inclusivePrices([69, 72, 782.58, 86.09], 1150.77, 141.1), [69, 82.8, 899.97, 99]);
+  // إذا قرأ الأسعار شاملة أصلًا: لا تتغير
+  assert.deepEqual(inclusivePrices([69, 82.8, 899.97, 99], 1150.77, 141.1), [69, 82.8, 899.97, 99]);
+});
