@@ -1869,6 +1869,48 @@ export const EN: Record<string, string> = {
   // صور العيوب
   "حذف صورة قبل": "Delete before photo",
   "حذف صورة بعد": "Delete after photo",
+
+  // الجهات والإشعارات
+  "اكتب اسم الجهة": "Enter the vendor name",
+  "الاسم طويل جدًا": "Name is too long",
+  "توجد جهة بنفس الاسم": "A vendor with this name already exists",
+  "رقم الجوال غير صحيح. اكتبه مثل 0551234567، أو برمز الدولة مثل +971501234567، أو اتركه فارغًا": "Invalid mobile number. Write it like 0551234567, or with the country code like +971501234567, or leave it empty",
+  "رقم السجل طويل جدًا": "Registration number is too long",
+  "الملاحظة طويلة جدًا": "Note is too long",
+  "تعذّر تفعيل الإشعارات الآن. حاول مرة ثانية.": "Couldn't turn on notifications. Try again.",
+  "إشعارات الجهاز": "Device notifications",
+  "إيقاف": "Turn off",
+  "تفعيل": "Turn on",
+  "إشعارات على هذا الجهاز": "Notifications on this device",
+  "رسائل المحادثة والإشارة لك والإعلانات، حتى والتطبيق مغلق.": "Chat messages, mentions and announcements, even when the app is closed.",
+  "مفعّلة على هذا الجهاز": "On for this device",
+  "الإشعارات محظورة لهذا الموقع. فعّلها من إعدادات المتصفح ثم ارجع هنا.": "Notifications are blocked for this site. Allow them in your browser settings, then come back.",
+  "هذا المتصفح لا يدعم الإشعارات. في آيفون: أضف حسبة للشاشة الرئيسية ثم افتحها من الأيقونة.": "This browser doesn't support notifications. On iPhone: add Hisba to the Home Screen and open it from the icon.",
+  "تظهر التنبيهات المالية أعلى قائمة الأحداث والمشاريع. الإعداد محفوظ على هذا الجهاز.": "Money alerts appear at the top of your events and projects. This setting is saved on this device.",
+  "تم حفظ «{0}»": "Saved “{0}”",
+  "الجوال (اختياري)": "Mobile (optional)",
+  "السجل التجاري (اختياري)": "Commercial reg. (optional)",
+
+  // الجهات والإشعارات
+  "مقاول": "Contractor",
+  "مورد": "Supplier",
+
+  // تنسيق المشروع
+  "ملف المشروع": "Project file",
+  "العقود والتوثيق والتوصيات والسجل": "Contracts, records, recommendations and log",
+  "ملف نصي": "Text file",
+  "قائمة الجهات": "Vendor list",
+  "لا توجد جهة بهذا الاسم. اكتبه كاملًا وسيُحفظ مع البند.": "No vendor by that name. Type it in full and it will be saved with the item.",
+  "لا توجد جهات محفوظة بعد. اكتب الاسم وسيظهر هنا في المرات القادمة.": "No saved vendors yet. Type the name and it will show here next time.",
+
+  // مصروف البيت
+  "إضافة لمصروف البيت": "Add to household budget",
+  "إضافة إلى {0}": "Add to {0}",
+  "مصروف (بقالة، بنزين، مطاعم…)": "Spending (groceries, fuel, dining…)",
+  "مصروف ثابت (إيجار، فواتير، أقساط…)": "Fixed cost (rent, bills, installments…)",
+  "دخل (راتب، دخل إضافي…)": "Income (salary, side income…)",
+  "هذا الشهر مقفل. افتحه من أسفل الصفحة أو انتقل للشهر الجاي لإضافة سطر.": "This month is closed. Reopen it at the bottom of the page or move to next month to add a line.",
+  "صلاحيتك هنا مشاهدة فقط.": "You have view-only access here.",
 };
 
 /** نصوص فيها أرقام أو أسماء متغيرة */

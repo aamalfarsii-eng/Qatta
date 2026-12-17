@@ -1,5 +1,5 @@
 // H6: ملف الجهة (مقاول/مورد) في المشروع. يُحفظ في جدول project_vendors (سحابة فقط).
-import { normalizePhone, isValidPhone } from "./phone.ts";
+import { normalizePhone, isValidPhone, toLatinDigits } from "./phone.ts";
 import { vendorKey } from "./projectReport.ts";
 
 export type VendorKind = "contractor" | "supplier" | "other";
@@ -25,21 +25,23 @@ export interface VendorInput {
   rating: number | null;
 }
 
+export type VendorField = "name" | "phone" | "crNumber" | "note";
+
 /** يتحقق من المدخلات ويرجع رسالة عربية أو الحقول الجاهزة للحفظ */
-export function checkVendor(input: VendorInput, existing: Vendor[], selfId?: string): { error: string } | { fields: Omit<Vendor, "id" | "eventId"> } {
+export function checkVendor(input: VendorInput, existing: Vendor[], selfId?: string): { error: string; field: VendorField } | { fields: Omit<Vendor, "id" | "eventId"> } {
   const name = input.name.trim().replace(/\s+/g, " ");
-  if (!name) return { error: "اكتب اسم الجهة" };
-  if (name.length > 120) return { error: "الاسم طويل جدًا" };
-  if (existing.some((v) => v.id !== selfId && vendorKey(v.name) === vendorKey(name))) return { error: "توجد جهة بنفس الاسم" };
+  if (!name) return { error: "اكتب اسم الجهة", field: "name" };
+  if (name.length > 120) return { error: "الاسم طويل جدًا", field: "name" };
+  if (existing.some((v) => v.id !== selfId && vendorKey(v.name) === vendorKey(name))) return { error: "توجد جهة بنفس الاسم", field: "name" };
   let phone: string | null = null;
   if (input.phone.trim()) {
     phone = normalizePhone(input.phone);
-    if (!phone || !isValidPhone(phone)) return { error: "رقم الجوال غير صحيح" };
+    if (!phone || !isValidPhone(phone)) return { error: "رقم الجوال غير صحيح. اكتبه مثل 0551234567، أو برمز الدولة مثل +971501234567، أو اتركه فارغًا", field: "phone" };
   }
-  const cr = input.crNumber.trim();
-  if (cr.length > 40) return { error: "رقم السجل طويل جدًا" };
+  const cr = toLatinDigits(input.crNumber).trim();
+  if (cr.length > 40) return { error: "رقم السجل طويل جدًا", field: "crNumber" };
   const note = input.note.trim();
-  if (note.length > 2000) return { error: "الملاحظة طويلة جدًا" };
+  if (note.length > 2000) return { error: "الملاحظة طويلة جدًا", field: "note" };
   const rating = input.rating && input.rating >= 1 && input.rating <= 5 ? Math.round(input.rating) : null;
   return { fields: { name, kind: input.kind, phone, crNumber: cr || null, note, rating } };
 }

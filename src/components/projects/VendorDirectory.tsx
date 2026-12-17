@@ -7,7 +7,7 @@ import { getSupabase } from "@/lib/supabase";
 import { missingTable } from "@/lib/dbErrors";
 import { uuid } from "@/lib/ids";
 import { formatPhoneDisplay } from "@/lib/phone";
-import { VENDOR_KINDS, checkVendor, findVendor, unprofiled, vendorFromRow, vendorToRow, type Vendor, type VendorInput, type VendorKind } from "@/lib/vendors";
+import { VENDOR_KINDS, checkVendor, findVendor, unprofiled, vendorFromRow, vendorToRow, type Vendor, type VendorInput, type VendorKind, type VendorField } from "@/lib/vendors";
 
 const link = "inline-flex min-h-11 items-center rounded-xl bg-teal-50 px-3 text-sm font-bold text-teal-900";
 const field = "w-full min-w-0 rounded-xl border border-sand-200 bg-white p-2 text-base";
@@ -21,6 +21,8 @@ export function VendorDirectory({ eventId, names, canEdit }: { eventId: string; 
   const [list, setList] = useState<Vendor[] | null>(null);
   const [draft, setDraft] = useState<{ id?: string; input: VendorInput } | null>(null);
   const [msg, say] = useState("");
+  const [bad, setBad] = useState<{ field: VendorField; error: string } | null>(null);
+  const [saved, setSaved] = useState("");
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -49,7 +51,12 @@ export function VendorDirectory({ eventId, names, canEdit }: { eventId: string; 
   const save = async () => {
     if (!draft || busy) return;
     const checked = checkVendor(draft.input, list, draft.id);
-    if ("error" in checked) return say(checked.error);
+    if ("error" in checked) {
+      setBad({ field: checked.field, error: checked.error });
+      requestAnimationFrame(() => document.getElementById("vendor-" + checked.field)?.focus());
+      return;
+    }
+    setBad(null);
     const v: Vendor = { id: draft.id ?? uuid(), eventId, ...checked.fields };
     setBusy(true);
     say("");
@@ -58,6 +65,8 @@ export function VendorDirectory({ eventId, names, canEdit }: { eventId: string; 
       if (error) return say("تعذّر الحفظ. تحقق من الاتصال والصلاحيات.");
       setList((l) => [...(l ?? []).filter((x) => x.id !== v.id), v].sort((a, b) => a.name.localeCompare(b.name, "ar")));
       setDraft(null);
+      setSaved(`تم حفظ «${v.name}»`);
+      setTimeout(() => setSaved(""), 3500);
     } finally {
       setBusy(false);
     }
@@ -69,7 +78,13 @@ export function VendorDirectory({ eventId, names, canEdit }: { eventId: string; 
     setList((l) => (l ?? []).filter((x) => x.id !== v.id));
   };
   const missing = unprofiled(list, names);
-  const set = (p: Partial<VendorInput>) => setDraft((d) => (d ? { ...d, input: { ...d.input, ...p } } : d));
+  const set = (p: Partial<VendorInput>) => {
+    if (bad && bad.field in p) setBad(null);
+    setDraft((d) => (d ? { ...d, input: { ...d.input, ...p } } : d));
+  };
+  const inv = (f: VendorField) => (bad?.field === f ? { "aria-invalid": true as const, "aria-describedby": "vendor-err-" + f } : {});
+  const errFor = (f: VendorField) => bad?.field === f ? <span id={"vendor-err-" + f} role="alert" className="mt-1 block text-xs font-semibold text-over-700">{bad.error}</span> : null;
+  const fieldCls = (f: VendorField) => field + (bad?.field === f ? " border-over-600 ring-2 ring-over-600/20" : "");
 
   return (
     <section aria-label="ملفات الجهات" className="space-y-2 border-b border-sand-100 py-3">
@@ -77,10 +92,11 @@ export function VendorDirectory({ eventId, names, canEdit }: { eventId: string; 
         <strong>ملفات الجهات ({list.length})</strong>
         {canEdit && !draft && <button className={link} onClick={() => setDraft({ input: blank() })}>+ جهة جديدة</button>}
       </div>
-      {msg && <p className="text-sm text-over-700" role="alert">{msg}</p>}
+      {msg && !draft && <p className="text-sm text-over-700" role="alert">{msg}</p>}
+      {saved && <p className="text-sm font-semibold text-save-600" role="status">{saved}</p>}
       {draft && (
         <div className="space-y-2 rounded-2xl bg-sand-100/70 p-3">
-          <label className="block text-sm">الاسم<input className={field} value={draft.input.name} maxLength={120} onChange={(e) => set({ name: e.target.value })} /></label>
+          <label className="block text-sm">الاسم<input id="vendor-name" className={fieldCls("name")} {...inv("name")} value={draft.input.name} maxLength={120} onChange={(e) => set({ name: e.target.value })} />{errFor("name")}</label>
           <div className="grid grid-cols-2 gap-2">
             <label className="block text-sm">النوع
               <select className={field} value={draft.input.kind} onChange={(e) => set({ kind: e.target.value as VendorKind })}>
@@ -94,15 +110,14 @@ export function VendorDirectory({ eventId, names, canEdit }: { eventId: string; 
               </select>
             </label>
           </div>
-          <div className="grid grid-cols-2 gap-2">
-            <label className="block text-sm">الجوال<input className={field} dir="ltr" inputMode="tel" value={draft.input.phone} onChange={(e) => set({ phone: e.target.value })} placeholder="05xxxxxxxx" /></label>
-            <label className="block text-sm">السجل التجاري<input className={field} dir="ltr" value={draft.input.crNumber} maxLength={40} onChange={(e) => set({ crNumber: e.target.value })} /></label>
-          </div>
-          <label className="block text-sm">ملاحظات<textarea className={field} rows={2} maxLength={2000} value={draft.input.note} onChange={(e) => set({ note: e.target.value })} /></label>
+          <label className="block text-sm">الجوال (اختياري)<input id="vendor-phone" className={fieldCls("phone")} {...inv("phone")} dir="ltr" inputMode="tel" value={draft.input.phone} onChange={(e) => set({ phone: e.target.value })} placeholder="05xxxxxxxx" />{errFor("phone")}</label>
+          <label className="block text-sm">السجل التجاري (اختياري)<input id="vendor-crNumber" className={fieldCls("crNumber")} {...inv("crNumber")} dir="ltr" inputMode="numeric" value={draft.input.crNumber} maxLength={40} onChange={(e) => set({ crNumber: e.target.value })} />{errFor("crNumber")}</label>
+          <label className="block text-sm">ملاحظات<textarea id="vendor-note" className={fieldCls("note")} {...inv("note")} rows={2} maxLength={2000} value={draft.input.note} onChange={(e) => set({ note: e.target.value })} />{errFor("note")}</label>
           <div className="grid grid-cols-2 gap-2">
             <button className={link + " justify-center bg-teal-700 text-white"} disabled={busy} onClick={() => void save()}>{busy ? "جارٍ الحفظ…" : "حفظ"}</button>
-            <button className={link + " justify-center"} onClick={() => { setDraft(null); say(""); }}>إلغاء</button>
+            <button className={link + " justify-center"} onClick={() => { setDraft(null); say(""); setBad(null); }}>إلغاء</button>
           </div>
+          {msg && <p className="text-sm font-semibold text-over-700" role="alert">{msg}</p>}
         </div>
       )}
       {list.map((v) => (
