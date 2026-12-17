@@ -20,7 +20,7 @@ export function ThemePicker() {
           applyAutoTheme({ x: e.clientX, y: e.clientY });
         }}
         className={cx(
-          "press glass col-span-2 flex min-h-14 items-center justify-between gap-3 rounded-[22px] !bg-surface px-4 py-3 text-right",
+          "press glass col-span-2 flex min-h-14 items-center justify-between gap-3 rounded-[22px] !bg-surface px-4 py-3 text-start",
           auto && "outline outline-2 outline-offset-2 outline-[var(--color-saffron-500)]",
         )}
       >
@@ -43,7 +43,7 @@ export function ThemePicker() {
               applyTheme(t.id, { x: e.clientX, y: e.clientY });
             }}
             className={cx(
-              "press glass overflow-hidden rounded-[22px] !bg-surface p-1.5 text-right",
+              "press glass overflow-hidden rounded-[22px] !bg-surface p-1.5 text-start",
               // البطاقة الأخيرة وحدها في صفها تأخذ العرض كله
               i === THEMES.length - 1 && THEMES.length % 2 === 1 && "col-span-2",
               on && "outline outline-2 outline-offset-2 outline-[var(--color-saffron-500)]",

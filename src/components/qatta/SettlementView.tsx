@@ -126,7 +126,7 @@ export function SettlementView({
           <table className="w-full text-xs sm:text-sm">
             <thead className="bg-sand-50 text-xs text-ink-500">
               <tr>
-                <th className="px-3 py-2 text-right font-semibold">المشارك</th>
+                <th className="px-3 py-2 text-start font-semibold">المشارك</th>
                 {hasCarry && <th className="px-1.5 py-2 text-left font-semibold">رصيد سابق</th>}
                 <th className="px-1.5 py-2 text-left font-semibold">دفع</th>
                 <th className="px-1.5 py-2 text-left font-semibold">عليه</th>

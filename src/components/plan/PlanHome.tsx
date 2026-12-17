@@ -249,7 +249,7 @@ export function PlanHome({
             <Button size="lg" className="w-full" onClick={() => setSetupOpen(true)}>
               ابدأ خطة البيت
             </Button>
-            <p className="mt-3 text-center text-xs text-ink-500">ثلاثة أسئلة سريعة، وتقدر تعدّل كل شيء بعدها.</p>
+            <p className="mt-3 text-center text-xs text-ink-500">أسئلة سريعة، وتقدر تعدّل كل شيء بعدها.</p>
           </div>
         </Card>
         <Sheet open={setupOpen} onClose={() => setSetupOpen(false)} title="خطة البيت">

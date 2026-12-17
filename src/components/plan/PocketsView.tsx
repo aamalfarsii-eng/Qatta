@@ -9,6 +9,7 @@ import { formatMonth } from "@/lib/monthly";
 import { AmountInput, Badge, Button, Card, Field, Segmented, Select, Sheet, TextInput, cx } from "../ui";
 import type { PlanCtx } from "./PlanHome";
 import { Glyph } from "../Icon";
+import { dateLocale } from "@/lib/i18n";
 
 const POCKET_ICON: Record<Pocket["kind"], string> = { treasury: "🪸", emergency: "🛟", investment: "🌱", custom: "🫙" };
 
@@ -191,7 +192,7 @@ function History({ ctx, pocket }: { ctx: PlanCtx; pocket: Pocket }) {
             <div className="min-w-0">
               <p className="truncate">{d.label}</p>
               <p className="text-xs text-ink-500">
-                {new Intl.DateTimeFormat("ar-SA-u-ca-gregory-nu-latn", { day: "numeric", month: "short", year: "numeric" }).format(new Date(t.createdAt))}
+                {new Intl.DateTimeFormat(dateLocale(), { day: "numeric", month: "short", year: "numeric" }).format(new Date(t.createdAt))}
                 {t.note ? ` · ${t.note}` : ""}
                 {t.status === "requested" ? " · بانتظار الموافقة" : t.status === "rejected" ? " · مرفوض" : ""}
                 {t.suggested != null && t.suggested !== t.amount ? ` · المقترح ${ctx.money(t.suggested)}` : ""}

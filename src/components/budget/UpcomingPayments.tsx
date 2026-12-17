@@ -45,7 +45,7 @@ export function UpcomingPayments({ bundle, onOpenItem }: { bundle: EventBundle; 
         <div>
           <p className="font-bold">المدفوعات القادمة</p>
           <p className="text-xs text-ink-500">
-            باقي <b className="num text-ink-700">{formatMoney(totalLeft, cur)}</b> على {milestones.length} بند
+            باقي <b className="num text-ink-700">{formatMoney(totalLeft, cur)}</b> {`على ${milestones.length} بند`}
           </p>
         </div>
         {startsLater && plan.months > 1 && monthly > 0 && (
@@ -63,7 +63,7 @@ export function UpcomingPayments({ bundle, onOpenItem }: { bundle: EventBundle; 
             <li key={m.itemId}>
               <button
                 onClick={() => item && onOpenItem?.(item)}
-                className="press flex w-full items-center justify-between gap-3 px-4 py-2.5 text-right hover:bg-surface/60"
+                className="press flex w-full items-center justify-between gap-3 px-4 py-2.5 text-start hover:bg-surface/60"
               >
                 <span className="min-w-0">
                   <span className="block truncate text-sm font-semibold">{m.title}</span>

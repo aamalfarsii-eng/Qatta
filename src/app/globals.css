@@ -916,3 +916,10 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { box-shadow: 
 .bill-dot.is-soon { background: var(--color-saffron-500); box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-saffron-500) 22%, transparent); }
 .bill-dot.is-off { background: var(--color-sand-300); }
 .bill-book .bill-export button { min-height: 36px; padding: 0.35rem 0.9rem; border-radius: 999px; }
+
+/* اللغة الإنجليزية (اتجاه من اليسار): نعكس ما له جهة ثابتة */
+[dir="ltr"] .ico[data-icon="back"] { transform: scaleX(-1); }
+[dir="ltr"] .money-flow { transform: scaleX(-1); }
+[dir="ltr"] .screen-in { animation-name: screen-in-ltr; }
+@keyframes screen-in-ltr { from { opacity: 0; transform: translateX(28px); } }
+[dir="ltr"] .calc-chip { right: auto; left: 0.75rem; }

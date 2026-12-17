@@ -5,6 +5,7 @@ import { buildYearClose, isYearClosed, pocketBalance, pocketOfKind, reopenYear, 
 import { formatMonth } from "@/lib/monthly";
 import { AmountInput, Badge, Button, Card, Field, cx } from "../ui";
 import type { PlanCtx } from "./PlanHome";
+import { dateLocale } from "@/lib/i18n";
 
 export function YearView({ ctx }: { ctx: PlanCtx }) {
   const { plan, money } = ctx;
@@ -58,7 +59,7 @@ export function YearView({ ctx }: { ctx: PlanCtx }) {
           <ul className="space-y-3">
             {y.rows.map((r) => (
               <li key={r.key} className={r.closed ? "is-done" : undefined}>
-                <button className="w-full text-right" onClick={() => {
+                <button className="w-full text-start" onClick={() => {
                     ctx.setMonthKey(r.key);
                     ctx.setTab("month");
                   }}>
@@ -116,7 +117,7 @@ function YearCloseCard({ ctx, year }: { ctx: PlanCtx; year: number }) {
         <div className="relative">
           <p className="font-display text-lg font-bold text-teal-900">سنة {year} مقفلة</p>
           <p className="mt-0.5 text-xs text-ink-500">
-            {rec?.at ? `أُقفلت في ${new Intl.DateTimeFormat("ar-SA-u-ca-gregory-nu-latn", { day: "numeric", month: "long", year: "numeric" }).format(new Date(rec.at))}. ` : ""}
+            {rec?.at ? `أُقفلت في ${new Intl.DateTimeFormat(dateLocale(), { day: "numeric", month: "long", year: "numeric" }).format(new Date(rec.at))}. ` : ""}
             شهورها ما تنفتح إلا لو فتحت السنة.
           </p>
           <ul className="mt-2 space-y-1 text-sm">

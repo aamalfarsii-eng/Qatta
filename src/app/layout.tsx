@@ -12,6 +12,8 @@ import { GalleryWall } from "@/components/art/GalleryWall";
 import { NativeContactPicker } from "@/components/participants/NativeContactPicker";
 import { DialogHost } from "@/components/DialogHost";
 import { Interactions } from "@/components/motion";
+import { LiveTranslate } from "@/components/LiveTranslate";
+import { LANG_BOOT } from "@/lib/i18n";
 
 // العناوين بخط المسيري (خط فني بروح المعارض)، والنص بـ IBM Plex Sans Arabic (مرتب ومتماسك)، والأرقام بـ Readex Pro
 
@@ -57,6 +59,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="ar" dir="rtl" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_BOOT }} />
+        <script dangerouslySetInnerHTML={{ __html: LANG_BOOT }} />
       </head>
       <body className="min-h-dvh antialiased">
         <GalleryWall />
@@ -64,6 +67,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <NativeContactPicker />
         <DialogHost />
         <Interactions />
+        <LiveTranslate />
       </body>
     </html>
   );

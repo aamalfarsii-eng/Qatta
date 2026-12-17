@@ -4,6 +4,7 @@
 import type { ReactNode } from "react";
 
 const P: Record<string, string> = {
+  globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z"/>',
   home: '<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>',
   receipt: '<path d="M5 3h14v18l-2.5-1.6L14 21l-2-1.6L10 21l-2.5-1.6L5 21z"/><path d="M8.5 8h7M8.5 11.5h7M8.5 15h4"/>',
   chat: '<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v8a2.5 2.5 0 0 1-2.5 2.5H10l-5 4.5V16a2.5 2.5 0 0 1-1-2z"/><path d="M8.5 9.5h7M8.5 12.5h4"/>',
@@ -94,6 +95,7 @@ export function Icon({ name, size = 20, className, label }: { name: IconName; si
   return (
     <svg
       className={className ? `ico ${className}` : "ico"}
+      data-icon={name}
       viewBox="0 0 24 24"
       width={size}
       height={size}

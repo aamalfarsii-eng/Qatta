@@ -29,6 +29,7 @@ import { smsLoginEnabled } from "@/lib/smsFlag";
 import { dashboardAlerts, warrantyAlerts, type WarrantyAlert } from "@/lib/alerts";
 import { getStorage } from "@/lib/storage";
 import { LEGACY_LOCAL_KEY, legacyExport, legacySummary, type LegacySummary } from "@/lib/legacyLocal";
+import { LangSwitch } from "../LangSwitch";
 
 // لون حافة الكرت حسب النوع، مثل كتب AllinLingo
 const SPINE: Record<EventType, string> = {
@@ -235,7 +236,7 @@ export function EventsDashboard({ openBills,
               <div className="mt-4 flex items-baseline justify-between gap-2">
                 <b className={cx("num text-lg font-bold", e.actualTotal <= 0.004 ? "text-ink-900" : over ? "n-down" : "n-up")}>{formatMoney(e.actualTotal, e.baseCurrency)}</b>
                 <span className="text-xs text-ink-500">
-                  من <span className="num">{formatMoney(e.plannedTotal, e.baseCurrency)}</span>
+                  من أصل <span className="num">{formatMoney(e.plannedTotal, e.baseCurrency)}</span>
                 </span>
               </div>
               <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-teal-900/[0.07]">
@@ -605,7 +606,7 @@ function NewEventForm({ onSubmit, kind }: { kind: NewKind; onSubmit: (input: New
                   className="press inline-flex items-center gap-1.5 rounded-full px-2 py-1 text-sm font-semibold text-teal-800 hover:bg-teal-50"
                 >
                   <Icon name="plus" size={14} />
-                  بند ثاني
+                  بند آخر
                 </button>
                 {itemsSum > 0 && <span className="num text-sm text-ink-500">المجموع {formatMoney(itemsSum, "SAR")}</span>}
               </div>
@@ -676,7 +677,7 @@ function NewEventForm({ onSubmit, kind }: { kind: NewKind; onSubmit: (input: New
               className="press inline-flex items-center gap-1.5 rounded-full px-2 py-1 text-sm font-semibold text-teal-800 hover:bg-teal-50"
             >
               <Icon name="plus" size={14} />
-              مشارك ثاني
+              مشارك آخر
             </button>
             {contactsBtn}
             </div>
@@ -729,7 +730,7 @@ function SmsLink({ otp, phone }: { otp: OtpAuth; phone: string }) {
 const ACCOUNT_TITLES: Record<AccountView, string> = { menu: "حسابي", theme: "المظهر", password: "تغيير الرمز السري", name: "تعديل الاسم", feedback: "اقترح علينا", sms: "الدخول برسالة SMS" };
 
 function AccountMenu({ profile, isAdmin, canFeedback, canSms, onPick, onSignOut, onExport, onDeleteAccount }: { profile: Profile; isAdmin: boolean; canFeedback: boolean; canSms: boolean; onPick: (v: AccountView) => void; onSignOut: () => void; onExport?: () => Promise<void>; onDeleteAccount?: () => Promise<void> }) {
-  const row = "press flex w-full items-center gap-3 px-4 py-3.5 text-right text-sm font-semibold hover:bg-surface/60";
+  const row = "press flex w-full items-center gap-3 px-4 py-3.5 text-start text-sm font-semibold hover:bg-surface/60";
   const [exporting, setExporting] = useState(false);
   return (
     <div className="space-y-4">
@@ -751,6 +752,11 @@ function AccountMenu({ profile, isAdmin, canFeedback, canSms, onPick, onSignOut,
           <IconChip name="palette" size={18} className="sm" />
           <span className="flex-1">المظهر</span>
         </button>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2.5 text-sm font-semibold">
+          <IconChip name="globe" size={18} className="sm" />
+          <span className="grow whitespace-nowrap">اللغة</span>
+          <LangSwitch className="ms-auto shrink-0" />
+        </div>
         <button className={row} onClick={() => onPick("password")}>
           <IconChip name="key" size={18} className="sm" />
           <span className="flex-1">الرمز السري</span>

@@ -9,6 +9,7 @@ import { formatMonth } from "@/lib/monthly";
 import { DEFAULT_COUNTRY_CODE, formatPhoneDisplay, isValidPhone, normalizePhone } from "@/lib/phone";
 import { Badge, Button, canAutoFocus, Card, EmptyState, Field, Segmented, Sheet, TextInput, cx } from "../ui";
 import type { PlanCtx } from "./PlanHome";
+import { dateLocale } from "@/lib/i18n";
 
 export function FamilyView({ ctx }: { ctx: PlanCtx }) {
   const { plan, money } = ctx;
@@ -116,7 +117,7 @@ export function FamilyView({ ctx }: { ctx: PlanCtx }) {
                     <b>{a.actorName || "أحد الأفراد"}</b> {a.summary}
                   </p>
                   <p className="text-xs text-ink-500">
-                    {new Intl.DateTimeFormat("ar-SA-u-ca-gregory-nu-latn", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).format(new Date(a.at))}
+                    {new Intl.DateTimeFormat(dateLocale(), { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).format(new Date(a.at))}
                   </p>
                 </div>
               </li>

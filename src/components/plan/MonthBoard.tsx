@@ -28,6 +28,7 @@ import { WaveRule } from "../art/SeaArt";
 import { AmountInput, Badge, Button, canAutoFocus, Card, EmptyState, Field, QuickDates, Segmented, Select, Sheet, TextInput, cx } from "../ui";
 import type { PlanCtx } from "./PlanHome";
 import { Icon, IconChip } from "../Icon";
+import { dateLocale } from "@/lib/i18n";
 
 const KIND_HINTS: Record<LineKind, string> = {
   income: "رواتب وأي دخل متوقع هذا الشهر",
@@ -308,7 +309,7 @@ function KindCard({
           const pct = l.kind === "variable" && l.planned > 0 ? Math.min(100, ((l.actual ?? 0) / l.planned) * 100) : 0;
           return (
             <li key={l.id} className="flex items-center gap-3 px-4 py-3">
-              <button type="button" className="min-w-0 flex-1 text-right" onClick={() => editable && onOpen(l)} disabled={!editable}>
+              <button type="button" className="min-w-0 flex-1 text-start" onClick={() => editable && onOpen(l)} disabled={!editable}>
                 <p className="truncate text-sm font-semibold text-ink-900">
                   {l.isPrivate && <span title="خاص" aria-label="خاص"><Icon name="lock" size={13} /> </span>}
                   {l.title}
@@ -806,7 +807,7 @@ function ClosedCard({ ctx }: { ctx: PlanCtx }) {
     <Card className="p-4">
       <div className="flex items-center justify-between">
         <p className="font-display text-lg font-bold text-teal-900">الشهر مقفل</p>
-        <Badge tone="teal">{m.closedAt ? new Intl.DateTimeFormat("ar-SA-u-ca-gregory-nu-latn", { day: "numeric", month: "short" }).format(new Date(m.closedAt)) : "مقفل"}</Badge>
+        <Badge tone="teal">{m.closedAt ? new Intl.DateTimeFormat(dateLocale(), { day: "numeric", month: "short" }).format(new Date(m.closedAt)) : "مقفل"}</Badge>
       </div>
       <ul className="mt-2 space-y-1 text-sm">
         {ts.map((x) => (

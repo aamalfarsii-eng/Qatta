@@ -228,7 +228,7 @@ export function ParticipantsManager({
               key={(r.profileId ?? "") + (r.phoneNormalized ?? r.displayName)}
               onClick={() => addContact(r)}
               disabled={alreadyIn(r.phoneNormalized)}
-              className="flex w-full items-center justify-between rounded-xl border border-sand-200 px-3 py-2 text-right hover:border-teal-600 disabled:opacity-50"
+              className="flex w-full items-center justify-between rounded-xl border border-sand-200 px-3 py-2 text-start hover:border-teal-600 disabled:opacity-50"
             >
               <span>
                 <span className="block text-sm font-semibold">{r.displayName}</span>

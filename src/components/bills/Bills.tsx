@@ -256,7 +256,7 @@ export default function Bills({owner,close,openEvent,events=[],current,initialFi
         <div className="grid grid-cols-2 gap-2"><button onClick={()=>camera.current?.click()}>تصوير فاتورة</button><button onClick={()=>{choose(current?[current]:[]);archive(!current);reset();set(fresh(paper));setEdit(true)}}>إدخال يدوي</button></div></section>}
       {draft&&edit&&<div className="grid grid-cols-2 gap-2 my-3">
         <button className="main" onClick={()=>camera.current?.click()}>تصوير فاتورة</button>
-        <button onClick={()=>upload.current?.click()}>{draft?"تغيير المرفق":"رفع صور أو PDF"}</button>
+        <button onClick={()=>upload.current?.click()}>{file?"تغيير المرفق":"إرفاق صورة أو PDF"}</button>
       </div>}
       {!draft&&duplicates.length>0&&<details className="my-3 rounded-2xl border p-3">
         <summary>فواتير قد تكون مكررة · {duplicates.length} مجموعات</summary>
@@ -268,7 +268,7 @@ export default function Bills({owner,close,openEvent,events=[],current,initialFi
       </details>}
       {!draft&&alerts.length>0&&<details className="my-3 rounded-2xl border p-3">
         <summary className="cursor-pointer font-bold">ضمانات تنتهي خلال 30 يومًا ({alerts.length}) · أقربها {alerts[0].days===0?"اليوم":"بعد "+alerts[0].days+" يوم"}</summary>
-        {alerts.map(({b,p,days},i)=><button type="button" key={i} className="mt-2 block w-full break-words text-right" onClick={()=>open(b)}>
+        {alerts.map(({b,p,days},i)=><button type="button" key={i} className="mt-2 block w-full break-words text-start" onClick={()=>open(b)}>
           <strong>{p.name}</strong> · {b.vendor} · {paperLabel(b)}<br/>{days===0?"ينتهي اليوم":days===1?"ينتهي غدًا":"متبقي "+days+" يوم"} · <bdi>{p.until}</bdi>
         </button>)}
       </details>}

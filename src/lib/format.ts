@@ -1,4 +1,15 @@
-const dateFormat = new Intl.DateTimeFormat("ar-SA-u-ca-gregory-nu-latn", { day: "numeric", month: "short", year: "numeric" });
+import { getLang } from "./i18n.ts";
+
+const dateFormats = new Map<string, Intl.DateTimeFormat>();
+function dateFormat(): Intl.DateTimeFormat {
+  const lang = getLang();
+  let f = dateFormats.get(lang);
+  if (!f) {
+    f = new Intl.DateTimeFormat(lang === "en" ? "en-GB" : "ar-SA-u-ca-gregory-nu-latn", { day: "numeric", month: "short", year: "numeric" });
+    dateFormats.set(lang, f);
+  }
+  return f;
+}
 const formats = new Map<string,Intl.NumberFormat>();
 function numberFormat(min:number,max:number){
   const key=min+"-"+max;
@@ -16,7 +27,11 @@ const CURRENCY_AR: Record<string, string> = {
   QAR: "ر.ق", BHD: "د.ب", OMR: "ر.ع", EGP: "ج.م", TRY: "₺", JPY: "¥",
 };
 
+// بالإنجليزي: الرموز المعروفة عالميًا، وغيرها بالرمز الدولي (SAR)
+const CURRENCY_EN: Record<string, string> = { USD: "$", EUR: "€", GBP: "£", JPY: "¥", TRY: "₺" };
+
 export function currencySymbol(code: string): string {
+  if (getLang() === "en") return CURRENCY_EN[code] ?? code;
   return CURRENCY_AR[code] ?? code;
 }
 
@@ -49,7 +64,7 @@ export function formatDate(iso: string | null | undefined): string {
   if (!iso) return "—";
   const d = new Date(iso.length === 10 ? iso + "T00:00:00" : iso);
   if (Number.isNaN(d.getTime())) return iso;
-  return dateFormat.format(d);
+  return dateFormat().format(d);
 }
 
 /** تحويل نص رقمي (قد يحتوي أرقاماً عربية وفواصل) إلى رقم */

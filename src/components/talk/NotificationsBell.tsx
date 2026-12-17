@@ -64,7 +64,7 @@ export function NotificationsBell({ userId, onOpenEvent }: { userId: string; onO
             {list.filter(n=>!onlyUnread||!n.readAt).map((n) => (
               <li key={n.id}>
                 <button
-                  className={cx("flex w-full items-start gap-3 py-3 text-right", n.readAt && "opacity-60")}
+                  className={cx("flex w-full items-start gap-3 py-3 text-start", n.readAt && "opacity-60")}
                   onClick={() => {
                     if (!n.readAt) {
                       setList((l) => l.map((x) => (x.id === n.id ? { ...x, readAt: new Date().toISOString() } : x)));

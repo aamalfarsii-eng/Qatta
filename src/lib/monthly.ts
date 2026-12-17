@@ -7,6 +7,7 @@
 import type { EventBundle, ExpenseItem, Participant, QattaMonth } from "../types/budget.ts";
 import { invalidSettlementItems, computeBalances, money } from "./accounting.ts";
 import { nowIso, uuid } from "./ids.ts";
+import { dateLocale } from "./i18n.ts";
 
 // ---------- مفاتيح الشهور YYYY-MM ----------
 
@@ -34,7 +35,7 @@ export const prevMonthKey = (key: string): string => addMonths(key, -1);
 export function formatMonth(key: string): string {
   const [y, m] = key.split("-").map(Number);
   try {
-    return new Intl.DateTimeFormat("ar-SA-u-ca-gregory-nu-latn", { month: "long", year: "numeric" }).format(new Date(y, m - 1, 1));
+    return new Intl.DateTimeFormat(dateLocale(), { month: "long", year: "numeric" }).format(new Date(y, m - 1, 1));
   } catch {
     return key;
   }

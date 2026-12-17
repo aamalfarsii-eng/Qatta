@@ -236,7 +236,7 @@ export function ItemForm({
         onClick={() => setDetails(!details)}
         aria-expanded={details}
         className={cx(
-          "flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-right text-xs",
+          "flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-start text-xs",
           needsPayer ? "bg-saffron-100 text-saffron-800" : "bg-sand-50 text-ink-700",
         )}
       >

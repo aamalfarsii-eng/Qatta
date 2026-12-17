@@ -230,7 +230,7 @@ function LedgerRow({
   return (
     <li data-item={item.id} className={cx("px-4 py-3", item.status === "paid" && !expanded && "is-done")}>
       <div className="flex items-start justify-between gap-2">
-        <button className="min-w-0 flex-1 text-right" onClick={onToggleExpand} aria-expanded={expanded}>
+        <button className="min-w-0 flex-1 text-start" onClick={onToggleExpand} aria-expanded={expanded}>
           <p className="truncate text-sm font-medium">{item.title}</p>
           <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-ink-500">
             {item.vendor && <span>{item.vendor}</span>}
@@ -259,7 +259,7 @@ function LedgerRow({
 
       {readOnly || onPay ? (
         <div className="mt-2.5 flex items-stretch gap-3">
-          <div className="flex shrink-0 flex-col justify-center text-right">
+          <div className="flex shrink-0 flex-col justify-center text-start">
             <p className="text-2xs text-ink-500">المخطط</p>
             <p className="num text-sm text-ink-700">{formatMoney(item.plannedAmount, item.currency)}</p>
             {foreign && <p className="num text-2xs text-ink-500">≈ {formatMoney(plannedBase, cur)}</p>}
@@ -361,7 +361,7 @@ function LedgerRow({
 function PaidBox({ as, onClick, label, children }: { as: "div" | "button"; onClick?: () => void; label: string; children: ReactNode }) {
   const inner = (
     <>
-      <span className="min-w-0 text-right">
+      <span className="min-w-0 text-start">
         <span className="block truncate text-2xs text-ink-500">{label}</span>
         <span className="flex flex-wrap items-baseline gap-x-2">{children}</span>
       </span>

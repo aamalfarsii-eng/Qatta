@@ -68,7 +68,7 @@ export function SuggestionsPanel({ eventId, profile, canAnswer }: { eventId: str
       <ul className="divide-y divide-sand-100">
         {list.map((s) => (
           <li key={s.id} className="py-3">
-            <button className="flex w-full items-start gap-2 text-right" onClick={() => setOpen(open === s.id ? null : s.id)}>
+            <button className="flex w-full items-start gap-2 text-start" onClick={() => setOpen(open === s.id ? null : s.id)}>
               <div className="min-w-0 flex-1">
                 <p className="text-sm text-ink-900">{s.title}</p>
                 <p className="text-2xs text-ink-500">

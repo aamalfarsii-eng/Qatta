@@ -11,6 +11,7 @@ import {uuid} from "@/lib/ids";
 import {today} from "@/lib/project";
 import {formatMoney,formatDate} from "@/lib/format";
 import type {EventBundle} from "@/types/budget";
+import { dateLocale } from "@/lib/i18n";
 
 type Kind="contract"|"plan"|"proof";
 type Entry={contractor?:string|null;id:string;kind:Kind;title:string;body:string;amount:number|null;warranty:string|null;phase:string|null;attachment:string|null;updated_at:string};
@@ -96,7 +97,7 @@ export function ProjectRecords({updateItems,editItem,bundle,seed,clear,add}:{upd
  <div className="my-2 flex flex-wrap gap-1">{(["contract","proof","plan","history"] as const).map((k,i)=><button key={k} disabled={busy} aria-pressed={tab===k} className={tab===k?"rounded-xl bg-teal-800 p-2 text-white":btn} onClick={async ()=>{if(draft&&!(await ask("ترك التعديلات غير المحفوظة؟")))return;setDraft(null);setFile(null);search("");choose("");selectSupplier("");setTab(k);say("");reload(n=>n+1)}}>{["العقود","التوثيق","التوصيات","السجل"][i]}</button>)}</div>
  <p role="status">{msg}</p>
  {tab==="history"?<><p>آخر 100 عملية على المهام والمصاريف وملف المشروع منذ تفعيل السجل</p>
- {ready&&logs.map(l=><p key={l.id} className="border-b border-sand-100 py-2">{l.actor_name||"غير محدد"} · {actions[l.action]} {names[l.source]} · {l.label}<small className="block">{new Date(l.created_at).toLocaleString("ar-SA-u-ca-gregory")}</small></p>)}
+ {ready&&logs.map(l=><p key={l.id} className="border-b border-sand-100 py-2">{l.actor_name||"غير محدد"} · {actions[l.action]} {names[l.source]} · {l.label}<small className="block">{new Date(l.created_at).toLocaleString(dateLocale())}</small></p>)}
  {ready&&!logs.length&&<p>لا توجد عمليات بعد.</p>}</>:<>
  {tab==="contract"&&<p className="my-2">احفظ العقد ثم وزّع قيمته على المراحل أو اربط دفعات مسجّلة. تدخل البنود الموزّعة فقط في الميزانية.</p>}
  {ready&&!draft&&tab==="contract"&&suppliers.size>0&&<section className="my-3 space-y-2">

@@ -10,6 +10,7 @@ import { Button, Field, Segmented, Select, Sheet, TextInput } from "../ui";
 import { ThemePicker } from "../theme/ThemePicker";
 import { WaveRule } from "../art/SeaArt";
 import { SmsCode } from "./SmsCode";
+import { LangSwitch } from "../LangSwitch";
 import { smsLoginEnabled } from "@/lib/smsFlag";
 
 export function PhoneLogin({ storage, onSignedIn, onDemo, initialMode = "signin" }: { storage: StorageAdapter; onSignedIn: (p: Profile) => void; onDemo?: () => void; initialMode?: "signin" | "signup" }) {
@@ -251,6 +252,7 @@ export function PhoneLogin({ storage, onSignedIn, onDemo, initialMode = "signin"
         <button type="button" onClick={() => setTheming(true)} className="min-h-11 w-full text-xs font-semibold text-ink-500 hover:text-ink-700">
           تغيير المظهر
         </button>
+        <div className="mt-1 flex justify-center"><LangSwitch /></div>
         </div>
       </div>
       <Sheet open={demo} onClose={()=>example(false)} title="تجربة قسمة لثلاثة أشخاص">

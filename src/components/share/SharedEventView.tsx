@@ -186,7 +186,7 @@ export function SharedEventView({ token }: { token: string }) {
                 <div className="flex items-center justify-between">
                   <p className="font-bold">
                     حصة {mine.participant.displayName}
-                    {mine.participant.weight !== 1 && <span className="num ms-1 text-xs text-ink-500">({mine.participant.weight} حصص)</span>}
+                    {mine.participant.weight !== 1 && <span className="num ms-1 text-xs text-ink-500">({mine.participant.weight === 2 ? "حصتان" : `${mine.participant.weight} حصص`})</span>}
                   </p>
                   <button onClick={() => choose(null)} className="text-xs text-teal-700 hover:underline">
                     لست أنا
