@@ -8,8 +8,9 @@ import { currencySymbol, formatDate, formatMoney, formatNumber } from "@/lib/for
 import { nowIso, uuid } from "@/lib/ids";
 import { ArtAnchor, ArtShell, ArtTwoBoats } from "../art/SeaArt";
 import { useState } from "react";
-import { AmountInput, Button, Card, EmptyState, Field, SectionTitle, Sheet, cx } from "../ui";
+import { AmountInput, Avatar, Button, Card, EmptyState, Field, SectionTitle, Sheet, cx } from "../ui";
 import { Icon } from "../Icon";
+import { celebrate } from "../motion";
 
 export function SettlementView({
   bundle,
@@ -68,21 +69,31 @@ export function SettlementView({
             {transfers.map((t) => {
               const mine = highlightParticipantId && (t.fromParticipantId === highlightParticipantId || t.toParticipantId === highlightParticipantId);
               return (
-                <Card key={t.fromParticipantId + t.toParticipantId} className={cx("flex items-center gap-3 p-3", mine && "border-saffron-500 ring-2 ring-saffron-100")}>
-                  <div className="min-w-0 flex-1">
-                    <p className="flex flex-wrap items-baseline gap-x-1.5 text-sm">
-                      <b>{name(t.fromParticipantId)}</b>
-                      <span className="text-ink-500">يحوّل إلى ←</span>
-                      <b>{name(t.toParticipantId)}</b>
-                    </p>
-                    <p className="num text-lg font-black text-teal-800">{formatMoney(t.amount, cur)}</p>
-                    <button className="text-xs underline py-2" onClick={()=>setMessage("تذكير بتسوية "+event.name+" — "+name(t.fromParticipantId)+"، المبلغ المتبقي عليك لصالح "+name(t.toParticipantId)+" هو "+formatMoney(t.amount,cur)+". إذا تم التحويل أرسل التأكيد، وشكرًا.")}>تجهيز تذكير</button>
+                <Card key={t.fromParticipantId + t.toParticipantId} className={cx("p-3.5", mine && "border-saffron-500 ring-2 ring-saffron-100")}>
+                  {/* من ← إلى: نقاط تمشي في اتجاه التحويل */}
+                  <div className="flex items-center gap-2">
+                    <span className="flex min-w-0 flex-col items-center gap-1">
+                      <Avatar name={name(t.fromParticipantId)} size={40} />
+                      <b className="max-w-[5.5rem] truncate text-xs">{name(t.fromParticipantId)}</b>
+                    </span>
+                    <span className="flex min-w-0 flex-1 flex-col items-center">
+                      <span className="num text-xl font-bold text-teal-800">{formatMoney(t.amount, cur)}</span>
+                      <span className="money-flow" aria-hidden><i /><i /><i /></span>
+                      <span className="sr-only">يحوّل إلى</span>
+                    </span>
+                    <span className="flex min-w-0 flex-col items-center gap-1">
+                      <Avatar name={name(t.toParticipantId)} size={40} />
+                      <b className="max-w-[5.5rem] truncate text-xs">{name(t.toParticipantId)}</b>
+                    </span>
                   </div>
-                  {!readOnly && (
-                    <Button size="sm" variant="secondary" onClick={() => setConfirming({ t, amount: t.amount })}>
-                      <Icon name="tick" size={15} /> تم التحويل
-                    </Button>
-                  )}
+                  <div className="mt-3 flex items-center justify-between gap-2 border-t border-sand-100 pt-2.5">
+                    <button className="press inline-flex min-h-9 items-center gap-1 rounded-full px-3 text-xs font-semibold text-ink-700 hover:bg-sand-50" onClick={()=>setMessage("تذكير بتسوية "+event.name+" — "+name(t.fromParticipantId)+"، المبلغ المتبقي عليك لصالح "+name(t.toParticipantId)+" هو "+formatMoney(t.amount,cur)+". إذا تم التحويل أرسل التأكيد، وشكرًا.")}><Icon name="chat" size={14} /> تجهيز تذكير</button>
+                    {!readOnly && (
+                      <Button size="sm" onClick={() => setConfirming({ t, amount: t.amount })}>
+                        <Icon name="tick" size={15} /> تم التحويل
+                      </Button>
+                    )}
+                  </div>
                 </Card>
               );
             })}
@@ -193,10 +204,14 @@ export function SettlementView({
               size="lg"
               className="w-full"
               disabled={!(confirming.amount > 0)}
-              onClick={async () => {
+              onClick={async (e) => {
+                const at = { x: e.clientX, y: e.clientY };
                 if(confirming.amount>confirming.t.amount&&!(await ask("المبلغ أكبر من المطلوب. هل تريد تسجيل الزيادة؟")))return;
                 markDone(confirming.t, confirming.amount);
                 setConfirming(null);
+                // احتفال صغير بكل تحويل، وأكبر لما تكتمل القطة كلها
+                celebrate(at.x || undefined, at.y || undefined);
+                if (transfers.length === 1 && confirming.amount >= confirming.t.amount - 0.004) window.setTimeout(() => celebrate(), 420);
               }}
             >
               حفظ التحويل

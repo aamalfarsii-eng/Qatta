@@ -1,16 +1,18 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { BudgetCategory, BudgetEvent, CategoryKey, ExpenseItem, Participant } from "@/types/budget";
 import { CATEGORY_ICONS, CATEGORY_KEYS, CATEGORY_LABELS, SUPPORTED_CURRENCIES } from "@/types/budget";
 import { toBase } from "@/lib/accounting";
 import {useRate} from "./useRate";
 import { createItem } from "@/lib/factory";
 import { formatMoney } from "@/lib/format";
+import { guessCategory } from "@/lib/categoryGuess";
 import { AmountInput, Button, canAutoFocus, Field, Select, TextInput, cx } from "../ui";
 import { Glyph } from "../Icon";
 
-export type ItemDraft = Partial<ExpenseItem>;
+/** autoCategory: التصنيف افتراضي فقط، فنقترحه من اسم البند */
+export type ItemDraft = Partial<ExpenseItem> & { autoCategory?: boolean };
 
 /** هل بدأ الحدث؟ قبل بدايته نفترض أن البند مخطط، وبعدها نفترض أنه مدفوع */
 function startedAlready(event: BudgetEvent): boolean {
@@ -70,6 +72,36 @@ export function ItemForm({
     initial?.paidByParticipantId ?? (meParticipantId && participants.some((p) => p.id === meParticipantId) ? meParticipantId : participants.length === 1 ? participants[0].id : "");
   const [paidBy, setPaidBy] = useState<string>(defaultPayer);
   const [categoryKey, setCategoryKey] = useState<CategoryKey>(initial?.categoryKey ?? categories?.[0]?.key ?? "supplies");
+  // التصنيف يُقترح من الاسم أثناء الكتابة، إلى أن يختاره المستخدم بنفسه
+  const [catPicked, setCatPicked] = useState(editing || (!!initial?.categoryKey && !initial?.autoCategory));
+  const [catGuessed, setCatGuessed] = useState(false);
+  const pickCategory = (k: CategoryKey) => {
+    setCategoryKey(k);
+    setCatPicked(true);
+    setCatGuessed(false);
+  };
+  const onTitle = (v: string) => {
+    setTitle(v);
+    if (catPicked) return;
+    const g = guessCategory(v, categories);
+    if (g && g !== categoryKey) {
+      setCategoryKey(g);
+      setCatGuessed(true);
+    }
+  };
+  const chipRow = useRef<HTMLDivElement>(null);
+  // الشريحة المختارة تنزلق إلى مجال الرؤية داخل صفها (بدون تحريك النافذة)
+  useEffect(() => {
+    const row = chipRow.current;
+    const on = row?.querySelector<HTMLElement>('[aria-checked="true"]');
+    if (!row || !on) return;
+    const r = row.getBoundingClientRect();
+    const c = on.getBoundingClientRect();
+    if (c.left < r.left || c.right > r.right) row.scrollBy({ left: c.left - r.left - (r.width - c.width) / 2, behavior: "smooth" });
+  }, [categoryKey]);
+  const chipCats: { key: CategoryKey; name: string; icon?: string }[] = categories?.length
+    ? categories.map((c) => ({ key: c.key, name: c.name }))
+    : CATEGORY_KEYS.map((k) => ({ key: k, name: CATEGORY_LABELS[k], icon: CATEGORY_ICONS[k] }));
   const [excluded, setExcluded] = useState<string[]>(initial?.excludedParticipantIds ?? []);
   const [currency, setCurrency] = useState(initial?.currency ?? event.baseCurrency);
   const {rate,setRate,hint,resetRate}=useRate(currency,event.baseCurrency,editing?initial?.exchangeRate:null);
@@ -139,11 +171,36 @@ export function ItemForm({
       <Field label="وش المصروف؟">
         <TextInput
           value={title}
-          onChange={(e) => setTitle(e.target.value)}
+          onChange={(e) => onTitle(e.target.value)}
           placeholder={monthly ? "مثال: فاتورة الكهرباء" : event.type === "trip" ? "مثال: عشاء أول ليلة" : "مثال: دفعة المورد"}
           autoFocus={!editing && canAutoFocus()}
         />
       </Field>
+
+      {chipCats.length > 1 && (
+        <div ref={chipRow} className="-mx-1 -mt-2 flex gap-1.5 overflow-x-auto px-1 pb-1 scrollbar-none" role="radiogroup" aria-label="التصنيف">
+          {chipCats.map((c) => {
+            const on = c.key === categoryKey;
+            return (
+              <button
+                key={c.key}
+                type="button"
+                role="radio"
+                aria-checked={on}
+                onClick={() => pickCategory(c.key)}
+                className={cx(
+                  "press flex h-9 shrink-0 items-center gap-1 rounded-full border px-3 text-xs font-semibold transition-colors",
+                  on ? "cat-on border-teal-600 bg-teal-50 text-teal-900" : "border-sand-200 bg-surface text-ink-700",
+                )}
+              >
+                {c.icon && <Glyph e={c.icon} size={16} />}
+                {c.name}
+                {on && catGuessed && <span className="guess-spark" aria-label="مقترح من الاسم">✦</span>}
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       <div className="flex items-end gap-2">
         <Field label={`المبلغ (${currency})`} className="flex-1" hint={foreign && amount && rate && rate>0 ? `≈ ${formatMoney(toBase(amount, rate, event.baseCurrency), event.baseCurrency)}` : undefined}>
@@ -194,9 +251,9 @@ export function ItemForm({
 
       {details && (
         <div className="space-y-4 rounded-2xl border border-sand-200 p-3">
-          {categories?.length ? (
+          {chipCats.length > 1 ? null : categories?.length ? (
             <Field label="البند الرئيسي">
-              <Select value={categoryKey} onChange={(e) => setCategoryKey(e.target.value as CategoryKey)}>
+              <Select value={categoryKey} onChange={(e) => pickCategory(e.target.value as CategoryKey)}>
                 {categories.map((category) => (
                   <option key={category.id} value={category.key}>
                     {category.name}
@@ -210,7 +267,7 @@ export function ItemForm({
                 <button
                   key={k}
                   type="button"
-                  onClick={() => setCategoryKey(k)}
+                  onClick={() => pickCategory(k)}
                   className={cx(
                     "rounded-xl border px-1 py-2 text-center text-2xs font-semibold leading-tight transition",
                     categoryKey === k ? "border-teal-600 bg-teal-50 text-teal-900" : "border-sand-200 text-ink-700",

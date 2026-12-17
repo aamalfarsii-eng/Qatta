@@ -24,11 +24,11 @@ const CURRENCY_PATTERNS: [string, RegExp][] = [
 ];
 
 const CATEGORY_KEYWORDS: [CategoryKey, RegExp][] = [
-  ["transport", /flight|airline|airways|boarding|pnr|e-?ticket number|saudia|flynas|flyadeal|emirates|qatar airways|uber|careem|taxi|bolt|train|rail|sbb|metro|rent a car|car rental|hertz|طيران|رحلة رقم|حجز طيران|بطاقة صعود|تذكرة سفر|أوبر|كريم|تاكسي|قطار|تأجير سيارة|وقود|بنزين/i],
-  ["lodging", /hotel|resort|booking\.com|airbnb|agoda|marriott|hilton|hyatt|accor|check-?in|check-?out|night|suite|فندق|منتجع|إقامة|حجز فندق|شقة|ليلة|ليالي|شاليه/i],
-  ["activities", /ticket|tickets|museum|park|tour|concert|cinema|event|admission|show|riyadh season|تذكرة|تذاكر|متحف|حديقة|جولة|حفل|سينما|فعالية|موسم|دخول/i],
-  ["food", /restaurant|cafe|café|coffee|starbucks|mcdonald|kfc|pizza|burger|bakery|catering|food|dining|مطعم|مقهى|قهوة|كافيه|مخبز|ضيافة|بوفيه|عشاء|غداء|فطور|حلويات|كيك/i],
-  ["supplies", /supermarket|market|store|amazon|noon|ikea|pharmacy|decor|balloon|gift|سوبرماركت|متجر|صيدلية|زينة|بالونات|هدية|هدايا|تجهيزات|أدوات/i],
+  ["transport", /flight|airline|airways|boarding|pnr|e-?ticket number|saudia|flynas|flyadeal|emirates|qatar airways|uber|careem|taxi|bolt|train|rail|sbb|metro|rent a car|car rental|hertz|طيران|تذكرة طيران|مطار|رحلة رقم|مواصلات|توصيل|باص|حافلة|سيارة|ايجار سيارة|إيجار سيارة|أوبر|اوبر|ليموزين|حجز طيران|بطاقة صعود|تذكرة سفر|أوبر|كريم|تاكسي|قطار|تأجير سيارة|وقود|بنزين/i],
+  ["lodging", /hotel|resort|booking\.com|airbnb|agoda|marriott|hilton|hyatt|accor|check-?in|check-?out|night|suite|فندق|فنادق|منتجع|إقامة|اقامة|سكن|حجز فندق|شقة|ليلة|ليالي|شاليه/i],
+  ["activities", /ticket|tickets|museum|park|tour|concert|cinema|event|admission|show|riyadh season|تذكرة|تذاكر|متحف|ملاهي|ألعاب|العاب|رحلة بحرية|غوص|حديقة|جولة|حفل|سينما|فعالية|موسم|دخول/i],
+  ["food", /restaurant|cafe|café|coffee|starbucks|mcdonald|kfc|pizza|burger|bakery|catering|food|dining|مطعم|مطاعم|اكل|أكل|وجبة|وجبات|مشروبات|قهوة|مقهى|قهوة|كافيه|مخبز|ضيافة|بوفيه|عشاء|غداء|فطور|حلويات|كيك/i],
+  ["supplies", /supermarket|market|store|amazon|noon|ikea|pharmacy|decor|balloon|gift|سوبرماركت|بقالة|مشتريات|متجر|صيدلية|زينة|بالونات|هدية|هدايا|تجهيزات|أدوات/i],
 ];
 
 const TOTAL_KEYWORDS = /(grand\s*total|total\s*(?:amount|due|paid|price)?|amount\s*(?:due|paid)?|balance\s*due|الإجمالي|الاجمالي|المجموع|المبلغ\s*الإجمالي|إجمالي\s*المبلغ|المبلغ|اجمالي|بمبلغ|قيمة)/i;

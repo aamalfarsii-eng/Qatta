@@ -700,3 +700,131 @@ h1, h2, h3, h4, p, li, figcaption { text-wrap: pretty; }
 @media (min-width:1024px){
   .login-compact .login-art{-webkit-mask-image:linear-gradient(90deg,transparent,#000 14%,#000 86%,transparent);mask-image:linear-gradient(90deg,transparent,#000 14%,#000 86%,transparent)}
 }
+
+/* ============================================================
+   طبقة الحركة والإشارات التفاعلية (تجديد الواجهة)
+   ============================================================ */
+/* تموّج من نقطة اللمس */
+.ripple-host { overflow: hidden; isolation: isolate; }
+.ripple {
+  position: absolute; border-radius: 999px; pointer-events: none; z-index: 0;
+  background: radial-gradient(circle, rgb(255 255 255 / 0.38) 0%, rgb(255 255 255 / 0.12) 45%, transparent 70%);
+  transform: scale(0); animation: ripple 620ms var(--glide) forwards;
+}
+.bg-surface .ripple, .frame .ripple, [class*="bg-sand"] > .ripple, .press.bg-surface\/70 > .ripple {
+  background: radial-gradient(circle, color-mix(in srgb, var(--color-teal-600) 22%, transparent) 0%, transparent 70%);
+}
+@keyframes ripple { to { transform: scale(1); opacity: 0; } }
+
+/* احتفال القصاصات */
+.confetti-layer { position: fixed; inset: 0; pointer-events: none; z-index: 80; overflow: hidden; }
+.confetti-layer i {
+  position: absolute; width: 8px; height: 12px; border-radius: 2px; opacity: 0;
+  animation: confetti 1150ms cubic-bezier(0.2, 0.7, 0.3, 1) forwards;
+}
+@keyframes confetti {
+  0% { opacity: 1; transform: translate(-50%, -50%) scale(0.6) rotate(0); }
+  70% { opacity: 1; }
+  100% { opacity: 0; transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy) + 140px)) scale(1) rotate(var(--rot)); }
+}
+
+/* الرقم يتوهج عند تغيّره: أخضر للزيادة وأحمر للنقص */
+.num-flash-up { animation: num-up 1.2s var(--glide); }
+.num-flash-down { animation: num-down 1.2s var(--glide); }
+@keyframes num-up { 0%, 30% { text-shadow: 0 0 14px color-mix(in srgb, var(--color-save-600) 70%, transparent); transform: translateY(-1px); } }
+@keyframes num-down { 0%, 30% { text-shadow: 0 0 14px color-mix(in srgb, var(--color-over-600) 60%, transparent); transform: translateY(1px); } }
+
+/* اهتزاز الحقل عند الخطأ */
+@keyframes shake { 15%, 55% { transform: translateX(-6px); } 35%, 75% { transform: translateX(6px); } 90% { transform: translateX(-2px); } }
+.shake { animation: shake 420ms ease-in-out; }
+
+/* الحقول: رفعة وحلقة ناعمة عند التركيز، وعنوان الحقل يأخذ لون الثيم */
+label:focus-within > span:first-child, [role="group"]:focus-within > span:first-child { color: var(--color-teal-700); transition: color 200ms; }
+input:focus-visible, select:focus-visible, textarea:focus-visible { box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-teal-600) 14%, transparent), 0 6px 16px -10px rgb(var(--shade-rgb) / 0.35); }
+
+/* معاينة الحاسبة داخل حقل المبلغ */
+.calc-wrap { position: relative; }
+.calc-chip {
+  position: absolute; right: 0.75rem; top: 0; transform: translateY(-55%);
+  box-shadow: 0 0 0 2px var(--color-surface);
+  border-radius: 999px; padding: 0.1rem 0.55rem; font-size: 0.75rem; font-weight: 600;
+  background: var(--color-teal-50); color: var(--color-teal-800); pointer-events: none;
+  animation: pop-in 320ms var(--spring) both;
+}
+.calc-chip.bad { background: var(--color-over-50); color: var(--color-over-600); }
+.calc-done { animation: calc-done 900ms var(--glide); }
+@keyframes calc-done { 0% { background-color: var(--color-save-50); box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-save-600) 25%, transparent); } }
+
+/* المفتاح المنزلق في الاختيارات المجزأة */
+.seg { position: relative; isolation: isolate; }
+.seg-thumb {
+  position: absolute; top: 0.25rem; bottom: 0.25rem; z-index: -1; border-radius: 0.5rem;
+  background: var(--color-surface); box-shadow: 0 1px 2px rgb(var(--shade-rgb) / 0.08), 0 4px 10px -4px rgb(var(--shade-rgb) / 0.18);
+  transition: inset-inline-start 380ms var(--spring), width 380ms var(--spring);
+}
+
+/* النافذة: مقبض السحب، وخروج ناعم */
+.sheet-grip { width: 40px; height: 5px; border-radius: 999px; background: var(--color-sand-300); margin: 0.55rem auto 0; opacity: 0.8; }
+@keyframes sheet-down { to { transform: translateY(60px) scale(0.98); opacity: 0; } }
+@keyframes veil-out { to { opacity: 0; } }
+.sheet-out { animation: sheet-down 220ms var(--glide) both !important; }
+.veil-out { animation: veil-out 220ms var(--glide) both !important; }
+
+/* الإشعار: علامة صح ترسم نفسها وشريط وقت */
+.toast-check path { stroke-dasharray: 24; stroke-dashoffset: 24; animation: draw 420ms 160ms var(--glide) forwards; }
+@keyframes draw { to { stroke-dashoffset: 0; } }
+.toast-timer { position: absolute; inset-inline: 14px; bottom: 3px; height: 2px; border-radius: 2px; background: rgb(255 255 255 / 0.35); transform-origin: right; animation: toast-timer 2200ms linear forwards; }
+@keyframes toast-timer { to { transform: scaleX(0); } }
+
+/* هيكل التحميل اللامع */
+.skeleton { position: relative; overflow: hidden; background: var(--color-sand-100); border-radius: 14px; }
+.skeleton::after {
+  content: ""; position: absolute; inset: 0; transform: translateX(100%);
+  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.55), transparent);
+  animation: shimmer 1.3s infinite;
+}
+@keyframes shimmer { to { transform: translateX(-100%); } }
+
+/* مؤشر الشريط السفلي: نقطة مضيئة تنزلق تحت العنصر الفعّال */
+.nav-item { position: relative; }
+.nav-item::after {
+  content: ""; position: absolute; bottom: 5px; left: 50%; width: 18px; height: 3px; border-radius: 3px;
+  background: var(--color-saffron-500); transform: translateX(-50%) scaleX(0); opacity: 0;
+  transition: transform 420ms var(--spring), opacity 200ms;
+  box-shadow: 0 0 10px var(--color-saffron-500);
+}
+.nav-item.is-on::after { transform: translateX(-50%) scaleX(1); opacity: 1; }
+.nav-item.is-on .ico { animation: nav-pop 420ms var(--spring); }
+.nav-add .ico { transition: transform 420ms var(--spring); }
+.nav-add:hover .ico, .nav-add:active .ico { transform: rotate(90deg); }
+
+/* حلقة التقدم */
+.ring-track { stroke: rgb(255 255 255 / 0.14); }
+.ring-fill { transition: stroke-dashoffset 1100ms var(--spring), stroke 500ms; }
+
+@media (prefers-reduced-motion: reduce) {
+  .ripple, .confetti-layer, .toast-timer { display: none !important; }
+  .num-flash-up, .num-flash-down, .shake, .calc-done, .skeleton::after { animation: none !important; }
+}
+/* شريط التقدم ينمو من الصفر أول ما يظهر، وبطرفه وميض خفيف */
+.bar-grow { transform-origin: right; animation: bar-grow 1100ms var(--spring) 200ms both; position: relative; }
+[dir="ltr"] .bar-grow { transform-origin: left; }
+@keyframes bar-grow { from { transform: scaleX(0); } }
+.bar-grow::after { content: ""; position: absolute; inset-block: 0; inset-inline-end: 0; width: 14px; border-radius: 999px; background: rgb(255 255 255 / 0.7); filter: blur(3px); animation: bar-tip 2.4s ease-in-out 1.3s infinite; opacity: 0; }
+@keyframes bar-tip { 0%, 100% { opacity: 0; } 50% { opacity: 0.8; } }
+@media (prefers-reduced-motion: reduce) { .bar-grow, .bar-grow::after { animation: none !important; } }
+/* التصنيف المقترح من الاسم: نجمة صغيرة تلمع، والشريحة المختارة تنبض مرة */
+.cat-on { animation: pop-in 360ms var(--spring); }
+.guess-spark { color: var(--color-saffron-500); animation: spark 1.6s ease-in-out infinite; display: inline-block; }
+@keyframes spark { 50% { transform: scale(1.35) rotate(20deg); opacity: 0.6; } }
+@media (prefers-reduced-motion: reduce) { .cat-on, .guess-spark { animation: none !important; } }
+/* مسار التحويل: نقاط تتحرك من المحوِّل إلى المستلم (من اليمين لليسار) */
+.money-flow { position: relative; display: block; width: 100%; height: 10px; margin-top: 2px; }
+.money-flow::before { content: ""; position: absolute; inset-inline: 6px; top: 50%; border-top: 2px dashed color-mix(in srgb, var(--color-teal-600) 35%, transparent); }
+.money-flow::after { content: ""; position: absolute; left: 0; top: 50%; width: 8px; height: 8px; border-left: 2px solid var(--color-teal-600); border-bottom: 2px solid var(--color-teal-600); transform: translateY(-50%) rotate(45deg); }
+.money-flow i { position: absolute; top: 50%; width: 6px; height: 6px; margin-top: -3px; border-radius: 99px; background: var(--color-saffron-500); animation: flow 2.4s linear infinite; opacity: 0; }
+.money-flow i:nth-child(2) { animation-delay: 0.8s; }
+.money-flow i:nth-child(3) { animation-delay: 1.6s; }
+@keyframes flow { 0% { right: 4px; opacity: 0; } 15% { opacity: 1; } 85% { opacity: 1; } 100% { right: calc(100% - 10px); opacity: 0; } }
+.avatar { box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.35), 0 4px 10px -4px rgb(var(--shade-rgb) / 0.35); }
+@media (prefers-reduced-motion: reduce) { .money-flow i { animation: none; opacity: 0; } }

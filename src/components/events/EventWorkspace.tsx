@@ -145,7 +145,8 @@ export function EventWorkspace({ taskFocus,onTaskSaved, openBills,incoming,clear
     onChange({ ...bundle, items: exists ? bundle.items.map((i) => (i.id === item.id ? item : i)) : [...bundle.items, item] });
   };
   const deleteItem = (id: string) => onChange({ ...bundle, items: bundle.items.filter((i) => i.id !== id) });
-  const openNew = (categoryKey: CategoryKey = bundle.categories[0]?.key ?? "supplies", draft: ItemDraft = {}) => setEditing({ draft: { ...draft, categoryKey }, isNew: true });
+  const openNew = (categoryKey?: CategoryKey, draft: ItemDraft = {}) =>
+    setEditing({ draft: { ...draft, categoryKey: categoryKey ?? bundle.categories[0]?.key ?? "supplies", autoCategory: categoryKey == null && draft.categoryKey == null }, isNew: true });
 
   return (
     <div className="min-h-dvh">

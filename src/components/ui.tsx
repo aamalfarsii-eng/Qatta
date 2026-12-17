@@ -5,8 +5,10 @@ import { tell } from "@/lib/dialog";
 
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { formatMoney, parseAmountInput } from "@/lib/format";
+import { formatMoney } from "@/lib/format";
+import { evalAmountExpr, isAmountExpr, readAmount } from "@/lib/amountExpr";
 import { Icon, IconChip } from "./Icon";
+import { haptic, useCountUp } from "./motion";
 
 export function cx(...xs: (string | false | null | undefined)[]): string {
   return xs.filter(Boolean).join(" ");
@@ -72,7 +74,7 @@ export function Field({ label, hint, error, errorId, children, className, group 
       <span className="mb-1 block text-xs font-semibold text-ink-700">{label}</span>
       {children}
       {error ? (
-        <span id={errorId} role="alert" className="mt-1 block text-xs font-semibold text-over-600">{error}</span>
+        <span id={errorId} role="alert" className="shake mt-1 block text-xs font-semibold text-over-600">{error}</span>
       ) : (
         hint && <span className="mt-1 block text-xs text-ink-500">{hint}</span>
       )}
@@ -122,13 +124,22 @@ export function AmountInput({
   disabled?: boolean;
 }) {
   const [text, setText] = useState(value == null ? "" : String(value));
+  const [fx, setFx] = useState<"" | "shake" | "calc-done">("");
   useEffect(() => setText(value == null ? "" : String(value)), [value]);
+  const expr = isAmountExpr(text);
+  const preview = expr ? evalAmountExpr(text) : null;
+  const flash = (k: "shake" | "calc-done") => {
+    setFx("");
+    requestAnimationFrame(() => setFx(k));
+  };
   const commit = () => {
-    const parsed = parseAmountInput(text);
+    const parsed = readAmount(text);
     if (parsed == null) {
       if (text.trim()) {
         setText(value == null ? "" : String(value));
-        void tell("لم يتغير المبلغ. اكتب الآلاف دون فواصل واستخدم النقطة للكسور، مثل 12345 أو 12.345");
+        flash("shake");
+        haptic("warn");
+        void tell(expr ? "العملية غير مكتملة. اكتبها مثل 120+35×2" : "لم يتغير المبلغ. اكتب الآلاف دون فواصل واستخدم النقطة للكسور، مثل 12345 أو 12.345");
         return;
       }
       if (nullable) onCommit(null);
@@ -138,28 +149,45 @@ export function AmountInput({
       }
       return;
     }
-    if (parsed !== value) onCommit(Math.round((parsed+Number.EPSILON) * 10**precision) / 10**precision);
+    const v = Math.round((parsed + Number.EPSILON) * 10 ** precision) / 10 ** precision;
+    if (expr) {
+      setText(String(v));
+      flash("calc-done");
+    }
+    if (v !== value) onCommit(v);
   };
   return (
-    <input
-      inputMode="decimal"
-      dir="ltr"
-      aria-label={ariaLabel}
-      disabled={disabled}
-      value={text}
-      placeholder={placeholder}
-      onChange={(e) => setText(e.target.value)}
-      onBlur={commit}
-      onKeyDown={(e) => {
-        if (e.key === "Enter") (e.target as HTMLInputElement).blur();
-      }}
-      className={cx(inputCls, "text-left tabular-nums", className)}
-    />
+    <span className="calc-wrap block">
+      <input
+        inputMode={expr ? "text" : "decimal"}
+        dir="ltr"
+        aria-label={ariaLabel}
+        disabled={disabled}
+        value={text}
+        placeholder={placeholder}
+        title="تقدر تكتب عملية حسابية مثل 120+35×2"
+        onChange={(e) => setText(e.target.value)}
+        onBlur={commit}
+        onAnimationEnd={() => setFx("")}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") (e.target as HTMLInputElement).blur();
+        }}
+        className={cx(inputCls, "text-left tabular-nums", fx, className)}
+      />
+      {expr && (
+        <span className={cx("calc-chip num", preview == null && "bad")} aria-live="polite">
+          {preview == null ? "…" : `= ${preview.toLocaleString("en-US", { maximumFractionDigits: 2 })}`}
+        </span>
+      )}
+    </span>
   );
 }
 
-export function Money({ amount, currency, className }: { amount: number; currency: string; className?: string }) {
-  return <span className={cx("num", className)}>{formatMoney(amount, currency)}</span>;
+/** مبلغ بعملته. إذا تغيّر بعد الظهور يعدّ إلى القيمة الجديدة ويتوهج (أخضر زيادة، أحمر نقص) */
+export function Money({ amount, currency, className, still = false }: { amount: number; currency: string; className?: string; still?: boolean }) {
+  const [shown, dir] = useCountUp(amount);
+  const v = still ? amount : shown;
+  return <span className={cx("num", !still && dir && `num-flash-${dir}`, className)}>{formatMoney(v === amount ? amount : Math.round(v * 100) / 100, currency)}</span>;
 }
 
 export function Badge({ children, tone = "neutral", className }: { children: ReactNode; tone?: "neutral" | "teal" | "saffron" | "over" | "save"; className?: string }) {
@@ -216,6 +244,24 @@ function revealInside(body: HTMLElement, el: HTMLElement) {
 
 export function Sheet({ open, onClose, title, children }: { open: boolean; onClose: () => void; title: string; children: ReactNode }) {
   const id = useId();
+  // نبقي النافذة لحظة بعد الإغلاق حتى تنزل بنعومة، بآخر محتوى كان ظاهرًا
+  const [leaving, setLeaving] = useState(false);
+  const last = useRef<ReactNode>(children);
+  const wasOpen = useRef(open);
+  if (open) last.current = children;
+  useEffect(() => {
+    if (wasOpen.current && !open) {
+      setLeaving(true);
+      const t = window.setTimeout(() => setLeaving(false), 220);
+      wasOpen.current = open;
+      return () => window.clearTimeout(t);
+    }
+    wasOpen.current = open;
+    if (open) setLeaving(false);
+  }, [open]);
+  // السحب للأسفل من رأس النافذة يغلقها
+  const [drag, setDrag] = useState(0);
+  const dragFrom = useRef<number | null>(null);
   const area = useVisibleArea(open);
   const bodyRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -237,27 +283,51 @@ export function Sheet({ open, onClose, title, children }: { open: boolean; onClo
     const t = window.setTimeout(() => revealInside(body, el), 60);
     return () => window.clearTimeout(t);
   }, [area?.height]);
-  if (!open || typeof document === "undefined") return null;
+  if ((!open && !leaving) || typeof document === "undefined") return null;
   // تُعرض فوق الصفحة كلها وفي وسط الجزء الظاهر من الشاشة، فوق الكيبورد إذا كان مفتوح
   const box = area ? { top: area.top, height: area.height } : { top: 0, bottom: 0 };
   const maxH = area ? Math.max(220, area.height - 24) : undefined;
   // والكيبورد مفتوح المساحة ضيقة، فنصغّر رأس النافذة
   const tight = !!area && area.height < 520;
   return createPortal(
-    <div className="veil fixed inset-x-0 z-50 flex items-center justify-center bg-teal-950/35 px-3 py-3 sm:px-4" style={box} onClick={onClose}>
+    <div className={cx("veil fixed inset-x-0 z-50 flex items-center justify-center bg-teal-950/35 px-3 py-3 sm:px-4", !open && "veil-out pointer-events-none")} style={box} onClick={onClose}>
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby={id}
-        className="glass animate-sheet flex max-h-[85dvh] w-full max-w-lg flex-col overflow-hidden rounded-[28px] !bg-surface/95 shadow-2xl"
-        style={maxH ? { maxHeight: maxH } : undefined}
+        className={cx("glass animate-sheet flex max-h-[85dvh] w-full max-w-lg flex-col overflow-hidden rounded-[28px] !bg-surface/95 shadow-2xl", !open && "sheet-out")}
+        style={{ ...(maxH ? { maxHeight: maxH } : null), ...(drag ? { transform: `translateY(${drag}px)`, transition: "none" } : null) }}
         onClick={(e) => e.stopPropagation()}
       >
-        <div className={cx("flex shrink-0 items-center justify-between px-5", tight ? "pb-1 pt-3" : "pb-3 pt-5")}>
+        <div
+          className="shrink-0 touch-none"
+          onPointerDown={(e) => {
+            if ((e.target as Element).closest("button")) return;
+            dragFrom.current = e.clientY;
+            (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+          }}
+          onPointerMove={(e) => {
+            if (dragFrom.current == null) return;
+            setDrag(Math.max(0, e.clientY - dragFrom.current));
+          }}
+          onPointerUp={() => {
+            const d = drag;
+            dragFrom.current = null;
+            setDrag(0);
+            if (d > 90) onClose();
+          }}
+          onPointerCancel={() => {
+            dragFrom.current = null;
+            setDrag(0);
+          }}
+        >
+        <div className="sheet-grip sm:hidden" aria-hidden />
+        <div className={cx("flex shrink-0 items-center justify-between px-5", tight ? "pb-1 pt-2" : "pb-3 pt-3 sm:pt-5")}>
           <h3 id={id} className={cx("font-display font-bold", tight ? "text-lg" : "text-xl")}>{title}</h3>
           <button onClick={onClose} className="press grid h-9 w-9 place-items-center rounded-full bg-sand-100/70 text-ink-500 hover:bg-sand-100" aria-label="إغلاق">
             <Icon name="close" size={16} />
           </button>
+        </div>
         </div>
         <div
           ref={bodyRef}
@@ -268,7 +338,7 @@ export function Sheet({ open, onClose, title, children }: { open: boolean; onClo
             if (body && el instanceof HTMLElement) window.setTimeout(() => revealInside(body, el), 320);
           }}
         >
-          {children}
+          {open ? children : last.current}
         </div>
       </div>
     </div>,
@@ -287,18 +357,39 @@ export function EmptyState({ icon, art, title, children }: { icon?: string; art?
 }
 
 export function Segmented<T extends string>({ value, options, onChange, className }: { value: T; options: { value: T; label: string }[]; onChange: (v: T) => void; className?: string }) {
+  const box = useRef<HTMLDivElement>(null);
+  const [thumb, setThumb] = useState<{ start: number; width: number } | null>(null);
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const measure = () => {
+      const on = el.querySelector<HTMLElement>('[aria-checked="true"]');
+      if (!on) return setThumb(null);
+      const rtl = getComputedStyle(el).direction === "rtl";
+      const start = rtl ? el.clientWidth - on.offsetLeft - on.offsetWidth : on.offsetLeft;
+      setThumb({ start, width: on.offsetWidth });
+    };
+    measure();
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(measure) : null;
+    ro?.observe(el);
+    return () => ro?.disconnect();
+  }, [value, options.length]);
   return (
-    <div className={cx("inline-flex rounded-xl bg-sand-100 p-1", className)} role="radiogroup">
+    <div ref={box} className={cx("seg inline-flex rounded-xl bg-sand-100 p-1", className)} role="radiogroup">
+      {thumb && <span aria-hidden className="seg-thumb" style={{ insetInlineStart: thumb.start, width: thumb.width }} />}
       {options.map((o) => (
         <button
           key={o.value}
           type="button"
           role="radio"
           aria-checked={value === o.value}
-          onClick={() => onChange(o.value)}
+          onClick={() => {
+            if (o.value !== value) haptic("tap");
+            onChange(o.value);
+          }}
           className={cx(
-            "min-h-11 rounded-lg px-3 py-1.5 text-xs font-semibold transition",
-            value === o.value ? "bg-surface text-teal-900 shadow-sm" : "text-ink-500 hover:text-ink-900",
+            "min-h-11 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors duration-300",
+            value === o.value ? cx("text-teal-900", !thumb && "bg-surface shadow-sm") : "text-ink-500 hover:text-ink-900",
           )}
         >
           {o.label}
@@ -318,7 +409,14 @@ export function useToast(): [ReactNode, (msg: string) => void] {
   }, [msg]);
   const node = msg ? (
     <div className="pointer-events-none fixed inset-x-0 top-[max(env(safe-area-inset-top),0.75rem)] z-[60] flex justify-center px-4">
-      <div role="status" className="glass-dark toast-in rounded-full px-5 py-2.5 text-sm font-semibold text-white">{msg}</div>
+      <div role="status" className="glass-dark toast-in relative flex items-center gap-2 rounded-full py-2.5 pe-5 ps-3 text-sm font-semibold text-white">
+        <svg className="toast-check shrink-0" width="20" height="20" viewBox="0 0 20 20" aria-hidden>
+          <circle cx="10" cy="10" r="9" fill="var(--color-save-600)" />
+          <path d="M5.8 10.4l2.7 2.6 5.7-6" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+        {msg}
+        <span className="toast-timer" aria-hidden />
+      </div>
     </div>
   ) : null;
   return [node, setMsg];
@@ -358,3 +456,22 @@ export function Dock({ label, onClick, className }: { label: string; onClick: ()
   );
 }
 
+
+const AVATAR_TINTS = ["#2b74c4", "#1d8077", "#d0782f", "#7a55c8", "#c2412d", "#23845a", "#9a6644", "#b0447e"];
+/** دائرة الحرف الأول من الاسم بلون ثابت لكل اسم */
+export function Avatar({ name, size = 36, className }: { name: string; size?: number; className?: string }) {
+  const n = name.trim();
+  let h = 0;
+  for (const ch of n) h = (h * 31 + ch.codePointAt(0)!) >>> 0;
+  const tint = AVATAR_TINTS[h % AVATAR_TINTS.length];
+  const letter = [...n.replace(/^(ال)/, "")][0] ?? "؟";
+  return (
+    <span
+      aria-hidden
+      className={cx("avatar inline-grid shrink-0 place-items-center rounded-full font-display font-bold text-white", className)}
+      style={{ width: size, height: size, fontSize: size * 0.42, background: `linear-gradient(150deg, color-mix(in srgb, ${tint} 78%, #fff), ${tint})` }}
+    >
+      {letter}
+    </span>
+  );
+}

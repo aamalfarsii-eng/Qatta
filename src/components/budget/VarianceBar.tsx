@@ -3,6 +3,7 @@
 import type { BudgetTotals } from "@/types/budget";
 import { currencySymbol, formatAmount, formatMoney, formatNumber } from "@/lib/format";
 import { cx } from "../ui";
+import { useCountUp } from "../motion";
 
 /** شريط الملخص الثابت: المخطط (شامل الاحتياطي) مقابل الفعلي، الانحراف، ونصيب الفرد */
 export function VarianceBar({ totals, currency, contingencyPercent, className, sticky = true }: { totals: BudgetTotals; currency: string; contingencyPercent: number; className?: string; sticky?: boolean }) {
@@ -38,7 +39,7 @@ export function VarianceBar({ totals, currency, contingencyPercent, className, s
       {/* شريط التقدم داخل الكتلة، رفيع وبحواف دائرية، لا يمتد للأطراف فلا يبدو خطاً فاصلاً */}
       <div className="mx-auto max-w-5xl px-5 pb-4">
         <div className="h-1 overflow-hidden rounded-full bg-white/10" role="progressbar" aria-valuenow={Math.round(pct)} aria-valuemin={0} aria-valuemax={100} aria-label="نسبة المدفوع من المخطط">
-          <div className={cx("bar-fill h-full rounded-full", over ? "head-fill-over" : near ? "head-fill-near" : "head-fill")} style={{ width: `${pct}%` }} />
+          <div className={cx("bar-fill h-full rounded-full", pct > 0 && "bar-grow", over ? "head-fill-over" : near ? "head-fill-near" : "head-fill")} style={{ width: `${pct}%` }} />
         </div>
       </div>
     </div>
@@ -46,11 +47,12 @@ export function VarianceBar({ totals, currency, contingencyPercent, className, s
 }
 
 function Stat({ label, value, currency, tone }: { label: string; value: number; currency: string; tone?: "over" | "up" }) {
+  const [shown, dir] = useCountUp(value);
   return (
     <div className="min-w-0" title={formatMoney(value, currency)}>
       <p className="head-muted truncate text-xs">{label}</p>
-      <p className={cx("num truncate text-xl font-semibold leading-snug", tone === "over" && "head-accent", tone === "up" && "head-up")}>
-        {formatAmount(value, currency)}
+      <p className={cx("num truncate text-xl font-semibold leading-snug", tone === "over" && "head-accent", tone === "up" && "head-up", dir && `num-flash-${dir}`)}>
+        {formatAmount(shown === value ? value : Math.round(shown), currency)}
         <span className="head-muted ms-1 text-2xs">{currencySymbol(currency)}</span>
       </p>
     </div>
