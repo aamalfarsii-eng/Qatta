@@ -97,6 +97,13 @@ export function EventWorkspace({ taskFocus,onTaskSaved, openBills,incoming,clear
   // المقاول والعامل يرون مهامهم فقط، والمشاهد لا يرى أدوات التعديل
   const role = project ? myRole(full, profile) : null;
   const projectReadOnly=!!role&&!canLead(role);
+  // أسماء الجهات المسجلة في «ملفات الجهات» تظهر ضمن اقتراحات حقل الجهة
+  const [profiledVendors,setProfiledVendors]=useState<string[]>([]);
+  useEffect(()=>{
+    const on=(e:Event)=>{const d=(e as CustomEvent<{eventId:string;names:string[]}>).detail;if(d?.eventId===event.id)setProfiledVendors(d.names)};
+    window.addEventListener("project-vendors",on);
+    return ()=>window.removeEventListener("project-vendors",on);
+  },[event.id]);
   const limited = !!role && !seesAll(role);
   const myRow = full.participants.find((p) => (p.profileId && p.profileId === profile.id) || (!!profile.phoneNormalized && p.phoneNormalized === profile.phoneNormalized));
   const viewOnlyAccess = event.ownerId !== profile.id && myRow?.access === "view";
@@ -387,7 +394,7 @@ export function EventWorkspace({ taskFocus,onTaskSaved, openBills,incoming,clear
             monthKey={monthKey}
             categories={event.type !== "trip" ? bundle.categories : undefined}
             initial={editing.draft}
-            knownVendors={bundle.items.map((i) => i.vendor ?? "")}
+            knownVendors={[...profiledVendors, ...bundle.items.map((i) => i.vendor ?? "")]}
             onSave={(item) => {
               upsertItem(item);
               setEditing(null);

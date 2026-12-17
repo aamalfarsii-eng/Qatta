@@ -20,6 +20,7 @@ import type { MoneyLineEntry } from "../types/plan.ts";
 import { DEFAULT_SETTINGS } from "../types/plan.ts";
 import { nowIso, uuid } from "./ids.ts";
 import { getSupabase } from "./supabase.ts";
+import { missingTable } from "./dbErrors.ts";
 
 export interface PlanStore {
   readonly mode: "cloud" | "local";
@@ -495,10 +496,7 @@ class SupabasePlanStore implements PlanStore {
   }
 }
 
-/** الجدول لم يُنشأ بعد في قاعدة البيانات */
-export function missingTable(error: { code?: string; message?: string }): boolean {
-  return error.code === "42P01" || error.code === "PGRST205" || /could not find the table|does not exist/i.test(error.message ?? "");
-}
+export { missingTable };
 
 export function sortEntries(list: MoneyLineEntry[]): MoneyLineEntry[] {
   return [...list].sort((a, b) => (a.spentOn === b.spentOn ? b.createdAt.localeCompare(a.createdAt) : b.spentOn.localeCompare(a.spentOn)));
