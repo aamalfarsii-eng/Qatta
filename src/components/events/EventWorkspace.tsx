@@ -300,7 +300,7 @@ export function EventWorkspace({ taskFocus,onTaskSaved, openBills,incoming,clear
           ...(moreTabs.length === 1
             ? [{ key: moreTabs[0].key, label: tabLabel(moreTabs[0]), icon: moreTabs[0].icon, active: tab === moreTabs[0].key, onClick: () => setTab(moreTabs[0].key) }]
             : moreTabs.length
-              ? [{ key: "more", label: moreTabs.some((t) => t.key === tab) ? tabLabel(moreTabs.find((t) => t.key === tab)!) : "المزيد", icon: (moreTabs.find((t) => t.key === tab)?.icon ?? "more") as IconName, active: moreTabs.some((t) => t.key === tab), onClick: () => setMoreOpen(true) }]
+              ? [{ key: "more", label: "المزيد", icon: "more" as IconName, active: moreTabs.some((t) => t.key === tab), onClick: () => setMoreOpen(true) }]
               : []),
         ]}
         add={ro ? null : { label: monthly ? "إضافة مصروف للشهر" : "إضافة مصروف", onClick: () => openNew() }}

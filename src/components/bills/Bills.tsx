@@ -44,8 +44,9 @@ function Preview({file,title}:{file:Blob;title:string}) {
 const filters=["الكل","ضمان سارٍ","ينتهي خلال 30 يومًا","منتهي","غير محدد"];
 import type {EventSummary} from "@/types/budget";
 
-export default function Bills({owner,close,events=[],current,initialFiles,long,seed,syncLabel,send}:{owner:string;close:()=>void;events?:EventSummary[];current?:string;initialFiles?:File[];long?:boolean;seed?:Partial<Bill>;syncLabel?:string;send?:(id:string[],bill:Bill)=>Promise<void>}) {
+export default function Bills({owner,close,openEvent,events=[],current,initialFiles,long,seed,syncLabel,send}:{owner:string;close:()=>void;openEvent?:(id:string)=>void;events?:EventSummary[];current?:string;initialFiles?:File[];long?:boolean;seed?:Partial<Bill>;syncLabel?:string;send?:(id:string[],bill:Bill)=>Promise<void>}) {
   const [targets,choose]=useState<string[]>(current&&!seed?[current]:[]);
+  const [sent,setSent]=useState<{id:string;name:string}|null>(null);
   const [personal,archive]=useState(!current||!!seed);
   const [batch,queue]=useState<File[]>([]);
   // كل ملف فاتورة لحاله: نقرأ الأول ونخلي الباقي بالدور
@@ -149,7 +150,8 @@ export default function Bills({owner,close,events=[],current,initialFiles,long,s
   }
   // بعد ما تنحفظ الفاتورة في الحدث: نفتح اللي بعدها لو فيه، وإلا نقفل
   useEffect(()=>{
-    const done=()=>{if(later.length)next();else close()};
+    // بعد آخر وجهة نرجع لقائمة الفواتير (لا ننقل المستخدم لقسم آخر) مع رابط يفتح الوجهة
+    const done=(e:Event)=>{if(later.length)next();else{reset();setSent((e as CustomEvent<{id:string;name:string}>).detail??null)}};
     window.addEventListener("bills-sent",done);return ()=>window.removeEventListener("bills-sent",done);
   });
   async function read(local=false){
@@ -219,6 +221,7 @@ export default function Bills({owner,close,events=[],current,initialFiles,long,s
   return <main onFocus={e=>{const x=e.target;if(x instanceof HTMLInputElement&&x.type==="search")setTimeout(()=>{if(document.activeElement===x&&x.getBoundingClientRect().bottom>(window.visualViewport?.height??innerHeight))x.scrollIntoView({block:"center"})},250)}} onKeyDown={e=>{if(e.key==="Enter"&&e.target instanceof HTMLInputElement&&e.target.type==="search"&&!e.target.form)e.target.blur()}} style={{paddingBottom:"8rem"}} className="bill-book mx-auto min-h-dvh max-w-3xl px-4 pb-24 safe-top">
     <header><button type="button" onClick={back} disabled={busy}>{edit?"إلغاء":"رجوع"}</button><h1>{edit?"إدخال فاتورة":"الفواتير"}</h1></header>
     <p className="text-sm" role="status">{syncLabel}</p>
+    {sent&&!draft&&<p className="bill-msg flex flex-wrap items-center gap-2" role="status">حُفظت البنود في {sent.name}.{openEvent&&<button type="button" className="font-semibold underline" onClick={()=>{const id=sent.id;close();openEvent(id)}}>افتح {sent.name}</button>}</p>}
     {syncLabel?.startsWith("المزامنة معلّقة")&&<button disabled={!db||busy} onClick={()=>window.dispatchEvent(new CustomEvent("bills-written",{detail:db?.name}))}>إعادة المزامنة الآن</button>}
     {syncLabel?.startsWith("بانتظار")&&<button className="main w-full" onClick={()=>{localStorage.setItem("sync-bills:"+owner,"1");window.dispatchEvent(new CustomEvent("bills-written",{detail:db?.name}))}}>تفعيل المزامنة التلقائية للفواتير والمرفقات مع حسابي</button>}
     <div role="status" className="bill-msg" style={{position:"static"}}>{busy?(msg||"جارٍ التنفيذ…"):msg}</div>

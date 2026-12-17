@@ -332,10 +332,10 @@ export default function Home() {
         await storage.saveBundle(updated);
         if(bundle?.event.id===b.event.id)setBundle(updated);
         // شاشة الفواتير تقرر: تفتح الفاتورة التالية لو باقي ملفات، وإلا تقفل
-        if(b.event.id===review.group.at(-1)?.event.id)window.dispatchEvent(new CustomEvent("bills-sent"));
+        if(b.event.id===review.group.at(-1)?.event.id)window.dispatchEvent(new CustomEvent("bills-sent",{detail:{id:b.event.id,name:b.event.name}}));
         notify("حُفظت البنود في "+b.event.name);
       }}/>}
-      {archive?<div hidden={!!review}><Bills key={profile.id} owner={profile.id} close={()=>showArchive(null)} events={events} current={bundle?.event.id} initialFiles={archive.files} long={archive.long} seed={archive.seed} syncLabel={storage.mode==="cloud"?syncLabel||"جارٍ التحقق من المزامنة…":"محفوظ على هذا الجهاز فقط"} send={async(ids,bill)=>{
+      {archive?<div hidden={!!review}><Bills key={profile.id} owner={profile.id} close={()=>showArchive(null)} openEvent={id=>void openEvent(id)} events={events} current={bundle?.event.id} initialFiles={archive.files} long={archive.long} seed={archive.seed} syncLabel={storage.mode==="cloud"?syncLabel||"جارٍ التحقق من المزامنة…":"محفوظ على هذا الجهاز فقط"} send={async(ids,bill)=>{
         await flush();
         const group=await Promise.all(ids.map(async id=>{
         const b=await storage.getBundle(id);

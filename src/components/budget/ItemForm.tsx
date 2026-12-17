@@ -255,7 +255,7 @@ export function ItemForm({
               </Select>
             </Field>
             {foreign ? (
-              <Field label={`1 ${currency} = ? ${event.baseCurrency}`} hint={hint}>
+              <Field label={`سعر الصرف \u20661 ${currency} = ${rate && rate > 0 ? Number(rate.toFixed(4)) : "?"} ${event.baseCurrency}\u2069`} hint={hint}>
                 <AmountInput precision={8} value={rate} onCommit={setRate} nullable />
               </Field>
             ) : (
