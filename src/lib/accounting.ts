@@ -12,6 +12,7 @@ import type {
   EventBundle,
   ExpenseItem,
   ExpenseSplit,
+  ItemPayer,
   Participant,
   ParticipantBalance,
   PaymentMilestone,
@@ -26,8 +27,23 @@ export const fromCents = (c: number): number => c / 100;
 export const round2 = (v: number): number => fromCents(toCents(v));
 
 /** تحويل مبلغ من عملة البند إلى العملة الأساسية باستخدام سعر الصرف وقت الدفع */
+const decimalsCache=new Map<string,number>();
+/** عدد المنازل العشرية للعملة حسب ISO 4217 (JPY=0، SAR=2، KWD=3). العملة غير المعروفة = 2 */
+export function currencyDecimals(currency:string):number {
+  const code=String(currency||"").toUpperCase();
+  const hit=decimalsCache.get(code);
+  if(hit!=null)return hit;
+  let d=2;
+  if(["BHD","KWD","OMR","JOD","TND","LYD","IQD"].includes(code))d=3;
+  else try{
+    d=new Intl.NumberFormat("en",{style:"currency",currency:code}).resolvedOptions().maximumFractionDigits??2;
+  }catch{d=2}
+  d=Math.max(0,Math.min(3,d));
+  decimalsCache.set(code,d);
+  return d;
+}
 export function money(currency:string) {
-  const scale=currency==="JPY"?1:["BHD","KWD","OMR"].includes(currency)?1000:100;
+  const scale=10**currencyDecimals(currency);
   const toCents=(n:number)=>minorUnits(n,scale);
   const fromCents=(n:number)=>n/scale;
   const round2=(n:number)=>fromCents(toCents(n));
@@ -84,6 +100,75 @@ export function splitCentsByWeight(totalCents: number, weights: { id: string; we
   return result;
 }
 
+/**
+ * أوزان التقسيم الفعلية لبند: الأوزان العادية، أو المبالغ/النسب المخصصة كأوزان نسبية
+ * حتى يبقى مجموع الحصص بالعملة الأساسية مساوياً للمبلغ تماماً.
+ */
+export function itemShareWeights(item: ExpenseItem, participants: Participant[]): { id: string; weight: number }[] {
+  const rule = item.splitRule;
+  if (!rule || rule.mode === "weight") {
+    return includedParticipants(item, participants).map((p) => ({ id: p.id, weight: p.weight }));
+  }
+  const excluded = new Set(item.excludedParticipantIds);
+  return participants
+    .filter((p) => !excluded.has(p.id))
+    .map((p) => ({ id: p.id, weight: Math.max(0, Number(rule.shares[p.id]) || 0) }))
+    .filter((w) => w.weight > 0);
+}
+
+/** تقسيم وحدات مبلغ (بالعملة الأساسية) على المشاركين حسب قاعدة البند */
+export function splitItemUnits(item: ExpenseItem, participants: Participant[], units: number): Map<string, number> {
+  return splitCentsByWeight(units, itemShareWeights(item, participants));
+}
+
+/** الدافعون الفعليون للبند. غياب payers = الدافع الوحيد */
+export function itemPayers(item: ExpenseItem): ItemPayer[] {
+  const list = (item.payers ?? []).filter((p) => p && p.participantId && Number(p.amount) > 0);
+  if (list.length) return list;
+  return item.paidByParticipantId && item.actualAmount ? [{ participantId: item.paidByParticipantId, amount: item.actualAmount }] : [];
+}
+
+/** وحدات المدفوع لكل دافع، موزعة بنسبة ما دفعه حتى يطابق المجموع المبلغ الفعلي تماماً */
+export function splitPayerUnits(item: ExpenseItem, units: number): Map<string, number> {
+  const payers = itemPayers(item);
+  const merged = new Map<string, number>();
+  for (const p of payers) merged.set(p.participantId, (merged.get(p.participantId) ?? 0) + Number(p.amount));
+  return splitCentsByWeight(units, [...merged].map(([id, weight]) => ({ id, weight })));
+}
+
+/**
+ * سبب عدم صلاحية البند للتسوية، أو null.
+ * المبالغ المخصصة والدافعون المتعددون يجب أن يطابق مجموعهم المبلغ بعملة البند.
+ */
+export function itemSplitIssue(item: ExpenseItem, participants: Participant[]): string | null {
+  const ids = new Set(participants.map((p) => p.id));
+  const {toCents} = money(item.currency);
+  const actual = item.actualAmount;
+  const payers = (item.payers ?? []).filter((p) => p && Number(p.amount) > 0);
+  if (actual != null && actual !== 0) {
+    if (payers.length) {
+      if (payers.some((p) => !ids.has(p.participantId))) return "أحد الدافعين لم يعد مشاركاً";
+      const paid = payers.reduce((a, p) => a + toCents(Number(p.amount)), 0);
+      if (paid !== toCents(actual)) return "مجموع ما دفعه الدافعون لا يساوي المبلغ الفعلي";
+    } else if (item.paidByParticipantId && !ids.has(item.paidByParticipantId)) return "الدافع لم يعد مشاركاً";
+  }
+  const rule = item.splitRule;
+  if (rule && rule.mode !== "weight") {
+    const weights = itemShareWeights(item, participants);
+    if (!weights.length) return "لم يُحدد نصيب لأي مشارك";
+    if (Object.keys(rule.shares).some((id) => Number(rule.shares[id]) > 0 && !ids.has(id))) return "نصيب محدد لمشارك محذوف";
+    if (rule.mode === "percent") {
+      const total = weights.reduce((a, w) => a + Math.round(w.weight * 100), 0);
+      if (total !== 10000) return "مجموع النسب لا يساوي 100%";
+    } else {
+      const target = actual ?? item.plannedAmount;
+      const total = weights.reduce((a, w) => a + toCents(w.weight), 0);
+      if (total !== toCents(target || 0)) return "مجموع المبالغ المحددة لا يساوي مبلغ البند";
+    }
+  } else if (!includedParticipants(item, participants).length && (actual || item.plannedAmount)) return "كل المشاركين مستبعدون";
+  return null;
+}
+
 /** حصص كل المشاركين في بند معيّن */
 export function computeItemSplits(
   item: ExpenseItem,
@@ -92,9 +177,9 @@ export function computeItemSplits(
 ): ExpenseSplit[] {
   const {toCents,fromCents}=money(currency);
   const amountBase = basis === "actual" ? itemActualBase(item,currency) ?? 0 : itemPlannedBase(item,currency);
-  const inc = includedParticipants(item, participants);
-  const incIds = new Set(inc.map((p) => p.id));
-  const shares = splitCentsByWeight(toCents(amountBase), inc.map((p) => ({ id: p.id, weight: p.weight })));
+  const weights = itemShareWeights(item, participants);
+  const incIds = new Set(weights.map((w) => w.id));
+  const shares = splitCentsByWeight(toCents(amountBase), weights);
   return participants.map((p) => ({
     itemId: item.id,
     participantId: p.id,
@@ -198,7 +283,7 @@ export function suggestAllocations(total: number, ratios: Record<CategoryKey, nu
 
 /** هل يدخل البند في حسابات القطة؟ (له مبلغ فعلي ودافع معروف) */
 export function isQattaItem(item: ExpenseItem): boolean {
-  return item.actualAmount != null && item.actualAmount !== 0 && !!item.paidByParticipantId;
+  return item.actualAmount != null && item.actualAmount !== 0 && itemPayers(item).length > 0;
 }
 
 export function computeBalances(bundle: EventBundle): ParticipantBalance[] {
@@ -214,13 +299,12 @@ export function computeBalances(bundle: EventBundle): ParticipantBalance[] {
 
   for (const item of items) {
     if (!isQattaItem(item)) continue;
-    const payer = item.paidByParticipantId!;
-    if (!ids.has(payer)) continue;
+    // البند غير الصالح لا يدخل الأرصدة جزئياً؛ يظهر في invalidSettlementItems
+    if (itemSplitIssue(item, participants)) continue;
     const actualCents = toCents(itemActualBase(item,currency) ?? 0);
-    const inc = includedParticipants(item, participants);
-    if(!inc.length)continue;
-    add(paid, payer, actualCents);
-    const shares = splitCentsByWeight(actualCents, inc.map((p) => ({ id: p.id, weight: p.weight })));
+    const shares = splitItemUnits(item, participants, actualCents);
+    if(!shares.size)continue;
+    for (const [pid, c] of splitPayerUnits(item, actualCents)) add(paid, pid, c);
     for (const [pid, c] of shares) add(owed, pid, c);
   }
   for (const s of settlements) {
@@ -363,11 +447,11 @@ export function participantSummary(bundle: EventBundle, participantId: string): 
   let plannedCents = 0;
   let actualCents = 0;
   for (const item of bundle.items) {
-    const inc = includedParticipants(item, bundle.participants);
-    const w = inc.map((p) => ({ id: p.id, weight: p.weight }));
-    plannedCents += splitCentsByWeight(toCents(itemPlannedBase(item,currency)), w).get(participantId) ?? 0;
-    if (isQattaItem(item)) {
-      actualCents += splitCentsByWeight(toCents(itemActualBase(item,currency) ?? 0), w).get(participantId) ?? 0;
+    const bad = !!itemSplitIssue(item, bundle.participants);
+    const planRule = item.splitRule?.mode === "amount" && item.actualAmount != null ? { ...item, splitRule: null } : item;
+    plannedCents += splitItemUnits(planRule, bundle.participants, toCents(itemPlannedBase(item,currency))).get(participantId) ?? 0;
+    if (isQattaItem(item) && !bad) {
+      actualCents += splitItemUnits(item, bundle.participants, toCents(itemActualBase(item,currency) ?? 0)).get(participantId) ?? 0;
     }
   }
   // الاحتياطي يُوزّع بالأوزان أيضاً
@@ -445,10 +529,61 @@ export function eventDays(start: string | null, end: string | null): number {
 
 /** Never present partial balances as a final settlement. */
 export function invalidSettlementItems(bundle:EventBundle) {
-  const ids=new Set(bundle.participants.map(p=>p.id));
-  const active=bundle.participants.filter(p=>p.weight>0);
-  return [...(bundle.carryIssues??[]),...bundle.items.filter(i=>isQattaItem(i)&&(
-    !ids.has(i.paidByParticipantId!) ||
-    !active.some(p=>!i.excludedParticipantIds?.includes(p.id))
-  ))];
+  return [...(bundle.carryIssues??[]),...bundle.items.filter(i=>isQattaItem(i)&&!!itemSplitIssue(i,bundle.participants))];
+}
+
+// ---------- حذف مشارك بأمان ----------
+
+/** ما يربط المشارك بالحسابات: بنود دفعها، تحويلات، أنصبة مخصصة */
+export function participantLinks(bundle: EventBundle, participantId: string) {
+  const paidItems = bundle.items.filter((i) => itemPayers(i).some((p) => p.participantId === participantId));
+  const settlements = bundle.settlements.filter((s) => s.fromParticipantId === participantId || s.toParticipantId === participantId);
+  const customShares = bundle.items.filter((i) => i.splitRule && i.splitRule.mode !== "weight" && Number(i.splitRule.shares[participantId]) > 0);
+  const owedItems = bundle.items.filter((i) => isQattaItem(i) && computeItemSplits(i, bundle.participants, "actual", bundle.event.baseCurrency).some((s) => s.participantId === participantId && s.amountBase !== 0));
+  return { paidItems, settlements, customShares, owedItems, linked: paidItems.length + settlements.length + customShares.length + owedItems.length > 0 };
+}
+
+/**
+ * حذف مشارك دون أن تتغير حسابات الآخرين:
+ * غير المرتبط بأي مبلغ يُحذف، والمرتبط يبقى بحصة صفر في البنود الجديدة
+ * مع حفظ مدفوعاته وتحويلاته وأنصبته السابقة. النتيجة تذكر ما حدث.
+ */
+export function removeParticipantSafely(bundle: EventBundle, participantId: string): { bundle: EventBundle; mode: "deleted" | "retired" } {
+  if (!participantLinks(bundle, participantId).linked) {
+    return {
+      mode: "deleted",
+      bundle: {
+        ...bundle,
+        participants: bundle.participants.filter((p) => p.id !== participantId),
+        items: bundle.items.map((i) => ({
+          ...i,
+          excludedParticipantIds: i.excludedParticipantIds.filter((x) => x !== participantId),
+          ...(i.splitRule && participantId in i.splitRule.shares
+            ? { splitRule: { ...i.splitRule, shares: Object.fromEntries(Object.entries(i.splitRule.shares).filter(([k]) => k !== participantId)) } }
+            : {}),
+        })),
+      },
+    };
+  }
+  // وزن صفر وحده يعيد توزيع البنود المدفوعة على الباقين، لذلك نجمّد أنصبة البنود
+  // المدفوعة التي يشارك فيها كمبالغ محددة، ثم نجعل وزنه صفراً للبنود الجديدة.
+  const now = new Date().toISOString();
+  const items = bundle.items.map((i) => {
+    if (i.splitRule && i.splitRule.mode !== "weight") return i;
+    const amount = i.actualAmount;
+    if (amount == null || amount === 0) return i;
+    const inc = includedParticipants(i, bundle.participants);
+    if (!inc.some((p) => p.id === participantId)) return i;
+    const {toCents, fromCents} = money(i.currency);
+    const units = splitCentsByWeight(toCents(amount), inc.map((p) => ({ id: p.id, weight: p.weight })));
+    return { ...i, splitRule: { mode: "amount" as const, shares: Object.fromEntries([...units].map(([k, v]) => [k, fromCents(v)])) }, updatedAt: now };
+  });
+  return {
+    mode: "retired",
+    bundle: {
+      ...bundle,
+      items,
+      participants: bundle.participants.map((p) => (p.id === participantId ? { ...p, weight: 0 } : p)),
+    },
+  };
 }

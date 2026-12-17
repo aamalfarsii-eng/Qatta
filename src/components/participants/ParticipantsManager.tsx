@@ -5,6 +5,8 @@ import type { EventBundle, Participant, Profile } from "@/types/budget";
 import { computeBalances } from "@/lib/accounting";
 import { createParticipant } from "@/lib/factory";
 import { formatMoney } from "@/lib/format";
+import { participantLinks, removeParticipantSafely } from "@/lib/accounting";
+import { splitsV2Enabled } from "@/lib/features";
 import { activeParticipants, formatMonth, monthlyBalances, prevMonthKey, removeFromMonth, setWeightFrom, weightIn } from "@/lib/monthly";
 import { DEFAULT_COUNTRY_CODE, formatPhoneDisplay, isValidPhone, looksLikePhone, normalizePhone } from "@/lib/phone";
 import type { ContactResult, StorageAdapter } from "@/lib/storage";
@@ -184,20 +186,18 @@ export function ParticipantsManager({
       notify(`خرج ${p.displayName} من المصروف المشترك`);
       return;
     }
-    const bal = balances.find((b) => b.participantId === p.id);
-    if (bal && (bal.paid > 0 || bundle.settlements.some((s) => s.fromParticipantId === p.id || s.toParticipantId === p.id))) {
-      if (!confirm(`${p.displayName} لديه مدفوعات أو تحويلات مسجلة. حذفه سيلغي ربطها بالبنود. متابعة؟`)) return;
+    // المرتبط بمبالغ لا يُحذف حتى لا تتغير أرصدة الآخرين: يبقى بحصة صفر وتُجمّد أنصبته السابقة
+    const links = participantLinks(bundle, p.id);
+    if (links.linked && !splitsV2Enabled()) {
+      alert(`${p.displayName} مرتبط بمبالغ أو تحويلات، وحذفه يغيّر أرصدة الآخرين. استبعده من البنود الجديدة أو سوِّ حساباته أولاً.`);
+      return;
     }
-    onChange({
-      ...bundle,
-      participants: participants.filter((x) => x.id !== p.id),
-      items: bundle.items.map((i) => ({
-        ...i,
-        paidByParticipantId: i.paidByParticipantId === p.id ? null : i.paidByParticipantId,
-        excludedParticipantIds: i.excludedParticipantIds.filter((x) => x !== p.id),
-      })),
-      settlements: bundle.settlements.filter((s) => s.fromParticipantId !== p.id && s.toParticipantId !== p.id),
-    });
+    if (links.linked) {
+      if (!confirm(`${p.displayName} مرتبط بـ ${links.paidItems.length + links.owedItems.length} بند و${links.settlements.length} تحويل. لن يُحذف حتى تبقى الحسابات صحيحة: سيخرج من البنود الجديدة وتبقى مبالغه السابقة كما هي. متابعة؟`)) return;
+    } else if (!confirm(`حذف ${p.displayName}؟`)) return;
+    const result = removeParticipantSafely(bundle, p.id);
+    onChange(result.bundle);
+    notify(result.mode === "deleted" ? `حُذف ${p.displayName}` : `أُخرج ${p.displayName} من البنود الجديدة وبقيت حساباته السابقة`);
   };
 
   const totalWeight = participants.reduce((a, p) => a + p.weight, 0);
