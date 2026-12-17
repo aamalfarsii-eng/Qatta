@@ -16,6 +16,13 @@ export function CategoryAllocation({ bundle, onChange }: { bundle: EventBundle; 
   const allocatedSum = sum(bundle.categories.map(c=>c.allocatedAmount));
   const diff = round2(totals.plannedBase - allocatedSum);
 
+  // تصنيفات عليها بنود مخططة لكن المخصص صفر: نقترح مطابقة المخصص بالبنود بضغطة
+  const unmatched = bundle.categories.filter((c) => c.allocatedAmount <= 0 && (breakdown.find((x) => x.key === c.key)?.planned ?? 0) > 0);
+  const matchItems = () =>
+    onChange(bundle.categories.map((c) => (c.allocatedAmount > 0 ? c : { ...c, allocatedAmount: breakdown.find((x) => x.key === c.key)?.planned ?? 0 })));
+  const itemsPlanned = sum(breakdown.map((b) => b.planned));
+  const openToPlan = round2(totals.plannedBase - itemsPlanned);
+
   const autoAllocate = () => {
     const s = suggestAllocations(totals.plannedBase,undefined,cur);
     onChange(bundle.categories.map((c) => ({ ...c, allocatedAmount: s[c.key] })));
@@ -65,6 +72,16 @@ export function CategoryAllocation({ bundle, onChange }: { bundle: EventBundle; 
             ? `غير موزّع: ${formatMoney(diff, cur)}`
             : `التوزيع يتجاوز الميزانية بـ ${formatMoney(-diff, cur)}`}
       </p>
+      {totals.plannedBase > 0 && itemsPlanned > 0 && (
+        <p className="num mt-1 text-xs text-ink-500">
+          مخطط في البنود {formatMoney(itemsPlanned, cur)} · {openToPlan >= 0 ? `باقي للتخطيط ${formatMoney(openToPlan, cur)}` : `البنود تتجاوز الميزانية بـ ${formatMoney(-openToPlan, cur)}`}
+        </p>
+      )}
+      {unmatched.length > 0 && (
+        <Button size="sm" variant="secondary" className="mt-3 w-full" onClick={matchItems}>
+          خصّص لـ {unmatched.length === 1 ? `«${unmatched[0].name}»` : `${unmatched.length} تصنيفات`} قدر المخطط في بنودها
+        </Button>
+      )}
     </Card>
   );
 }

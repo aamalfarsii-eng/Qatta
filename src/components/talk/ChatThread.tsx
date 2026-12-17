@@ -191,7 +191,7 @@ export function ChatThread({
                     {splitMentions(m.body, names).map((part, i) => (part.mention ? <span key={i} className="text-teal-700">{part.text}</span> : <span key={i}>{part.text}</span>))}
                   </p>
                 )}
-                <div className="mt-0.5 flex items-center gap-2 text-[10px] text-ink-500">
+                <div className="mt-0.5 flex items-center gap-2 text-2xs text-ink-500">
                   {m.pinned && <span aria-label="مثبت"><Icon name="pin" size={13} /></span>}
                   <span>{timeAgo(m.createdAt)}</span>
                   {m.editedAt && <span>معدّلة</span>}

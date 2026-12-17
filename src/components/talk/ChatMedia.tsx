@@ -29,7 +29,7 @@ export function MessageMedia({ attachment }: { attachment: ChatAttachment }) {
       <div className="flex min-w-[210px] items-center gap-2 py-1">
         <Icon name="mic" size={16} />
         {url ? <audio src={url} controls preload="metadata" className="h-9 w-full max-w-[240px]" /> : <span className="h-9 flex-1 animate-pulse rounded-full bg-sand-100" />}
-        {attachment.meta.seconds ? <span className="text-[10px] text-ink-500 tabular-nums">{formatSeconds(attachment.meta.seconds)}</span> : null}
+        {attachment.meta.seconds ? <span className="text-2xs text-ink-500 tabular-nums">{formatSeconds(attachment.meta.seconds)}</span> : null}
       </div>
     );
   }

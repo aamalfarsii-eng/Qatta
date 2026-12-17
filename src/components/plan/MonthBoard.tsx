@@ -522,8 +522,9 @@ function PayForm({ ctx, line, onDone }: { ctx: PlanCtx; line: MoneyLine; onDone:
         >
           أضف للمصروف
         </Button>
-        <div className="rounded-2xl bg-sand-100/70 p-3">
-          <Field label="أو عدّل المجموع كاملاً">
+        <details className="rounded-2xl bg-sand-100/70 p-3">
+          <summary className="min-h-11 cursor-pointer content-center text-sm font-semibold text-ink-700">تصحيح المجموع (للأخطاء فقط)</summary>
+          <Field label={`المجموع الحالي ${ctx.money(line.actual ?? 0)}`}>
             <div className="flex gap-2">
               <AmountInput value={total} onCommit={setTotal} nullable ariaLabel="مجموع المصروف" />
               <Button
@@ -536,7 +537,7 @@ function PayForm({ ctx, line, onDone }: { ctx: PlanCtx; line: MoneyLine; onDone:
               </Button>
             </div>
           </Field>
-        </div>
+        </details>
       </div>
     );
   }
