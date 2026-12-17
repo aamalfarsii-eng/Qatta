@@ -113,6 +113,8 @@ export function EventsDashboard({ openBills,
   // النوع اللي ننشئه الحين، و«اختيار» لما يكون الزر في الشهري (مصروف البيت)
   const [creating, setCreating] = useState<NewKind | "pick" | null>(null);
   const [account, setAccount] = useState<AccountView | null>(null);
+  // المستخدم اللي عنده بيانات ما يحتاج التعريف كل مرة: رأس مضغوط يترك المحتوى فوق الطيّة
+  const compact = events.length > 0;
 
 
   return (
@@ -126,10 +128,10 @@ export function EventsDashboard({ openBills,
           {mode === "cloud" && <NotificationsBell userId={profile.id} onOpenEvent={onOpen} />}
           </div>
         </div>
-        <div className="relative px-5 pt-8">
+        <div className={cx("relative px-5", compact ? "pt-4" : "pt-8")}>
           <p className="text-sm text-teal-100">أهلاً {profile.displayName}</p>
           <h1 className="title-xl mt-1">{isHome ? "الشهري" : projects ? "مشاريعك" : "أحداثك"}</h1>
-          <p className="lede mt-2 max-w-[30ch] text-teal-100">
+          <p className={cx("lede mt-2 max-w-[30ch] text-teal-100", compact && "sr-only")}>
             {isHome
               ? "مصروف بيتك ومصاريفك المشتركة مع أهلك وربعك، شهراً بشهر."
               : projects
@@ -137,7 +139,7 @@ export function EventsDashboard({ openBills,
                 : "سفرة أو حفلة أو مناسبة: خطّط، وسجّل المدفوع، وقسّم بالعدل."}
           </p>
         </div>
-        <SeaHorizon className="relative -mb-px mt-2 block h-24 w-full sm:h-32" />
+        <SeaHorizon className={cx("relative -mb-px mt-2 block w-full", compact ? "h-12 sm:h-16" : "h-24 sm:h-32")} />
       </header>
 
       <main className="pb-nav space-y-5 px-4 pt-3">

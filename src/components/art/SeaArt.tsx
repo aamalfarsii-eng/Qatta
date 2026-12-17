@@ -26,7 +26,7 @@ function Dhow({ x, y, s = 1, hull = DEEP, sail = FOAM }: { x: number; y: number;
 /** المشهد العلوي للوحة الرئيسية: شمس مرجانية تغيب خلف ثلاث طبقات موج، وداو على الأفق */
 export function SeaHorizon({ className }: ArtProps) {
   return (
-    <svg viewBox="0 0 400 120" preserveAspectRatio="xMidYMax slice" className={className} overflow="visible" aria-hidden>
+    <svg viewBox="0 0 400 120" preserveAspectRatio="xMidYMax slice" className={className} aria-hidden>
       <circle cx="96" cy="58" r="26" fill={CORAL} opacity=".9" />
       <circle cx="96" cy="58" r="40" fill={CORAL} opacity=".12" />
       <path d="M262 30 q5 -5 10 0 q5 -5 10 0" stroke={FOAM} strokeOpacity=".7" strokeWidth="1.4" fill="none" strokeLinecap="round" />

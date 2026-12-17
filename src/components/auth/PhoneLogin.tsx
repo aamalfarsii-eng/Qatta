@@ -101,7 +101,7 @@ export function PhoneLogin({ storage, onSignedIn, onDemo, initialMode = "signin"
             </li>
           ))}
         </ul>
-        <SeaHorizon className="login-art -mx-6 mt-4 block h-40 w-[calc(100%+3rem)] sm:h-44 md:h-32 lg:mx-0 lg:mt-8 lg:h-48 lg:w-full" />
+        <SeaHorizon className="login-art overflow-visible -mx-6 mt-4 block h-40 w-[calc(100%+3rem)] sm:h-44 md:h-32 lg:mx-0 lg:mt-8 lg:h-48 lg:w-full" />
         </div>
 
         <div className="login-card glass dock-in relative z-10 -mt-10 rounded-[28px] lg:mt-0 !bg-surface/90 px-6 pb-6 pt-7 text-ink-900">
