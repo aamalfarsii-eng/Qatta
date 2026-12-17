@@ -22,6 +22,7 @@ import { MonthBar, MonthStatus, StartMonthForm, monthSettled } from "../monthly/
 import { MyBalanceCard } from "../qatta/MyBalanceCard";
 import { SettlementView } from "../qatta/SettlementView";
 import { AmountInput, Button, Field, Segmented, Sheet, cx } from "../ui";
+import { AddChooser } from "./AddChooser";
 import { computeTransfers,invalidSettlementItems } from "@/lib/accounting";
 import { ProjectTools } from "./ProjectTools";
 import { ProjectBoard } from "../projects/ProjectBoard";
@@ -38,7 +39,6 @@ const TABS: { key: Tab; label: string; icon: IconName }[] = [
   { key: "talk", label: "المحادثة", icon: "chat" },
   { key: "people", label: "المشاركون", icon: "users" },
   { key: "qatta", label: "القطة", icon: "swap" },
-  { key: "import", label: "استيراد", icon: "spark" },
   { key: "planner", label: "المساعد", icon: "compass" },
   { key: "share", label: "مشاركة وإعدادات", icon: "link" },
 ];
@@ -72,6 +72,11 @@ export function EventWorkspace({ taskFocus,onTaskSaved, openBills,incoming,clear
   const [initialTask,setInitialTask]=useState(taskFocus);
   useEffect(()=>{setInitialTask(undefined)},[]);
   const [tab, setTab] = useState<Tab>(incoming?"import":full.event.type === "project" ? "work" : "budget");
+  // «import» لم يعد تبويبًا: هو شاشة مراجعة الفاتورة القادمة فقط، تفتح معها وتُغلق بعدها
+  useEffect(() => {
+    if (incoming) setTab("import");
+    else setTab((t) => (t === "import" ? (full.event.type === "project" ? "work" : "budget") : t));
+  }, [incoming, full.event.type]);
   const [editing, setEditing] = useState<{ draft: ItemDraft; isNew: boolean } | null>(null);
   const [startingMonth, setStartingMonth] = useState(false);
   const [commenting, setCommenting] = useState<ExpenseItem | null>(null);
@@ -117,6 +122,9 @@ export function EventWorkspace({ taskFocus,onTaskSaved, openBills,incoming,clear
   );
   // الشريط السفلي: أهم ثلاث صفحات، والباقي تحت «المزيد»
   const [moreOpen, setMoreOpen] = useState(false);
+  // زر + يفتح طرق الإضافة كلها في مكان واحد (يدوي، تصوير، ملف، من فواتيري، لصق رسالة)
+  const [adding, setAdding] = useState(false);
+  const [pasting, setPasting] = useState(false);
   const firstKeys: Tab[] = project ? ["work", "budget", "talk"] : ["budget", "qatta", "talk"];
   const primaryTabs = tabs.length <= 4 ? tabs : firstKeys.map((k) => tabs.find((t) => t.key === k)).filter((t): t is (typeof tabs)[number] => !!t);
   const moreTabs = tabs.filter((t) => !primaryTabs.includes(t));
@@ -229,6 +237,10 @@ export function EventWorkspace({ taskFocus,onTaskSaved, openBills,incoming,clear
               onAddItem={ro ? undefined : (k) => openNew(k)}
               meParticipantId={me?.id ?? null}
               onComment={storage.mode === "cloud" ? setCommenting : undefined}
+              onSaveBill={ro ? undefined : (x) => {
+                const amount = String(x.actualAmount ?? x.plannedAmount ?? "");
+                openBills(undefined, { vendor: x.vendor || x.title, amount, date: x.dueDate ?? "", currency: x.currency, products: [{ name: x.title, price: amount, serial: "", until: "" }] });
+              }}
             />
             {project && !viewOnly && <ProjectTools bundle={bundle} onChange={onChange} />}
           </>
@@ -236,14 +248,8 @@ export function EventWorkspace({ taskFocus,onTaskSaved, openBills,incoming,clear
         {tab === "talk" && <EventTalk bundle={full} profile={profile} cloud={storage.mode === "cloud"} focus={talkFocus} />}
         {tab === "people" && <ParticipantsManager bundle={full} profile={profile} storage={storage} onChange={onFullChange} notify={notify} monthKey={monthKey} locked={locked} readOnly={viewOnly} canSetAccess={isOwner && !project} />}
         {tab === "qatta" && <SettlementView bundle={bundle} readOnly={ro} onChange={onChange} highlightParticipantId={me?.id} />}
-        {tab === "import" && !ro && (
+        {tab === "import" && !ro && incoming && (
           <>
-          {!incoming&&bundle.items.length>0&&<details className="my-3 rounded-xl bg-surface p-4"><summary>نسخ بند سابق إلى فواتيري</summary>
-          <select aria-label="اختر بندًا" className="w-full p-3" value="" onChange={e=>{
-            const x=bundle.items.find(i=>i.id===e.target.value);if(!x)return;
-            const amount=String(x.actualAmount??x.plannedAmount??"");
-            openBills(undefined,{vendor:x.vendor||x.title,amount,date:"",currency:x.currency,products:[{name:x.title,price:amount,serial:"",until:""}]});
-          }}><option value="">اختر بندًا وراجع تاريخ الشراء</option>{bundle.items.map(x=><option key={x.id} value={x.id}>{x.title} · {x.actualAmount??x.plannedAmount} {x.currency}</option>)}</select></details>}
           <ReceiptImport key={incoming?.id||"new"} incoming={incoming} openBills={openBills} cancel={clearIncoming}
             event={event}
             categories={
@@ -284,7 +290,7 @@ export function EventWorkspace({ taskFocus,onTaskSaved, openBills,incoming,clear
           /></>
         )}
         {tab==="import"&&ro&&<p>الإضافة غير متاحة في هذا القسم أو الشهر المغلق.</p>}
-        {tab === "import" && !ro && !incoming && <SmartImport event={event} onUse={(draft) => openNew(project ? bundle.categories[0]?.key : draft.categoryKey ?? "supplies", project ? { ...draft, categoryKey: undefined } : draft)} />}
+
         {tab === "planner" && event.type === "trip" && (
           <div className="space-y-6">
           <TravelAssistant key={event.id} owner={profile.id}
@@ -321,8 +327,21 @@ export function EventWorkspace({ taskFocus,onTaskSaved, openBills,incoming,clear
               ? [{ key: "more", label: "المزيد", icon: "more" as IconName, active: moreTabs.some((t) => t.key === tab), onClick: () => setMoreOpen(true) }]
               : []),
         ]}
-        add={ro ? null : { label: monthly ? "إضافة مصروف للشهر" : "إضافة مصروف", onClick: () => openNew() }}
+        add={ro ? null : { label: monthly ? "إضافة مصروف للشهر" : "إضافة مصروف", onClick: () => setAdding(true) }}
       />
+
+      <AddChooser
+        open={adding}
+        onClose={() => setAdding(false)}
+        title={monthly ? "إضافة مصروف للشهر" : "إضافة مصروف"}
+        onManual={() => { setAdding(false); openNew(); }}
+        onFiles={(files) => { setAdding(false); openBills(files); }}
+        onBills={() => { setAdding(false); openBills(); }}
+        onPaste={() => { setAdding(false); setPasting(true); }}
+      />
+      <Sheet open={pasting} onClose={() => setPasting(false)} title="لصق رسالة أو حجز">
+        {pasting && <SmartImport event={event} onUse={(draft) => { setPasting(false); openNew(project ? bundle.categories[0]?.key : draft.categoryKey ?? "supplies", project ? { ...draft, categoryKey: undefined } : draft); }} />}
+      </Sheet>
 
       <Sheet open={moreOpen} onClose={() => setMoreOpen(false)} title="المزيد">
         <div className="space-y-2">

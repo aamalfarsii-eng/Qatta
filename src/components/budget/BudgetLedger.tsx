@@ -21,9 +21,12 @@ export function BudgetLedger({
   onAddItem,
   meParticipantId,
   onComment,
+  onSaveBill,
 }: {
   bundle: EventBundle;
   readOnly?: boolean;
+  /** حفظ البند كفاتورة في «فواتيري» (للضمان والأرشيف) */
+  onSaveBill?: (item: ExpenseItem) => void;
   onUpdateItem?: (item: ExpenseItem) => void;
   onEditItem?: (item: ExpenseItem) => void;
   onAddItem?: (categoryKey: CategoryKey) => void;
@@ -83,6 +86,7 @@ export function BudgetLedger({
                   onEdit={onEditItem}
                   onPay={onUpdateItem ? setPaying : undefined}
                   onComment={onComment}
+                  onSaveBill={onSaveBill}
                 />
               ))}
             </ul>
@@ -197,8 +201,10 @@ function LedgerRow({
   onEdit,
   onPay,
   onComment,
+  onSaveBill,
 }: {
   bundle: EventBundle;
+  onSaveBill?: (item: ExpenseItem) => void;
   item: ExpenseItem;
   readOnly: boolean;
   expanded: boolean;
@@ -333,6 +339,11 @@ function LedgerRow({
             {!readOnly && onEdit && (
               <Button size="sm" variant="secondary" onClick={() => onEdit(item)}>
                 تعديل كامل البند
+              </Button>
+            )}
+            {!readOnly && onSaveBill && (
+              <Button size="sm" variant="ghost" onClick={() => onSaveBill(item)}>
+                <Icon name="receipt" size={14} /> حفظ في فواتيري
               </Button>
             )}
             {onComment && (
