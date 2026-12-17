@@ -20,6 +20,7 @@ import {
 } from "@/lib/travelPlan";
 import { AmountInput, Button, Card, Field, SectionTitle, TextInput, cx } from "../ui";
 import { Glyph, Icon, IconChip } from "../Icon";
+import { langHeaders } from "@/lib/i18n";
 
 type Status = { enabled: boolean; map: boolean } | null;
 
@@ -113,7 +114,7 @@ export function TravelAssistant({ owner,bundle, onAdd }: { owner:string;bundle: 
       const token = (await getSupabase()?.auth.getSession())?.data.session?.access_token;
       const res = await fetch("/api/travel-assistant", {
         method: "POST",
-        headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+        headers: { "Content-Type": "application/json", ...langHeaders(), ...(token ? { Authorization: `Bearer ${token}` } : {}) },
         body: JSON.stringify({
           destination: destination.trim(),
           startDate: startDate || null,

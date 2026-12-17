@@ -8,6 +8,7 @@ import type {projectReport} from "@/lib/projectReport";
 import {getSupabase} from "@/lib/supabase";
 import {formatMoney} from "@/lib/format";
 import {projectProgress} from "@/lib/project";
+import {langHeaders} from "@/lib/i18n";
 type Props={bundle:EventBundle;r:ReturnType<typeof projectReport>};
 const progress=(b:EventBundle)=>Math.round(100*projectProgress(b.event.phases??[],b.tasks??[]));
 export function Analysis({bundle,r,topic,keep}:Props&{topic:number;keep:(v:string)=>void}){
@@ -26,7 +27,7 @@ export function Analysis({bundle,r,topic,keep}:Props&{topic:number;keep:(v:strin
    const token=(await getSupabase()?.auth.getSession())?.data.session?.access_token;
    if(ctl.signal.aborted)return;
    if(!token){setAnswer("سجّل الدخول بحسابك السحابي لاستخدام التحليل.");return}
-   const res=await fetch("/api/project-analysis",{method:"POST",body,signal:ctl.signal,headers:{"Content-Type":"application/json",Authorization:"Bearer "+token}});
+   const res=await fetch("/api/project-analysis",{method:"POST",body,signal:ctl.signal,headers:{"Content-Type":"application/json",Authorization:"Bearer "+token,...langHeaders()}});
    const data=await res.json();
    if(!ctl.signal.aborted)setOk(res.ok);
    if(!ctl.signal.aborted)setAnswer(res.ok?data.answer:res.status===429?"انتظر 12 ثانية ثم أعد المحاولة.":res.status===403?"التحليل متاح لمالك المشروع ومديره.":res.status===401?"أعد تسجيل الدخول.":"تعذر التحليل السحابي. التوصية المحلية متاحة أعلاه.");

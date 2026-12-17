@@ -156,7 +156,10 @@ function userPrompt(q: z.infer<typeof RequestSchema>): string {
   return lines.join("\n");
 }
 
+const EN_NOTE = "\n\nThe user reads the app in English. Write every text field of the plan (titles, names, notes, tips and the summary) in English, not Arabic.";
+
 export async function POST(req: Request) {
+  const en = req.headers.get("x-hasba-lang") === "en";
   if (!process.env.ANTHROPIC_API_KEY) {
     return NextResponse.json(
       { error: "مساعد السفر يحتاج تفعيل الذكاء الاصطناعي في إعدادات الموقع (ANTHROPIC_API_KEY).", code: "needs_key" },
@@ -213,7 +216,7 @@ export async function POST(req: Request) {
             max_tokens: 16000,
             betas: ["server-side-fallback-2026-07-01"],
             fallbacks: "default",
-            system: SYSTEM_PROMPT,
+            system: SYSTEM_PROMPT + (en ? EN_NOTE : ""),
             output_config: { effort: "medium" },
             tools,
             messages,

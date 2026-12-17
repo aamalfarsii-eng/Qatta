@@ -20,6 +20,12 @@ export function getLang(): Lang {
   return document.documentElement.lang === "en" ? "en" : "ar";
 }
 
+/** يخبر مسارات الذكاء الاصطناعي أن الواجهة إنجليزية، فترجع النصوص بالإنجليزي */
+export const LANG_HEADER = "x-hasba-lang";
+export function langHeaders(): Record<string, string> {
+  return getLang() === "en" ? { [LANG_HEADER]: "en" } : {};
+}
+
 export function setLang(lang: Lang): void {
   try {
     if (lang === "ar") localStorage.removeItem(LANG_KEY);

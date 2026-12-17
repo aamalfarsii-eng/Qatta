@@ -18,9 +18,9 @@ export function EventSummaryPanel({bundle:b}:{bundle:EventBundle}){
  const now=today();
  const left=days&&now<=e.endDate!?eventDays(now>e.startDate!?now:e.startDate,e.endDate):0;
  const currencies=[...new Set(b.items.filter(i=>i.actualAmount!=null).map(i=>i.currency))];
- const summary=["الميزانية مع الاحتياطي · "+fmt(t.plannedWithContingency),"الفعلي · "+fmt(t.actualTotal),(t.remainingBudget<0?"التجاوز · ":"المتبقي · ")+fmt(Math.abs(t.remainingBudget))];
- if(days)summary.push("متوسط الميزانية اليومية · "+fmt(t.plannedWithContingency/days));
- if(left&&t.remainingBudget>0)summary.push("المتاح يوميًا حتى نهاية الرحلة · "+fmt(t.remainingBudget/left));
+ const summary=[tr("الميزانية مع الاحتياطي · {v}",{v:fmt(t.plannedWithContingency)}),tr("الفعلي · {v}",{v:fmt(t.actualTotal)}),tr(t.remainingBudget<0?"التجاوز · {v}":"المتبقي · {v}",{v:fmt(Math.abs(t.remainingBudget))})];
+ if(days)summary.push(tr("متوسط الميزانية اليومية · {v}",{v:fmt(t.plannedWithContingency/days)}));
+ if(left&&t.remainingBudget>0)summary.push(tr("المتاح يوميًا حتى نهاية الرحلة · {v}",{v:fmt(t.remainingBudget/left)}));
  for(const c of currencies.filter(c=>c!==cur)){
   const rows=b.items.filter(i=>i.currency===c);
   summary.push(formatMoney(rows.reduce((s,x)=>s+(x.actualAmount??0),0),c)+" ≈ "+fmt(rows.reduce((s,x)=>s+(itemActualBase(x,cur)??0),0)));
@@ -38,10 +38,10 @@ export function EventSummaryPanel({bundle:b}:{bundle:EventBundle}){
   setTimeout(()=>URL.revokeObjectURL(a.href),30000);
  }
  function download(){
-  if(invalidSettlementItems(b).length){void tell("راجع الدافع والمشاركين في قسم القطة قبل تصدير التسويات.");return;}
+  if(invalidSettlementItems(b).length){void tell(tr("راجع الدافع والمشاركين في قسم القطة قبل تصدير التسويات."));return;}
   const name=(id:string)=>b.participants.find(p=>p.id===id)?.displayName||"—";
-  const rows=[e.name,now,...summary,"البنود · المخطط · الفعلي · الدافع",...b.items.map(i=>[i.title,formatMoney(i.plannedAmount,i.currency),i.actualAmount==null?"غير مدفوع":formatMoney(i.actualAmount,i.currency),name(i.paidByParticipantId||"")].join(" | ")),"التحويلات المقترحة",...computeTransfers(b).map(x=>name(x.fromParticipantId)+" إلى "+name(x.toParticipantId)+" · "+fmt(x.amount))];
-  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["\uFEFF"+rows.join("\n")],{type:"text/plain;charset=utf-8"}));a.download="ملخص "+e.name+".txt";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+  const rows=[e.name,now,...summary,tr("البنود · المخطط · الفعلي · الدافع"),...b.items.map(i=>[i.title,formatMoney(i.plannedAmount,i.currency),i.actualAmount==null?tr("غير مدفوع"):formatMoney(i.actualAmount,i.currency),name(i.paidByParticipantId||"")].join(" | ")),tr("التحويلات المقترحة"),...computeTransfers(b).map(x=>tr("{from} إلى {to} · {v}",{from:name(x.fromParticipantId),to:name(x.toParticipantId),v:fmt(x.amount)}))];
+  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["\uFEFF"+rows.join("\n")],{type:"text/plain;charset=utf-8"}));a.download=tr("ملخص {name}",{name:e.name})+".txt";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
  }
  const report=finalReport(b);
  const plan=itinerary(b);

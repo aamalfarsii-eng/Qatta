@@ -1,5 +1,6 @@
 import {getSupabase} from "./supabase";
 import {original,backup,commit,list,openArchive,restore} from "./bills";
+import {getLang} from "./i18n";
 
 export function removed(db:IDBDatabase):Promise<Map<string,number>>{
  return new Promise((resolve,reject)=>{
@@ -106,12 +107,12 @@ export function listenBills(owner:string,status:(msg:string)=>void){
    if(!stopped){
      const stamp=Date.now();
      try{localStorage.setItem("bills-last:"+owner,String(stamp))}catch{ /* The optional sync timestamp may be unavailable. */ }
-     status("تمت المزامنة مع حسابك · "+new Date(stamp).toLocaleTimeString("ar-SA",{hour:"2-digit",minute:"2-digit"}));
+     status("تمت المزامنة مع حسابك · "+new Date(stamp).toLocaleTimeString(getLang()==="en"?"en-GB":"ar-SA",{hour:"2-digit",minute:"2-digit"}));
    }
   }catch{
    if(!stopped){
     let last=0;try{last=Number(localStorage.getItem("bills-last:"+owner))}catch{ /* The optional sync timestamp may be unavailable. */ }
-    status("المزامنة معلّقة · ستُعاد المحاولة تلقائيًا"+(last?" · آخر نجاح "+new Date(last).toLocaleString("ar-SA-u-ca-gregory"):""))
+    status("المزامنة معلّقة · ستُعاد المحاولة تلقائيًا"+(last?" · آخر نجاح "+new Date(last).toLocaleString(getLang()==="en"?"en-GB":"ar-SA-u-ca-gregory"):""))
    }
   }
   finally{running=false;if(queued&&!stopped){queued=false;void run()}}
