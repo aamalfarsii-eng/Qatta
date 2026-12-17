@@ -405,16 +405,23 @@ export function useToast(): [ReactNode, (msg: string) => void] {
   const [msg, setMsg] = useState<string | null>(null);
   useEffect(() => {
     if (!msg) return;
+    haptic(/تعذ|خطأ|فشل|لا يمكن/.test(msg) ? "warn" : "success");
     const t = setTimeout(() => setMsg(null), 2200);
     return () => clearTimeout(t);
   }, [msg]);
+  // رسائل الفشل تأخذ علامة تنبيه بدل علامة الصح
+  const bad = !!msg && /تعذ|خطأ|فشل|لا يمكن|غير متاح|غير مسموح|انتهت|لم ي/.test(msg);
   const node = msg ? (
     <div className="pointer-events-none fixed inset-x-0 top-[max(env(safe-area-inset-top),0.75rem)] z-[60] flex justify-center px-4">
       <div role="status" className="glass-dark toast-in relative flex items-center gap-2 rounded-full py-2.5 pe-5 ps-3 text-sm font-semibold text-white">
-        <svg className="toast-check shrink-0" width="20" height="20" viewBox="0 0 20 20" aria-hidden>
-          <circle cx="10" cy="10" r="9" fill="var(--color-save-600)" />
-          <path d="M5.8 10.4l2.7 2.6 5.7-6" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
+        {bad ? (
+          <span aria-hidden className="pop-in grid h-5 w-5 shrink-0 place-items-center rounded-full bg-saffron-500 text-xs font-bold text-teal-950">!</span>
+        ) : (
+          <svg className="toast-check shrink-0" width="20" height="20" viewBox="0 0 20 20" aria-hidden>
+            <circle cx="10" cy="10" r="9" fill="var(--color-save-600)" />
+            <path d="M5.8 10.4l2.7 2.6 5.7-6" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        )}
         {msg}
         <span className="toast-timer" aria-hidden />
       </div>

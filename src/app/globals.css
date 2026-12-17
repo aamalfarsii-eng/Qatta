@@ -835,3 +835,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { box-shadow: 
 .screen-in { animation: screen-in 460ms var(--glide) backwards; }
 .screen-back { animation: screen-back 420ms var(--glide) backwards; }
 @media (prefers-reduced-motion: reduce) { .screen-in, .screen-back { animation: none !important; } }
+/* البند المحفوظ للتو: وهج يمرّ عليه مرة */
+.row-saved { animation: row-saved 1.6s var(--glide); }
+@keyframes row-saved { 0%, 25% { background-color: color-mix(in srgb, var(--color-saffron-500) 16%, transparent); box-shadow: inset -3px 0 0 var(--color-saffron-500); } 100% { background-color: transparent; box-shadow: inset -3px 0 0 transparent; } }
+@media (prefers-reduced-motion: reduce) { .row-saved { animation: none; } }

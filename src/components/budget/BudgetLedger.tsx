@@ -222,7 +222,7 @@ function LedgerRow({
   const update = (patch: Partial<ExpenseItem>) => onUpdate?.({ ...item, ...patch, updatedAt: new Date().toISOString() });
 
   return (
-    <li className={cx("px-4 py-3", item.status === "paid" && !expanded && "is-done")}>
+    <li data-item={item.id} className={cx("px-4 py-3", item.status === "paid" && !expanded && "is-done")}>
       <div className="flex items-start justify-between gap-2">
         <button className="min-w-0 flex-1 text-right" onClick={onToggleExpand} aria-expanded={expanded}>
           <p className="truncate text-sm font-medium">{item.title}</p>

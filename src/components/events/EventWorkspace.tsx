@@ -143,6 +143,16 @@ export function EventWorkspace({ taskFocus,onTaskSaved, openBills,incoming,clear
     if (ro) return;
     const exists = bundle.items.some((i) => i.id === item.id);
     onChange({ ...bundle, items: exists ? bundle.items.map((i) => (i.id === item.id ? item : i)) : [...bundle.items, item] });
+    // البند الذي حُفظ يلمع مكانه في القائمة حتى تعرف وين راح
+    window.setTimeout(() => {
+      const row = document.querySelector<HTMLElement>(`[data-item="${CSS.escape(item.id)}"]`);
+      if (!row) return;
+      const r = row.getBoundingClientRect();
+      if (r.top < 80 || r.bottom > window.innerHeight - 110) row.scrollIntoView({ block: "center", behavior: "smooth" });
+      row.classList.remove("row-saved");
+      void row.offsetWidth;
+      row.classList.add("row-saved");
+    }, 280);
   };
   const deleteItem = (id: string) => onChange({ ...bundle, items: bundle.items.filter((i) => i.id !== id) });
   const openNew = (categoryKey?: CategoryKey, draft: ItemDraft = {}) =>
