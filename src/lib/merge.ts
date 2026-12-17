@@ -10,12 +10,21 @@ import type { EventBundle } from "../types/budget.ts";
 type Entity = { id: string; updatedAt?: string | null };
 export interface MergeConflict { kind: string; id: string; title: string }
 
-/** مقارنة بالمحتوى: ترتيب المفاتيح لا يهم، وnull كغياب الحقل (نسخة الخادم ونسخة الجهاز تختلفان شكلًا فقط) */
+/**
+ * مقارنة بالمحتوى لا بالشكل: ترتيب المفاتيح لا يهم، وnull كغياب الحقل، والتواريخ بقيمتها لا بصيغتها،
+ * وقوائم النصوص (مثل المستبعدين) بلا ترتيب. ونتجاهل updatedAt/createdAt لأن الخادم يضبطها بنفسه عند كل حفظ.
+ */
+const STAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;
 function canon(v: unknown): unknown {
-  if (Array.isArray(v)) return v.map(canon);
+  if (Array.isArray(v)) {
+    const xs = v.map(canon);
+    return xs.every((x) => typeof x === "string") ? [...(xs as string[])].sort() : xs;
+  }
+  if (typeof v === "string" && STAMP.test(v)) { const t = Date.parse(v); return Number.isNaN(t) ? v : t; }
   if (v && typeof v === "object") {
     const out: Record<string, unknown> = {};
     for (const k of Object.keys(v as object).sort()) {
+      if (k === "updatedAt" || k === "createdAt") continue;
       const x = (v as Record<string, unknown>)[k];
       if (x !== null && x !== undefined) out[k] = canon(x);
     }
@@ -24,6 +33,7 @@ function canon(v: unknown): unknown {
   return v;
 }
 const same = (a: unknown, b: unknown) => JSON.stringify(canon(a)) === JSON.stringify(canon(b));
+const when = (v: unknown) => { const t = Date.parse(String(v ?? "")); return Number.isNaN(t) ? 0 : t; };
 const label = (x: Record<string, unknown>) => String(x.title ?? x.displayName ?? x.name ?? x.id ?? "");
 
 export function mergeList<T extends Entity>(base: T[], mine: T[], theirs: T[], kind: string, conflicts: MergeConflict[]): T[] {
@@ -44,7 +54,7 @@ export function mergeList<T extends Entity>(base: T[], mine: T[], theirs: T[], k
     else if (!s) pick = m; // عدّلته وحذفوه: نُبقي تعديلي
     else if (same(m, s)) pick = m;
     else {
-      pick = (s.updatedAt ?? "") > (m.updatedAt ?? "") ? s : m;
+      pick = when(s.updatedAt) > when(m.updatedAt) ? s : m;
       conflicts.push({ kind, id, title: label(pick as unknown as Record<string, unknown>) });
     }
     if (pick) out.set(id, pick);
@@ -61,7 +71,7 @@ function mergeFields<T extends object>(base: T, mine: T, theirs: T, kind: string
     const mc = !same(b[k], m[k]), sc = !same(b[k], s[k]);
     if (mc && !sc) out[k] = m[k];
     else if (mc && sc && !same(m[k], s[k])) {
-      const mineNewer = String(m.updatedAt ?? "") >= String(s.updatedAt ?? "");
+      const mineNewer = when(m.updatedAt) >= when(s.updatedAt);
       out[k] = mineNewer ? m[k] : s[k];
       conflicts.push({ kind, id: k, title: k });
     }
@@ -91,4 +101,10 @@ export function mergeBundles(base: EventBundle, mine: EventBundle, theirs: Event
     if (back) bundle.participants.push(back);
   }
   return { bundle, conflicts };
+}
+
+/** هل تغيّرت نسخة الخادم عن الأساس؟ (بالمحتوى، مع تجاهل الحقول المحسوبة للعرض) */
+export function bundleChanged(base: EventBundle, theirs: EventBundle): boolean {
+  const pick = (b: EventBundle) => ({ event: b.event, participants: b.participants, categories: b.categories, items: b.items, settlements: b.settlements, tasks: b.tasks ?? [] });
+  return !same(pick(base), pick(theirs));
 }

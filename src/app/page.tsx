@@ -35,7 +35,7 @@ const Bills=dynamic(()=>import("@/components/bills/Bills"),{ssr:false,loading:Lo
 import {isMonthly,latestMonthKey} from "@/lib/monthly";
 import {watchAutoTheme} from "@/lib/theme";
 import {OUTBOX_KEY,dequeue,enqueue,isNetworkError,parseOutbox,type Outbox} from "@/lib/outbox";
-import {mergeBundles} from "@/lib/merge";
+import {bundleChanged,mergeBundles} from "@/lib/merge";
 const DestinationReview=dynamic(()=>import("@/components/bills/DestinationReview"),{ssr:false});
 type SyncState = "idle" | "saving" | "saved" | "error" | "offline";
 
@@ -189,8 +189,19 @@ export default function Home() {
             const merged = await sendQueued(b.event.id, b);
             if (merged && !pending.current) setBundle((cur) => (cur?.event.id === merged.event.id ? merged : cur));
           } else {
-            await storage.saveBundle(b);
-            synced.current.set(b.event.id, b);
+            // غيري عدّل الحدث نفسه منذ فتحته؟ ندمج بدل أن نمسح تعديله (الحفظ يكتب الحدث كاملًا)
+            const base = storage.mode === "cloud" ? synced.current.get(b.event.id) : undefined;
+            const theirs = base ? await storage.getBundle(b.event.id) : null;
+            if (base && theirs && bundleChanged(base, theirs)) {
+              const { bundle: merged, conflicts } = mergeBundles(base, b, theirs);
+              await storage.saveBundle(merged);
+              synced.current.set(b.event.id, merged);
+              if (!pending.current) setBundle((cur) => (cur?.event.id === merged.event.id ? merged : cur));
+              notify(conflicts.length ? `عدّل غيرك هذا الحدث في نفس الوقت. دُمجت التعديلات، و${conflicts.length} تعارض اعتُمد فيه الأحدث.` : "عدّل غيرك هذا الحدث في نفس الوقت، ودُمجت تعديلاته مع تعديلاتك.");
+            } else {
+              await storage.saveBundle(b);
+              synced.current.set(b.event.id, b);
+            }
           }
           if (inFlight.current === 1 && !pending.current) setSync("saved");
         } catch (e) {

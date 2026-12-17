@@ -1,7 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {createEventBundle,createItem,createParticipant} from "../src/lib/factory.ts";
-import {mergeBundles} from "../src/lib/merge.ts";
+import {mergeBundles,bundleChanged as bc} from "../src/lib/merge.ts";
+const awaitImport={bundleChanged:bc};
 import {enqueue,dequeue,parseOutbox,isNetworkError} from "../src/lib/outbox.ts";
 import type {EventBundle} from "../src/types/budget.ts";
 
@@ -84,4 +85,23 @@ test("اختلاف الشكل فقط (ترتيب المفاتيح، null مقا�
  const {bundle,conflicts}=mergeBundles(b,mine,theirs);
  assert.deepEqual(bundle.items.map(i=>i.title),["عشاء"]);
  assert.equal(conflicts.length,0);
+});
+
+test("bundleChanged: نفس المحتوى بشكل مختلف = لم يتغير",()=>{
+ const b=base();const same=clone(b);(same.items[0] as never as Record<string,unknown>).x=null;
+ const {bundleChanged}=awaitImport;
+ assert.equal(bundleChanged(b,same),false);
+ const other=clone(b);other.items[0].title="غير";
+ assert.equal(bundleChanged(b,other),true);
+});
+
+test("نسخة الخادم بعد الحفظ (updatedAt من الخادم، صيغة +00:00، ترتيب المستبعدين) تُعد بلا تغيير",()=>{
+ const b=base();const [a,bb]=b.participants;b.items[0].excludedParticipantIds=[a.id,bb.id];
+ const server=clone(b);
+ server.items=server.items.map(i=>({...i,updatedAt:"2026-12-17T11:11:11.123456+00:00",excludedParticipantIds:[...i.excludedParticipantIds].reverse()}));
+ server.event.updatedAt="2026-12-17T11:11:11+00:00";
+ assert.equal(awaitImport.bundleChanged(b,server),false);
+ // وحذف بند عندي يبقى محذوفًا رغم اختلاف الشكل
+ const mine=clone(b);mine.items=mine.items.slice(0,1);
+ assert.equal(mergeBundles(b,mine,server).bundle.items.length,1);
 });

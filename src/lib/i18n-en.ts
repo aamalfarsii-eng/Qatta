@@ -1743,6 +1743,10 @@ export const EN: Record<string, string> = {
   "تعذّر إرسال التعديلات المحفوظة": "Couldn't send the saved changes",
   "أُرسلت تعديلاتك المحفوظة ودُمجت مع تعديلات الآخرين. {0} تعارض اعتُمد فيه الأحدث، راجعه.": "Your saved changes were sent and merged with others' changes. {0} conflicts were resolved by keeping the newest; please review.",
   "محفوظ على جهازك، يُرسل عند عودة الاتصال": "Saved on this device; will send when back online",
+
+  // المزامنة دون اتصال
+  "عدّل غيرك هذا الحدث في نفس الوقت. دُمجت التعديلات، و{0} تعارض اعتُمد فيه الأحدث.": "Someone else edited this event at the same time. Changes were merged, and {0} conflicts kept the newest version.",
+  "عدّل غيرك هذا الحدث في نفس الوقت، ودُمجت تعديلاته مع تعديلاتك.": "Someone else edited this event at the same time; their changes were merged with yours.",
 };
 
 /** نصوص فيها أرقام أو أسماء متغيرة */
