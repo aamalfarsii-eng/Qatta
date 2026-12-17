@@ -67,3 +67,20 @@ export function taxFromLines(lines:string[]):number|null{
  const values=new Set(found.filter(f=>f.rank===top).map(f=>f.value));
  return values.size===1?[...values][0]:null;
 }
+
+/**
+ * هل أسعار البنود تشمل الضريبة؟ نقارن مجموع البنود بإجمالي الفاتورة:
+ * - included: مجموع البنود = الإجمالي، فالضريبة داخلها ولا نضيفها مرة ثانية.
+ * - excluded: مجموع البنود + الضريبة = الإجمالي، فنوزّع الضريبة على البنود.
+ * - unknown: ما نقدر نحكم (لا إجمالي أو أرقام متعارضة). الافتراضي هنا عدم الإضافة.
+ * نسمح بفرق هللة لكل بند بسبب التقريب.
+ */
+export function taxPlacement(base:number,tax:number|null,total:number|null,currency="SAR",lines=1):"included"|"excluded"|"unknown"{
+ if(!tax||!(tax>0)||total==null||!(total>0)||!(base>0))return "unknown";
+ const scale=10**digitsOf(currency);
+ const b=minorUnits(base,scale),t=minorUnits(tax,scale),T=minorUnits(total,scale);
+ const slack=Math.max(1,lines);
+ if(Math.abs(b-T)<=slack)return "included";
+ if(Math.abs(b+t-T)<=slack)return "excluded";
+ return "unknown";
+}

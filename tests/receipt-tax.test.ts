@@ -64,3 +64,14 @@ test("خمس فواتير وهمية: كل وحدة تنقرأ لحالها بإ
   assert.deepEqual(bills.map((b) => b.tax), [3, 6, 9, 12, 15]);
   assert.ok(bills.every((b) => b.products.every((p) => !/vat/i.test(p.name))));
 });
+
+test("C3: الأسعار تشمل الضريبة فلا تُضاف مرة ثانية (115 تبقى 115)", async () => {
+  const { taxPlacement } = await import("../src/lib/receiptTax.ts");
+  assert.equal(taxPlacement(115, 15, 115, "SAR", 1), "included");
+  assert.equal(taxPlacement(100, 15, 115, "SAR", 1), "excluded");
+  assert.equal(taxPlacement(90, 15, 115, "SAR", 1), "unknown");
+  assert.equal(taxPlacement(115, 15, null, "SAR", 1), "unknown");
+  assert.equal(taxPlacement(33.33 * 3, 15, 115, "SAR", 3), "excluded");
+  assert.equal(taxPlacement(114.99, 15, 115, "SAR", 3), "included");
+  assert.equal(taxPlacement(10.000, 1.5, 11.5, "KWD", 1), "excluded");
+});

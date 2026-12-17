@@ -6,7 +6,7 @@ import { formatMoney } from "@/lib/format";
 import type {Bill} from "@/lib/bills";
 import {digitsFor,receiptSummary} from "@/lib/receiptReview";
 import { type ParsedReceipt } from "@/lib/receipt";
-import {spreadTax} from "@/lib/receiptTax";
+import {spreadTax,taxPlacement} from "@/lib/receiptTax";
 import {cleanQty,qtyOf,rescale,unitPrice,withQty} from "@/lib/quantity";
 
 import { AmountInput, Button, Card, SectionTitle, Select, TextInput, cx } from "../ui";
@@ -50,7 +50,10 @@ export function ReceiptImport({
   // الضريبة حقل لحاله في الفاتورة. عند إضافة البنود نوزعها عليها عشان المجموع يطابق المدفوع
   const tax=incoming&&Number(incoming.tax)>0?Number(incoming.tax):null;
   const base=incoming?.products.length?incoming.products.reduce((s,p)=>s+(Number(p.price)||0),0):0;
-  const [withTax,setWithTax]=useState(true);
+  // نضيف الضريبة على البنود فقط إذا كانت أسعارها قبل الضريبة. لو تشملها (أو ما اتضح) ما نضيفها، عشان ما تنحسب مرتين
+  const placement=taxPlacement(base,tax,incoming?Number(incoming.amount)||null:null,incoming?.currency||event.baseCurrency,incoming?.products.length||1);
+  const [withTax,setWithTax]=useState(placement==="excluded");
+  const [acceptGap,setAcceptGap]=useState(false);
   const currency = result?.currency || event.baseCurrency;
   const {rate,hint,setRate}=useRate(currency,event.baseCurrency);
   const picked = rows.filter((r) => r.on && r.amount > 0 && r.title.trim());
@@ -60,6 +63,9 @@ export function ReceiptImport({
   const phases=event.type==="project"?event.phases??[]:[];
   const {sum,gap,mixed,phase:single}=receiptSummary(chosen,currency,result?.total??null,phase);
   const incomplete=rows.some(r=>r.on&&(!r.title.trim()||!(r.amount>0)));
+  // مجموع البنود أكبر من الفاتورة، أو كل البنود مختارة ولا تطابق الإجمالي: نطلب تأكيدًا صريحًا قبل الحفظ
+  const allPicked=chosen.length===rows.length;
+  const needsConfirm=gap!=null&&(gap<0||(allPicked&&gap!==0));
   const patch = (i: number, p: Partial<ReceiptRow & { on: boolean; qty: number }>) => setRows((list) => list.map((r, j) => (j === i ? { ...r, ...p } : r)));
 
   const save = (asOne: boolean) => {
@@ -140,9 +146,10 @@ export function ReceiptImport({
             <span className="tabular-nums">{formatMoney(sum, currency)}</span>
           </div>
           {tax!=null&&<div className="mt-1 flex items-baseline justify-between text-sm text-ink-500">
-            {base>0?<label className="flex items-center gap-2"><input type="checkbox" className="accent-teal-700" checked={withTax} onChange={e=>setWithTax(e.target.checked)}/>الضريبة على البنود</label>:<span>الضريبة</span>}
+            {base>0?<label className="flex items-center gap-2"><input type="checkbox" className="accent-teal-700" checked={withTax} onChange={e=>{setWithTax(e.target.checked);setAcceptGap(false)}}/>أضف الضريبة على البنود</label>:<span>الضريبة</span>}
             <span className="tabular-nums">{formatMoney(tax, currency)}</span>
           </div>}
+          {tax!=null&&base>0&&<p className="mt-1 text-xs text-ink-500">{placement==="included"?"أسعار البنود تشمل الضريبة، فلن تُضاف مرة ثانية.":placement==="excluded"?"أسعار البنود قبل الضريبة، فتوزَّع الضريبة عليها.":"تأكد هل أسعار البنود تشمل الضريبة قبل الإضافة."}</p>}
           {gap != null && gap !== 0 && (
             <p className="mt-1 text-xs text-ink-500">
               مجموع الفاتورة {formatMoney(result.total ?? 0, currency)}، والفرق <span className={gap > 0 ? "text-over-600" : "text-save-600"}>{formatMoney(Math.abs(gap), currency)}</span>. راجع الأسطر قبل التأكيد.
@@ -151,8 +158,9 @@ export function ReceiptImport({
           {result.confidence === "low" && <p className="mt-1 text-xs text-over-600">الصورة مو واضحة مرة، راجع المبالغ زين.</p>}
           {mixed&&<p className="text-sm">للحفاظ على توزيع المراحل، أضف البنود منفصلة.</p>}
           {incomplete&&<p role="alert">أكمل اسم وسعر كل بند محدد أو ألغِ اختياره.</p>}
+          {needsConfirm&&<label className="mt-2 flex items-start gap-2 rounded-xl bg-saffron-100 p-3 text-sm text-saffron-800"><input type="checkbox" className="mt-1 accent-teal-700" checked={acceptGap} onChange={e=>setAcceptGap(e.target.checked)}/>المجموع {formatMoney(sum,currency)} لا يطابق إجمالي الفاتورة {formatMoney(result.total??0,currency)}. أؤكد الإضافة بهذا الفرق.</label>}
           <div className="mt-4 grid gap-2 sm:grid-cols-2">
-            <Button onClick={() => save(false)} disabled={incomplete||!rate||rate<=0||!chosen.length}>
+            <Button onClick={() => save(false)} disabled={incomplete||!rate||rate<=0||!chosen.length||(needsConfirm&&!acceptGap)}>
               أضف {chosen.length} {chosen.length === 1 ? "بند" : "بنود"}
             </Button>
             <Button variant="secondary" onClick={() => save(true)} disabled={mixed||!rate||rate<=0||(!result.total&&!chosen.length)}>
