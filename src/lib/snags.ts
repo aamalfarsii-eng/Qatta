@@ -1,7 +1,7 @@
 // الاستلام والعيوب: كل ملاحظة عيب مهمة في المشروع (عنوانها يبدأ بـ «عيب · »)، فترث المسؤول والموعد
 // ودورة الاعتماد الموجودة: مفتوح ← أُصلح (بانتظار الاعتماد) ← مُعتمد. ولا تحتاج جدولًا جديدًا.
 import type { ProjectPhase } from "../types/budget.ts";
-import type { ProjectTask } from "../types/project.ts";
+import type { ChecklistStep, ProjectTask } from "../types/project.ts";
 
 export const SNAG_PREFIX = "عيب · ";
 export type SnagState = "open" | "fixed" | "closed";
@@ -40,7 +40,7 @@ export const snagStateLabel = (s: SnagState) => STATE_LABEL[s];
 
 /** جدول محضر الاستلام */
 export function snagReport(tasks: ProjectTask[], phases: ProjectPhase[], names: Record<string, string>, today: string) {
-  const head = ["#", "الملاحظة", "المرحلة", "المسؤول", "الموعد", "الحالة", "المعتمِد"];
+  const head = ["#", "الملاحظة", "المرحلة", "المسؤول", "الموعد", "الحالة", "المعتمِد", "صور قبل/بعد"];
   const rows = sortSnags(tasks, today).map((t, i) => [
     i + 1,
     snagTitle(t) + (t.notes ? " — " + t.notes : ""),
@@ -49,6 +49,23 @@ export function snagReport(tasks: ProjectTask[], phases: ProjectPhase[], names: 
     t.dueDate ?? "—",
     snagStateLabel(snagState(t)),
     t.approvedBy ?? "",
+    (() => { const p = snagPhotos(t); return p.length ? `${p.filter((x) => x.stage === "before").length}/${p.filter((x) => x.stage === "after").length}` : ""; })(),
   ]);
   return { head, rows };
 }
+
+// صور قبل وبعد لكل ملاحظة: تُحفظ في قائمة التحقق نفسها بمعرّف يبدأ بـ «photo:» فلا تحتاج عمودًا جديدًا،
+// وتُستبعد من خطوات المهمة وعدّادها في كل مكان.
+export type SnagPhotoStage = "before" | "after";
+export const MAX_SNAG_PHOTOS = 6;
+const PHOTO = "photo:";
+export const isPhotoStep = (s: ChecklistStep) => s.id.startsWith(PHOTO);
+export const taskSteps = (t: Pick<ProjectTask, "checklist">) => t.checklist.filter((s) => !isPhotoStep(s));
+export function snagPhotos(t: Pick<ProjectTask, "checklist">): { id: string; stage: SnagPhotoStage; path: string }[] {
+  return t.checklist.filter(isPhotoStep).map((s) => ({ id: s.id, stage: s.id.startsWith(PHOTO + "after:") ? "after" : "before", path: s.title }));
+}
+export function addSnagPhoto(t: ProjectTask, stage: SnagPhotoStage, path: string, id: string = crypto.randomUUID()): ProjectTask {
+  if (snagPhotos(t).length >= MAX_SNAG_PHOTOS) return t;
+  return { ...t, checklist: [...t.checklist, { id: `${PHOTO}${stage}:${id}`, title: path, done: true }] };
+}
+export const removeSnagPhoto = (t: ProjectTask, id: string): ProjectTask => ({ ...t, checklist: t.checklist.filter((s) => s.id !== id) });

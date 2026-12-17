@@ -13,6 +13,8 @@ export const PROTECTED_KEYS = new Set([
   "qatta:housekeeping",
   "qatta:demo:db", // بيانات وضع التجربة (تُمسح عند الخروج منه)
   "qatta-fx-cache", // آخر أسعار صرف لاستخدامها دون إنترنت
+  "qatta:lang", // لغة الواجهة
+  "qatta:alert-prefs", // إعدادات التنبيهات
 ]);
 
 const SEEN_PREFIX = "qatta-plan-seen-";
@@ -32,6 +34,7 @@ export function staleKeys(keys: string[], opts: { householdIds?: string[] } = {}
     if (PROTECTED_KEYS.has(k)) return false;
     if (k.startsWith(SEEN_PREFIX)) return households ? !households.has(k.slice(SEEN_PREFIX.length)) : false;
     if (SHARE_ME.test(k)) return false; // اختيار "أنا مين" في صفحة المشاركة
+    if (k.startsWith("qatta:outbox")) return false; // تعديلات لم تُرسل بعد (دون اتصال): حذفها يضيّعها
     if (k.startsWith("qatta:otp:")) return false; // حدود إرسال رسائل SMS (حماية من الإساءة)
     if (/^qatta-auth/i.test(k)) return false; // جلسة تسجيل الدخول (Supabase storageKey)
     return /^qatta[:\-_]/i.test(k);

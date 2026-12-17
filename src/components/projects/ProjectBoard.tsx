@@ -1,5 +1,7 @@
 "use client";
 import { Snags } from "./Snags";
+import { isPhotoStep, taskSteps } from "@/lib/snags";
+import { photoStore } from "@/lib/photoStore";
 import { Mascot } from "@/components/art/Mascot";
 import { ask, tell } from "@/lib/dialog";
 
@@ -121,6 +123,7 @@ export function ProjectBoard({ paymentAction,taskFocus,onTaskSaved,
   const totals = computeTotals(bundle);
   const progress = projectProgress(phases, tasks);
   const left = daysLeft(event.endDate);
+  const snagPhotoStore = useMemo(() => photoStore(storage.mode, event.id, { max: 720, quality: 0.65 }), [storage.mode, event.id]);
   const alerts = useMemo(() => projectAlerts(phases, []), [phases, tasks, shown, all]);
   const editingTask = tasks.find((t) => t.id === editing) ?? null;
 
@@ -250,7 +253,7 @@ export function ProjectBoard({ paymentAction,taskFocus,onTaskSaved,
         setPicked(id);
         requestAnimationFrame(()=>document.getElementById("project-phase-details")?.scrollIntoView({block:"start"}));
       }}/>
-      {phases.length > 0 && <Snags bundle={bundle} tasks={shown} role={role} actorName={profile.displayName} mine={mine} commit={commitTask} nextSort={nextSort(tasks)} />}
+      {phases.length > 0 && <Snags photos={snagPhotoStore} bundle={bundle} tasks={shown} role={role} actorName={profile.displayName} mine={mine} commit={commitTask} nextSort={nextSort(tasks)} />}
       <div id="project-phase-details" className="scroll-mt-24"/>
       {/* القوالب لما يكون المشروع فاضي */}
       {phases.length === 0 && (
@@ -612,8 +615,8 @@ function QuickTask({ onAdd }: { onAdd: (title: string) => void }) {
 function TaskRow({ task, bundle, phaseTitle, editable, onToggle, onOpen }: { task: ProjectTask; bundle: EventBundle; phaseTitle?: string; editable: boolean; onToggle: () => void; onOpen: () => void }) {
   const who = bundle.participants.find((p) => p.id === task.assigneeId);
   const late = isOverdue(task);
-  const steps = task.checklist.length;
-  const stepsDone = task.checklist.filter((s) => s.done).length;
+  const steps = taskSteps(task).length;
+  const stepsDone = taskSteps(task).filter((s) => s.done).length;
   const done = task.status === "done";
   return (
     <div className={cx("flex items-center gap-3 py-2.5", done && "is-done")}>
@@ -784,7 +787,7 @@ function TaskForm({
       <div>
         <p className="mb-1 text-sm font-semibold text-ink-700">قائمة التحقق</p>
         <ul className="space-y-1">
-          {draft.checklist.map((s) => (
+          {draft.checklist.filter((s) => !isPhotoStep(s)).map((s) => (
             <li key={s.id} className="flex items-center gap-2">
               <input
                 type="checkbox"
