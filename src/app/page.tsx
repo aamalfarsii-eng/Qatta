@@ -26,6 +26,7 @@ import {listenBills} from "@/lib/autoBills";
 import {myRole,canLead} from "@/lib/project";
 const Bills=dynamic(()=>import("@/components/bills/Bills"),{ssr:false,loading:()=> <p>جارٍ فتح فواتيري…</p>});
 import {isMonthly,latestMonthKey} from "@/lib/monthly";
+import {watchAutoTheme} from "@/lib/theme";
 const DestinationReview=dynamic(()=>import("@/components/bills/DestinationReview"),{ssr:false});
 type SyncState = "idle" | "saving" | "saved" | "error";
 
@@ -47,6 +48,7 @@ export default function Home() {
   const [incoming,receive]=useState<{id:string,bill:Bill}|null>(null);
   const [syncLabel,label]=useState("");
   const uid=profile?.id;
+  useEffect(()=>watchAutoTheme(),[]);
   useEffect(()=>{
     label("");
     if(uid&&storage.mode==="cloud")return listenBills(uid,label);

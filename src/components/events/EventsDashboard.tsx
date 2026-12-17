@@ -18,6 +18,7 @@ import type { TalkFocus } from "@/lib/talkCore";
 import { FeedbackForm } from "../talk/FeedbackForm";
 import { Glyph, Icon, IconChip } from "../Icon";
 import { NavBar } from "../NavBar";
+import { toLatinDigits } from "@/lib/phone";
 
 // لون حافة الكرت حسب النوع، مثل كتب AllinLingo
 const SPINE: Record<EventType, string> = {
@@ -599,7 +600,7 @@ function NewEventForm({ onSubmit, kind }: { kind: NewKind; onSubmit: (input: New
                     inputMode="tel"
                     dir="ltr"
                     value={p.phone}
-                    onChange={(e) => setPerson(p.id, { phone: e.target.value })}
+                    onChange={(e) => setPerson(p.id, { phone: toLatinDigits(e.target.value) })}
                     placeholder="05x (اختياري)"
                     aria-label={`جوال المشارك ${i + 1}`}
                     aria-invalid={bad || undefined}
@@ -685,6 +686,10 @@ function AccountMenu({ profile, isAdmin, canFeedback, onPick, onSignOut }: { pro
           </a>
         )}
       </Card>
+      <p className="text-center text-xs text-ink-500">
+        <a href="/privacy" className="inline-flex min-h-11 items-center px-2 underline">سياسة الخصوصية</a>·
+        <a href="/terms" className="inline-flex min-h-11 items-center px-2 underline">شروط الاستخدام</a>
+      </p>
       <Button variant="danger" className="w-full" onClick={onSignOut}>
         تسجيل الخروج
       </Button>

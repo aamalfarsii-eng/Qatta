@@ -75,6 +75,13 @@ export function SharedEventView({ token }: { token: string }) {
     return (
       <div className="mx-auto max-w-md px-4 py-20">
         <EmptyState art={<ArtLighthouse />} title="الرابط غير صالح أو انتهت صلاحيته">اطلب من منظّم الحدث إرسال رابط جديد.</EmptyState>
+        <p className="mt-2 text-center text-sm leading-relaxed text-ink-700">
+          حسبة تطبيق لتخطيط ميزانية الرحلات والمناسبات وتقسيم المصاريف بين الأصحاب بأقل عدد من التحويلات.
+        </p>
+        <div className="mt-5 grid gap-2">
+          <a href="/" className="btn-primary press inline-flex min-h-12 items-center justify-center rounded-[14px] px-4 font-semibold">افتح حسبة</a>
+          <a href="/privacy" className="press inline-flex min-h-11 items-center justify-center rounded-[14px] bg-sand-100 px-4 text-sm font-semibold text-teal-900">كيف نحمي بياناتك</a>
+        </div>
       </div>
     );
   }

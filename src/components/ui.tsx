@@ -65,12 +65,16 @@ export function Button({
 }
 
 /** حقل بعنوان. group: لمجموعات الأزرار (لا نستخدم <label> حتى لا يُفعّل الزر الأول عند الضغط على العنوان) */
-export function Field({ label, hint, children, className, group = false }: { label: string; hint?: ReactNode; children: ReactNode; className?: string; group?: boolean }) {
+export function Field({ label, hint, error, errorId, children, className, group = false }: { label: string; hint?: ReactNode; /** خطأ الحقل: يحل محل التلميح باللون الأحمر */ error?: ReactNode; errorId?: string; children: ReactNode; className?: string; group?: boolean }) {
   const body = (
     <>
       <span className="mb-1 block text-xs font-semibold text-ink-700">{label}</span>
       {children}
-      {hint && <span className="mt-1 block text-xs text-ink-500">{hint}</span>}
+      {error ? (
+        <span id={errorId} role="alert" className="mt-1 block text-xs font-semibold text-over-600">{error}</span>
+      ) : (
+        hint && <span className="mt-1 block text-xs text-ink-500">{hint}</span>
+      )}
     </>
   );
   return group ? (
@@ -83,7 +87,7 @@ export function Field({ label, hint, children, className, group = false }: { lab
 }
 
 export const inputCls =
-  "h-10 w-full rounded-xl border border-sand-200 bg-sand-50 px-3 text-sm text-ink-900 outline-none transition placeholder:text-ink-500/60 focus:border-teal-600 focus:bg-surface focus:ring-2 focus:ring-teal-100";
+  "h-11 w-full rounded-xl border border-sand-200 aria-[invalid=true]:border-over-600 bg-sand-50 px-3 text-sm text-ink-900 outline-none transition placeholder:text-ink-500/60 focus:border-teal-600 focus:bg-surface focus:ring-2 focus:ring-teal-100";
 
 export function TextInput(props: React.InputHTMLAttributes<HTMLInputElement>) {
   return <input {...props} className={cx(inputCls, props.className)} />;
@@ -292,7 +296,7 @@ export function Segmented<T extends string>({ value, options, onChange, classNam
           aria-checked={value === o.value}
           onClick={() => onChange(o.value)}
           className={cx(
-            "rounded-lg px-3 py-1.5 text-xs font-semibold transition",
+            "min-h-11 rounded-lg px-3 py-1.5 text-xs font-semibold transition",
             value === o.value ? "bg-surface text-teal-900 shadow-sm" : "text-ink-500 hover:text-ink-900",
           )}
         >

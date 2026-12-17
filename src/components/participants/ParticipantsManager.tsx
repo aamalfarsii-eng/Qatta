@@ -6,7 +6,7 @@ import { computeBalances } from "@/lib/accounting";
 import { createParticipant } from "@/lib/factory";
 import { formatMoney } from "@/lib/format";
 import { activeParticipants, formatMonth, monthlyBalances, prevMonthKey, removeFromMonth, setWeightFrom, weightIn } from "@/lib/monthly";
-import { DEFAULT_COUNTRY_CODE, formatPhoneDisplay, isValidPhone, looksLikePhone, normalizePhone } from "@/lib/phone";
+import { DEFAULT_COUNTRY_CODE, formatPhoneDisplay, isValidPhone, looksLikePhone, normalizePhone, toLatinDigits } from "@/lib/phone";
 import type { ContactResult, StorageAdapter } from "@/lib/storage";
 import { contactsSupported, inviteText, isIOS, pickContacts, pickProblem, smsTo, whatsappTo } from "@/lib/contacts";
 import { Badge, Button, Card, SectionTitle, TextInput, cx } from "../ui";
@@ -434,9 +434,10 @@ function GuestPhone({
     <div className="flex gap-2" dir="ltr">
       <TextInput
         value={value}
-        onChange={(e) => setValue(e.target.value)}
+        onChange={(e) => setValue(toLatinDigits(e.target.value))}
         inputMode="tel"
         type="tel"
+        dir="ltr"
         placeholder="05x xxx xxxx"
         aria-label={`رقم جوال ${name}`}
         className="h-9 min-w-0 flex-1 text-left"
