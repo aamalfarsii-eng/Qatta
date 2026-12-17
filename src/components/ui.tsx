@@ -89,7 +89,7 @@ export function Field({ label, hint, error, errorId, children, className, group 
 export const inputCls =
   "h-11 w-full rounded-xl border border-sand-200 aria-[invalid=true]:border-over-600 bg-sand-50 px-3 text-sm text-ink-900 outline-none transition placeholder:text-ink-500/60 focus:border-teal-600 focus:bg-surface focus:ring-2 focus:ring-teal-100";
 
-export function TextInput(props: React.InputHTMLAttributes<HTMLInputElement>) {
+export function TextInput(props: React.ComponentProps<"input">) {
   return <input {...props} className={cx(inputCls, props.className)} />;
 }
 

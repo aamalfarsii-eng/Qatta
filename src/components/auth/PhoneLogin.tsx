@@ -8,6 +8,8 @@ import { MIN_PASSWORD_LENGTH, type StorageAdapter } from "@/lib/storage";
 import { Button, Field, Segmented, Select, Sheet, TextInput } from "../ui";
 import { ThemePicker } from "../theme/ThemePicker";
 import { SeaHorizon, WaveRule } from "../art/SeaArt";
+import { SmsCode } from "./SmsCode";
+import { smsLoginEnabled } from "@/lib/smsFlag";
 
 export function PhoneLogin({ storage, onSignedIn }: { storage: StorageAdapter; onSignedIn: (p: Profile) => void }) {
   const [demo,example]=useState(false);
@@ -20,6 +22,8 @@ export function PhoneLogin({ storage, onSignedIn }: { storage: StorageAdapter; o
   const [mode, setMode] = useState<"signup" | "signin">("signin");
   const [busy, setBusy] = useState(false);
   const [theming, setTheming] = useState(false);
+  const sms = !!storage.otp && smsLoginEnabled();
+  const [method, setMethod] = useState<"sms" | "password">(sms ? "sms" : "password");
   const [error, setError] = useState<string | null>(null);
   /** الحقل الذي يخصه الخطأ، حتى تظهر الرسالة تحته مرة واحدة */
   const [errorField, setErrorField] = useState<"name" | "phone" | "password" | null>(null);
@@ -106,13 +110,6 @@ export function PhoneLogin({ storage, onSignedIn }: { storage: StorageAdapter; o
         <SeaHorizon className="login-art -mx-6 mt-4 block h-40 w-[calc(100%+3rem)] sm:h-44" />
 
         <div className="login-card glass dock-in relative z-10 -mt-10 rounded-[28px] !bg-surface/90 px-6 pb-6 pt-7 text-ink-900">
-        <form
-          className="space-y-4"
-          onSubmit={(e) => {
-            e.preventDefault();
-            void submit();
-          }}
-        >
           <Segmented
             value={mode}
             onChange={(m) => {
@@ -123,8 +120,40 @@ export function PhoneLogin({ storage, onSignedIn }: { storage: StorageAdapter; o
               { value: "signup", label: "حساب جديد" },
               { value: "signin", label: "دخول" },
             ]}
-            className="grid w-full grid-cols-2"
+            className="mb-4 grid w-full grid-cols-2"
           />
+          {sms && mode === "signin" && (
+            <div className="mb-4 flex justify-center gap-1 text-xs" role="radiogroup" aria-label="طريقة الدخول">
+              {([["sms", "برسالة SMS"], ["password", "بالرمز السري"]] as const).map(([v, label]) => (
+                <button
+                  key={v}
+                  type="button"
+                  role="radio"
+                  aria-checked={method === v}
+                  onClick={() => setMethod(v)}
+                  className={method === v ? "min-h-11 rounded-full bg-teal-50 px-4 font-bold text-teal-900" : "min-h-11 rounded-full px-4 font-semibold text-ink-500"}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          )}
+          {sms && mode === "signin" && method === "sms" ? (
+            <>
+              <SmsCode otp={storage.otp!} purpose="login" onSignedIn={onSignedIn} onUsePassword={() => setMethod("password")} />
+              <p className="mt-3 text-center text-xs leading-relaxed text-ink-500">
+                باستخدام حسبة أنت توافق على <a href="/terms" className="font-semibold text-teal-700 underline">الشروط</a> و
+                <a href="/privacy" className="font-semibold text-teal-700 underline">سياسة الخصوصية</a>.
+              </p>
+            </>
+          ) : (
+        <form
+          className="space-y-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void submit();
+          }}
+        >
           {mode === "signup" && (
             <Field label="اسمك" error={errorField === "name" ? error : null} errorId="name-error">
               <TextInput
@@ -220,6 +249,7 @@ export function PhoneLogin({ storage, onSignedIn }: { storage: StorageAdapter; o
             <a href="/privacy" className="font-semibold text-teal-700 underline">سياسة الخصوصية</a>.
           </p>
         </form>
+          )}
         <button type="button" className="mt-2 min-h-11 w-full text-sm font-semibold" onClick={()=>example(true)}>جرّب قسمة قبل التسجيل</button>
         </div>
       </div>

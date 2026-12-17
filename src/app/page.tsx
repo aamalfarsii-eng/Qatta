@@ -362,6 +362,7 @@ export default function Home() {
           onSignOut={signOut}
           isAdmin={isAdmin}
           onChangePassword={(cur, next) => storage.changePassword(cur, next)}
+          otp={storage.otp}
           onPasswordChanged={() => notify("تم تغيير الرمز السري")}
           onRename={async (name) => {
             setProfile(await storage.updateDisplayName(name));

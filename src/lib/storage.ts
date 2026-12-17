@@ -25,6 +25,7 @@ import { latestMonthKey, activeParticipants, itemMonthKey } from "./monthly.ts";
 import { nowIso, uuid } from "./ids.ts";
 import { looksLikePhone, normalizePhone } from "./phone.ts";
 import { sha256Hex, toPublicBundle } from "./privacy.ts";
+import { OtpError, otpError, saudiMobile } from "./otp.ts";
 import { getSupabase, keyFingerprint } from "./supabase.ts";
 
 export type StorageMode = "cloud" | "local";
@@ -99,6 +100,20 @@ export interface StorageAdapter {
   getSharedBundle(token: string): Promise<EventBundle | null>;
   sharedSaveItem(token: string, item: ExpenseItem): Promise<void>;
   sharedDeleteItem(token: string, itemId: string): Promise<void>;
+  /** الدخول برمز SMS (السحابة فقط) */
+  otp?: OtpAuth;
+}
+
+export interface OtpAuth {
+  /** إرسال رمز. create=false لا ينشئ حسابًا جديدًا إذا لم يكن الرقم مربوطًا */
+  send(phone: string, create: boolean, displayName?: string): Promise<void>;
+  /** التحقق من الرمز وفتح الجلسة */
+  verify(phone: string, token: string, displayName?: string): Promise<Profile>;
+  /** ربط رقم الجوال بالحساب الحالي (المسجل بالرمز السري) */
+  linkStart(phone: string): Promise<void>;
+  linkVerify(phone: string, token: string): Promise<void>;
+  /** الرقم المربوط للدخول برسالة، أو null */
+  linkedPhone(): Promise<string | null>;
 }
 
 export function summarize(bundle: EventBundle, profile: Profile | null): EventSummary {
@@ -751,6 +766,58 @@ class SupabaseAdapter implements StorageAdapter {
     this.cache.clear();
     await this.sb.auth.signOut();
   }
+
+  readonly otp: OtpAuth = {
+    send: async (phone, create, displayName) => {
+      const p = saudiMobile(phone);
+      if (!p) throw new OtpError("phone", "رقم الجوال غير صحيح. اكتب رقمًا سعوديًا يبدأ بـ 05.");
+      if (create) await this.sb.auth.signOut({ scope: "local" }).catch(() => undefined);
+      const { error } = await this.sb.auth.signInWithOtp({
+        phone: p,
+        options: {
+          shouldCreateUser: create,
+          ...(create && displayName?.trim() ? { data: { display_name: displayName.trim(), phone: p } } : {}),
+        },
+      });
+      if (error) throw otpError(error);
+    },
+    verify: async (phone, token, displayName) => {
+      const p = saudiMobile(phone);
+      if (!p) throw new OtpError("phone", "رقم الجوال غير صحيح. اكتب رقمًا سعوديًا يبدأ بـ 05.");
+      const { data, error } = await this.sb.auth.verifyOtp({ phone: p, token, type: "sms" });
+      if (error || !data.session) throw otpError(error ?? { message: "invalid token" });
+      try {
+        return await this.ensureProfile(displayName ?? "");
+      } catch (e) {
+        // الرقم محجوز لحساب قديم بالرمز السري: لا نُبقي جلسة على حساب فارغ مكرر
+        await this.sb.auth.signOut({ scope: "local" }).catch(() => undefined);
+        if (e instanceof Error && /duplicate|unique|phone_normalized/i.test(e.message)) {
+          throw new OtpError("no_account", "هذا الرقم له حساب بالرمز السري. ادخل بالرمز السري ثم اربط رقمك من «حسابي» ليصير الدخول برسالة.");
+        }
+        throw e;
+      }
+    },
+    linkStart: async (phone) => {
+      const p = saudiMobile(phone);
+      if (!p) throw new OtpError("phone", "رقم الجوال غير صحيح. اكتب رقمًا سعوديًا يبدأ بـ 05.");
+      const { error } = await this.sb.auth.updateUser({ phone: p });
+      if (error) {
+        if (/already|registered|exists/i.test(error.message)) throw new OtpError("no_account", "هذا الرقم مربوط بحساب آخر. تواصل معنا لدمج الحسابين.");
+        throw otpError(error);
+      }
+    },
+    linkVerify: async (phone, token) => {
+      const p = saudiMobile(phone);
+      if (!p) throw new OtpError("phone", "رقم الجوال غير صحيح. اكتب رقمًا سعوديًا يبدأ بـ 05.");
+      const { error } = await this.sb.auth.verifyOtp({ phone: p, token, type: "phone_change" });
+      if (error) throw otpError(error);
+    },
+    linkedPhone: async () => {
+      const { data } = await this.sb.auth.getUser();
+      const ph = data.user?.phone;
+      return ph && data.user?.phone_confirmed_at ? "+" + ph.replace(/^\+/, "") : null;
+    },
+  };
 
   async changePassword(current: string, next: string): Promise<void> {
     requirePassword(next);

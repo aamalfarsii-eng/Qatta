@@ -19,6 +19,9 @@ import { FeedbackForm } from "../talk/FeedbackForm";
 import { Glyph, Icon, IconChip } from "../Icon";
 import { NavBar } from "../NavBar";
 import { toLatinDigits } from "@/lib/phone";
+import type { OtpAuth } from "@/lib/storage";
+import { SmsCode } from "../auth/SmsCode";
+import { smsLoginEnabled } from "@/lib/smsFlag";
 
 // لون حافة الكرت حسب النوع، مثل كتب AllinLingo
 const SPINE: Record<EventType, string> = {
@@ -47,6 +50,7 @@ export function EventsDashboard({ openBills,
   onSignOut,
   isAdmin = false,
   onChangePassword,
+  otp,
   onPasswordChanged,
   onRename,
   home,
@@ -73,6 +77,8 @@ export function EventsDashboard({ openBills,
   onSignOut: () => void;
   isAdmin?: boolean;
   onChangePassword: (current: string, next: string) => Promise<void>;
+  /** الدخول برسالة: ربط الرقم بالحساب الحالي */
+  otp?: OtpAuth;
   onPasswordChanged?: () => void;
   onRename: (name: string) => Promise<void>;
 }) {
@@ -289,6 +295,7 @@ export function EventsDashboard({ openBills,
             profile={profile}
             isAdmin={isAdmin}
             canFeedback={mode === "cloud"}
+            canSms={!!otp && smsLoginEnabled()}
             onPick={setAccount}
             onSignOut={() => {
               setAccount(null);
@@ -307,6 +314,7 @@ export function EventsDashboard({ openBills,
             }}
           />
         )}
+        {account === "sms" && otp && <SmsLink otp={otp} phone={profile.phoneNormalized} />}
         {account === "name" && <RenameForm current={profile.displayName} onSubmit={onRename} onDone={() => setAccount("menu")} />}
         {account && account !== "menu" && (
           <button onClick={() => setAccount("menu")} className="mt-4 w-full text-center text-xs font-semibold text-teal-700 hover:underline">
@@ -644,10 +652,39 @@ function NewEventForm({ onSubmit, kind }: { kind: NewKind; onSubmit: (input: New
   );
 }
 
-type AccountView = "menu" | "theme" | "password" | "name" | "feedback";
-const ACCOUNT_TITLES: Record<AccountView, string> = { menu: "حسابي", theme: "المظهر", password: "تغيير الرمز السري", name: "تعديل الاسم", feedback: "اقترح علينا" };
+type AccountView = "menu" | "theme" | "password" | "name" | "feedback" | "sms";
 
-function AccountMenu({ profile, isAdmin, canFeedback, onPick, onSignOut }: { profile: Profile; isAdmin: boolean; canFeedback: boolean; onPick: (v: AccountView) => void; onSignOut: () => void }) {
+/** ربط رقم الجوال بالحساب حتى يصير الدخول برسالة إلى نفس البيانات */
+function SmsLink({ otp, phone }: { otp: OtpAuth; phone: string }) {
+  const [linked, setLinked] = useState<string | null | undefined>(undefined);
+  useEffect(() => {
+    let live = true;
+    otp.linkedPhone().then((p) => live && setLinked(p)).catch(() => live && setLinked(null));
+    return () => {
+      live = false;
+    };
+  }, [otp]);
+  if (linked === undefined) return <p className="text-sm text-ink-500">لحظة…</p>;
+  if (linked)
+    return (
+      <p className="rounded-xl bg-save-50 px-3 py-3 text-sm font-semibold text-save-600">
+        رقمك <bdi dir="ltr">{formatPhoneDisplay(linked)}</bdi> مربوط. تقدر تدخل برسالة SMS وتصل لنفس بياناتك. الرمز السري يبقى يعمل.
+      </p>
+    );
+  return (
+    <div className="space-y-3">
+      <p className="text-sm leading-relaxed text-ink-700">نرسل رمزًا إلى رقمك المسجل للتأكد أنه لك. بعدها تقدر تدخل برسالة بدل الرمز السري، وتبقى بياناتك كما هي.</p>
+      {/^\+9665\d{8}$/.test(phone) ? (
+        <SmsCode otp={otp} purpose="link" initialPhone={phone} onLinked={() => setLinked(phone)} />
+      ) : (
+        <p className="rounded-xl bg-sand-100 px-3 py-2 text-sm">الدخول برسالة متاح حاليًا للأرقام السعودية فقط.</p>
+      )}
+    </div>
+  );
+}
+const ACCOUNT_TITLES: Record<AccountView, string> = { menu: "حسابي", theme: "المظهر", password: "تغيير الرمز السري", name: "تعديل الاسم", feedback: "اقترح علينا", sms: "الدخول برسالة SMS" };
+
+function AccountMenu({ profile, isAdmin, canFeedback, canSms, onPick, onSignOut }: { profile: Profile; isAdmin: boolean; canFeedback: boolean; canSms: boolean; onPick: (v: AccountView) => void; onSignOut: () => void }) {
   const row = "press flex w-full items-center gap-3 px-4 py-3.5 text-right text-sm font-semibold hover:bg-surface/60";
   return (
     <div className="space-y-4">
@@ -673,6 +710,12 @@ function AccountMenu({ profile, isAdmin, canFeedback, onPick, onSignOut }: { pro
           <IconChip name="key" size={18} className="sm" />
           <span className="flex-1">الرمز السري</span>
         </button>
+        {canSms && (
+          <button className={row} onClick={() => onPick("sms")}>
+            <IconChip name="key" size={18} className="sm" />
+            <span className="flex-1">الدخول برسالة SMS</span>
+          </button>
+        )}
         {canFeedback && (
           <button className={row} onClick={() => onPick("feedback")}>
             <IconChip name="bulb" size={18} className="sm" />
