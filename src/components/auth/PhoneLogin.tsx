@@ -79,20 +79,14 @@ export function PhoneLogin({ storage, onSignedIn }: { storage: StorageAdapter; o
       <span aria-hidden className="pointer-events-none fixed inset-0 overflow-hidden">
         <span className="water-light" />
       </span>
-      <button
-        type="button"
-        onClick={() => setTheming(true)}
-        className="press safe-top absolute left-4 top-4 z-20 min-h-11 rounded-full bg-white/10 px-4 py-2 text-xs font-semibold text-white shadow-[inset_0_1px_0_rgb(255_255_255/0.18)] hover:bg-white/20"
-      >
-        المظهر
-      </button>
       <div
-        className="login-compact stagger relative mx-auto flex min-h-full w-full max-w-md flex-col justify-center px-6"
+        className="login-compact stagger relative mx-auto flex min-h-full w-full max-w-md flex-col justify-center px-6 lg:grid lg:max-w-5xl lg:grid-cols-2 lg:items-center lg:gap-x-14 lg:px-10"
         style={{
-          paddingTop: "calc(env(safe-area-inset-top) + 4rem)",
+          paddingTop: "calc(env(safe-area-inset-top) + 2.5rem)",
           paddingBottom: "max(env(safe-area-inset-bottom), 1.5rem)",
         }}
       >
+        <div className="login-intro">
         <h1 className="space-y-4">
           <BrandSignature width={224} className="h-auto w-44 sm:w-56" priority />
           <span className="title-md block text-white">
@@ -107,9 +101,10 @@ export function PhoneLogin({ storage, onSignedIn }: { storage: StorageAdapter; o
             </li>
           ))}
         </ul>
-        <SeaHorizon className="login-art -mx-6 mt-4 block h-40 w-[calc(100%+3rem)] sm:h-44" />
+        <SeaHorizon className="login-art -mx-6 mt-4 block h-40 w-[calc(100%+3rem)] sm:h-44 md:h-32 lg:mx-0 lg:mt-8 lg:h-48 lg:w-full" />
+        </div>
 
-        <div className="login-card glass dock-in relative z-10 -mt-10 rounded-[28px] !bg-surface/90 px-6 pb-6 pt-7 text-ink-900">
+        <div className="login-card glass dock-in relative z-10 -mt-10 rounded-[28px] lg:mt-0 !bg-surface/90 px-6 pb-6 pt-7 text-ink-900">
           <Segmented
             value={mode}
             onChange={(m) => {
@@ -251,14 +246,17 @@ export function PhoneLogin({ storage, onSignedIn }: { storage: StorageAdapter; o
         </form>
           )}
         <button type="button" className="mt-2 min-h-11 w-full text-sm font-semibold" onClick={()=>example(true)}>جرّب قسمة قبل التسجيل</button>
+        <button type="button" onClick={() => setTheming(true)} className="min-h-11 w-full text-xs font-semibold text-ink-500 hover:text-ink-700">
+          تغيير المظهر
+        </button>
         </div>
       </div>
       <Sheet open={demo} onClose={()=>example(false)} title="تجربة قسمة لثلاثة أشخاص">
         <div className="space-y-4 pb-6">
-          <p>دفع أحمد ٣٠٠ ريال عن الجميع. الحساب ٢٤٠ ريالًا للوجبة و٦٠ ريالًا للحلوى.</p>
+          <p>دفع أحمد 300 ريال عن الجميع. الحساب 240 ريالًا للوجبة و60 ريالًا للحلوى.</p>
           <button className="min-h-12 w-full rounded-xl bg-teal-50 text-teal-900" aria-pressed={third} onClick={()=>include(!third)}>{third?"استبعد سارة من الحلوى":"أشرك سارة في الحلوى"}</button>
           <div aria-live="polite"><p>نصيب أحمد {third?100:110} ريال</p><p>يحوّل خالد لأحمد {third?100:110} ريال</p><p>تحوّل سارة لأحمد {third?100:80} ريال</p></div>
-          <p>{third?"الحلوى موزعة على الثلاثة، ٢٠ ريالًا لكل شخص.":"سارة تشارك في الوجبة فقط. الحلوى على أحمد وخالد بالتساوي."}</p>
+          <p>{third?"الحلوى موزعة على الثلاثة، 20 ريالًا لكل شخص.":"سارة تشارك في الوجبة فقط. الحلوى على أحمد وخالد بالتساوي."}</p>
           <Button className="w-full" onClick={()=>{example(false);setMode("signup")}}>إنشاء حساب</Button>
         </div>
       </Sheet>

@@ -684,7 +684,7 @@ h1, h2, h3, h4, p, li, figcaption { text-wrap: pretty; }
 .bill-book input:not([hidden]),.bill-book textarea,.bill-book select {display:block;width:100%;max-width:100%;min-width:0;margin-top:.3rem;border:1px solid var(--color-sand-300);background:var(--color-surface);color:inherit;padding:.65rem;border-radius:.75rem;font-size:16px}
 .bill-book label {min-width:0;flex:1 1 8rem}
 .bill-book .bill-msg:not(:empty){padding:.8rem;border-radius:.8rem;position:sticky;top:.5rem;z-index:2;background:var(--color-saffron-100);color:var(--color-saffron-800);margin-block:.6rem}
-@media(max-width:480px),(max-height:740px){
+@media(max-width:480px),(max-height:740px) and (max-width:1023px){
   .login-compact .benefits {display:none}
   .login-compact .login-art {height:5.5rem;margin-top:.25rem}
   .login-compact .login-card {padding:1rem;margin-top:-1.6rem}
@@ -694,4 +694,9 @@ h1, h2, h3, h4, p, li, figcaption { text-wrap: pretty; }
 @media print {
   .bill-book header,.bill-book>p,.bill-book .bill-msg,.bill-book button,.bill-book a,.bill-book img,.bill-book .bill-row {display:none!important}
   .bill-book article {border:1px dashed #333;background:white;color:black;break-inside:avoid}
+}
+
+/* شاشة الدخول على الكمبيوتر: الموج يتلاشى عند الحواف بدل الحد الحاد */
+@media (min-width:1024px){
+  .login-compact .login-art{-webkit-mask-image:linear-gradient(90deg,transparent,#000 14%,#000 86%,transparent);mask-image:linear-gradient(90deg,transparent,#000 14%,#000 86%,transparent)}
 }

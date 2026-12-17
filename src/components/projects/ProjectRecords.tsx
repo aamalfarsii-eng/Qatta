@@ -49,7 +49,7 @@ export function ProjectRecords({updateItems,editItem,bundle,seed,clear,add}:{upd
    let attachment=draft.attachment;
    if(file){
     const ext=({"application/pdf":"pdf","image/jpeg":"jpg","image/png":"png","image/webp":"webp"} as Record<string,string>)[file.type];
-    if(!ext||file.size>10485760){say("اختر صورة أو PDF بحد أقصى ١٠ ميجابايت.");return}
+    if(!ext||file.size>10485760){say("اختر صورة أو PDF بحد أقصى 10 ميجابايت.");return}
     attachment=event_id+"/"+uuid()+"."+ext;
     const up=await db.storage.from("project-docs").upload(attachment,file);
     if(up.error){say("لم يُرفع الملف. تحقق من الاتصال والصلاحيات.");return}
@@ -68,7 +68,7 @@ export function ProjectRecords({updateItems,editItem,bundle,seed,clear,add}:{upd
  const patch=(x:Partial<Entry>)=>setDraft(d=>d?{...d,...x}:null);
  const [query,search]=useState(""),[filter,choose]=useState("");
  const day=today(),soon=new Date(Date.parse(day)+30*86400000).toISOString().slice(0,10);
- const status=(w:string|null)=>!w?"":w<day?"منتهٍ":w===day?"ينتهي اليوم":w<=soon?"ينتهي خلال ٣٠ يومًا":"ساري";
+ const status=(w:string|null)=>!w?"":w<day?"منتهٍ":w===day?"ينتهي اليوم":w<=soon?"ينتهي خلال 30 يومًا":"ساري";
  const norm=(s:string)=>s.toLowerCase().replace(/[أإآ]/g,"ا").replace(/[ً-ٟـ]/g,"").trim();
  const [supplier,selectSupplier]=useState("");
  const suppliers=new Map<string,Entry[]>();
@@ -94,7 +94,7 @@ export function ProjectRecords({updateItems,editItem,bundle,seed,clear,add}:{upd
  {!db?<p>يتطلب ملف المشروع تسجيل الدخول السحابي.</p>:<>
  <div className="my-2 flex flex-wrap gap-1">{(["contract","proof","plan","history"] as const).map((k,i)=><button key={k} disabled={busy} aria-pressed={tab===k} className={tab===k?"rounded-xl bg-teal-800 p-2 text-white":btn} onClick={()=>{if(draft&&!confirm("ترك التعديلات غير المحفوظة؟"))return;setDraft(null);setFile(null);search("");choose("");selectSupplier("");setTab(k);say("");reload(n=>n+1)}}>{["العقود","التوثيق","التوصيات","السجل"][i]}</button>)}</div>
  <p role="status">{msg}</p>
- {tab==="history"?<><p>آخر ١٠٠ عملية على المهام والمصاريف وملف المشروع منذ تفعيل السجل</p>
+ {tab==="history"?<><p>آخر 100 عملية على المهام والمصاريف وملف المشروع منذ تفعيل السجل</p>
  {ready&&logs.map(l=><p key={l.id} className="border-b border-sand-100 py-2">{l.actor_name||"غير محدد"} · {actions[l.action]} {names[l.source]} · {l.label}<small className="block">{new Date(l.created_at).toLocaleString("ar-SA-u-ca-gregory")}</small></p>)}
  {ready&&!logs.length&&<p>لا توجد عمليات بعد.</p>}</>:<>
  {tab==="contract"&&<p className="my-2">احفظ العقد ثم وزّع قيمته على المراحل أو اربط دفعات مسجّلة. تدخل البنود الموزّعة فقط في الميزانية.</p>}
@@ -118,7 +118,7 @@ export function ProjectRecords({updateItems,editItem,bundle,seed,clear,add}:{upd
    <p>قيمة العقود {value===null?"غير مكتملة":fmt(value)} · المدفوع {fmt(paid)}</p>
    {balance!==null&&<p>{balance<0?"زيادة مدفوعة ":"المتبقي "}{fmt(Math.abs(balance))}</p>}
    {overdue.length>0&&<p className="font-bold text-red-800">دفعات متأخرة ({overdue.length}) · {fmt(sum(overdue.map(i=>itemPlannedBase(i,cur)-(itemActualBase(i,cur)??0))))}</p>}
-   {warranties.length>0&&<p>ضمانات تنتهي خلال ٣٠ يومًا · {warranties.length}</p>}
+   {warranties.length>0&&<p>ضمانات تنتهي خلال 30 يومًا · {warranties.length}</p>}
    {selected&&<><small>الملخص يشمل كل عقود الجهة بصرف النظر عن فلاتر القائمة.</small>
    {overdue.map(i=><button className="block w-full border-t py-2 text-start" key={i.id} onClick={()=>editItem(i)}>{bundle.event.phases?.find(p=>p.id===i.phaseId)?.title||"بدون مرحلة"} · {i.title} · {formatDate(i.dueDate)} · مراجعة الدفعة</button>)}
    {warranties.map(c=><p key={c.id}>{c.title} · نهاية الضمان {formatDate(c.warranty)}</p>)}</>}
@@ -127,7 +127,7 @@ export function ProjectRecords({updateItems,editItem,bundle,seed,clear,add}:{upd
  </section>}
  {!draft&&<div className="my-3 space-y-2">
  <input type="search" className={field} aria-label="بحث في القسم" placeholder="ابحث بالعنوان أو التفاصيل أو المرحلة" value={query} onChange={e=>search(e.target.value)}/>
- {tab==="contract"&&<select className={field} aria-label="تصفية الضمان" value={filter} onChange={e=>choose(e.target.value)}><option value="">كل العقود</option><option value="soon">ضمان ينتهي خلال ٣٠ يومًا</option><option value="expired">ضمان منتهٍ</option></select>}
+ {tab==="contract"&&<select className={field} aria-label="تصفية الضمان" value={filter} onChange={e=>choose(e.target.value)}><option value="">كل العقود</option><option value="soon">ضمان ينتهي خلال 30 يومًا</option><option value="expired">ضمان منتهٍ</option></select>}
  </div>}
  {tab==="proof"&&!draft&&<>
  <div className="mb-3 flex flex-wrap gap-2">
@@ -154,7 +154,7 @@ export function ProjectRecords({updateItems,editItem,bundle,seed,clear,add}:{upd
  {(tab==="contract"||tab==="proof")&&<><label className="block">المقاول أو المورد<input className={field} list="contractors-list" placeholder="الاسم فقط، لا يلزم حساب" maxLength={160} value={draft.contractor??""} onChange={e=>patch({contractor:e.target.value})}/><datalist id="contractors-list">{Array.from(new Set([...records.map(r=>r.contractor),...bundle.participants.filter(p=>p.projectRole==="contractor").map(p=>p.displayName)].filter(Boolean))).map(n=><option key={n} value={n!}/>)}</datalist></label><label className="block">{tab==="contract"?"قيمة العقد":"المبلغ للتوثيق فقط"} ({bundle.event.baseCurrency})<input className={field} type="number" min="0" step="any" value={draft.amount??""} onChange={e=>patch({amount:e.target.value?Number(e.target.value):null})}/></label>
  <label className="block">انتهاء الضمان<input className={field} type="date" value={draft.warranty||""} onChange={e=>patch({warranty:e.target.value||null})}/></label></>}
  {draft.attachment&&<p>المرفق محفوظ في التخزين. لا حاجة لإعادة رفعه.</p>}
- {!draft.attachment&&<label className="block">صورة أو PDF حتى ١٠ ميجابايت<input className={field} type="file" accept="image/jpeg,image/png,image/webp,application/pdf" onChange={e=>setFile(e.target.files?.[0]||null)}/></label>}
+ {!draft.attachment&&<label className="block">صورة أو PDF حتى 10 ميجابايت<input className={field} type="file" accept="image/jpeg,image/png,image/webp,application/pdf" onChange={e=>setFile(e.target.files?.[0]||null)}/></label>}
  <button className={btn} disabled={tab==="proof"&&draft.title.startsWith(quote)&&(!draft.contractor?.trim()||!draft.title.slice(quote.length).trim()||draft.amount==null)||!draft.title.trim()||(draft.amount??0)<0} onClick={()=>void save()}>{busy?"جارٍ الحفظ…":"حفظ"}</button>
  <button className="p-2" onClick={()=>{setDraft(null);setFile(null)}}>إلغاء</button>
  </fieldset>}

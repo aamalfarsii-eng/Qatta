@@ -40,7 +40,7 @@ function Preview({file,title}:{file:Blob;title:string}) {
   const [shown,show]=useState(false);
   return <><button type="button" onClick={()=>show(true)}>عرض الفاتورة</button>{shown&&<BillViewer file={file} title={title} onClose={()=>show(false)}/>}</>;
 }
-const filters=["الكل","ضمان سارٍ","ينتهي خلال ٣٠ يومًا","منتهي","غير محدد"];
+const filters=["الكل","ضمان سارٍ","ينتهي خلال 30 يومًا","منتهي","غير محدد"];
 import type {EventSummary} from "@/types/budget";
 
 export default function Bills({owner,close,events=[],current,initialFiles,long,seed,syncLabel,send}:{owner:string;close:()=>void;events?:EventSummary[];current?:string;initialFiles?:File[];long?:boolean;seed?:Partial<Bill>;syncLabel?:string;send?:(id:string[],bill:Bill)=>Promise<void>}) {
@@ -110,9 +110,9 @@ export default function Bills({owner,close,events=[],current,initialFiles,long,s
   // فواتير جديدة: كل ملف فاتورة لحالها، إلا لو اخترت إنها صفحات لفاتورة وحدة طويلة
   function pick(group:File[],start=false,pages=false){
     if(!group.length)return;
-    if(group.length>10)return say("الحد ١٠ فواتير في المرة.");
+    if(group.length>10)return say("الحد 10 فواتير في المرة.");
     if(pages&&group.length>1){
-      if(group.length>5||group.some(f=>!f.type.startsWith("image/")))return say("الفاتورة الطويلة حتى ٥ صور.");
+      if(group.length>5||group.some(f=>!f.type.startsWith("image/")))return say("الفاتورة الطويلة حتى 5 صور.");
       setLater([]);setCount(0);
       void run(async()=>{const f=await (await import("@/lib/unifiedReader")).combine(group);auto.current=start;attach(f,true)},"تعذّر دمج الصور.");
       return;
@@ -122,7 +122,7 @@ export default function Bills({owner,close,events=[],current,initialFiles,long,s
   // تغيير مرفق الفاتورة المفتوحة
   function replace(group:File[]){
     if(!group.length)return;
-    if(group.length>5||group.length>1&&group.some(f=>!f.type.startsWith("image/")))return say("اختر حتى ٥ صور أو ملف PDF واحدًا.");
+    if(group.length>5||group.length>1&&group.some(f=>!f.type.startsWith("image/")))return say("اختر حتى 5 صور أو ملف PDF واحدًا.");
     if(group.length===1){attach(group[0]);return}
     void run(async()=>{const f=await (await import("@/lib/unifiedReader")).combine(group);attach(f)},"اختر ملف PDF واحدًا أو حتى خمس صور");
   }
@@ -133,7 +133,7 @@ export default function Bills({owner,close,events=[],current,initialFiles,long,s
   }
   function syncCloud(mode:"sync"|"remove"){
     if(!db)return;
-    if(mode==="sync"&&(pass.length<10||pass!==again))return say("اكتب كلمة مرور النسخة وأكّدها، ١٠ أحرف على الأقل.");
+    if(mode==="sync"&&(pass.length<10||pass!==again))return say("اكتب كلمة مرور النسخة وأكّدها، 10 أحرف على الأقل.");
     if(!confirm(mode==="remove"?"حذف النسخة اليدوية القديمة؟ ستبقى الفواتير المحفوظة هنا.":"استعادة الفواتير الناقصة من النسخة القديمة؟ قد تعود الفواتير المحذوفة."))return;
     void run(async()=>{
       try{say(await transferArchive(owner,db,mode,pass))}
@@ -142,7 +142,7 @@ export default function Bills({owner,close,events=[],current,initialFiles,long,s
   }
   function attach(f?:File,anew=false){
     if(!f)return;
-    if(!files.includes(f.type)||!f.size||f.size>limit){say("اختر صورة JPEG أو PNG أو WebP أو ملف PDF حتى ١٠ ميجابايت.");return}
+    if(!files.includes(f.type)||!f.size||f.size>limit){say("اختر صورة JPEG أو PNG أو WebP أو ملف PDF حتى 10 ميجابايت.");return}
     if(!draft||anew){choose(current?[current]:[]);archive(!current);reset(anew);set({...fresh(paper),date:"",currency:"",filename:f.name})}else change({filename:f.name});
     setFile(f);setEdit(true);say("");
   }
@@ -243,7 +243,7 @@ export default function Bills({owner,close,events=[],current,initialFiles,long,s
         </div>)}
       </details>}
       {!draft&&alerts.length>0&&<details className="my-3 rounded-2xl border p-3">
-        <summary className="cursor-pointer font-bold">ضمانات تنتهي خلال ٣٠ يومًا ({alerts.length}) · أقربها {alerts[0].days===0?"اليوم":"بعد "+alerts[0].days+" يوم"}</summary>
+        <summary className="cursor-pointer font-bold">ضمانات تنتهي خلال 30 يومًا ({alerts.length}) · أقربها {alerts[0].days===0?"اليوم":"بعد "+alerts[0].days+" يوم"}</summary>
         {alerts.map(({b,p,days},i)=><button type="button" key={i} className="mt-2 block w-full break-words text-right" onClick={()=>open(b)}>
           <strong>{p.name}</strong> · {b.vendor} · {paperLabel(b)}<br/>{days===0?"ينتهي اليوم":days===1?"ينتهي غدًا":"متبقي "+days+" يوم"} · <bdi>{p.until}</bdi>
         </button>)}
@@ -269,7 +269,7 @@ export default function Bills({owner,close,events=[],current,initialFiles,long,s
           <label>كلمة مرور مستقلة للنسخة<input type="password" autoComplete="new-password" value={pass} onChange={e=>password(e.target.value)}/></label>
           <label>تأكيد كلمة المرور عند التصدير<input type="password" autoComplete="new-password" value={again} onChange={e=>confirmPass(e.target.value)}/></label>
           {cloud&&<section><h2>نسخة سابقة بكلمة مرور</h2><div className="bill-row"><button onClick={()=>syncCloud("sync")}>استعادة النسخة القديمة</button><button onClick={()=>syncCloud("remove")}>حذف النسخة القديمة</button></div></section>}
-          <button disabled={!rows.length} onClick={()=>{if(pass.length<10||pass!==again)return say("اكتب ١٠ أحرف على الأقل وأكّد كلمة المرور.");void run(async()=>{download(await backup(db!,rows,pass),"Hasba-"+localDay()+".hsb");password("");confirmPass("");say("تم تجهيز النسخة. تأكد من حفظ الملف.")})}}>تصدير نسخة مشفّرة</button>
+          <button disabled={!rows.length} onClick={()=>{if(pass.length<10||pass!==again)return say("اكتب 10 أحرف على الأقل وأكّد كلمة المرور.");void run(async()=>{download(await backup(db!,rows,pass),"Hasba-"+localDay()+".hsb");password("");confirmPass("");say("تم تجهيز النسخة. تأكد من حفظ الملف.")})}}>تصدير نسخة مشفّرة</button>
           <label>استعادة ملف HSB<input type="file" accept=".hsb" onChange={e=>{const f=e.target.files?.[0];e.target.value="";if(!f||!pass)return say("أدخل كلمة مرور النسخة أولًا.");void run(async()=>{const [added,skipped,changed]=await restore(db!,f,pass);setPaper(await nextPaper(db!));setRows(await list(db!));password("");confirmPass("");say("تمت إضافة "+added+" وتجاوز "+skipped+" من الأرقام الموجودة."+(changed?" أرقام أعيد تخصيصها: "+changed:""))},"تعذّرت الاستعادة. تحقّق من الملف وكلمة المرور ومساحة التخزين.")}}/></label>
         </details>
     <details><summary>أين تُحفظ فواتيري؟</summary>
@@ -295,7 +295,7 @@ export default function Bills({owner,close,events=[],current,initialFiles,long,s
           <div className="bill-row"><label>الإجمالي<input inputMode="decimal" value={draft.amount} onChange={e=>change({amount:e.target.value})}/></label>
           <label>العملة<select value={draft.currency} onChange={e=>change({currency:e.target.value})}><option value="">اختر العملة</option>{SUPPORTED_CURRENCIES.map(c=><option key={c} value={c}>{c==="SAR"?"ريال سعودي":c}</option>)}</select></label></div>
           <label>الضريبة<input inputMode="decimal" placeholder="ضمن الإجمالي" value={draft.tax||""} onChange={e=>change({tax:e.target.value})}/></label>
-          <label>مكان النسخة الورقية<input placeholder="الدولاب ١ · الملف الأزرق · الجيب ٤" value={draft.folder} onChange={e=>change({folder:e.target.value})}/></label>
+          <label>مكان النسخة الورقية<input placeholder="الدولاب 1 · الملف الأزرق · الجيب 4" value={draft.folder} onChange={e=>change({folder:e.target.value})}/></label>
           <label>ملاحظات<input value={draft.notes} onChange={e=>change({notes:e.target.value})}/></label>
           <h2>المنتجات والضمان</h2>
           {draft.products.map((p,i)=><section key={i}>

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { LegalPage } from "@/components/legal/LegalPage";
 
-export const metadata: Metadata = { title: "شروط الاستخدام — حسبة" };
+export const metadata: Metadata = { title: "شروط الاستخدام — حسبة", alternates: { canonical: "/terms" } };
 
 export default function TermsPage() {
   return (

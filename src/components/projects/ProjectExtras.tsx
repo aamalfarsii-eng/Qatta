@@ -27,7 +27,7 @@ export function Analysis({bundle,r,topic,keep}:Props&{topic:number;keep:(v:strin
    const res=await fetch("/api/project-analysis",{method:"POST",body,signal:ctl.signal,headers:{"Content-Type":"application/json",Authorization:"Bearer "+token}});
    const data=await res.json();
    if(!ctl.signal.aborted)setOk(res.ok);
-   if(!ctl.signal.aborted)setAnswer(res.ok?data.answer:res.status===429?"انتظر ١٢ ثانية ثم أعد المحاولة.":res.status===403?"التحليل متاح لمالك المشروع ومديره.":res.status===401?"أعد تسجيل الدخول.":"تعذر التحليل السحابي. التوصية المحلية متاحة أعلاه.");
+   if(!ctl.signal.aborted)setAnswer(res.ok?data.answer:res.status===429?"انتظر 12 ثانية ثم أعد المحاولة.":res.status===403?"التحليل متاح لمالك المشروع ومديره.":res.status===401?"أعد تسجيل الدخول.":"تعذر التحليل السحابي. التوصية المحلية متاحة أعلاه.");
   }catch{if(!ctl.signal.aborted)setAnswer("تعذر الاتصال. حاول مجددًا.")}
   finally{clearTimeout(timer);if(active.current===ctl){setBusy(false);if(ctl.signal.aborted)setAnswer("انتهت مهلة الاتصال.")}}
  }

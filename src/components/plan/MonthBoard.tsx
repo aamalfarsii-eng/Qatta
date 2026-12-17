@@ -109,7 +109,7 @@ export function MonthBoard({ ctx, lastKnown }: { ctx: PlanCtx; lastKnown: string
     <div className="space-y-4">
       {!needsStart&&alerts.length>0&&<details className="rounded-2xl bg-surface p-4 text-sm">
         <summary className="cursor-pointer font-bold">مصروفات أعلى من المعتاد · {alerts.length}</summary>
-        <p className="my-2">مصروفات غير خاصة زادت ٥٠٪ على الأقل عن وسيط الأشهر الثلاثة السابقة لنفس الاسم والنوع. قد تكون الزيادة مقصودة.</p>
+        <p className="my-2">مصروفات غير خاصة زادت 50٪ على الأقل عن وسيط الأشهر الثلاثة السابقة لنفس الاسم والنوع. قد تكون الزيادة مقصودة.</p>
         {alerts.map((a,i)=><p key={i} className="border-t py-2 break-words"><bdi>{a.title}</bdi> · {money(a.current)} مقارنةً بـ {money(a.typical)} · زيادة {money(a.increase)}</p>)}
       </details>}
       {!needsStart&&lines.length>0&&<details className="rounded-2xl bg-surface p-4 text-sm">

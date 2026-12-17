@@ -7,10 +7,7 @@ import { BrandMark } from "@/components/brand/BrandMark";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { EventBundle, EventSummary, Profile } from "@/types/budget";
 import { PhoneLogin } from "@/components/auth/PhoneLogin";
-import { EventsDashboard, type DashboardSection } from "@/components/events/EventsDashboard";
-import { PlanHome } from "@/components/plan/PlanHome";
-import { MyTasks } from "@/components/projects/MyTasks";
-import { EventWorkspace } from "@/components/events/EventWorkspace";
+import type { DashboardSection } from "@/components/events/EventsDashboard";
 import type { TalkFocus } from "@/lib/talkCore";
 import { useToast } from "@/components/ui";
 import { copyEventPlan,createEventBundle, touch, type NewEventInput } from "@/lib/factory";
@@ -24,6 +21,12 @@ import dynamic from "next/dynamic";
 import type { Bill } from "@/lib/bills";
 import {listenBills} from "@/lib/autoBills";
 import {myRole,canLead} from "@/lib/project";
+// أقسام التطبيق لا تُحمَّل في شاشة الدخول: تنزل بعد الدخول فقط (تقليل جافاسكربت أول زيارة)
+const Loading=()=> <p className="p-6 text-center text-sm opacity-70">جارٍ الفتح…</p>;
+const EventsDashboard=dynamic(()=>import("@/components/events/EventsDashboard").then(m=>m.EventsDashboard),{ssr:false,loading:Loading});
+const EventWorkspace=dynamic(()=>import("@/components/events/EventWorkspace").then(m=>m.EventWorkspace),{ssr:false,loading:Loading});
+const PlanHome=dynamic(()=>import("@/components/plan/PlanHome").then(m=>m.PlanHome),{ssr:false,loading:Loading});
+const MyTasks=dynamic(()=>import("@/components/projects/MyTasks").then(m=>m.MyTasks),{ssr:false});
 const Bills=dynamic(()=>import("@/components/bills/Bills"),{ssr:false,loading:()=> <p>جارٍ فتح فواتيري…</p>});
 import {isMonthly,latestMonthKey} from "@/lib/monthly";
 import {watchAutoTheme} from "@/lib/theme";
@@ -67,6 +70,12 @@ export default function Home() {
 
   // بدء التشغيل: استعادة الجلسة (العنوان الحقيقي يظهر فقط بعد تجاوز بوابة الوصول)
   useEffect(() => {
+    // مستخدم سبق له الدخول على هذا الجهاز: نبدأ تنزيل اللوحة بالتوازي مع استعادة الجلسة
+    try {
+      if (Object.keys(window.localStorage).some(k => k.startsWith("sb-") || k === "qatta:v1:db")) {
+        void import("@/components/events/EventsDashboard");
+      }
+    } catch {}
     storage
       .getCurrentProfile()
       .then(setProfile)

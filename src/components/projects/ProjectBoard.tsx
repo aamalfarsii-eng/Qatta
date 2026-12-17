@@ -471,7 +471,7 @@ function PhasePanel({
         </div>
       </div>
 
-      <Field label="وزن المرحلة في الإنجاز" hint="الوزن ٢ يعادل ضعف مرحلة وزنها ١. كل المراحل تبدأ بوزن متساوٍ.">
+      <Field label="وزن المرحلة في الإنجاز" hint="الوزن 2 يعادل ضعف مرحلة وزنها 1. كل المراحل تبدأ بوزن متساوٍ.">
         <TextInput key={phase.id+"-"+phase.progressWeight} type="number" min={1} max={100} disabled={!manage} defaultValue={phase.progressWeight||1} onBlur={e=>{const n=Number(e.target.value);if(n>=1&&n<=100&&Number.isInteger(n))onPatch({progressWeight:n});else e.target.value=String(phase.progressWeight||1)}}/>
       </Field>
       <div className="grid gap-3 sm:grid-cols-3">

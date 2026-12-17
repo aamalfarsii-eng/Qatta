@@ -6,6 +6,7 @@ import "@fontsource/ibm-plex-sans-arabic/400.css";
 import "@fontsource/ibm-plex-sans-arabic/500.css";
 import "@fontsource/ibm-plex-sans-arabic/600.css";
 import "./globals.css";
+import { siteIndexable } from "@/lib/seo";
 import { THEME_BOOT } from "@/lib/theme";
 import { GalleryWall } from "@/components/art/GalleryWall";
 import { NativeContactPicker } from "@/components/participants/NativeContactPicker";
@@ -24,8 +25,17 @@ export function generateMetadata(): Metadata {
     description: "خطط ميزانية سفرتك أو مناسبتك، قارن المخطط بالفعلي، وقسّم القطة بين المشاركين بأقل عدد من التحويلات.",
     applicationName: "حسبة",
     metadataBase,
-    openGraph: { locale: "ar_SA", type: "website", siteName: "حسبة" },
-    robots: { index: false, follow: false },
+    alternates: { canonical: "/" },
+    openGraph: {
+      locale: "ar_SA",
+      type: "website",
+      siteName: "حسبة",
+      title: "حسبة — ميزانية الرحلات والمناسبات والقطة",
+      description: "خطط الميزانية، قارن المخطط بالفعلي، وقسّم القطة بأقل عدد من التحويلات.",
+      images: [{ url: "/icon-512.png", width: 512, height: 512, alt: "حسبة" }],
+    },
+    twitter: { card: "summary", title: "حسبة", images: ["/icon-512.png"] },
+    robots: siteIndexable() ? { index: true, follow: true } : { index: false, follow: false },
     icons: { icon: "/icon-192.png?v=5", apple: "/apple-icon.png?v=5" },
     appleWebApp: { capable: true, title: "حسبة", statusBarStyle: "black-translucent" },
   };
