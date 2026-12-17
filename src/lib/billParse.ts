@@ -1,6 +1,7 @@
 import {extractAmount,extractCurrency,extractDate,extractVendor} from "./parseExpense.ts";
 import {toLatinDigits} from "./phone.ts";
 import {expiry,localDay,type Product} from "./bills.ts";
+import {isTaxLine,taxFromLines} from "./receiptTax.ts";
 
 // Some PDFs expose font glyph IDs instead of Unicode. Do not guess their mapping.
 export function unreadableLine(value:string){
@@ -78,6 +79,7 @@ export function parseBill(input:string,filename="",ocr=false){
  const products:Product[]=[];
  const productName=(l:string)=>{
   if(/\btotal\b|الاجمالي|الإجمالي/i.test(l))return "";
+  if(isTaxLine(l.replace(/[\d.,٫%٪:()\s]+$/,"")))return "";
   if(/^(total|vat|tax|discount|subtotal|change|payment|amount|الإجمالي|المجموع|الضريبة|ضمان|warranty|serial|رقم)/i.test(l))return "";
   const row=l.match(/^(.{3,85}?)\s+\d{1,3}\s+\d+[.٫]\d{2}(?:\s+\d+[.٫]\d{2})+/);
   if(row&&/\p{L}{2}/u.test(row[1]))return row[1];
@@ -103,5 +105,6 @@ export function parseBill(input:string,filename="",ocr=false){
   products.push({sku,price,name:name.split(/\s+\d+\s+\d+[.٫]/)[0].trim(),serial,until:end?extractDate(end)||"":date&&duration?expiry(date,duration):""});
  }
  const receipt=jarir&&!ocr?text.match(/Receipt No\.?\s*:\s*(\d+)\b/i)?.[1]:"";
- return {vendor,date,amount,currency,invoiceNumber,receipt,products};
+ const tax=taxFromLines(lines);
+ return {vendor,date,amount,currency,invoiceNumber,receipt,products,tax:amount!=null&&tax!=null&&tax<amount?tax:null};
 }

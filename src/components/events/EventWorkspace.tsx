@@ -56,7 +56,7 @@ export function EventWorkspace({ taskFocus,onTaskSaved, openBills,incoming,clear
 }: {
   taskFocus?:string;
   onTaskSaved:(task:import("@/types/project").ProjectTask,deleted:boolean)=>void;
-  incoming?:Bill;clearIncoming:()=>void;openBills:(files?:File[],seed?:Partial<Bill>)=>void;
+  incoming?:Bill;clearIncoming:()=>void;openBills:(files?:File[],seed?:Partial<Bill>,long?:boolean)=>void;
   bundle: EventBundle;
   focus?: (TalkFocus & { n: number }) | null;
   profile: Profile;
