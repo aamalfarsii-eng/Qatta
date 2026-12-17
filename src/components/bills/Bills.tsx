@@ -12,6 +12,7 @@ import { SUPPORTED_CURRENCIES } from "@/types/budget";
 import { toLatinDigits } from "@/lib/phone";
 import { cloudAvailable,transferArchive } from "@/lib/billCloud";
 import {productLabel} from "@/lib/productLabel";
+import {BarcodeScan} from "./BarcodeScan";
 import {cleanQty,qtyField,qtyOf,rescale,unitPrice} from "@/lib/quantity";
 import { parseBill,unreadableLine } from "@/lib/billParse";
 import { duplicateGroups, backup, restore, openArchive, commit, original, list, numberForBill, paperLabel, nextPaper, normalize, remaining, localDay, expiry, files, limit, type Bill, type Product } from "@/lib/bills";
@@ -218,7 +219,7 @@ export default function Bills({owner,close,openEvent,events=[],current,initialFi
   const todayKey=localDay();
   const duplicates=useMemo(()=>duplicateGroups(rows),[rows]);
   const alerts=draft?[]:rows.flatMap(b=>b.products.map(p=>({b,p,days:remaining(p.until,todayKey)}))).filter(a=>a.days!==null&&a.days>=0&&a.days<=30).sort((a,b)=>a.days!-b.days!);
-  const found=rows.filter(b=>matches(b,filter)&&[paperLabel(b),b.id,b.vendor,b.receipt||"",b.ref,b.amount,b.currency,b.folder,b.notes,b.date,...b.products.flatMap(p=>[p.name,p.printed||"",productLabel(p.name,p.sku),p.serial,p.until,p.sku||""])].some(s=>normalize(s).includes(normalize(q))));
+  const found=rows.filter(b=>matches(b,filter)&&[paperLabel(b),b.id,b.vendor,b.receipt||"",b.ref,b.amount,b.currency,b.folder,b.notes,b.date,...b.products.flatMap(p=>[p.name,p.printed||"",productLabel(p.name,p.sku),p.serial,p.until,p.sku||"",p.barcode||""])].some(s=>normalize(s).includes(normalize(q))));
   function open(b:Bill){
     choose(current?[current]:[]);void run(async()=>{const blob=b.filename?await original(db!,b.id):undefined;setFile(blob);set({...b,products:b.products.map(localize)});window.scrollTo(0,0)});
   }
@@ -272,7 +273,8 @@ export default function Bills({owner,close,openEvent,events=[],current,initialFi
           <strong>{p.name}</strong> · {b.vendor} · {paperLabel(b)}<br/>{days===0?"ينتهي اليوم":days===1?"ينتهي غدًا":"متبقي "+days+" يوم"} · <bdi>{p.until}</bdi>
         </button>)}
       </details>}
-      {!draft?<><input type="search" aria-label="بحث الفواتير" placeholder="المتجر، المنتج، الرقم، مكان الورقة…" value={q} onChange={e=>search(e.target.value)}/>
+      {!draft?<><div className="flex items-center gap-2"><input className="min-w-0 flex-1" type="search" aria-label="بحث الفواتير" placeholder="المتجر، المنتج، الرقم، مكان الورقة…" value={q} onChange={e=>search(e.target.value)}/>
+        <BarcodeScan label="ابحث بباركود المنتج" onCode={c=>search(c)} onMessage={say}/></div>
         <div className="my-3 grid grid-cols-2 gap-2 text-sm sm:grid-cols-3">{filters.map((f,i)=>{const n=rows.filter(b=>matches(b,i)).length;return <button key={i} aria-pressed={filter===i} className={cx("bill-filter",!n&&filter!==i&&"opacity-60")} onClick={()=>select(i)}>{f} <span className="bill-count num">{n}</span></button>})}</div>
         {found.length>0&&<div className="bill-export my-2 flex items-center gap-2 text-sm"><span className="text-ink-500">تصدير {found.length===rows.length?"الكل":"النتائج ("+found.length+")"}:</span>
           <button type="button" onClick={()=>{download(new Blob([billsCsv(found,localDay())],{type:"text/csv;charset=utf-8"}),"fawateer-"+localDay()+".csv");say("نُزّل ملف Excel (CSV).")}}>Excel</button>
@@ -329,6 +331,7 @@ export default function Bills({owner,close,openEvent,events=[],current,initialFi
           {draft.products.map((p,i)=><section key={i}>
             <label>الصنف {i+1} كما في الفاتورة<input dir="auto" value={p.printed??p.name} onChange={e=>product(i,{printed:e.target.value,...(!p.name||p.name===p.printed?{name:e.target.value}:{})})}/></label>
             <label>الترجمة العربية<input value={p.name} onChange={e=>product(i,{printed:p.printed??p.name,name:e.target.value})}/></label>
+            <label>باركود المنتج<span className="flex items-center gap-2"><input className="min-w-0 flex-1" dir="ltr" inputMode="numeric" value={p.barcode||""} onChange={e=>product(i,{barcode:e.target.value})}/><BarcodeScan label={"صوّر باركود الصنف "+(i+1)} onCode={c=>product(i,{barcode:c})} onMessage={say}/></span></label>
             <div className="bill-row"><label>رقم الصنف<input dir="ltr" value={p.sku||""} onChange={e=>product(i,{sku:e.target.value})}/></label>
             <label>الكمية<input inputMode="decimal" placeholder="1" value={p.qty??""} onChange={e=>{const to=cleanQty(e.target.value)??1,total=Number(p.price);product(i,{qty:e.target.value,...(p.price&&Number.isFinite(total)&&to!==qtyOf(p)?{price:String(rescale(total,qtyOf(p),to,draft.currency))}:{})})}}/></label></div>
             <label>إجمالي الصنف{qtyOf(p)!==1&&Number(p.price)>0&&<small> · سعر الوحدة {unitPrice(Number(p.price),qtyOf(p),draft.currency)}</small>}<input inputMode="decimal" value={p.price||""} onChange={e=>product(i,{price:e.target.value})}/></label>
@@ -346,6 +349,7 @@ export default function Bills({owner,close,openEvent,events=[],current,initialFi
           {draft.products.map((p,i)=><section key={i}><b dir="auto">{p.printed||p.name}</b>{p.printed&&p.printed!==p.name&&<span>{p.name}</span>}
             {p.price&&<p>{qtyOf(p)!==1&&<>الكمية {qtyOf(p)} × {money(String(unitPrice(Number(p.price),qtyOf(p),draft.currency)),draft.currency)} = </>}{money(p.price,draft.currency)}</p>}
             {p.sku&&<p>رقم الصنف · <bdi>{p.sku}</bdi></p>}
+            {p.barcode&&<p>الباركود · <bdi>{p.barcode}</bdi></p>}
             {p.serial&&<p>الرقم التسلسلي · <bdi>{p.serial}</bdi></p>}
             <p>الضمان · {p.until} {badge(p.until)}</p>
           {p.until&&p.until>=localDay()&&<button onClick={()=>reminder(draft,p,i)}>إضافة الضمان للتقويم</button>}</section>)}

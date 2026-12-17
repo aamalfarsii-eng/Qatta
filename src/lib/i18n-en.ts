@@ -1966,6 +1966,17 @@ export const EN: Record<string, string> = {
   "اعتُمد المستخلص": "Claim approved",
   "رُفض المستخلص": "Claim rejected",
   "رجع مسودة للتعديل": "Returned to draft",
+
+  // باركود المنتجات
+  "متصفحك ما يقرأ الباركود من الصور. اكتب الرقم المطبوع تحته:": "Your browser can't read barcodes from photos. Type the number printed under it:",
+  "ما قدرت أقرأ الباركود. صوّره قريب وواضح، أو اكتب الرقم المطبوع تحته:": "Couldn't read the barcode. Take a closer, clearer photo, or type the number printed under it:",
+  "قُرئ الباركود {0}": "Barcode read: {0}",
+  "ابحث بباركود المنتج": "Search by product barcode",
+  "صوّر باركود الصنف {0}": "Scan barcode of item {0}",
+  "باركود المنتج": "Product barcode",
+  "الباركود · {0}": "Barcode · {0}",
+  "الباركود ·": "Barcode ·",
+  "الباركود": "Barcode",
 };
 
 /** نصوص فيها أرقام أو أسماء متغيرة */
