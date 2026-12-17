@@ -41,7 +41,7 @@ import {
   visibleTasks,
 } from "@/lib/project";
 import { ArtLighthouse } from "../art/SeaArt";
-import { Badge, Button, Card, Field, Select, Sheet, TextInput, cx } from "../ui";
+import { AmountInput, Badge, Button, Card, Field, Select, Sheet, TextInput, cx } from "../ui";
 import { Icon } from "../Icon";
 
 const RING: Record<WorkStatus, string> = {
@@ -472,6 +472,9 @@ function PhasePanel({
         </div>
       </div>
 
+      <Field label="ميزانية المرحلة (اختياري)" hint={phase.budget ? (planned > phase.budget ? `المخطط في البنود أعلى من الميزانية بـ ${formatMoney(planned - phase.budget, bundle.event.baseCurrency)}` : `باقي للتخطيط ${formatMoney(phase.budget - planned, bundle.event.baseCurrency)}${actual > phase.budget ? ` · المدفوع تجاوزها بـ ${formatMoney(actual - phase.budget, bundle.event.baseCurrency)}` : ""}`) : "حدّد سقفًا لتظهر المقارنة بالمخطط والمدفوع"}>
+        <AmountInput key={phase.id + "-b-" + (phase.budget ?? "")} value={phase.budget ?? null} nullable disabled={!manage} ariaLabel="ميزانية المرحلة" onCommit={(v) => { if (v !== (phase.budget ?? null) && (v === null || v >= 0)) onPatch({ budget: v }); }} />
+      </Field>
       <Field label="وزن المرحلة في الإنجاز" hint="الوزن 2 يعادل ضعف مرحلة وزنها 1. كل المراحل تبدأ بوزن متساوٍ.">
         <TextInput key={phase.id+"-"+phase.progressWeight} type="number" min={1} max={100} disabled={!manage} defaultValue={phase.progressWeight||1} onBlur={e=>{const n=Number(e.target.value);if(n>=1&&n<=100&&Number.isInteger(n))onPatch({progressWeight:n});else e.target.value=String(phase.progressWeight||1)}}/>
       </Field>

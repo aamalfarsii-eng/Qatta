@@ -72,7 +72,8 @@ export function ProjectOverview({updateItems,add,bundle,edit,openTask,openPhase}
  <span className="flex justify-between gap-2 font-bold"><span>{p.title}</span><b>{p.progress}٪</b></span>
  <span className="text-xs">{p.startDate?formatDate(p.startDate):"بداية غير محددة"} — {p.endDate?formatDate(p.endDate):"نهاية غير محددة"} {p.late?" · متأخرة":""}</span>
  <span className="mt-2 block h-1.5 overflow-hidden rounded-full bg-sand-100"><span className="block h-full bg-teal-700" style={{width:p.progress+"%"}}/></span>
- {breakdown(p)}{p.spent>p.planned&&<span className="n-down text-xs">فوق المخطط بمقدار {money(p.spent-p.planned)}</span>}</button>)}
+ {breakdown(p)}{p.spent>p.planned&&<span className="n-down text-xs">فوق المخطط بمقدار {money(p.spent-p.planned)}</span>}
+ {p.budget?<span className={"block text-xs "+(Math.max(p.planned,p.spent)>p.budget?"n-down":"text-ink-500")}>ميزانية المرحلة {money(p.budget)}{Math.max(p.planned,p.spent)>p.budget?` · تجاوز بـ ${money(Math.max(p.planned,p.spent)-p.budget)}`:` · متاح ${money(p.budget-Math.max(p.planned,p.spent))}`}</span>:null}</button>)}
  {r.unassigned&&<div className="pt-3">بنود بدون مرحلة{breakdown(r.unassigned)}</div>}</>}
  {tab===2&&<div className="pt-3">{edit&&<button className={link} onClick={()=>edit()}>+ جدولة دفعة</button>}
  {!r.payments.length&&<p className="py-4">لا توجد دفعات مفتوحة بمبلغ متبقٍ.</p>}{r.payments.map(payment)}</div>}

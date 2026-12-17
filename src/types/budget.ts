@@ -119,6 +119,8 @@ export interface Settlement {
 
 export interface ProjectPhase {
   progressWeight?: number;
+  /** ميزانية المرحلة بالعملة الأساسية (اختياري؛ تُقارن بالمخطط والمدفوع في بنودها) */
+  budget?: number | null;
   id: string;
   title: string;
   status: "pending" | "active" | "done" | "paused";
