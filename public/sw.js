@@ -2,7 +2,7 @@
    - الصفحات: الشبكة أولًا، وعند الانقطاع آخر نسخة محفوظة.
    - ملفات /_next/static: ثابتة بأسماء مختلفة لكل إصدار، فنقرأها من الكاش أولًا.
    - أي طلب لجهة أخرى (Supabase وغيره) أو غير GET يمر كما هو بدون تخزين. */
-const VERSION = "qatta-sw-v3";
+const VERSION = "qatta-sw-v4";
 const SHELL = VERSION + "-shell";
 const STATIC = VERSION + "-static";
 
