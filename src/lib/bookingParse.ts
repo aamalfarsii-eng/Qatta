@@ -19,6 +19,29 @@ export interface RawBooking {
   price?: number | null;
   currency?: string | null;
   details?: string | null;
+  /** للطيران: كل مسار في التذكرة بالترتيب (ذهاب، ترانزيت، عودة) */
+  legs?: RawLeg[] | null;
+}
+
+export interface RawLeg {
+  fromCity?: string | null;
+  toCity?: string | null;
+  departDate?: string | null;
+  departTime?: string | null;
+  arriveDate?: string | null;
+  arriveTime?: string | null;
+  flightNumber?: string | null;
+}
+
+/** مسار واحد جاهز للحفظ كحجز طيران مستقل */
+export interface BookingLeg {
+  fromCity: string | null;
+  city: string;
+  startDate: string;
+  startTime: string | null;
+  endDate: string | null;
+  endTime: string | null;
+  flightNumber: string | null;
 }
 
 export interface BookingFill {
@@ -27,7 +50,27 @@ export interface BookingFill {
   currency: string | null;
   /** أسماء الخانات اللي تعبّت (للتمييز في النموذج) */
   filled: string[];
+  /** مسارات التذكرة لما تكون أكثر من مسار، الأول منها هو المعبّى في النموذج */
+  legs: BookingLeg[];
+  /** عملة مكتوبة في المستند لكنها مو بين عملات التطبيق، فما نعبّي المبلغ بعملة غلط */
+  unsupportedCurrency: string | null;
 }
+
+// رموز وأسماء العملات الشائعة اللي قد ترجع بدل الرمز الدولي
+const CURRENCY_WORDS: Record<string, string> = {
+  "$": "USD", "US$": "USD", "دولار": "USD", "€": "EUR", "يورو": "EUR", "£": "GBP", "جنيه استرليني": "GBP", "¥": "JPY", "ين": "JPY",
+  "ر.س": "SAR", "﷼": "SAR", "ريال": "SAR", "ريال سعودي": "SAR", "SR": "SAR", "د.إ": "AED", "درهم": "AED", "درهم إماراتي": "AED",
+  "د.ك": "KWD", "دينار كويتي": "KWD", "ر.ق": "QAR", "ريال قطري": "QAR", "د.ب": "BHD", "دينار بحريني": "BHD", "ر.ع": "OMR", "ريال عماني": "OMR",
+  "ج.م": "EGP", "جنيه مصري": "EGP", "₺": "TRY", "ليرة تركية": "TRY", "TL": "TRY", "فرنك سويسري": "CHF",
+};
+const currencyCode = (s: unknown): string | null => {
+  const v = typeof s === "string" ? s.trim() : "";
+  if (!v) return null;
+  const mapped = CURRENCY_WORDS[v] ?? CURRENCY_WORDS[v.toUpperCase()];
+  if (mapped) return mapped;
+  const up = v.toUpperCase();
+  return /^[A-Z]{3}$/.test(up) ? up : null;
+};
 
 const KINDS: BookingKind[] = ["flight", "hotel", "ticket", "car", "other"];
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
@@ -50,7 +93,20 @@ const time = (s: unknown): string | null => {
   return m ? `${m[1].padStart(2, "0")}:${m[2]}` : null;
 };
 
-export function normalizeBooking(raw: RawBooking, labels: { travelers: string; status: string } = { travelers: "المسافرون", status: "الحالة" }): BookingFill {
+export function normalizeLegs(raw: RawLeg[] | null | undefined): BookingLeg[] {
+  const out: BookingLeg[] = [];
+  for (const l of (raw ?? []).slice(0, 12)) {
+    const startDate = date(l?.departDate);
+    const city = clean(l?.toCity, 80);
+    if (!startDate || !city) continue;
+    let endDate = date(l?.arriveDate);
+    if (endDate && endDate < startDate) endDate = null;
+    out.push({ fromCity: clean(l?.fromCity, 80), city, startDate, startTime: time(l?.departTime), endDate, endTime: time(l?.arriveTime), flightNumber: clean(l?.flightNumber, 12)?.toUpperCase() ?? null });
+  }
+  return out;
+}
+
+export function normalizeBooking(raw: RawBooking, labels: { travelers: string; status: string } = { travelers: "المسافرون", status: "الحالة" }, supported?: readonly string[]): BookingFill {
   const patch: Partial<Booking> = {};
   const filled: string[] = [];
   const set = <K extends keyof Booking>(k: K, v: Booking[K] | null) => {
@@ -58,7 +114,14 @@ export function normalizeBooking(raw: RawBooking, labels: { travelers: string; s
     patch[k] = v as Booking[K];
     filled.push(k);
   };
-  const kind = KINDS.includes(raw.kind as BookingKind) ? (raw.kind as BookingKind) : null;
+  let kind = KINDS.includes(raw.kind as BookingKind) ? (raw.kind as BookingKind) : null;
+  const legs = kind === "flight" || !kind ? normalizeLegs(raw.legs) : [];
+  if (legs.length && !kind) kind = "flight";
+  if (legs.length) {
+    // أول مسار هو اللي يتعبى في النموذج، والباقي يُحفظ معه كحجوزات منفصلة
+    const [first] = legs;
+    raw = { ...raw, fromCity: first.fromCity ?? raw.fromCity, city: first.city, startDate: first.startDate, startTime: first.startTime, endDate: first.endDate, endTime: first.endTime };
+  }
   if (kind) set("kind", kind);
   set("title", clean(raw.title, 120));
   set("provider", clean(raw.provider, 80));
@@ -80,9 +143,13 @@ export function normalizeBooking(raw: RawBooking, labels: { travelers: string; s
   ].filter(Boolean).join(" · ");
   set("notes", notes ? notes.slice(0, 500) : null);
   const price = typeof raw.price === "number" && Number.isFinite(raw.price) && raw.price > 0 ? Math.round(raw.price * 1000) / 1000 : null;
-  const currency = clean(raw.currency, 3)?.toUpperCase() ?? null;
-  if (price) filled.push("amount");
-  return { patch, amount: price ? String(price) : "", currency: currency && /^[A-Z]{3}$/.test(currency) ? currency : null, filled };
+  const currency = currencyCode(raw.currency);
+  // عملة خارج قائمة التطبيق: لا نعبّي المبلغ عشان ما يُحسب بعملة الحدث غلط
+  const unsupportedCurrency = price && currency && supported && !supported.includes(currency) ? currency : null;
+  const amount = price && !unsupportedCurrency ? String(price) : "";
+  if (amount) filled.push("amount");
+  if (amount && currency) filled.push("currency");
+  return { patch, amount, currency: unsupportedCurrency ? null : currency, filled, legs: legs.length > 1 ? legs : [], unsupportedCurrency };
 }
 
 /** يدمج ما تمت قراءته مع المسودة: القيم المقروءة تغلب، والمسودة تبقى للباقي */
@@ -92,4 +159,29 @@ export function applyBookingFill(draft: Booking, fill: BookingFill): Booking {
   if (next.kind !== "flight") next.fromCity = null;
   if (!next.title && next.provider) next.title = next.provider;
   return next;
+}
+
+/** عنوان قصير لمسار: من وين لوين ورقم الرحلة */
+export function legTitle(l: BookingLeg): string {
+  return [[l.fromCity, l.city].filter(Boolean).join(" ← "), l.flightNumber].filter(Boolean).join(" · ").slice(0, 120);
+}
+
+/**
+ * التذكرة متعددة المسارات تُحفظ حجزًا لكل مسار، كلها بنفس رقم الحجز والجهة والملاحظات والبند المرتبط.
+ * المسار الأول هو النموذج نفسه بعد مراجعة المستخدم، وهذي ترجع بقية المسارات.
+ */
+export function extraLegBookings(first: Booking, legs: BookingLeg[], newId: () => string): Booking[] {
+  return legs.slice(1).map((l) => ({
+    ...first,
+    id: newId(),
+    kind: "flight" as const,
+    title: legTitle(l) || first.title,
+    fromCity: l.fromCity,
+    city: l.city,
+    startDate: l.startDate,
+    startTime: l.startTime,
+    endDate: l.endDate,
+    endTime: l.endTime,
+    attachment: first.attachment ?? null,
+  }));
 }
