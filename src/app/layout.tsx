@@ -10,6 +10,8 @@ import { siteIndexable } from "@/lib/seo";
 import { THEME_BOOT } from "@/lib/theme";
 import { GalleryWall } from "@/components/art/GalleryWall";
 import { NativeContactPicker } from "@/components/participants/NativeContactPicker";
+import { BiometricLock } from "@/components/auth/BiometricLock";
+import { BIO_BOOT } from "@/lib/biometric";
 import { DialogHost } from "@/components/DialogHost";
 import { ReportHost } from "@/components/ReportHost";
 import { Interactions } from "@/components/motion";
@@ -61,6 +63,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_BOOT }} />
         <script dangerouslySetInnerHTML={{ __html: LANG_BOOT }} />
+        <script dangerouslySetInnerHTML={{ __html: BIO_BOOT }} />
       </head>
       <body className="min-h-dvh antialiased">
         <GalleryWall />
@@ -70,6 +73,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <ReportHost />
         <Interactions />
         <LiveTranslate />
+        <BiometricLock />
       </body>
     </html>
   );

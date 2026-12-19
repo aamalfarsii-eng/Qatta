@@ -2437,6 +2437,16 @@ export const EN: Record<string, string> = {
   "التحليل الذكي": "Smart analysis",
   "التحليل الذكي لكل حساباتك": "Smart analysis of all your accounts",
   "رحلاتك ومشاريعك وبيتك وفواتيرك في نظرة وحدة": "Your trips, projects, home and bills at a glance",
+
+  // القفل بالبصمة
+  "القفل بالبصمة": "Biometric lock", "قفل حسبة بالبصمة": "Lock Hasba with fingerprint", "قفل حسبة بالوجه": "Lock Hasba with face",
+  "يطلبها لما تفتح التطبيق، ولما ترجع له بعد دقيقة": "Asked when you open the app, and when you come back after a minute",
+  "تم. حسبة الحين تنفتح ببصمتك.": "Done. Hasba now opens with your biometrics.", "ما تم التحقق، القفل باقي مطفي.": "Not verified, the lock stays off.",
+  "القفل بالبصمة متاح في تطبيق حسبة على الجوال.": "Biometric lock is available in the Hasba mobile app.",
+  "نسختك من التطبيق قديمة وما فيها البصمة. نزّل آخر نسخة وثبّتها فوق الحالية، وبياناتك تبقى.": "Your app version is old and has no biometric support. Download the latest version and install it over the current one; your data stays.",
+  "نزّل آخر نسخة": "Download the latest version",
+  "ما فيه بصمة أو وجه مسجّل في جوالك. سجّلها من إعدادات الجوال ثم ارجع هنا.": "No fingerprint or face is enrolled on your phone. Add one in your phone settings, then come back here.",
+  "حسبة مقفلة": "Hasba is locked", "افتحها ببصمتك أو وجهك": "Unlock with your fingerprint or face", "ما تم التحقق. جرّب مرة ثانية.": "Not verified. Try again.",
 };
 
 /** نصوص فيها أرقام أو أسماء متغيرة */

@@ -40,4 +40,6 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- قراءة جهات الجوال عشان تختار المشاركين من داخل حسبة -->
     <uses-permission android:name="android.permission.READ_CONTACTS" />
+    <!-- قفل حسبة بالبصمة أو الوجه -->
+    <uses-permission android:name="android.permission.USE_BIOMETRIC" />
 </manifest>

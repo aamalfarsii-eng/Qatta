@@ -25,7 +25,7 @@ import {
 import { participantSummary } from "@/lib/accounting";
 import { formatMonth, monthView, prevMonthKey } from "@/lib/monthly";
 import { WaveRule } from "../art/SeaArt";
-import { AmountInput, Badge, Button, canAutoFocus, Card, EmptyState, Field, Segmented, Select, Sheet, TextInput, cx } from "../ui";
+import { AmountInput, Badge, Button, canAutoFocus, Card, EmptyState, Field, Segmented, Select, Sheet, TextInput, Toggle, cx } from "../ui";
 import type { PlanCtx } from "./PlanHome";
 import { Icon, IconChip } from "../Icon";
 import { dateLocale } from "@/lib/i18n";
@@ -520,20 +520,6 @@ function LineForm({ ctx, line, isNew, onDone }: { ctx: PlanCtx; line: MoneyLine;
   );
 }
 
-export function Toggle({ checked, onChange, label, hint }: { checked: boolean; onChange: (v: boolean) => void; label: string; hint?: string }) {
-  return (
-    <label className="flex cursor-pointer items-center justify-between gap-3">
-      <span>
-        <span className="block text-sm font-semibold text-ink-900">{label}</span>
-        {hint && <span className="block text-xs text-ink-500">{hint}</span>}
-      </span>
-      <input type="checkbox" className="peer sr-only" checked={checked} onChange={(e) => onChange(e.target.checked)} />
-      <span aria-hidden className={cx("relative h-6 w-11 shrink-0 rounded-full transition", checked ? "bg-teal-700" : "bg-sand-300")}>
-        <span className={cx("absolute top-0.5 size-5 rounded-full bg-white shadow transition-all", checked ? "right-[22px]" : "right-0.5")} />
-      </span>
-    </label>
-  );
-}
 
 // ------------------------------------------------------------
 

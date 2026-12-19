@@ -494,3 +494,19 @@ export function Avatar({ name, size = 36, className }: { name: string; size?: nu
     </span>
   );
 }
+
+/** مفتاح تشغيل وإطفاء بعنوان ووصف */
+export function Toggle({ checked, onChange, label, hint }: { checked: boolean; onChange: (v: boolean) => void; label: string; hint?: string }) {
+  return (
+    <label className="flex cursor-pointer items-center justify-between gap-3">
+      <span>
+        <span className="block text-sm font-semibold text-ink-900">{label}</span>
+        {hint && <span className="block text-xs text-ink-500">{hint}</span>}
+      </span>
+      <input type="checkbox" className="peer sr-only" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+      <span aria-hidden className={cx("relative h-6 w-11 shrink-0 rounded-full transition", checked ? "bg-teal-700" : "bg-sand-300")}>
+        <span className={cx("absolute top-0.5 size-5 rounded-full bg-white shadow transition-all", checked ? "right-[22px]" : "right-0.5")} />
+      </span>
+    </label>
+  );
+}

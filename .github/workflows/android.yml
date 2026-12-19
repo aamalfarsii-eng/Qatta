@@ -93,6 +93,8 @@ jobs:
           if grep -q "android.permission.WRITE_CONTACTS" "$RUNNER_TEMP/perms.txt"; then echo "APK asks for WRITE_CONTACTS"; exit 1; fi
           unzip -p "$APK" assets/capacitor.config.json | tee /dev/stderr | grep -q "qatta.allinlingo.com"
           unzip -p "$APK" assets/capacitor.plugins.json | tee /dev/stderr | grep -q "ContactsPlugin"
+          unzip -p "$APK" assets/capacitor.plugins.json | grep -q "NativeBiometric"
+          grep -q "android.permission.USE_BIOMETRIC" "$RUNNER_TEMP/perms.txt"
           "$BT/aapt2" dump badging "$APK" | grep -E "^package:|application-label|sdkVersion|targetSdk"
 
       - uses: actions/upload-artifact@v4

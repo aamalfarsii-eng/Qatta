@@ -9,6 +9,7 @@ import { EVENT_TYPE_ICONS, EVENT_TYPE_LABELS, SUPPORTED_CURRENCIES } from "@/typ
 import type { NewEventInput } from "@/lib/factory";
 import { ChangePasswordForm } from "../auth/ChangePassword";
 import { ThemePicker } from "../theme/ThemePicker";
+import { BiometricSettings } from "../auth/BiometricSettings";
 import { currencySymbol, formatAmount, formatDate, formatMoney, parseAmountInput } from "@/lib/format";
 import { DEFAULT_COUNTRY_CODE, formatPhoneDisplay, isValidPhone, normalizePhone } from "@/lib/phone";
 import { STUCK_PICK, contactsSupported, isNativeApp, parsePastedPeople, pickContacts, pickProblem, type PickedContact } from "@/lib/contacts";
@@ -339,6 +340,7 @@ export function EventsDashboard({ openBills,
         )}
         {account === "theme" && <ThemePicker />}
         {account === "alerts" && <AlertSettings cloud={mode === "cloud"} />}
+        {account === "bio" && <BiometricSettings />}
         {account === "insights" && <InsightsPanel profile={profile} cloud={mode === "cloud"} events={events} loadBundle={loadBundle ?? ((id) => getStorage().getBundle(id))} />}
         {account === "feedback" && <FeedbackForm />}
         {account === "password" && (
@@ -711,7 +713,7 @@ function NewEventForm({ onSubmit, kind }: { kind: NewKind; onSubmit: (input: New
   );
 }
 
-type AccountView = "menu" | "theme" | "password" | "name" | "feedback" | "sms" | "delete" | "alerts" | "insights";
+type AccountView = "menu" | "theme" | "password" | "name" | "feedback" | "sms" | "delete" | "alerts" | "insights" | "bio";
 
 /** ربط رقم الجوال بالحساب حتى يصير الدخول برسالة إلى نفس البيانات */
 function SmsLink({ otp, phone }: { otp: OtpAuth; phone: string }) {
@@ -806,7 +808,7 @@ function DeleteAccount({ otp, phone, onDelete }: { otp: OtpAuth; phone: string; 
     </div>
   );
 }
-const ACCOUNT_TITLES: Record<AccountView, string> = { menu: "حسابي", theme: "المظهر", password: "تغيير الرمز السري", name: "تعديل الاسم", feedback: "اقترح علينا", sms: "الدخول برسالة SMS", delete: "حذف الحساب", alerts: "التنبيهات", insights: "التحليل الذكي" };
+const ACCOUNT_TITLES: Record<AccountView, string> = { menu: "حسابي", theme: "المظهر", password: "تغيير الرمز السري", name: "تعديل الاسم", feedback: "اقترح علينا", sms: "الدخول برسالة SMS", delete: "حذف الحساب", alerts: "التنبيهات", insights: "التحليل الذكي", bio: "القفل بالبصمة" };
 
 function AccountMenu({ profile, isAdmin, canFeedback, canSms, onPick, onSignOut, onExport, onDeleteAccount }: { profile: Profile; isAdmin: boolean; canFeedback: boolean; canSms: boolean; onPick: (v: AccountView) => void; onSignOut: () => void; onExport?: () => Promise<void>; onDeleteAccount?: () => Promise<void> }) {
   const row = "press flex w-full items-center gap-3 px-4 py-3.5 text-start text-sm font-semibold hover:bg-surface/60";
@@ -848,6 +850,12 @@ function AccountMenu({ profile, isAdmin, canFeedback, canSms, onPick, onSignOut,
           <IconChip name="bell" size={18} className="sm" />
           <span className="flex-1">التنبيهات</span>
         </button>
+        {isNativeApp() && (
+          <button className={row} onClick={() => onPick("bio")}>
+            <IconChip name="lock" size={18} className="sm" />
+            <span className="flex-1">القفل بالبصمة</span>
+          </button>
+        )}
         <button className={row} onClick={() => onPick("password")}>
           <IconChip name="key" size={18} className="sm" />
           <span className="flex-1">الرمز السري</span>
