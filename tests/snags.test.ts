@@ -24,13 +24,17 @@ test("العيوب: الحالة والملخص والترتيب ومحضر ال
 });
 
 test("العيوب: صور قبل وبعد داخل قائمة التحقق ولا تُحسب خطوات",async()=>{
- const {addSnagPhoto,removeSnagPhoto,snagPhotos,taskSteps,MAX_SNAG_PHOTOS}=await import("../src/lib/snags.ts");
+ const {addSnagPhoto,removeSnagPhoto,snagPhotos,snagPhotoRoom,taskSteps,MAX_SNAG_PHOTOS}=await import("../src/lib/snags.ts");
  let t={...newTask("e",{title:SNAG_PREFIX+"تسريب"},1),checklist:[{id:"s1",title:"فك المغسلة",done:false}]};
  t=addSnagPhoto(t,"before","e/1.jpg","a");t=addSnagPhoto(t,"after","e/2.jpg","b");t=addSnagPhoto(t,"before","e/3.jpg","c");
  assert.deepEqual(snagPhotos(t).map(p=>[p.stage,p.path]),[["before","e/1.jpg"],["after","e/2.jpg"],["before","e/3.jpg"]]);
  assert.deepEqual(taskSteps(t).map(s=>s.id),["s1"]);
  const r=snagReport([t],[],{},"2026-12-17");assert.equal(r.head.at(-1),"صور قبل/بعد");assert.equal(r.rows[0].at(-1),"2/1");
  t=removeSnagPhoto(t,snagPhotos(t)[0].id);assert.equal(snagPhotos(t).length,2);
+ // الحد لكل مرحلة: أكثر من صورة قبل وأكثر من صورة بعد
  for(let i=0;i<10;i++)t=addSnagPhoto(t,"after","x"+i,"z"+i);
- assert.equal(snagPhotos(t).length,MAX_SNAG_PHOTOS);
+ assert.equal(snagPhotos(t).filter(p=>p.stage==="after").length,MAX_SNAG_PHOTOS);
+ assert.equal(snagPhotoRoom(t,"after"),0);assert.equal(snagPhotoRoom(t,"before"),MAX_SNAG_PHOTOS-1);
+ for(let i=0;i<3;i++)t=addSnagPhoto(t,"before","y"+i,"w"+i);
+ assert.equal(snagPhotos(t).filter(p=>p.stage==="before").length,4);
 });

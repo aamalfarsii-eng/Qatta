@@ -57,6 +57,7 @@ export function snagReport(tasks: ProjectTask[], phases: ProjectPhase[], names: 
 // صور قبل وبعد لكل ملاحظة: تُحفظ في قائمة التحقق نفسها بمعرّف يبدأ بـ «photo:» فلا تحتاج عمودًا جديدًا،
 // وتُستبعد من خطوات المهمة وعدّادها في كل مكان.
 export type SnagPhotoStage = "before" | "after";
+/** الحد لكل مرحلة: حتى 6 صور قبل و6 صور بعد للملاحظة الواحدة */
 export const MAX_SNAG_PHOTOS = 6;
 const PHOTO = "photo:";
 export const isPhotoStep = (s: ChecklistStep) => s.id.startsWith(PHOTO);
@@ -65,7 +66,9 @@ export function snagPhotos(t: Pick<ProjectTask, "checklist">): { id: string; sta
   return t.checklist.filter(isPhotoStep).map((s) => ({ id: s.id, stage: s.id.startsWith(PHOTO + "after:") ? "after" : "before", path: s.title }));
 }
 export function addSnagPhoto(t: ProjectTask, stage: SnagPhotoStage, path: string, id: string = crypto.randomUUID()): ProjectTask {
-  if (snagPhotos(t).length >= MAX_SNAG_PHOTOS) return t;
+  if (snagPhotos(t).filter((p) => p.stage === stage).length >= MAX_SNAG_PHOTOS) return t;
   return { ...t, checklist: [...t.checklist, { id: `${PHOTO}${stage}:${id}`, title: path, done: true }] };
 }
+/** كم صورة باقية يمكن إضافتها لهذه المرحلة */
+export const snagPhotoRoom = (t: Pick<ProjectTask, "checklist">, stage: SnagPhotoStage) => Math.max(0, MAX_SNAG_PHOTOS - snagPhotos(t).filter((p) => p.stage === stage).length);
 export const removeSnagPhoto = (t: ProjectTask, id: string): ProjectTask => ({ ...t, checklist: t.checklist.filter((s) => s.id !== id) });

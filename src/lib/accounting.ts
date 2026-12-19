@@ -587,3 +587,70 @@ export function removeParticipantSafely(bundle: EventBundle, participantId: stri
     },
   };
 }
+
+// ---------- حذف مشارك مع اختيار مصير حصته ----------
+
+export type ShareOnRemove = "spread" | "paid" | "pending";
+
+/** رصيد المشارك الحالي (موجب = له، سالب = عليه) بالعملة الأساسية */
+export function participantNet(bundle: EventBundle, participantId: string): number {
+  return computeBalances(bundle).find((b) => b.participantId === participantId)?.net ?? 0;
+}
+
+/**
+ * يوزّع نصيب المشارك في البنود على الباقين ثم يحذفه:
+ * بالأوزان يُستبعد من البند، وبالمبالغ أو النسب يُقسم نصيبه على أنصبة الباقين بنفس نسبهم.
+ * البنود التي دفعها تبقى باسمه (يبقى بحصة صفر حتى لا تضيع مدفوعاته).
+ */
+export function spreadParticipantShare(bundle: EventBundle, participantId: string): { bundle: EventBundle; mode: "deleted" | "retired" } {
+  const now = new Date().toISOString();
+  const items = bundle.items.map((i) => {
+    if (i.excludedParticipantIds.includes(participantId)) return i;
+    const rule = i.splitRule;
+    if (!rule || rule.mode === "weight") {
+      const inc = includedParticipants(i, bundle.participants);
+      if (!inc.some((p) => p.id === participantId) || inc.length < 2) return i;
+      return { ...i, excludedParticipantIds: [...i.excludedParticipantIds, participantId], updatedAt: now };
+    }
+    const mine = Number(rule.shares[participantId]) || 0;
+    if (mine <= 0) return i;
+    const rest = itemShareWeights(i, bundle.participants).filter((w) => w.id !== participantId);
+    if (!rest.length) return i;
+    const shares: Record<string, number> = Object.fromEntries(Object.entries(rule.shares).filter(([k]) => k !== participantId));
+    if (rule.mode === "percent") {
+      const extra = splitCentsByWeight(Math.round(mine * 100), rest);
+      for (const w of rest) shares[w.id] = (Math.round(w.weight * 100) + (extra.get(w.id) ?? 0)) / 100;
+    } else {
+      const { toCents, fromCents } = money(i.currency);
+      const extra = splitCentsByWeight(toCents(mine), rest);
+      for (const w of rest) shares[w.id] = fromCents(toCents(w.weight) + (extra.get(w.id) ?? 0));
+    }
+    return { ...i, splitRule: { ...rule, shares }, updatedAt: now };
+  });
+  return removeParticipantSafely({ ...bundle, items }, participantId);
+}
+
+/**
+ * يسجّل ما عليه كمدفوع: تحويلات مؤكدة منه للدائنين تصفّي رصيده، ثم يُخرج بحصة صفر.
+ * يرجّع null إذا ما عليه شيء أو التسوية غير جاهزة (بند تقسيمه ناقص).
+ */
+export function settleParticipantShare(bundle: EventBundle, participantId: string, newId: () => string): { bundle: EventBundle; mode: "deleted" | "retired"; amount: number } | null {
+  if (invalidSettlementItems(bundle).length) return null;
+  const transfers = computeTransfers(bundle).filter((t) => t.fromParticipantId === participantId && t.amount > 0);
+  if (!transfers.length) return null;
+  const at = new Date().toISOString();
+  const added = transfers.map((t) => ({
+    id: newId(),
+    eventId: bundle.event.id,
+    fromParticipantId: t.fromParticipantId,
+    toParticipantId: t.toParticipantId,
+    amount: t.amount,
+    completedAt: at,
+    confirmation: "confirmed" as const,
+    confirmedAt: at,
+    note: "سُجّلت حصته مدفوعة عند حذفه",
+  }));
+  const r = removeParticipantSafely({ ...bundle, settlements: [...bundle.settlements, ...added] }, participantId);
+  const { toCents, fromCents } = money(bundle.event.baseCurrency);
+  return { ...r, amount: fromCents(transfers.reduce((a, t) => a + toCents(t.amount), 0)) };
+}

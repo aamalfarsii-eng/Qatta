@@ -36,6 +36,7 @@ import {isMonthly,latestMonthKey} from "@/lib/monthly";
 import {watchAutoTheme} from "@/lib/theme";
 import {OUTBOX_KEY,dequeue,enqueue,isNetworkError,parseOutbox,type Outbox} from "@/lib/outbox";
 import {bundleChanged,mergeBundles} from "@/lib/merge";
+import {pushBack} from "@/lib/backStack";
 const DestinationReview=dynamic(()=>import("@/components/bills/DestinationReview"),{ssr:false});
 type SyncState = "idle" | "saving" | "saved" | "error" | "offline";
 
@@ -287,7 +288,7 @@ export default function Home() {
     const show = (b: EventBundle) => {
       setBundle(b);
       setSync("idle");
-      window.history.replaceState(null, "", `?event=${id}`);
+      window.history.replaceState(window.history.state, "", `?event=${id}`);
     };
     const queued = readBox()[id]?.mine ?? null;
     const cached = queued ?? storage.peekBundle?.(id) ?? null;
@@ -321,7 +322,7 @@ export default function Home() {
     const b = createEventBundle(profile, input);
     setEvents((xs) => [summarize(b, profile), ...xs]);
     setBundle(b);
-    window.history.replaceState(null, "", `?event=${b.event.id}`);
+    window.history.replaceState(window.history.state, "", `?event=${b.event.id}`);
     window.scrollTo(0, 0);
     void persist(b, "تعذّر إنشاء الحدث");
   };
@@ -330,9 +331,20 @@ export default function Home() {
   const closeEvent = () => {
     receive(null);const saved = flush();
     setBundle(null);
-    window.history.replaceState(null, "", window.location.pathname);
+    window.history.replaceState(window.history.state, "", window.location.pathname);
     void saved.then(() => profile && refreshEvents(profile));
   };
+
+  // زر الرجوع في الجوال وهو داخل حدث: يرجع للقائمة بدل ما يطلع من التطبيق
+  const closeRef = useRef(closeEvent);
+  closeRef.current = closeEvent;
+  const eventBack = useRef<(() => void) | null>(null);
+  const inEvent = !!bundle;
+  useEffect(() => {
+    if (!inEvent) return;
+    eventBack.current = pushBack(() => { eventBack.current = null; closeRef.current(); });
+    return () => { const r = eventBack.current; eventBack.current = null; r?.(); };
+  }, [inEvent]);
 
   const deleteEvent = async () => {
     if (!bundle) return;
@@ -342,7 +354,7 @@ export default function Home() {
     try {
       await storage.deleteEvent(bundle.event.id);
       setBundle(null);
-      window.history.replaceState(null, "", window.location.pathname);
+      window.history.replaceState(window.history.state, "", window.location.pathname);
       notify("حُذف الحدث");
       if (profile) refreshEvents(profile);
     } catch (e) {
@@ -384,7 +396,7 @@ export default function Home() {
     showArchive(null);receive(null);setProfile(null);
     setEvents([]);
     setBundle(null);
-    window.history.replaceState(null, "", "/");
+    window.history.replaceState(window.history.state, "", "/");
     setStorage(getStorage());
   };
 
@@ -501,7 +513,7 @@ export default function Home() {
               await storage.saveBundle(copy);
               setEvents(xs=>[summarize(copy,profile),...xs]);
               setTaskFocus(undefined);setBundle(copy);
-              window.history.replaceState(null,"","?event="+copy.event.id);
+              window.history.replaceState(window.history.state,"","?event="+copy.event.id);
               window.scrollTo(0,0);
               notify("نُسخت الخطة فقط. راجع التواريخ وأسعار الصرف قبل الاستخدام.");
             }catch(e){notify(e instanceof Error?e.message:"تعذّر نسخ الخطة")}

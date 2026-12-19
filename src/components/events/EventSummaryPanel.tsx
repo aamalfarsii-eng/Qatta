@@ -25,6 +25,16 @@ export function EventSummaryPanel({bundle:b}:{bundle:EventBundle}){
   const rows=b.items.filter(i=>i.currency===c);
   summary.push(formatMoney(rows.reduce((s,x)=>s+(x.actualAmount??0),0),c)+" ≈ "+fmt(rows.reduce((s,x)=>s+(itemActualBase(x,cur)??0),0)));
  }
+ // بطاقات الملخص على الشاشة (النص نفسه يُستخدم في ملف التنزيل)
+ const tiles:{label:string;value:string;tone?:"bad"|"good"}[]=[
+  {label:"الميزانية مع الاحتياطي",value:fmt(t.plannedWithContingency)},
+  {label:"الفعلي",value:fmt(t.actualTotal)},
+  {label:t.remainingBudget<0?"التجاوز":"المتبقي",value:fmt(Math.abs(t.remainingBudget)),tone:t.remainingBudget<0?"bad":"good"},
+  ...(days?[{label:"متوسط الميزانية اليومية",value:fmt(t.plannedWithContingency/days)}]:[]),
+  ...(left&&t.remainingBudget>0?[{label:"المتاح يوميًا حتى نهاية الرحلة",value:fmt(t.remainingBudget/left)}]:[]),
+ ];
+ const fx=currencies.filter(c=>c!==cur).map(c=>{const rows=b.items.filter(i=>i.currency===c);return formatMoney(rows.reduce((s,x)=>s+(x.actualAmount??0),0),c)+" ≈ "+fmt(rows.reduce((s,x)=>s+(itemActualBase(x,cur)??0),0))});
+ const used=t.plannedWithContingency>0?Math.min(100,Math.round(100*t.actualTotal/t.plannedWithContingency)):0;
  function spreadsheet(){
   const names=new Map(b.participants.map(p=>[p.id,p.displayName]));
   const csv=exportCsv([
@@ -56,8 +66,15 @@ export function EventSummaryPanel({bundle:b}:{bundle:EventBundle}){
   const v=finalReportTable(report,fmt);
   printHtml(tablePrintHtml({title:e.name+" · "+tr("التقرير الختامي"),subtitle:tr("تكلفة كل مشارك حسب القسم، وما دفعه، وصافي رصيده (موجب = له، سالب = عليه)"),head:v.head.map(h=>tr(h)),rows:v.rows,foot:v.foot.map(x=>typeof x==="string"?tr(x):x),lang:getLang()}));
  }
+ const btn="press inline-flex min-h-10 items-center justify-center rounded-xl border border-sand-200 bg-white px-3 text-sm font-semibold text-ink-900";
  return <details className="rounded-2xl bg-surface p-4 text-sm"><summary className="cursor-pointer font-bold">{e.type==="trip"?"ملخص الرحلة والميزانية اليومية":"تقرير الحدث"}</summary>
- <div className="space-y-2 pt-3">{summary.map((row,i)=><p key={i}>{row}</p>)}
+ <div className="space-y-3 pt-3">
+ <div>
+  <div className="mb-1 flex justify-between text-xs text-ink-700"><span>المصروف من الميزانية</span><b className="num">{used}٪</b></div>
+  <div className="h-2 overflow-hidden rounded-full bg-sand-100" aria-hidden="true"><div className={"h-full rounded-full "+(t.remainingBudget<0?"bg-over-600":"bg-teal-700")} style={{width:(t.remainingBudget<0?100:used)+"%"}}/></div>
+ </div>
+ <div className="grid grid-cols-2 gap-2">{tiles.map(x=><div key={x.label} className={"rounded-xl p-2.5 "+(x.tone==="bad"?"bg-over-50 text-over-600":x.tone==="good"?"bg-save-50 text-save-600":"bg-sand-50 text-ink-700")}><p className="text-xs">{x.label}</p><b className="num mt-0.5 block text-base text-current">{x.value}</b></div>)}</div>
+ {fx.length>0&&<p className="text-xs text-ink-500">{fx.join(" · ")}</p>}
  {days>0&&(plan.days.some(d=>d.items.length)||bookings.length>0)&&<details aria-label="يومية الرحلة"><summary className="cursor-pointer font-semibold">يومية الرحلة يومًا بيوم</summary>
  <ol className="mt-2 space-y-2">{plan.days.map(d=>{const over=d.index>0&&daily>0&&Math.max(d.actual,d.planned)>daily;return <li key={d.date} className={"rounded-xl border px-3 py-2 "+(d.index===0?"border-dashed":"border-sand-200")}>
   <p className="flex flex-wrap items-baseline justify-between gap-x-2"><b>{d.index>0?`اليوم ${d.index}`:d.date<e.startDate!?"قبل الرحلة":"بعد الرحلة"} · {formatDate(d.date)}{cityOn(bookings,d.date)&&<span className="font-normal text-teal-800" translate="no"> · {cityOn(bookings,d.date)}</span>}</b>{d.items.length>0&&<span className={"num text-xs "+(over?"font-bold text-over-600":"text-ink-500")}>{"المخطط "+fmt(d.planned)+(d.actual?" · الفعلي "+fmt(d.actual):"")}</span>}</p>
@@ -74,9 +91,9 @@ export function EventSummaryPanel({bundle:b}:{bundle:EventBundle}){
    <span className={p.net<0?"num text-xs font-bold text-over-600":"num text-xs font-bold text-save-600"}>{Math.abs(p.net)<0.005?"متساوٍ":p.net>0?"له "+fmt(p.net):"عليه "+fmt(-p.net)}</span>
   </li>)}</ul>
   {report.skipped>0&&<p className="text-xs text-saffron-800">{`لم يدخل ${report.skipped} بند لأن تقسيمه غير مكتمل. راجعه في القطة.`}</p>}
-  <div className="flex gap-2"><button type="button" className="rounded-xl border px-3 py-2" onClick={()=>reportExport("csv")}>Excel</button><button type="button" className="rounded-xl border px-3 py-2" onClick={()=>reportExport("pdf")}>PDF</button></div>
+  <div className="flex gap-2"><button type="button" className={btn} onClick={()=>reportExport("csv")}>Excel</button><button type="button" className={btn} onClick={()=>reportExport("pdf")}>عرض التقرير PDF</button></div>
  </section>}
  {e.type==="trip"&&!days&&<p>حدّد تاريخ البداية والنهاية لحساب الميزانية اليومية.</p>}
- <button className="rounded-xl bg-teal-800 px-3 py-2 text-white" onClick={download}>تنزيل ملخص البنود والتسويات</button>
- <button type="button" className="block rounded-xl border px-3 py-2" onClick={spreadsheet}>تنزيل البنود بعناوين عربية وإنجليزية (CSV)</button></div></details>
+ <div className="flex flex-wrap gap-2 border-t border-sand-100 pt-3"><button className="press inline-flex min-h-10 items-center rounded-xl bg-teal-800 px-3 text-sm font-semibold text-white" onClick={download}>تنزيل ملخص البنود والتسويات</button>
+ <button type="button" className={btn} onClick={spreadsheet}>تنزيل البنود (CSV)</button></div></div></details>
 }
