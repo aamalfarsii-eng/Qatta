@@ -1,7 +1,8 @@
 // قراءة الحجز من مستند (صورة أو PDF أو إيميل): تنظيف ما يرجعه القارئ الذكي وتحويله لخانات نموذج الحجز.
 // لا تُترك خانة فارغة إذا كانت موجودة في المصدر: المسافرون والحالة وبقية التفاصيل تدخل الملاحظات.
 
-import type { Booking, BookingKind } from "../types/budget.ts";
+import type { Booking, BookingKind, BookingLeg } from "../types/budget.ts";
+export type { BookingLeg };
 
 export interface RawBooking {
   kind?: string | null;
@@ -34,16 +35,6 @@ export interface RawLeg {
 }
 
 /** مسار واحد جاهز للحفظ كحجز طيران مستقل */
-export interface BookingLeg {
-  fromCity: string | null;
-  city: string;
-  startDate: string;
-  startTime: string | null;
-  endDate: string | null;
-  endTime: string | null;
-  flightNumber: string | null;
-}
-
 export interface BookingFill {
   patch: Partial<Booking>;
   amount: string;
@@ -118,9 +109,9 @@ export function normalizeBooking(raw: RawBooking, labels: { travelers: string; s
   const legs = kind === "flight" || !kind ? normalizeLegs(raw.legs) : [];
   if (legs.length && !kind) kind = "flight";
   if (legs.length) {
-    // أول مسار هو اللي يتعبى في النموذج، والباقي يُحفظ معه كحجوزات منفصلة
-    const [first] = legs;
-    raw = { ...raw, fromCity: first.fromCity ?? raw.fromCity, city: first.city, startDate: first.startDate, startTime: first.startTime, endDate: first.endDate, endTime: first.endTime };
+    // التذكرة حجز واحد: من إقلاع أول مسار إلى وصول آخر مسار، والمسارات تنحفظ معه
+    const first = legs[0], last = legs[legs.length - 1];
+    raw = { ...raw, fromCity: first.fromCity ?? raw.fromCity, city: last.city, startDate: first.startDate, startTime: first.startTime, endDate: last.endDate ?? last.startDate, endTime: last.endTime };
   }
   if (kind) set("kind", kind);
   set("title", clean(raw.title, 120));
@@ -164,24 +155,4 @@ export function applyBookingFill(draft: Booking, fill: BookingFill): Booking {
 /** عنوان قصير لمسار: من وين لوين ورقم الرحلة */
 export function legTitle(l: BookingLeg): string {
   return [[l.fromCity, l.city].filter(Boolean).join(" ← "), l.flightNumber].filter(Boolean).join(" · ").slice(0, 120);
-}
-
-/**
- * التذكرة متعددة المسارات تُحفظ حجزًا لكل مسار، كلها بنفس رقم الحجز والجهة والملاحظات والبند المرتبط.
- * المسار الأول هو النموذج نفسه بعد مراجعة المستخدم، وهذي ترجع بقية المسارات.
- */
-export function extraLegBookings(first: Booking, legs: BookingLeg[], newId: () => string): Booking[] {
-  return legs.slice(1).map((l) => ({
-    ...first,
-    id: newId(),
-    kind: "flight" as const,
-    title: legTitle(l) || first.title,
-    fromCity: l.fromCity,
-    city: l.city,
-    startDate: l.startDate,
-    startTime: l.startTime,
-    endDate: l.endDate,
-    endTime: l.endTime,
-    attachment: first.attachment ?? null,
-  }));
 }

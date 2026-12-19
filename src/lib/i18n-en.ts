@@ -2461,6 +2461,16 @@ export const EN: Record<string, string> = {
   "حُذف {0} وبقيت حصته معلّقة في التسوية": "{0} was removed and their share stays pending in the settlement",
   "يختفي من القائمة، ورصيده يبقى زي ما هو في القطة": "They leave the list, and their balance stays as it is in the split",
   "المحذوفين ({n}) ما يطلعون هنا. يبقى اسمهم على البنود اللي دفعوها، وفي التسوية لو لهم أو عليهم مبلغ.": "Removed participants ({n}) aren't shown here. Their name stays on items they paid, and in the settlement if they're owed or owe money.",
+
+  // تذكرة بعدة مسارات
+  "التذكرة تنحفظ حجزًا واحدًا بسعرها الإجمالي، وكل مسار يظهر بتاريخه ووقته في يومية الرحلة.": "The ticket is saved as one booking at its total price, and each leg shows with its date and time in the trip diary.",
+
+  // مدفوع الحجز
+  "يتسجل في الميزانية مصروفًا مدفوعًا بالسعر الإجمالي.": "Recorded in the budget as a paid expense at the total price.",
+  "يبقى في الميزانية مخططًا لين تدفعه.": "Stays planned in the budget until you pay it.",
+
+  // مدفوع الحجز 2
+  "يُضاف بند مدفوع بتاريخ الحجز": "A paid item is added on the booking date",
 };
 
 /** نصوص فيها أرقام أو أسماء متغيرة */
