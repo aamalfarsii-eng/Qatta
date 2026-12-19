@@ -1,15 +1,17 @@
 {
   "name": "hisba-android",
   "private": true,
-  "description": "تطبيق حسبة على أندرويد: يفتح الموقع المنشور، ويضيف جهات الجوال",
+  "description": "تطبيق حسبة على أندرويد وآيفون: يفتح الموقع المنشور (التحديثات فورية)، ويضيف جهات الجوال والقفل بالبصمة",
   "scripts": {
     "postinstall": "node scripts/fix-plugins.mjs",
-    "sync": "cap sync android"
+    "sync": "cap sync"
   },
   "dependencies": {
     "@capacitor-community/contacts": "8.0.0",
     "@capacitor/android": "9.2.0",
-    "@capacitor/core": "9.2.0"
+    "@capacitor/core": "9.2.0",
+    "@capacitor/ios": "9.2.0",
+    "@capgo/capacitor-native-biometric": "9.0.2"
   },
   "devDependencies": {
     "@capacitor/cli": "9.2.0"

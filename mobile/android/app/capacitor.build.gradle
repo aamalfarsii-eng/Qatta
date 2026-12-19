@@ -9,6 +9,7 @@ android {
 
 dependencies {
     implementation project(':capacitor-community-contacts')
+    implementation project(':capgo-capacitor-native-biometric')
 
 }
 
