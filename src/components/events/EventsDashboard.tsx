@@ -4,7 +4,7 @@ import { ask, tell, askText } from "@/lib/dialog";
 import dynamic from "next/dynamic";
 import { BrandSignature } from "@/components/brand/BrandMark";
 import { useEffect, useState, type ClipboardEvent, type CSSProperties, type ReactNode } from "react";
-import type { EventSummary, EventType, Profile } from "@/types/budget";
+import type { EventBundle, EventSummary, EventType, Profile } from "@/types/budget";
 import { EVENT_TYPE_ICONS, EVENT_TYPE_LABELS, SUPPORTED_CURRENCIES } from "@/types/budget";
 import type { NewEventInput } from "@/lib/factory";
 import { ChangePasswordForm } from "../auth/ChangePassword";
@@ -34,6 +34,7 @@ import { disablePush, enablePush, pushState, type PushState } from "@/lib/push";
 import { getSupabase } from "@/lib/supabase";
 import { getLang } from "@/lib/i18n";
 import { PLAN_ADD_EVENT } from "@/components/plan/planEvents";
+import { InsightsPanel } from "../insights/InsightsPanel";
 import { ALERT_KINDS, readAlertPrefs, writeAlertPrefs, type AlertPrefs } from "@/lib/alertPrefs";
 
 // لون حافة الكرت حسب النوع، مثل كتب AllinLingo
@@ -70,7 +71,10 @@ export function EventsDashboard({ openBills,
   onDeleteAccount,
   home,
   projectsTop,
+  loadBundle,
 }: {
+  /** تحميل حدث كامل (للتحليل الذكي) */
+  loadBundle?: (id: string) => Promise<EventBundle | null>;
   openBills:()=>void;
   profile: Profile;
   section: DashboardSection;
@@ -335,6 +339,7 @@ export function EventsDashboard({ openBills,
         )}
         {account === "theme" && <ThemePicker />}
         {account === "alerts" && <AlertSettings cloud={mode === "cloud"} />}
+        {account === "insights" && <InsightsPanel profile={profile} cloud={mode === "cloud"} events={events} loadBundle={loadBundle ?? ((id) => getStorage().getBundle(id))} />}
         {account === "feedback" && <FeedbackForm />}
         {account === "password" && (
           <ChangePasswordForm
@@ -706,7 +711,7 @@ function NewEventForm({ onSubmit, kind }: { kind: NewKind; onSubmit: (input: New
   );
 }
 
-type AccountView = "menu" | "theme" | "password" | "name" | "feedback" | "sms" | "delete" | "alerts";
+type AccountView = "menu" | "theme" | "password" | "name" | "feedback" | "sms" | "delete" | "alerts" | "insights";
 
 /** ربط رقم الجوال بالحساب حتى يصير الدخول برسالة إلى نفس البيانات */
 function SmsLink({ otp, phone }: { otp: OtpAuth; phone: string }) {
@@ -801,7 +806,7 @@ function DeleteAccount({ otp, phone, onDelete }: { otp: OtpAuth; phone: string; 
     </div>
   );
 }
-const ACCOUNT_TITLES: Record<AccountView, string> = { menu: "حسابي", theme: "المظهر", password: "تغيير الرمز السري", name: "تعديل الاسم", feedback: "اقترح علينا", sms: "الدخول برسالة SMS", delete: "حذف الحساب", alerts: "التنبيهات" };
+const ACCOUNT_TITLES: Record<AccountView, string> = { menu: "حسابي", theme: "المظهر", password: "تغيير الرمز السري", name: "تعديل الاسم", feedback: "اقترح علينا", sms: "الدخول برسالة SMS", delete: "حذف الحساب", alerts: "التنبيهات", insights: "التحليل الذكي" };
 
 function AccountMenu({ profile, isAdmin, canFeedback, canSms, onPick, onSignOut, onExport, onDeleteAccount }: { profile: Profile; isAdmin: boolean; canFeedback: boolean; canSms: boolean; onPick: (v: AccountView) => void; onSignOut: () => void; onExport?: () => Promise<void>; onDeleteAccount?: () => Promise<void> }) {
   const row = "press flex w-full items-center gap-3 px-4 py-3.5 text-start text-sm font-semibold hover:bg-surface/60";
@@ -817,6 +822,14 @@ function AccountMenu({ profile, isAdmin, canFeedback, canSms, onPick, onSignOut,
           <p className="num text-xs text-teal-100">{formatPhoneDisplay(profile.phoneNormalized)}</p>
         </div>
       </div>
+      <button type="button" onClick={() => onPick("insights")} className="press flex w-full items-center gap-3 rounded-[20px] border border-teal-600/30 bg-teal-50 px-4 py-3.5 text-start">
+        <IconChip name="spark" size={18} className="sm" />
+        <span className="min-w-0 flex-1">
+          <b className="block text-sm text-teal-900">التحليل الذكي لكل حساباتك</b>
+          <span className="block text-xs text-ink-600">رحلاتك ومشاريعك وبيتك وفواتيرك في نظرة وحدة</span>
+        </span>
+        <Icon name="forward" size={16} className="text-teal-800" />
+      </button>
       <Card className="divide-y divide-sand-100 overflow-hidden">
         <button className={row} onClick={() => onPick("name")}>
           <IconChip name="pen" size={18} className="sm" />

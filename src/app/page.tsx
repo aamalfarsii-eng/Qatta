@@ -499,6 +499,7 @@ export default function Home() {
           home={demo ? <p className="p-6 text-center text-sm">مصروف البيت الشهري يحتاج حسابًا. أنشئ حسابًا من الشريط أعلاه لتجربته.</p> : <PlanHome profile={profile} events={events} storage={storage} notify={notify} />}
           projectsTop={<MyTasks profile={profile} storage={storage} onOpen={(id,taskId)=>void openEvent(id,undefined,taskId)} reloadKey={events} />}
           events={events}
+          loadBundle={(id) => storage.getBundle(id)}
           loading={loadingEvents}
           mode={storage.mode}
           onOpen={openEvent}
