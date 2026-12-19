@@ -149,7 +149,7 @@ export function EventWorkspace({ taskFocus,onTaskSaved, openBills,incoming,clear
   const viewOnly = (!isOwner && me?.access === "view") || projectReadOnly;
   const ro = locked || viewOnly;
   const pendingTransfers = monthly ? computeTransfers(bundle).length : 0;
-  const memberCount = monthly && monthKey ? activeParticipants(full, monthKey).length : full.participants.length;
+  const memberCount = monthly && monthKey ? activeParticipants(full, monthKey).filter((p) => !p.removedAt).length : full.participants.filter((p) => !p.removedAt).length;
 
   const upsertItem = (item: ExpenseItem) => {
     if (ro) return;

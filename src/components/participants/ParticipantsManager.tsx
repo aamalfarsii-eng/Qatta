@@ -43,7 +43,9 @@ export function ParticipantsManager({
   canSetAccess?: boolean;
 }) {
   const { event } = bundle;
-  const participants = monthKey ? activeParticipants(bundle, monthKey) : bundle.participants;
+  // المحذوف يختفي من القائمة، ويبقى في الحسابات بس لو له مبالغ مسجلة
+  const participants = (monthKey ? activeParticipants(bundle, monthKey) : bundle.participants).filter((p) => !p.removedAt);
+  const removedCount = bundle.participants.filter((p) => p.removedAt).length;
   const [query, setQuery] = useState("");
   const [guestName, setGuestName] = useState("");
   const [results, setResults] = useState<ContactResult[]>([]);
@@ -222,16 +224,16 @@ export function ParticipantsManager({
     if (shareChoice === "spread") {
       const r = spreadParticipantShare(bundle, removing.id);
       onChange(r.bundle);
-      notify(r.mode === "deleted" ? `حُذف ${name} وتوزعت حصته على الباقين` : `توزعت حصة ${name} على الباقين، وبقي اسمه على البنود اللي دفعها`);
+      notify(r.mode === "deleted" ? `حُذف ${name} وتوزعت حصته على الباقين` : `حُذف ${name} وتوزعت حصته على الباقين. دفع مبالغ قبل، فيبقى في التسوية لين ياخذها`);
     } else if (shareChoice === "paid") {
       const r = settleParticipantShare(bundle, removing.id, uuid);
       if (!r) return;
       onChange(r.bundle);
-      notify(`سُجّلت حصة ${name} مدفوعة (${fmtBase(r.amount)}) وأُخرج من البنود الجديدة`);
+      notify(`حُذف ${name} وسُجّلت حصته مدفوعة (${fmtBase(r.amount)})`);
     } else {
       const r = removeParticipantSafely(bundle, removing.id);
       onChange(r.bundle);
-      notify(`أُخرج ${name} من البنود الجديدة وبقيت حصته معلّقة`);
+      notify(r.mode === "deleted" ? `حُذف ${name}` : `حُذف ${name} وبقيت حصته معلّقة في التسوية`);
     }
     setRemoving(null);
     setShareChoice(null);
@@ -239,7 +241,7 @@ export function ParticipantsManager({
   const shareOptions: { id: ShareOnRemove; title: string; hint: string; disabled?: boolean }[] = removing ? [
     { id: "spread", title: "توزيع حصته على الباقين", hint: "يطلع من تقسيم البنود، ونصيبه يتوزع على الباقين بنفس نسبهم" },
     { id: "paid", title: "تسجيلها كمدفوعة", hint: settlePreview ? `نسجّل تحويل منه بـ ${fmtBase(settlePreview.amount)} يصفّي رصيده` : removingNet > 0 ? "ما عليه شي، رصيده له" : "التسوية غير جاهزة. راجع البنود في القطة أولًا", disabled: !settlePreview },
-    { id: "pending", title: "إبقاؤها معلّقة", hint: "يطلع من البنود الجديدة، ورصيده يبقى زي ما هو في القطة" },
+    { id: "pending", title: "إبقاؤها معلّقة", hint: "يختفي من القائمة، ورصيده يبقى زي ما هو في القطة" },
   ] : [];
 
   const totalWeight = participants.reduce((a, p) => a + p.weight, 0);
@@ -449,6 +451,7 @@ export function ParticipantsManager({
             );
           })}
         </ul>
+        {removedCount > 0 && <p className="border-t border-sand-100 px-4 py-2 text-xs text-ink-500">{tr("المحذوفين ({n}) ما يطلعون هنا. يبقى اسمهم على البنود اللي دفعوها، وفي التسوية لو لهم أو عليهم مبلغ.", { n: removedCount })}</p>}
         <p className="border-t border-sand-100 px-4 py-2 text-xs text-ink-500">الحصة: 1 للفرد، 2 أو 3 للعائلة. الحصة 0 تعني عدم المشاركة في التكاليف.
           {monthKey && ` تغيير الحصة يسري من ${formatMonth(monthKey)} وما بعده، والشهور السابقة تبقى كما هي.`}</p>
       </Card>
