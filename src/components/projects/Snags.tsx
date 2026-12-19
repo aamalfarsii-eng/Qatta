@@ -5,11 +5,12 @@ import { ask } from "@/lib/dialog";
 import type { EventBundle } from "@/types/budget";
 import type { ProjectRole, ProjectTask } from "@/types/project";
 import { canApprove, newTask, today } from "@/lib/project";
-import { MAX_SNAG_PHOTOS, SNAG_PREFIX, addSnagPhoto, removeSnagPhoto, snagPhotos, snagReport, snagState, snagStateLabel, snagSummary, snagTitle, sortSnags } from "@/lib/snags";
+import { MAX_SNAG_PHOTOS, SNAG_PREFIX, addSnagPhoto, removeSnagPhoto, snagPhotoRoom, snagPhotos, snagReport, snagState, snagStateLabel, snagSummary, snagTitle, sortSnags } from "@/lib/snags";
 import { getLang, t as tr } from "@/lib/i18n";
 import { printHtml, tablePrintHtml } from "@/lib/tableExport";
 import { Button, Card, Field, Select, TextInput, cx } from "../ui";
 import { Icon } from "../Icon";
+import { PhotoViewer } from "../PhotoViewer";
 
 /** الاستلام والعيوب: ملاحظات تُسجّل وقت الاستلام، يصلحها المسؤول، ويعتمدها المشرف، ومحضر للطباعة */
 export function Snags({ photos, bundle, tasks, role, actorName, mine, commit, nextSort }: {
@@ -34,18 +35,38 @@ export function Snags({ photos, bundle, tasks, role, actorName, mine, commit, ne
   const run = async (t: ProjectTask) => { setBusy(true); try { return await commit(t); } finally { setBusy(false); } };
   const now = () => new Date().toISOString();
   const [uploading, setUploading] = useState<string | null>(null);
+  // معاينة فورية للصور المختارة قبل ما يكمل الرفع
+  const [previews, setPreviews] = useState<{ taskId: string; stage: "before" | "after"; url: string }[]>([]);
+  const [viewing, setViewing] = useState<{ urls: string[]; index: number } | null>(null);
   const pick = useRef<{ task: ProjectTask; stage: "before" | "after" } | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const choose = (task: ProjectTask, stage: "before" | "after") => { pick.current = { task, stage }; fileRef.current?.click(); };
-  const onFile = async (file: File | undefined) => {
+  const onFiles = async (chosen: File[]) => {
     const target = pick.current; pick.current = null;
-    if (!file || !target || !photos) return;
+    if (fileRef.current) fileRef.current.value = "";
+    if (!chosen.length || !target || !photos) return;
+    const room = snagPhotoRoom(target.task, target.stage);
+    const files = chosen.filter((f) => f.type.startsWith("image/")).slice(0, room);
+    if (!files.length) return;
+    const local = files.map((f) => ({ taskId: target.task.id, stage: target.stage, url: URL.createObjectURL(f) }));
+    setPreviews((p) => [...p, ...local]);
     setUploading(target.task.id);
     try {
-      const path = await photos.upload(file);
-      const fresh = tasks.find((x) => x.id === target.task.id) ?? target.task;
-      await commit({ ...addSnagPhoto(fresh, target.stage, path), updatedAt: now() });
-    } catch { /* الرفع فشل: تبقى الملاحظة كما هي */ } finally { setUploading(null); if (fileRef.current) fileRef.current.value = ""; }
+      // نرفع الكل أولًا، ثم نحفظ الملاحظة مرة وحدة بكل الصور
+      const paths: string[] = [];
+      for (const f of files) {
+        try { paths.push(await photos.upload(f)); } catch { /* صورة ما انرفعت: نكمل الباقي */ }
+      }
+      if (paths.length) {
+        const fresh = tasks.find((x) => x.id === target.task.id) ?? target.task;
+        const next = paths.reduce((t, path) => addSnagPhoto(t, target.stage, path), fresh);
+        await commit({ ...next, updatedAt: now() });
+      }
+    } finally {
+      setUploading(null);
+      setPreviews((p) => p.filter((x) => !local.includes(x)));
+      setTimeout(() => local.forEach((x) => URL.revokeObjectURL(x.url)), 3000);
+    }
   };
   const handover = () => {
     const r = snagReport(tasks, phases, names, day);
@@ -61,7 +82,8 @@ export function Snags({ photos, bundle, tasks, role, actorName, mine, commit, ne
 
   return (
     <Card className="space-y-3 p-4" aria-label="الاستلام والعيوب">
-      {photos && <input ref={fileRef} type="file" accept="image/*" className="hidden" aria-label="اختيار صورة الملاحظة" onChange={(e) => void onFile(e.target.files?.[0])} />}
+      {photos && <input ref={fileRef} type="file" accept="image/*" multiple className="hidden" aria-label="اختيار صور الملاحظة" onChange={(e) => void onFiles(Array.from(e.target.files ?? []))} />}
+      {viewing && <PhotoViewer urls={viewing.urls} start={viewing.index} onClose={() => setViewing(null)} />}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="font-bold">الاستلام والعيوب</p>
         <div className="flex gap-2">
@@ -110,7 +132,7 @@ export function Snags({ photos, bundle, tasks, role, actorName, mine, commit, ne
                     {[phases.find((p) => p.id === t.phaseId)?.title, t.assigneeId ? names[t.assigneeId] : null, t.dueDate].filter(Boolean).join(" · ")}
                   </span>
                   {t.notes && <span className="block break-words text-xs text-ink-500">{t.notes}</span>}
-                  {photos && <SnagPhotoStrip task={t} photos={photos} canEdit={responsible || approve} busy={uploading === t.id} onAdd={(stage) => choose(t, stage)} onRemove={async (id) => { if (await ask("حذف هذه الصورة من الملاحظة؟")) void run({ ...removeSnagPhoto(t, id), updatedAt: now() }); }} />}
+                  {photos && <SnagPhotoStrip task={t} photos={photos} canEdit={responsible || approve} busy={uploading === t.id} previews={previews.filter((p) => p.taskId === t.id)} onOpen={(urls, index) => setViewing({ urls, index })} onAdd={(stage) => choose(t, stage)} onRemove={async (id) => { if (await ask("حذف هذه الصورة من الملاحظة؟")) void run({ ...removeSnagPhoto(t, id), updatedAt: now() }); }} />}
                   <span className={cx("mt-0.5 inline-block rounded-full px-2 py-0.5 text-2xs font-bold", late ? "bg-over-50 text-over-600" : st === "open" ? "bg-saffron-100 text-saffron-800" : st === "fixed" ? "bg-teal-50 text-teal-800" : "bg-save-50 text-save-600")}>
                     {late ? "متأخر" : snagStateLabel(st)}{st === "closed" && t.approvedBy ? " · " + t.approvedBy : ""}
                   </span>
@@ -129,49 +151,65 @@ export function Snags({ photos, bundle, tasks, role, actorName, mine, commit, ne
   );
 }
 
-function SnagPhotoStrip({ task, photos, canEdit, busy, onAdd, onRemove }: { task: ProjectTask; photos: PhotoStore; canEdit: boolean; busy: boolean; onAdd: (stage: "before" | "after") => void; onRemove: (id: string) => void }) {
+function SnagPhotoStrip({ task, photos, canEdit, busy, previews, onOpen, onAdd, onRemove }: { task: ProjectTask; photos: PhotoStore; canEdit: boolean; busy: boolean; previews: { stage: "before" | "after"; url: string }[]; onOpen: (urls: string[], index: number) => void; onAdd: (stage: "before" | "after") => void; onRemove: (id: string) => void }) {
   const list = snagPhotos(task);
-  const full = list.length >= MAX_SNAG_PHOTOS;
   const st = snagState(task);
-  if (!list.length && !canEdit) return null;
+  const urls = useRef<Record<string, string>>({});
+  if (!list.length && !previews.length && !canEdit) return null;
+  const open = (path: string) => {
+    const all = list.map((p) => urls.current[p.path]).filter(Boolean);
+    const i = all.indexOf(urls.current[path]);
+    if (i >= 0) onOpen(all, i);
+  };
+  const addBtn = (stage: "before" | "after") => {
+    const room = snagPhotoRoom(task, stage);
+    const label = stage === "before" ? "صور قبل" : "صور بعد";
+    return room > 0
+      ? <button type="button" className="press inline-flex min-h-9 items-center gap-1 rounded-full border border-sand-200 px-3 py-1 text-xs font-bold text-ink-700" onClick={() => onAdd(stage)}><Icon name="camera" size={14} /> {label}</button>
+      : <span className="text-2xs text-ink-500">{stage === "before" ? `الحد ${MAX_SNAG_PHOTOS} صور قبل` : `الحد ${MAX_SNAG_PHOTOS} صور بعد`}</span>;
+  };
   return (
     <span className="mt-1.5 block space-y-1.5">
-      {list.length > 0 && (
+      {(list.length > 0 || previews.length > 0) && (
         <span className="flex flex-wrap gap-1.5">
-          {list.map((p) => <SnagThumb key={p.id} path={p.path} stage={p.stage} photos={photos} onRemove={canEdit && st !== "closed" ? () => onRemove(p.id) : undefined} />)}
+          {list.map((p) => <SnagThumb key={p.id} path={p.path} stage={p.stage} photos={photos} onUrl={(u) => { urls.current[p.path] = u; }} onOpen={() => open(p.path)} onRemove={canEdit && st !== "closed" ? () => onRemove(p.id) : undefined} />)}
+          {previews.map((p) => (
+            <span key={p.url} className="relative inline-block size-14 overflow-hidden rounded-xl bg-sand-100">
+              <img src={p.url} alt="" className="size-full object-cover opacity-70" />
+              <span className="absolute inset-0 grid place-items-center"><span className="size-5 animate-spin rounded-full border-2 border-white border-t-transparent" aria-label="جارٍ رفع الصورة" /></span>
+            </span>
+          ))}
         </span>
       )}
       {canEdit && st !== "closed" && (
-        <span className="flex flex-wrap gap-1.5">
-          {busy ? <span className="text-xs text-ink-500">جارٍ رفع الصورة…</span> : !full ? (
-            <>
-              <button type="button" className="press inline-flex items-center gap-1 rounded-full border border-sand-200 px-2.5 py-1 text-2xs font-bold text-ink-700" onClick={() => onAdd("before")}><Icon name="camera" size={13} /> صورة قبل</button>
-              {st !== "open" || list.some((p) => p.stage === "before") ? <button type="button" className="press inline-flex items-center gap-1 rounded-full border border-sand-200 px-2.5 py-1 text-2xs font-bold text-ink-700" onClick={() => onAdd("after")}><Icon name="camera" size={13} /> صورة بعد</button> : null}
-            </>
-          ) : <span className="text-2xs text-ink-500">{`الحد ${MAX_SNAG_PHOTOS} صور للملاحظة`}</span>}
+        <span className="flex flex-wrap items-center gap-1.5">
+          {busy && <span className="text-xs text-ink-500">جارٍ رفع الصور…</span>}
+          {!busy && addBtn("before")}
+          {!busy && addBtn("after")}
         </span>
       )}
     </span>
   );
 }
 
-function SnagThumb({ path, stage, photos, onRemove }: { path: string; stage: "before" | "after"; photos: PhotoStore; onRemove?: () => void }) {
+function SnagThumb({ path, stage, photos, onUrl, onOpen, onRemove }: { path: string; stage: "before" | "after"; photos: PhotoStore; onUrl: (u: string) => void; onOpen: () => void; onRemove?: () => void }) {
   const [url, setUrl] = useState<string | null>(null);
   useEffect(() => {
     let alive = true; let made: string | null = null;
-    photos.open(path).then((u) => { if (!alive) { if (u.startsWith("blob:")) URL.revokeObjectURL(u); return; } if (u.startsWith("blob:")) made = u; setUrl(u); }).catch(() => {});
+    photos.open(path).then((u) => { if (!alive) { if (u.startsWith("blob:")) URL.revokeObjectURL(u); return; } if (u.startsWith("blob:")) made = u; onUrl(u); setUrl(u); }).catch(() => {});
     return () => { alive = false; if (made) URL.revokeObjectURL(made); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [path, photos]);
   // «بعد» وحدها تعني «خلال» في القاموس، فالتسمية تُكتب بلغة الواجهة مباشرة
   const en = getLang() === "en";
   const label = stage === "before" ? (en ? "Before" : "قبل") : (en ? "After" : "بعد");
   return (
     <span className="relative inline-block">
-      <a href={url ?? undefined} target="_blank" rel="noreferrer" aria-label={stage === "before" ? "صورة قبل" : "صورة بعد"} className="block size-14 overflow-hidden rounded-xl bg-sand-100">
-        {url && <img src={url} alt="" className="size-full object-cover" />}
-      </a>
-      <span className={cx("absolute bottom-0.5 start-0.5 rounded-full px-1.5 text-2xs font-bold text-white", stage === "before" ? "bg-over-600/85" : "bg-save-600/85")}>{label}</span>
-      {onRemove && <button type="button" aria-label={stage === "before" ? "حذف صورة قبل" : "حذف صورة بعد"} onClick={onRemove} className="absolute -end-1 -top-1 grid size-5 place-items-center rounded-full bg-ink-900 text-2xs text-white">✕</button>}
+      <button type="button" disabled={!url} onClick={onOpen} aria-label={stage === "before" ? "عرض صورة قبل" : "عرض صورة بعد"} className="block size-14 overflow-hidden rounded-xl bg-sand-100">
+        {url ? <img src={url} alt="" className="size-full object-cover" /> : <span className="grid size-full place-items-center"><span className="size-4 animate-spin rounded-full border-2 border-teal-700 border-t-transparent" /></span>}
+      </button>
+      <span className={cx("pointer-events-none absolute bottom-0.5 start-0.5 rounded-full px-1.5 text-2xs font-bold text-white", stage === "before" ? "bg-over-600/85" : "bg-save-600/85")}>{label}</span>
+      {onRemove && <button type="button" aria-label={stage === "before" ? "حذف صورة قبل" : "حذف صورة بعد"} onClick={onRemove} className="absolute -end-1 -top-1 grid size-6 place-items-center rounded-full bg-ink-900 text-2xs text-white">✕</button>}
     </span>
   );
 }

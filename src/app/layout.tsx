@@ -11,6 +11,7 @@ import { THEME_BOOT } from "@/lib/theme";
 import { GalleryWall } from "@/components/art/GalleryWall";
 import { NativeContactPicker } from "@/components/participants/NativeContactPicker";
 import { DialogHost } from "@/components/DialogHost";
+import { ReportHost } from "@/components/ReportHost";
 import { Interactions } from "@/components/motion";
 import { LiveTranslate } from "@/components/LiveTranslate";
 import { LANG_BOOT } from "@/lib/i18n";
@@ -66,6 +67,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         {children}
         <NativeContactPicker />
         <DialogHost />
+        <ReportHost />
         <Interactions />
         <LiveTranslate />
       </body>

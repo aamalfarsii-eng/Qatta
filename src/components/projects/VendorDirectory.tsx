@@ -16,7 +16,7 @@ const blank = (name = ""): VendorInput => ({ name, kind: "contractor", phone: ""
 /** يُرسل أسماء الجهات المسجلة لنموذج البند (قائمة الاقتراحات) */
 export const VENDORS_EVENT = "project-vendors";
 
-export function VendorDirectory({ eventId, names, canEdit }: { eventId: string; names: string[]; canEdit: boolean }) {
+export function VendorDirectory({ eventId, names, canEdit, onNames }: { eventId: string; names: string[]; canEdit: boolean; onNames?: (names: string[]) => void }) {
   const db = getSupabase();
   const [list, setList] = useState<Vendor[] | null>(null);
   const [draft, setDraft] = useState<{ id?: string; input: VendorInput } | null>(null);
@@ -44,6 +44,8 @@ export function VendorDirectory({ eventId, names, canEdit }: { eventId: string; 
 
   useEffect(() => {
     if (list) window.dispatchEvent(new CustomEvent(VENDORS_EVENT, { detail: { eventId, names: list.map((v) => v.name) } }));
+    if (list) onNames?.(list.map((v) => v.name));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [list, eventId]);
 
   if (!db || !list) return msg ? <p className="py-2 text-sm text-over-700">{msg}</p> : null;

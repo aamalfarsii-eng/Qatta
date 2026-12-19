@@ -119,6 +119,8 @@ export function ProjectBoard({ paymentAction,taskFocus,onTaskSaved,
   const [picked, setPicked] = useState<string | null>(shown.find(t=>t.id===taskFocus)?.phaseId??null);
   const [editing, setEditing] = useState<string | null>(taskFocus??null);
   const [newPhase, setNewPhase] = useState("");
+  // التبويبات: 0 المتابعة، 1 المراحل، 2 الدفعات، 3 الجهات. المشروع الفاضي يبدأ بالمراحل عشان يختار قالب
+  const [tab, setTab] = useState(phases.length ? 0 : 1);
   const selected = phases.find((p) => p.id === picked) ?? phases.find((p) => p.status === "active") ?? phases[0];
   const totals = computeTotals(bundle);
   const progress = projectProgress(phases, tasks);
@@ -249,11 +251,12 @@ export function ProjectBoard({ paymentAction,taskFocus,onTaskSaved,
         )}
       </Card>
 
-      <ProjectOverview updateItems={items=>onChange({...bundle,items})} key={event.id} add={(title,notes,phaseId)=>commitTask(newTask(event.id,{title,notes,phaseId:phases.some(p=>p.id===phaseId)?phaseId:null},nextSort(tasks)))} bundle={bundle} edit={lead?paymentAction:undefined} openTask={setEditing} openPhase={id=>{
+      <ProjectOverview tab={tab} setTab={setTab} updateItems={items=>onChange({...bundle,items})} key={event.id} add={(title,notes,phaseId)=>commitTask(newTask(event.id,{title,notes,phaseId:phases.some(p=>p.id===phaseId)?phaseId:null},nextSort(tasks)))} bundle={bundle} edit={lead?paymentAction:undefined} openTask={setEditing} openPhase={id=>{
         setPicked(id);
         requestAnimationFrame(()=>document.getElementById("project-phase-details")?.scrollIntoView({block:"start"}));
       }}/>
-      {phases.length > 0 && <Snags photos={snagPhotoStore} bundle={bundle} tasks={shown} role={role} actorName={profile.displayName} mine={mine} commit={commitTask} nextSort={nextSort(tasks)} />}
+      {tab === 0 && phases.length > 0 && <Snags photos={snagPhotoStore} bundle={bundle} tasks={shown} role={role} actorName={profile.displayName} mine={mine} commit={commitTask} nextSort={nextSort(tasks)} />}
+      {tab === 1 && <>
       <div id="project-phase-details" className="scroll-mt-24"/>
       {/* القوالب لما يكون المشروع فاضي */}
       {phases.length === 0 && (
@@ -385,7 +388,9 @@ export function ProjectBoard({ paymentAction,taskFocus,onTaskSaved,
         </Card>
       )}
 
-      <TeamCard bundle={bundle} lead={lead} onSetRole={(p, r) => onChange({ ...bundle, participants: bundle.participants.map((x) => (x.id === p.id ? { ...x, projectRole: r } : x)) })} />
+      </>}
+
+      {tab === 0 && <TeamCard bundle={bundle} lead={lead} onSetRole={(p, r) => onChange({ ...bundle, participants: bundle.participants.map((x) => (x.id === p.id ? { ...x, projectRole: r } : x)) })} />}
 
       <TaskSheet task={editingTask} bundle={bundle} role={role} mine={mine} actor={profile.displayName} onClose={() => setEditing(null)} onSave={commitTask} onDelete={dropTask} />
     </div>

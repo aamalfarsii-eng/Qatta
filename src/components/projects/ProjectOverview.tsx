@@ -10,9 +10,9 @@ import {Icon} from "../Icon";
 import {formatMoney,formatDate} from "@/lib/format";
 
 export type PaymentAction=(item?:ExpenseItem,vendor?:string)=>void;
-export function ProjectOverview({updateItems,add,bundle,edit,openTask,openPhase}:{updateItems:(items:ExpenseItem[])=>void;add:SaveTask;bundle:EventBundle;edit?:PaymentAction;openTask:(id:string)=>void;openPhase:(id:string)=>void}){
+export function ProjectOverview({updateItems,add,bundle,edit,openTask,openPhase,tab,setTab}:{updateItems:(items:ExpenseItem[])=>void;add:SaveTask;bundle:EventBundle;edit?:PaymentAction;openTask:(id:string)=>void;openPhase:(id:string)=>void;tab:number;setTab:(n:number)=>void}){
  const [seed,setSeed]=useState("");
- const [tab,setTab]=useState(0);
+ const [files,setFiles]=useState<string[]>([]);
  const [question,setQuestion]=useState(0);
  const r=useMemo(()=>projectReport(bundle),[bundle]);
  const dates=projectDates(r.timeline,r.day);
@@ -25,6 +25,9 @@ export function ProjectOverview({updateItems,add,bundle,edit,openTask,openPhase}
    next?"أقرب دفعة غير متأخرة «"+next.title+"» بمقدار "+money(r.due(next))+" يوم "+formatDate(next.dueDate):r.payments.some(i=>!i.dueDate)?"توجد دفعات بلا تاريخ. حدّد مواعيدها من تبويب الدفعات.":"لا توجد دفعة قادمة بموعد مسجل."
  ];
  const tabs=["المتابعة","المراحل","الدفعات","الجهات"];
+ // جهات غير مجدولة: ما لها دفعة مفتوحة. مقاولون مضافون كمشاركين، ملفات جهات بلا بنود، وجهات دفعاتها كلها مسددة
+ const scheduled=new Set(r.vendors.filter(v=>v.name&&v.due>0).map(v=>vendorKey(v.name)));
+ const unscheduled=[...new Map([...bundle.participants.filter(p=>p.projectRole==="contractor").map(p=>p.displayName),...files,...r.vendors.map(v=>v.name)].filter(n=>n.trim()&&!scheduled.has(vendorKey(n))).map(n=>[vendorKey(n),n.trim()] as const)).values()];
  const tabIcons=["chart","steps","coins","users"];
  const row="flex w-full items-center justify-between gap-2 border-b border-sand-100 py-3 text-start";
  const link="rounded-xl bg-teal-50 px-3 py-2 text-sm font-bold text-teal-800";
@@ -44,8 +47,7 @@ export function ProjectOverview({updateItems,add,bundle,edit,openTask,openPhase}
   const a=document.createElement("a");a.href=url;a.download="تقرير المشروع "+r.day+".txt";a.click();setTimeout(()=>URL.revokeObjectURL(url),3000);
  }
  return <section className="min-w-0 rounded-3xl border border-sand-200 bg-white p-3 text-sm text-ink-900">
- {edit&&<ProjectRecords updateItems={updateItems} editItem={edit} bundle={bundle} add={add} seed={seed} clear={()=>setSeed("")}/>}
- <div className="mt-3 mb-3 space-y-2">
+ <div className="mb-3 space-y-2">
  <h2 className="flex items-center gap-2 text-base font-bold"><span className="grid size-8 place-items-center rounded-xl bg-teal-50 text-teal-800"><Icon name="chart" size={17}/></span>متابعة المشروع</h2>
  <div className="flex flex-wrap gap-2"><ProjectPrint bundle={bundle} r={r}/><button className="press inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-teal-50 px-3 text-xs font-bold text-teal-900" onClick={download}><Icon name="clipboard" size={15}/>ملف نصي</button></div></div>
  <div className="relative grid grid-cols-4 rounded-2xl bg-sand-100 p-1 text-xs">
@@ -62,7 +64,8 @@ export function ProjectOverview({updateItems,add,bundle,edit,openTask,openPhase}
  <details className="mt-3 rounded-2xl bg-sand-100 p-3">
  <summary className="cursor-pointer font-bold">مساعد المشروع</summary>
  <div className="my-2 flex flex-wrap gap-1">{["بماذا أبدأ؟","وين التجاوز؟","متى أدفع؟"].map((q,i)=><button key={q} className={question===i?"rounded-xl bg-teal-800 p-2 text-xs text-white":link} aria-pressed={question===i} onClick={()=>setQuestion(i)}>{q}</button>)}</div>
- <p aria-live="polite">{advice[question]}</p>{edit&&<><button className="py-2 font-bold text-teal-800" onClick={()=>setSeed(advice[question])}>مراجعة وحفظ الاقتراح</button><Analysis keep={setSeed} bundle={bundle} r={r} topic={question}/></>}</details></>}
+ <p aria-live="polite">{advice[question]}</p>{edit&&<><button className="py-2 font-bold text-teal-800" onClick={()=>setSeed(advice[question])}>مراجعة وحفظ الاقتراح</button><Analysis keep={setSeed} bundle={bundle} r={r} topic={question}/></>}</details>
+ {edit&&<div className="mt-3"><ProjectRecords updateItems={updateItems} editItem={edit} bundle={bundle} add={add} seed={seed} clear={()=>setSeed("")}/></div>}</>}
  {tab===1&&<>
  {dates?<div className="my-3 rounded-2xl bg-sand-100 p-3">
  <strong>الجدول الزمني</strong>
@@ -82,11 +85,13 @@ export function ProjectOverview({updateItems,add,bundle,edit,openTask,openPhase}
  {breakdown(p)}{p.spent>p.planned&&<span className="n-down text-xs">فوق المخطط بمقدار {money(p.spent-p.planned)}</span>}
  {p.budget?<span className={"block text-xs "+(Math.max(p.planned,p.spent)>p.budget?"n-down":"text-ink-500")}>ميزانية المرحلة {money(p.budget)}{Math.max(p.planned,p.spent)>p.budget?` · تجاوز بـ ${money(Math.max(p.planned,p.spent)-p.budget)}`:` · متاح ${money(p.budget-Math.max(p.planned,p.spent))}`}</span>:null}</button>)}
  {r.unassigned&&<div className="pt-3">بنود بدون مرحلة{breakdown(r.unassigned)}</div>}</>}
- {tab===2&&<div className="pt-3">{edit&&<button className={link} onClick={()=>edit()}>+ جدولة دفعة</button>}
+ {tab===2&&<div className="pt-3">{edit&&<button className={link} onClick={()=>edit()}>+ دفعة مجدولة</button>}
  {!r.payments.length&&<p className="py-4">لا توجد دفعات مفتوحة بمبلغ متبقٍ.</p>}{r.payments.map(payment)}</div>}
  {tab===3&&<div className="pt-3"><p className="text-xs text-ink-500">تُجمع البنود حسب اسم الجهة، والأسماء المتقاربة إملائيًا تُعدّ جهة واحدة. أضف المقاول كمشارك بدور «مقاول» ليظهر جواله هنا.</p>
- {bundle.participants.filter(p=>p.projectRole==="contractor"&&edit).map(p=><button className={link+" mt-2 me-1"} key={p.id} onClick={()=>edit?.(undefined,p.displayName)}>+ دفعة إلى {p.displayName}</button>)}
- <VendorDirectory eventId={bundle.event.id} names={r.vendors.map(v=>v.name).filter(Boolean)} canEdit={!!edit}/>
+ <VendorDirectory eventId={bundle.event.id} names={r.vendors.map(v=>v.name).filter(Boolean)} canEdit={!!edit} onNames={setFiles}/>
+ {unscheduled.length>0&&<section aria-label="جهات غير مجدولة" className="border-b border-sand-100 py-3"><strong>جهات غير مجدولة ({unscheduled.length})</strong>
+ <ul className="mt-1">{unscheduled.map(n=><li key={n} className="flex items-center justify-between gap-2 py-1.5"><span className="min-w-0 break-words">{n}<small className="block text-ink-500">ما لها دفعة مجدولة بعد</small></span>
+ {edit&&<button type="button" aria-label={"جدولة دفعة لـ "+n} className="press grid size-11 shrink-0 place-items-center rounded-xl bg-teal-50 text-xl font-bold text-teal-800" onClick={()=>edit(undefined,n)}>+</button>}</li>)}</ul></section>}
  {!r.vendors.length&&<p className="py-3">تظهر الجهات بعد تسجيل أول بند.</p>}
  {r.vendors.map(v=><details key={v.name} className="border-b border-sand-100 py-3"><summary className="cursor-pointer font-bold">{v.name||"بدون جهة"} ({v.items.length}){breakdown(v)}</summary>
  {(()=>{const c=bundle.participants.find(p=>p.projectRole==="contractor"&&p.phoneNormalized&&vendorKey(p.displayName)===vendorKey(v.name));return c?<p className="flex flex-wrap gap-2 py-2 text-sm"><a className={link} href={"tel:"+c.phoneNormalized} dir="ltr">{c.phoneNormalized}</a><a className={link} href={"https://wa.me/"+c.phoneNormalized!.replace(/\D/g,"")} target="_blank" rel="noopener noreferrer">واتساب</a></p>:null})()}

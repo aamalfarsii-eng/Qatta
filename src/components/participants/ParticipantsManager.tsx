@@ -6,13 +6,15 @@ import type { EventBundle, Participant, Profile } from "@/types/budget";
 import { computeBalances } from "@/lib/accounting";
 import { createParticipant } from "@/lib/factory";
 import { formatMoney } from "@/lib/format";
-import { participantLinks, removeParticipantSafely } from "@/lib/accounting";
+import { participantLinks, participantNet, removeParticipantSafely, settleParticipantShare, spreadParticipantShare, type ShareOnRemove } from "@/lib/accounting";
+import { uuid } from "@/lib/ids";
+import { t as tr } from "@/lib/i18n";
 import { splitsV2Enabled } from "@/lib/features";
 import { moneyFromMonth, activeParticipants, formatMonth, monthlyBalances, prevMonthKey, removeFromMonth, setWeightFrom, weightIn } from "@/lib/monthly";
 import { DEFAULT_COUNTRY_CODE, formatPhoneDisplay, isValidPhone, looksLikePhone, normalizePhone, toLatinDigits } from "@/lib/phone";
 import type { ContactResult, StorageAdapter } from "@/lib/storage";
 import { contactsSupported, inviteText, isIOS, pickContacts, pickProblem, smsTo, whatsappTo } from "@/lib/contacts";
-import { Avatar, Badge, Button, Card, SectionTitle, TextInput, cx } from "../ui";
+import { Avatar, Badge, Button, Card, SectionTitle, Sheet, TextInput, cx } from "../ui";
 import { Icon } from "../Icon";
 
 export function ParticipantsManager({
@@ -198,17 +200,78 @@ export function ParticipantsManager({
       return;
     }
     if (links.linked) {
-      if (!(await ask(`${p.displayName} مرتبط بـ ${links.paidItems.length + links.owedItems.length} بند و${links.settlements.length} تحويل. لن يُحذف حتى تبقى الحسابات صحيحة: سيخرج من البنود الجديدة وتبقى مبالغه السابقة كما هي. متابعة؟`))) return;
-    } else if (!(await ask(`حذف ${p.displayName}؟`))) return;
+      // لا يُحذف قبل ما يختار مصير حصته
+      setShareChoice(null);
+      setRemoving(p);
+      return;
+    }
+    if (!(await ask(`حذف ${p.displayName}؟ حصته في البنود المخططة تتوزع على الباقين.`))) return;
     const result = removeParticipantSafely(bundle, p.id);
     onChange(result.bundle);
-    notify(result.mode === "deleted" ? `حُذف ${p.displayName}` : `أُخرج ${p.displayName} من البنود الجديدة وبقيت حساباته السابقة`);
+    notify(`حُذف ${p.displayName}`);
   };
+
+  const [removing, setRemoving] = useState<Participant | null>(null);
+  const [shareChoice, setShareChoice] = useState<ShareOnRemove | null>(null);
+  const removingNet = removing ? participantNet(bundle, removing.id) : 0;
+  const fmtBase = (n: number) => formatMoney(n, bundle.event.baseCurrency);
+  const settlePreview = removing ? settleParticipantShare(bundle, removing.id, uuid) : null;
+  const confirmRemove = () => {
+    if (!removing || !shareChoice) return;
+    const name = removing.displayName;
+    if (shareChoice === "spread") {
+      const r = spreadParticipantShare(bundle, removing.id);
+      onChange(r.bundle);
+      notify(r.mode === "deleted" ? `حُذف ${name} وتوزعت حصته على الباقين` : `توزعت حصة ${name} على الباقين، وبقي اسمه على البنود اللي دفعها`);
+    } else if (shareChoice === "paid") {
+      const r = settleParticipantShare(bundle, removing.id, uuid);
+      if (!r) return;
+      onChange(r.bundle);
+      notify(`سُجّلت حصة ${name} مدفوعة (${fmtBase(r.amount)}) وأُخرج من البنود الجديدة`);
+    } else {
+      const r = removeParticipantSafely(bundle, removing.id);
+      onChange(r.bundle);
+      notify(`أُخرج ${name} من البنود الجديدة وبقيت حصته معلّقة`);
+    }
+    setRemoving(null);
+    setShareChoice(null);
+  };
+  const shareOptions: { id: ShareOnRemove; title: string; hint: string; disabled?: boolean }[] = removing ? [
+    { id: "spread", title: "توزيع حصته على الباقين", hint: "يطلع من تقسيم البنود، ونصيبه يتوزع على الباقين بنفس نسبهم" },
+    { id: "paid", title: "تسجيلها كمدفوعة", hint: settlePreview ? `نسجّل تحويل منه بـ ${fmtBase(settlePreview.amount)} يصفّي رصيده` : removingNet > 0 ? "ما عليه شي، رصيده له" : "التسوية غير جاهزة. راجع البنود في القطة أولًا", disabled: !settlePreview },
+    { id: "pending", title: "إبقاؤها معلّقة", hint: "يطلع من البنود الجديدة، ورصيده يبقى زي ما هو في القطة" },
+  ] : [];
 
   const totalWeight = participants.reduce((a, p) => a + p.weight, 0);
 
   return (
     <div className="space-y-4">
+      <Sheet open={!!removing} onClose={() => { setRemoving(null); setShareChoice(null); }} title={removing ? `حذف ${removing.displayName}` : ""}>
+        {removing && (
+          <div className="space-y-3">
+            <p className="text-sm text-ink-700">
+              {Math.abs(removingNet) < 0.005 ? tr("{name} مرتبط ببنود في القطة. وش نسوي بحصته؟", { name: removing.displayName }) : removingNet < 0 ? tr("على {name} {v} في القطة. وش نسوي بحصته؟", { name: removing.displayName, v: fmtBase(-removingNet) }) : tr("لـ {name} {v} في القطة. وش نسوي بحصته؟", { name: removing.displayName, v: fmtBase(removingNet) })}
+            </p>
+            <div role="radiogroup" aria-label="حصة المشارك" className="space-y-2">
+              {shareOptions.map((o) => (
+                <button key={o.id} type="button" role="radio" aria-checked={shareChoice === o.id} disabled={o.disabled} onClick={() => setShareChoice(o.id)}
+                  className={cx("press flex w-full items-start gap-3 rounded-2xl border p-3 text-start disabled:opacity-50", shareChoice === o.id ? "border-teal-700 bg-teal-50" : "border-sand-200 bg-surface")}>
+                  <span aria-hidden className={cx("mt-1 grid size-5 shrink-0 place-items-center rounded-full border-2", shareChoice === o.id ? "border-teal-700" : "border-sand-300")}>{shareChoice === o.id && <span className="size-2.5 rounded-full bg-teal-700" />}</span>
+                  <span className="min-w-0">
+                    <span className="block font-semibold text-ink-900">{o.title}</span>
+                    <span className="block text-xs text-ink-500">{o.hint}</span>
+                  </span>
+                </button>
+              ))}
+            </div>
+            <div className="flex gap-2">
+              <Button variant="danger" className="flex-1" disabled={!shareChoice} onClick={confirmRemove}>تأكيد الحذف</Button>
+              <Button variant="secondary" onClick={() => { setRemoving(null); setShareChoice(null); }}>إلغاء</Button>
+            </div>
+            {!shareChoice && <p className="text-xs text-ink-500">اختر وش نسوي بحصته عشان تقدر تحذفه.</p>}
+          </div>
+        )}
+      </Sheet>
       {locked && <p className="rounded-xl bg-sand-100 px-3 py-2 text-xs text-ink-700">هذا الشهر مقفل. أعد فتحه لتعديل المشاركين.</p>}
       {!locked && !readOnly && <Card className="p-4">
         <SectionTitle hint={monthKey ? `يدخل المصروف المشترك من ${formatMonth(monthKey)} وما بعده` : "ابحث برقم الجوال أو الاسم — ستظهر الرحلة تلقائياً في حسابه عند تسجيله بنفس الرقم"}>إضافة مشارك</SectionTitle>

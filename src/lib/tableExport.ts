@@ -16,17 +16,35 @@ const esc = (s: string | number) => String(s ?? "").replace(/[&<>"']/g, (c) => (
 export function tablePrintHtml(o: { title: string; subtitle?: string; head: string[]; rows: (string | number)[][]; foot?: (string | number)[]; lang?: "ar" | "en" }): string {
   const lang = o.lang ?? "ar";
   const dir = lang === "ar" ? "rtl" : "ltr";
-  const tr = (r: (string | number)[], tag = "td") => `<tr>${r.map((c) => `<${tag}>${esc(c)}</${tag}>`).join("")}</tr>`;
-  return `<!doctype html><html lang="${lang}" dir="${dir}"><head><meta charset="utf-8"><title>${esc(o.title)}</title>
-<style>@page{size:A4;margin:14mm}body{font-family:"IBM Plex Sans Arabic",Tahoma,system-ui,sans-serif;color:#13233a;margin:0}
-h1{font-size:18px;margin:0 0 4px}p{margin:0 0 12px;color:#5b6b80;font-size:12px}table{width:100%;border-collapse:collapse;font-size:12px}
-th,td{border:1px solid #d9e0ea;padding:6px 8px;text-align:start}th{background:#eef3f8}tfoot td{font-weight:700;background:#f7f9fc}
-td{font-variant-numeric:tabular-nums}</style></head><body><h1>${esc(o.title)}</h1>${o.subtitle ? `<p>${esc(o.subtitle)}</p>` : ""}
+  // data-label: اسم العمود لكل خلية، عشان الجوال يعرض كل صف كبطاقة مقروءة بدل جدول عريض
+  const tr = (r: (string | number)[], tag = "td") =>
+    `<tr>${r.map((c, i) => `<${tag}${tag === "td" ? ` data-label="${esc(o.head[i] ?? "")}"` : ""}>${esc(c)}</${tag}>`).join("")}</tr>`;
+  return `<!doctype html><html lang="${lang}" dir="${dir}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="only light"><title>${esc(o.title)}</title>
+<style>@page{size:A4;margin:14mm}:root{color-scheme:only light}html,body{background:#fff;color:#13233a}
+body{font-family:"IBM Plex Sans Arabic",Tahoma,system-ui,sans-serif;margin:0;padding:16px;line-height:1.6}
+h1{font-size:19px;margin:0 0 4px;color:#0f2d4a}p{margin:0 0 14px;color:#4a5a6e;font-size:13px}
+table{width:100%;border-collapse:collapse;font-size:13px;background:#fff}
+th,td{border:1px solid #d9e0ea;padding:7px 9px;text-align:start;color:#13233a;background:#fff;vertical-align:top}
+th{background:#eef3f8;font-weight:700}tfoot td{font-weight:700;background:#f4f7fb}td{font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+@media screen and (max-width:640px){body{padding:12px}thead{display:none}table,tbody,tfoot,tr,td{display:block;width:100%}
+tr{border:1px solid #d9e0ea;border-radius:14px;margin:0 0 10px;padding:4px 12px;background:#fff;box-sizing:border-box}
+td{border:0;border-bottom:1px solid #eef2f7;display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:7px 0;text-align:end;box-sizing:border-box}
+td:last-child{border-bottom:0}td::before{content:attr(data-label);color:#5b6b80;font-weight:600;text-align:start;flex-shrink:0;max-width:45%}
+td:empty::after{content:"—";color:#9aa7b6}tfoot tr{background:#f4f7fb}}
+@media print{body{padding:0}}</style></head><body><h1>${esc(o.title)}</h1>${o.subtitle ? `<p>${esc(o.subtitle)}</p>` : ""}
 <table><thead>${tr(o.head, "th")}</thead><tbody>${o.rows.map((r) => tr(r)).join("")}</tbody>${o.foot ? `<tfoot>${tr(o.foot)}</tfoot>` : ""}</table></body></html>`;
+}
+
+type ReportSink = (html: string) => void;
+let reportSink: ReportSink | null = null;
+/** عارض التقارير داخل التطبيق يسجّل نفسه هنا، فتفتح التقارير فيه بزر رجوع بدل نافذة جديدة */
+export function connectReports(fn: ReportSink | null): void {
+  reportSink = fn;
 }
 
 /** يفتح نافذة الطباعة (ومنها حفظ PDF)، وإذا مُنعت النوافذ يطبع من إطار مخفي */
 export function printHtml(html: string): void {
+  if (reportSink) return reportSink(html);
   const w = window.open("", "_blank");
   if (w) {
     w.document.write(html);

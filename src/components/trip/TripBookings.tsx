@@ -1,7 +1,11 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { Booking, BookingKind, CategoryKey, EventBundle, ExpenseItem } from "@/types/budget";
+import { SUPPORTED_CURRENCIES, type Booking, type BookingKind, type CategoryKey, type EventBundle, type ExpenseItem } from "@/types/budget";
+import { applyBookingFill, normalizeBooking, type RawBooking } from "@/lib/bookingParse";
+import { getSupabase } from "@/lib/supabase";
+import { langHeaders } from "@/lib/i18n";
+import { useRate } from "../budget/useRate";
 import { BOOKING_KINDS, MAX_BOOKINGS, checkBooking, cityRoute, cityStays, nightsWithoutHotel, sortBookings } from "@/lib/bookings";
 import { createItem } from "@/lib/factory";
 import { formatDate, formatMoney, parseAmountInput } from "@/lib/format";
@@ -28,6 +32,12 @@ export function TripBookings({ bundle, readOnly, mode, onChange }: { bundle: Eve
   const [busy, setBusy] = useState(false);
   const [msg, say] = useState("");
   const [pending, setPending] = useState(false);
+  const [reading, setReading] = useState(false);
+  const [filled, setFilled] = useState<Set<string>>(new Set());
+  const [readMsg, setReadMsg] = useState("");
+  const [paste, setPaste] = useState<string | null>(null);
+  const [currency, setCurrency] = useState(event.baseCurrency);
+  const { rate, hint: rateHint } = useRate(currency, event.baseCurrency);
   const fileRef = useRef<HTMLInputElement>(null);
   const store = useMemo(() => photoStore(mode, event.id, { max: 900, quality: 0.7 }), [mode, event.id]);
 
@@ -46,6 +56,10 @@ export function TripBookings({ bundle, readOnly, mode, onChange }: { bundle: Eve
   const open = (b: Booking | null) => {
     setErr(null);
     setAmount("");
+    setFilled(new Set());
+    setReadMsg("");
+    setPaste(null);
+    setCurrency(event.baseCurrency);
     setIsNew(!b);
     setDraft(b ? { ...b } : { ...blank(), startDate: event.startDate ?? "" });
   };
@@ -78,7 +92,8 @@ export function TripBookings({ bundle, readOnly, mode, onChange }: { bundle: Eve
     }
     let items = bundle.items;
     if (value && !clean.itemId) {
-      const item = createItem(event, { title: clean.title, vendor: clean.provider, categoryKey: CATEGORY[clean.kind], plannedAmount: value, status: "planned", dueDate: clean.startDate });
+      const foreign = currency !== event.baseCurrency;
+      const item = createItem(event, { title: clean.title, vendor: clean.provider, categoryKey: CATEGORY[clean.kind], plannedAmount: value, status: "planned", dueDate: clean.startDate, ...(foreign ? { currency, ...(rate ? { exchangeRate: rate } : {}) } : {}) });
       items = [...items, item];
       clean.itemId = item.id;
     }
@@ -99,8 +114,46 @@ export function TripBookings({ bundle, readOnly, mode, onChange }: { bundle: Eve
     setDraft(null);
   };
 
+  // القراءة التلقائية: نرسل المستند أو نص الإيميل للقارئ الذكي ونعبّي الخانات للمراجعة قبل الحفظ
+  const readBooking = async (input: { file?: File; text?: string }) => {
+    setReadMsg("");
+    const token = (await getSupabase()?.auth.getSession().catch(() => null))?.data.session?.access_token;
+    if (!token) { setReadMsg(t("التعبئة التلقائية تحتاج حسابًا سحابيًا. عبّي الخانات يدويًا.")); return; }
+    setReading(true);
+    try {
+      const form = new FormData();
+      if (input.file) {
+        let f: Blob = input.file;
+        if (input.file.type.startsWith("image/")) {
+          const { compressImage } = await import("@/lib/media");
+          f = (await compressImage(input.file, 1800, 0.85)).blob;
+        }
+        form.append("file", f, input.file.type === "application/pdf" ? "booking.pdf" : "booking.jpg");
+      } else if (input.text) form.append("text", input.text);
+      const res = await fetch("/api/parse-booking", { method: "POST", headers: { Authorization: "Bearer " + token, ...langHeaders() }, body: form, signal: AbortSignal.timeout(58000) });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) { setReadMsg(t(typeof data.error === "string" ? data.error : "تعذّر قراءة الحجز")); return; }
+      const fill = normalizeBooking(data as RawBooking, { travelers: t("المسافرون"), status: t("الحالة") });
+      if (!fill.filled.length) { setReadMsg(t("ما لقيت بيانات حجز في المستند. عبّي الخانات يدويًا.")); return; }
+      setDraft((d) => (d ? applyBookingFill(d, fill) : d));
+      if (fill.amount) {
+        setAmount(fill.amount);
+        patch({ itemId: null });
+        if (fill.currency && (SUPPORTED_CURRENCIES as string[]).includes(fill.currency)) setCurrency(fill.currency);
+      }
+      setFilled(new Set(fill.filled));
+      setErr(null);
+      setReadMsg(t("عبّينا {n} خانات من المستند. راجعها وعدّل اللي تبي قبل الحفظ.", { n: fill.filled.length }));
+    } catch {
+      setReadMsg(t("تعذّر قراءة الحجز"));
+    } finally {
+      setReading(false);
+    }
+  };
+
   const attach = async (file?: File) => {
     if (!file || !draft) return;
+    void readBooking({ file });
     setBusy(true);
     setErr(null);
     try {
@@ -126,6 +179,7 @@ export function TripBookings({ bundle, readOnly, mode, onChange }: { bundle: Eve
   };
 
   const linkable = bundle.items.filter((i) => !i.monthKey);
+  const hl = (f: string) => (filled.has(f) ? "ring-2 ring-teal-600/40 bg-teal-50/60" : undefined);
   const kindLabel = (b: Booking) => kindOf(b.kind).label;
   const when = (b: Booking) => {
     const s = formatDate(b.startDate) + (b.startTime ? " " + b.startTime : "");
@@ -216,6 +270,22 @@ export function TripBookings({ bundle, readOnly, mode, onChange }: { bundle: Eve
       <Sheet open={!!draft} onClose={() => setDraft(null)} title={isNew ? "حجز جديد" : "تعديل الحجز"}>
         {draft && (
           <div className="space-y-3">
+            <div className="space-y-2 rounded-2xl bg-teal-50 p-3">
+              <p className="text-sm font-bold text-teal-900">عبّي الحجز تلقائيًا</p>
+              <p className="text-xs text-ink-700">نقرأ السعر ورقم الحجز والتواريخ والجهة والمسافرين والحالة من تأكيد الحجز، وتراجعها قبل الحفظ.</p>
+              <div className="flex flex-wrap gap-2">
+                <Button type="button" size="sm" disabled={busy || reading} onClick={() => fileRef.current?.click()}><Icon name="upload" size={15} /> صورة أو PDF</Button>
+                <Button type="button" size="sm" variant="secondary" disabled={reading} onClick={() => setPaste(paste === null ? "" : null)}><Icon name="clipboard" size={15} /> نص الإيميل</Button>
+              </div>
+              {paste !== null && (
+                <div className="space-y-2">
+                  <textarea aria-label="نص إيميل الحجز" className="min-h-28 w-full rounded-xl border border-sand-200 bg-white p-2 text-sm" value={paste} maxLength={20000} placeholder="الصق نص إيميل تأكيد الحجز هنا" onChange={(e) => setPaste(e.target.value)} />
+                  <Button type="button" size="sm" disabled={reading || !paste.trim()} onClick={() => void readBooking({ text: paste })}>اقرأ الإيميل</Button>
+                </div>
+              )}
+              {reading && <p role="status" className="flex items-center gap-2 text-xs font-semibold text-teal-900"><span className="size-4 animate-spin rounded-full border-2 border-teal-700 border-t-transparent" />جارٍ قراءة الحجز…</p>}
+              {!reading && readMsg && <p role="status" className="text-xs font-semibold text-teal-900">{readMsg}</p>}
+            </div>
             <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="نوع الحجز">
               {BOOKING_KINDS.map((k) => (
                 <button key={k.id} type="button" role="radio" aria-checked={draft.kind === k.id} onClick={() => patch({ kind: k.id })} className={cx("press flex items-center gap-1 rounded-full border px-3 py-1.5 text-sm", draft.kind === k.id ? "border-teal-800 bg-teal-800 text-white" : "border-sand-200 bg-surface text-ink-700")}>
@@ -225,38 +295,38 @@ export function TripBookings({ bundle, readOnly, mode, onChange }: { bundle: Eve
               ))}
             </div>
             <Field label="الاسم" error={err?.field === "title" ? err.error : undefined} errorId="bk-title-err">
-              <TextInput id="bk-title" value={draft.title} maxLength={120} aria-invalid={err?.field === "title"} placeholder={draft.kind === "flight" ? "مثال: رحلة الرياض أبها" : draft.kind === "hotel" ? "مثال: فندق المطل" : "مثال: تذكرة الحديقة"} onChange={(e) => patch({ title: e.target.value })} />
+              <TextInput id="bk-title" className={hl("title")} value={draft.title} maxLength={120} aria-invalid={err?.field === "title"} placeholder={draft.kind === "flight" ? "مثال: رحلة الرياض أبها" : draft.kind === "hotel" ? "مثال: فندق المطل" : "مثال: تذكرة الحديقة"} onChange={(e) => patch({ title: e.target.value })} />
             </Field>
             {draft.kind === "flight" && (
               <Field label="من مدينة (اختياري)">
-                <TextInput id="bk-fromCity" value={draft.fromCity ?? ""} onChange={(e) => patch({ fromCity: e.target.value })} />
+                <TextInput id="bk-fromCity" className={hl("fromCity")} value={draft.fromCity ?? ""} onChange={(e) => patch({ fromCity: e.target.value })} />
               </Field>
             )}
             <Field label={draft.kind === "flight" ? "إلى مدينة" : "المدينة"} error={err?.field === "city" ? err.error : undefined} errorId="bk-city-err">
-              <TextInput id="bk-city" value={draft.city} aria-invalid={err?.field === "city"} onChange={(e) => patch({ city: e.target.value })} />
+              <TextInput id="bk-city" className={hl("city")} value={draft.city} aria-invalid={err?.field === "city"} onChange={(e) => patch({ city: e.target.value })} />
             </Field>
             <div className="grid grid-cols-[minmax(0,1fr)_7rem] gap-2">
               <Field label={draft.kind === "hotel" ? "الدخول" : draft.kind === "flight" ? "الإقلاع" : "التاريخ"} error={err?.field === "startDate" ? err.error : undefined} errorId="bk-startDate-err">
-                <TextInput id="bk-startDate" type="date" value={draft.startDate} aria-invalid={err?.field === "startDate"} onChange={(e) => patch({ startDate: e.target.value })} />
+                <TextInput id="bk-startDate" className={hl("startDate")} type="date" value={draft.startDate} aria-invalid={err?.field === "startDate"} onChange={(e) => patch({ startDate: e.target.value })} />
               </Field>
               <Field label="الوقت" error={err?.field === "startTime" ? err.error : undefined}>
-                <TextInput id="bk-startTime" type="time" value={draft.startTime ?? ""} onChange={(e) => patch({ startTime: e.target.value || null })} />
+                <TextInput id="bk-startTime" className={hl("startTime")} type="time" value={draft.startTime ?? ""} onChange={(e) => patch({ startTime: e.target.value || null })} />
               </Field>
             </div>
             <div className="grid grid-cols-[minmax(0,1fr)_7rem] gap-2">
               <Field label={draft.kind === "hotel" ? "الخروج" : draft.kind === "flight" ? "الوصول (اختياري)" : "النهاية (اختياري)"} error={err?.field === "endDate" ? err.error : undefined} errorId="bk-endDate-err">
-                <TextInput id="bk-endDate" type="date" value={draft.endDate ?? ""} min={draft.startDate || undefined} aria-invalid={err?.field === "endDate"} onChange={(e) => patch({ endDate: e.target.value || null })} />
+                <TextInput id="bk-endDate" className={hl("endDate")} type="date" value={draft.endDate ?? ""} min={draft.startDate || undefined} aria-invalid={err?.field === "endDate"} onChange={(e) => patch({ endDate: e.target.value || null })} />
               </Field>
               <Field label="الوقت" error={err?.field === "endTime" ? err.error : undefined}>
-                <TextInput id="bk-endTime" type="time" value={draft.endTime ?? ""} onChange={(e) => patch({ endTime: e.target.value || null })} />
+                <TextInput id="bk-endTime" className={hl("endTime")} type="time" value={draft.endTime ?? ""} onChange={(e) => patch({ endTime: e.target.value || null })} />
               </Field>
             </div>
             <div className="grid grid-cols-2 gap-2">
               <Field label="رقم الحجز (اختياري)">
-                <TextInput id="bk-confirmation" dir="ltr" value={draft.confirmation ?? ""} maxLength={60} onChange={(e) => patch({ confirmation: e.target.value })} />
+                <TextInput id="bk-confirmation" className={hl("confirmation")} dir="ltr" value={draft.confirmation ?? ""} maxLength={60} onChange={(e) => patch({ confirmation: e.target.value })} />
               </Field>
               <Field label="الجهة (اختياري)">
-                <TextInput value={draft.provider ?? ""} maxLength={80} placeholder={draft.kind === "flight" ? "الخطوط" : "الموقع أو الشركة"} onChange={(e) => patch({ provider: e.target.value })} />
+                <TextInput className={hl("provider")} value={draft.provider ?? ""} maxLength={80} placeholder={draft.kind === "flight" ? "الخطوط" : "الموقع أو الشركة"} onChange={(e) => patch({ provider: e.target.value })} />
               </Field>
             </div>
             <Field label="مستند الحجز (صورة أو PDF، اختياري)" error={err?.field === "attachment" ? err.error : undefined}>
@@ -283,11 +353,17 @@ export function TripBookings({ bundle, readOnly, mode, onChange }: { bundle: Eve
             </Field>
             {!draft.itemId && (
               <Field label="أو أضف تكلفته للميزانية (اختياري)" hint="يُضاف بند مخطط بتاريخ الحجز" error={err?.field === "amount" ? err.error : undefined}>
-                <TextInput id="bk-amount" inputMode="decimal" dir="ltr" value={amount} placeholder="0" onChange={(e) => setAmount(e.target.value)} />
+                <div className="grid grid-cols-[minmax(0,1fr)_6.5rem] gap-2">
+                  <TextInput id="bk-amount" className={hl("amount")} inputMode="decimal" dir="ltr" value={amount} placeholder="0" onChange={(e) => setAmount(e.target.value)} />
+                  <Select aria-label="عملة المبلغ" value={currency} onChange={(e) => setCurrency(e.target.value)}>
+                    {SUPPORTED_CURRENCIES.map((c) => <option key={c} value={c}>{c}</option>)}
+                  </Select>
+                </div>
+                {currency !== event.baseCurrency && <p className="mt-1 text-xs text-ink-500">{rate && parseAmountInput(amount) ? "≈ " + fmt((parseAmountInput(amount) ?? 0) * rate) + " · " : ""}{rateHint}</p>}
               </Field>
             )}
             <Field label="ملاحظات (اختياري)">
-              <TextInput value={draft.notes ?? ""} maxLength={300} onChange={(e) => patch({ notes: e.target.value })} />
+              <TextInput className={hl("notes")} value={draft.notes ?? ""} maxLength={500} onChange={(e) => patch({ notes: e.target.value })} />
             </Field>
             {err && !["title", "city", "startDate", "endDate", "startTime", "endTime", "amount", "attachment"].includes(err.field) && <p role="alert" className="text-xs text-over-600">{err.error}</p>}
             <div className="flex gap-2">
