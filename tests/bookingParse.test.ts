@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {applyBookingFill,normalizeBooking} from "../src/lib/bookingParse.ts";
+import {applyBookingFill,extraLegBookings,legTitle,normalizeBooking} from "../src/lib/bookingParse.ts";
 import type {Booking} from "../src/types/budget.ts";
 
 const blank:Booking={id:"b",kind:"hotel",title:"",city:"",fromCity:null,startDate:"2027-01-01",startTime:null,endDate:null,endTime:null,confirmation:null,provider:null,notes:null,attachment:null,itemId:null};
@@ -36,4 +36,34 @@ test("تاريخ غير حقيقي ووقت خاطئ لا يتعبون، ولا 
  const f=normalizeBooking({startDate:"2027-02-30",startTime:"25:00"});
  assert.equal(f.patch.startDate,undefined);assert.equal(f.patch.startTime,undefined);
  assert.deepEqual(normalizeBooking({}).filled,[]);
+});
+
+test("تذكرة بثلاث مسارات وعملة CAD: كل المسارات تنقرى، والسعر بعملته",()=>{
+ const supported=["SAR","USD","CAD"];
+ const f=normalizeBooking({kind:"flight",title:"Montreal Amsterdam",provider:"WikiAirlines",confirmation:"wxikxi",price:809.39,currency:"CAD",travelers:["JONES/JOHN"],
+  legs:[
+   {fromCity:"Montreal",toCity:"Frankfurt",departDate:"2006-05-04",departTime:"17:15",arriveDate:"2006-05-05",arriveTime:"06:30",flightNumber:"wk2200"},
+   {fromCity:"Frankfurt",toCity:"Amsterdam",departDate:"2006-05-05",departTime:"07:50",arriveDate:"2006-05-05",arriveTime:"09:00",flightNumber:"WK2495"},
+   {fromCity:"Munich",toCity:"Montreal",departDate:"2006-05-22",departTime:"15:30",arriveDate:"2006-05-22",arriveTime:"17:50",flightNumber:"WK2293"},
+  ]},undefined,supported);
+ assert.equal(f.legs.length,3);
+ assert.equal(f.patch.fromCity,"Montreal");assert.equal(f.patch.city,"Frankfurt");
+ assert.equal(f.patch.startDate,"2006-05-04");assert.equal(f.patch.endDate,"2006-05-05");
+ assert.equal(f.amount,"809.39");assert.equal(f.currency,"CAD");assert.equal(f.unsupportedCurrency,null);
+ assert.equal(f.legs[0].flightNumber,"WK2200");
+ const first=applyBookingFill({...blank,id:"a"},f);
+ let n=0;const extra=extraLegBookings({...first,itemId:"item1"},f.legs,()=>"x"+(++n));
+ assert.equal(extra.length,2);
+ assert.deepEqual(extra.map(b=>[b.fromCity,b.city,b.startDate,b.kind,b.confirmation,b.itemId]),[["Frankfurt","Amsterdam","2006-05-05","flight","WXIKXI","item1"],["Munich","Montreal","2006-05-22","flight","WXIKXI","item1"]]);
+ assert.equal(legTitle(f.legs[2]),"Munich ← Montreal · WK2293");
+});
+
+test("رمز العملة يتحول لرمزها الدولي، والعملة غير المدعومة ما تعبّي المبلغ بعملة غلط",()=>{
+ assert.equal(normalizeBooking({price:50,currency:"€"}).currency,"EUR");
+ assert.equal(normalizeBooking({price:50,currency:"ريال"}).currency,"SAR");
+ const f=normalizeBooking({price:300,currency:"MAD"},undefined,["SAR","USD"]);
+ assert.equal(f.amount,"");assert.equal(f.unsupportedCurrency,"MAD");assert.equal(f.currency,null);
+ assert.ok(!f.filled.includes("amount"));
+ const one=normalizeBooking({kind:"flight",legs:[{fromCity:"الرياض",toCity:"جدة",departDate:"2027-01-01"}]});
+ assert.equal(one.legs.length,0);assert.equal(one.patch.city,"جدة");
 });

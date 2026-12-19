@@ -2437,6 +2437,14 @@ export const EN: Record<string, string> = {
   "التحليل الذكي": "Smart analysis",
   "التحليل الذكي لكل حساباتك": "Smart analysis of all your accounts",
   "رحلاتك ومشاريعك وبيتك وفواتيرك في نظرة وحدة": "Your trips, projects, home and bills at a glance",
+  // ترجمة الرسائل والأخطاء والدول (المرحلة الثانية)
+  "حُفظت التذكرة بـ {n} مسارات": "Saved the ticket with {n} legs",
+  "التذكرة فيها {n} مسارات، وتنحفظ كلها.": "The ticket has {n} legs, and all of them will be saved.",
+  "السعر بعملة {c} وهي مو ضمن عملات التطبيق، فما عبّينا المبلغ. اكتبه بعملة من القائمة.": "The price is in {c}, which the app doesn't support yet, so the amount was left empty. Enter it in a currency from the list.",
+  "مسارات التذكرة": "Ticket legs",
+  "مسارات التذكرة ({n})": "Ticket legs ({n})",
+  "الأول معبّى تحت للمراجعة، وكل مسار ينحفظ حجز طيران بنفس رقم الحجز والسعر.": "The first leg is filled in below for review, and each leg is saved as a flight booking with the same booking number and price.",
+  "حذف المسار {n}": "Remove leg {n}",
 };
 
 /** نصوص فيها أرقام أو أسماء متغيرة */

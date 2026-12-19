@@ -410,10 +410,14 @@ export const EVENT_TYPE_ICONS: Record<EventType, string> = {
 
 export const SUPPORTED_CURRENCIES: CurrencyCode[] = [
   "SAR", "USD", "EUR", "CHF", "GBP", "AED", "KWD", "QAR", "BHD", "OMR", "EGP", "TRY", "JPY",
+  // عملات سفر شائعة يدعمها مصدر أسعار الصرف
+  "CAD", "AUD", "CNY", "INR", "MYR", "IDR", "THB", "SGD", "HKD", "KRW", "PHP", "ZAR",
 ];
 
 /** أسعار صرف تقريبية مقابل الريال السعودي كقيم افتراضية قابلة للتعديل */
 export const DEFAULT_RATES_TO_SAR: Record<string, number> = {
   SAR: 1, USD: 3.75, EUR: 4.05, CHF: 4.25, GBP: 4.75, AED: 1.02, KWD: 12.2,
   QAR: 1.03, BHD: 9.95, OMR: 9.74, EGP: 0.077, TRY: 0.11, JPY: 0.025,
+  // تقريبية، تُستخدم بس لو تعذّر جلب السعر الحي، والمستخدم يقدر يعدّلها
+  CAD: 2.7, AUD: 2.45, CNY: 0.52, INR: 0.044, MYR: 0.85, IDR: 0.00023, THB: 0.11, SGD: 2.85, HKD: 0.48, KRW: 0.0027, PHP: 0.064, ZAR: 0.21,
 };
