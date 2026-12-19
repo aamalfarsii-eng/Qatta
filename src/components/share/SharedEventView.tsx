@@ -139,7 +139,7 @@ export function SharedEventView({ token }: { token: string }) {
               {EVENT_TYPE_LABELS[event.type]}
               {event.startDate && ` · ${formatDate(event.startDate)}`}
               {event.endDate && ` ← ${formatDate(event.endDate)}`}
-              {monthKey && ` · ${formatMonth(monthKey)}`} · {participants.length} مشارك
+              {monthKey && ` · ${formatMonth(monthKey)}`} · {participants.filter((p) => !p.removedAt).length} مشارك
             </p>
           </div>
           <Badge tone={canEdit ? "saffron" : "neutral"}>{canEdit ? "يمكنك الإضافة والتعديل" : "للقراءة فقط"}</Badge>
@@ -167,7 +167,7 @@ export function SharedEventView({ token }: { token: string }) {
               {pickMode === "name" ? (
                 <Select value="" onChange={(e) => choose(e.target.value || null)}>
                   <option value="">— اختر اسمك —</option>
-                  {participants.map((p) => (
+                  {participants.filter((p) => !p.removedAt).map((p) => (
                     <option key={p.id} value={p.id}>
                       {p.displayName}
                     </option>

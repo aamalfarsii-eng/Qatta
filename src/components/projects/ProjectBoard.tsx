@@ -872,13 +872,13 @@ function TeamCard({ bundle, lead, onSetRole }: { bundle: EventBundle; lead: bool
       <button className="flex w-full items-center justify-between gap-2" onClick={() => setOpen(!open)} aria-expanded={open}>
         <h2 className="title-md">الفريق والأدوار</h2>
         <span className="text-sm text-ink-500">
-          <span className="num">{bundle.participants.length}</span> {open ? "▴" : "▾"}
+          <span className="num">{bundle.participants.filter((p) => !p.removedAt).length}</span> {open ? "▴" : "▾"}
         </span>
       </button>
       {open && (
         <div className="mt-3 space-y-2">
           <p className="text-xs text-ink-500">أضف الأشخاص من تبويب «المشاركون» برقم الجوال، ثم حدّد دور كل واحد هنا.</p>
-          {bundle.participants.map((p) => {
+          {bundle.participants.filter((p) => !p.removedAt).map((p) => {
             const r = roleOf(bundle, p);
             const assigned = tasks.filter(t=>t.assigneeId===p.id);
             const open=assigned.filter(t=>t.status!=="done").length;
