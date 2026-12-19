@@ -1,6 +1,6 @@
 // الحجوزات والمدن في الرحلة: ترتيب زمني، والمدينة لكل يوم، والإقامات حسب المدينة، وتحقق النموذج.
 
-import type { Booking, BookingKind, BookingLeg } from "../types/budget.ts";
+import type { Booking, BookingKind, BookingLeg, ExpenseItem } from "../types/budget.ts";
 
 export const BOOKING_KINDS: { id: BookingKind; label: string; icon: string }[] = [
   { id: "flight", label: "طيران", icon: "plane" },
@@ -172,4 +172,21 @@ export function nightsWithoutHotel(list: Booking[], start: string | null, end: s
     if (!hotels.some((h) => h.startDate <= d && d < h.endDate!)) out.push(d);
   }
   return out;
+}
+
+/** حالة الدفع في وثيقة الحجز: مدفوع أو تذكرة صادرة */
+export const looksPaid = (status: unknown): boolean => typeof status === "string" && /\b(paid|ticketed|issued)\b|مدفوع|تم الدفع|صادرة|مصدرة/i.test(status) && !/unpaid|غير مدفوع|بانتظار الدفع|pending/i.test(status);
+
+/**
+ * خيار «مدفوع» في الحجز ينعكس على بنده في الميزانية:
+ * مدفوع = الفعلي هو المخطط (إن لم يُسجّل) والدافع المختار؛ غير مدفوع = يرجع محجوزًا بلا مبلغ فعلي.
+ * يرجّع البند نفسه إذا ما فيه تغيير.
+ */
+export function setItemPaid(item: ExpenseItem, paid: boolean, payerId: string | null, now: string): ExpenseItem {
+  if (paid) {
+    if (item.status === "paid" && item.actualAmount != null) return item;
+    return { ...item, status: "paid", actualAmount: item.actualAmount ?? item.plannedAmount, paidByParticipantId: item.paidByParticipantId ?? (item.payers?.length ? null : payerId), updatedAt: now };
+  }
+  if (item.status !== "paid" && item.actualAmount == null) return item;
+  return { ...item, status: "booked", actualAmount: null, paidByParticipantId: null, payers: null, updatedAt: now };
 }

@@ -6,13 +6,14 @@ import { applyBookingFill, legTitle, normalizeBooking, type BookingLeg, type Raw
 import { getSupabase } from "@/lib/supabase";
 import { langHeaders } from "@/lib/i18n";
 import { useRate } from "../budget/useRate";
-import { BOOKING_KINDS, MAX_BOOKINGS, checkBooking, cityRoute, cityStays, mergeLegBookings, nightsWithoutHotel, sortBookings, ticketRoute } from "@/lib/bookings";
+import { BOOKING_KINDS, MAX_BOOKINGS, checkBooking, cityRoute, cityStays, looksPaid, mergeLegBookings, setItemPaid, nightsWithoutHotel, sortBookings, ticketRoute } from "@/lib/bookings";
 import { createItem } from "@/lib/factory";
 import { formatDate, formatMoney, parseAmountInput } from "@/lib/format";
 import { photoStore } from "@/lib/photoStore";
 import { BOOKINGS_PENDING_EVENT } from "@/lib/storage";
 import { ask } from "@/lib/dialog";
-import { uuid } from "@/lib/ids";
+import { nowIso, uuid } from "@/lib/ids";
+import { organizerOf } from "@/lib/accounting";
 import { t } from "@/lib/i18n";
 import { Button, Field, Sheet, TextInput, Select, cx, copyText } from "../ui";
 import { Icon, type IconName } from "../Icon";
@@ -40,6 +41,10 @@ export function TripBookings({ bundle, readOnly, mode, onChange }: { bundle: Eve
   const [currency, setCurrency] = useState(event.baseCurrency);
   // التذكرة متعددة المسارات: الأول في النموذج، والباقي يتحفظ معه
   const [legs, setLegs] = useState<BookingLeg[]>([]);
+  // مدفوع: البند يتسجل مصروفًا فعليًا باسم الدافع، وإلا يبقى مخططًا
+  const [paid, setPaid] = useState(false);
+  const [payer, setPayer] = useState<string>("");
+  const people = bundle.participants.filter((p) => !p.removedAt);
   const { rate, hint: rateHint } = useRate(currency, event.baseCurrency);
   const fileRef = useRef<HTMLInputElement>(null);
   const store = useMemo(() => photoStore(mode, event.id, { max: 900, quality: 0.7 }), [mode, event.id]);
@@ -64,6 +69,9 @@ export function TripBookings({ bundle, readOnly, mode, onChange }: { bundle: Eve
     setPaste(null);
     setCurrency(event.baseCurrency);
     setLegs(b?.kind === "flight" && b.legs && b.legs.length > 1 ? b.legs : []);
+    const linked = b?.itemId ? bundle.items.find((i) => i.id === b.itemId) : undefined;
+    setPaid(linked?.status === "paid");
+    setPayer(linked?.paidByParticipantId ?? organizerOf(bundle)?.id ?? bundle.participants[0]?.id ?? "");
     setIsNew(!b);
     setDraft(b ? { ...b } : { ...blank(), startDate: event.startDate ?? "" });
   };
@@ -98,9 +106,12 @@ export function TripBookings({ bundle, readOnly, mode, onChange }: { bundle: Eve
     let items = bundle.items;
     if (value && !clean.itemId) {
       const foreign = currency !== event.baseCurrency;
-      const item = createItem(event, { title: clean.title, vendor: clean.provider, categoryKey: CATEGORY[clean.kind], plannedAmount: value, status: "planned", dueDate: clean.startDate, ...(foreign ? { currency, ...(rate ? { exchangeRate: rate } : {}) } : {}) });
+      const item = createItem(event, { title: clean.title, vendor: clean.provider, categoryKey: CATEGORY[clean.kind], plannedAmount: value, status: paid ? "paid" : "planned", ...(paid ? { actualAmount: value, paidByParticipantId: payer || null } : {}), dueDate: clean.startDate, ...(foreign ? { currency, ...(rate ? { exchangeRate: rate } : {}) } : {}) });
       items = [...items, item];
       clean.itemId = item.id;
+    } else if (clean.itemId) {
+      const now = nowIso();
+      items = items.map((i) => (i.id === clean.itemId ? setItemPaid(i, paid, payer || null, now) : i));
     }
     const others = list.filter((b) => b.id !== clean.id);
     if (isNew && others.length >= MAX_BOOKINGS) {
@@ -152,6 +163,7 @@ export function TripBookings({ bundle, readOnly, mode, onChange }: { bundle: Eve
         setCurrency(fill.currency && (SUPPORTED_CURRENCIES as string[]).includes(fill.currency) ? fill.currency : event.baseCurrency);
       }
       setLegs(fill.legs);
+      if (looksPaid((data as RawBooking).status)) setPaid(true);
       setFilled(new Set(fill.filled));
       setErr(null);
       const parts = [t("عبّينا {n} خانات من المستند. راجعها وعدّل اللي تبي قبل الحفظ.", { n: fill.filled.length })];
@@ -394,7 +406,7 @@ export function TripBookings({ bundle, readOnly, mode, onChange }: { bundle: Eve
               </Select>
             </Field>
             {!draft.itemId && (
-              <Field label="أو أضف تكلفته للميزانية (اختياري)" hint="يُضاف بند مخطط بتاريخ الحجز" error={err?.field === "amount" ? err.error : undefined}>
+              <Field label="أو أضف تكلفته للميزانية (اختياري)" hint={paid ? "يُضاف بند مدفوع بتاريخ الحجز" : "يُضاف بند مخطط بتاريخ الحجز"} error={err?.field === "amount" ? err.error : undefined}>
                 <div className="grid grid-cols-[minmax(0,1fr)_6.5rem] gap-2">
                   <TextInput id="bk-amount" className={hl("amount")} inputMode="decimal" dir="ltr" value={amount} placeholder="0" onChange={(e) => setAmount(e.target.value)} />
                   <Select aria-label="عملة المبلغ" className={hl("currency")} value={currency} onChange={(e) => setCurrency(e.target.value)}>
@@ -403,6 +415,22 @@ export function TripBookings({ bundle, readOnly, mode, onChange }: { bundle: Eve
                 </div>
                 {currency !== event.baseCurrency && <p className="mt-1 text-xs text-ink-500">{rate && parseAmountInput(amount) ? "≈ " + fmt((parseAmountInput(amount) ?? 0) * rate) + " · " : ""}{rateHint}</p>}
               </Field>
+            )}
+            {(draft.itemId || amount.trim()) && (
+              <div className="space-y-2 rounded-2xl bg-sand-50 p-3">
+                <label className="flex min-h-11 items-center gap-3 text-sm font-semibold">
+                  <input id="bk-paid" type="checkbox" role="switch" className="size-5 accent-teal-700" checked={paid} onChange={(e) => setPaid(e.target.checked)} />
+                  <span className="flex-1">مدفوع</span>
+                </label>
+                <p className="text-xs text-ink-500">{paid ? "يتسجل في الميزانية مصروفًا مدفوعًا بالسعر الإجمالي." : "يبقى في الميزانية مخططًا لين تدفعه."}</p>
+                {paid && people.length > 1 && (
+                  <Field label="مين دفع؟">
+                    <Select value={payer} onChange={(e) => setPayer(e.target.value)}>
+                      {people.map((p) => <option key={p.id} value={p.id}>{p.displayName}</option>)}
+                    </Select>
+                  </Field>
+                )}
+              </div>
             )}
             <Field label="ملاحظات (اختياري)">
               <TextInput className={hl("notes")} value={draft.notes ?? ""} maxLength={500} onChange={(e) => patch({ notes: e.target.value })} />

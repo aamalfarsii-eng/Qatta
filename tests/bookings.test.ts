@@ -47,3 +47,19 @@ test("ليالٍ بلا فندق", () => {
   assert.deepEqual(nightsWithoutHotel(trip, "2027-01-10", "2027-01-16"), ["2027-01-13"]);
   assert.deepEqual(nightsWithoutHotel([], "2027-01-10", "2027-01-16"), []);
 });
+
+test("خيار مدفوع في الحجز: البند يصير مدفوعًا بالسعر الإجمالي وباسم الدافع، والإلغاء يرجعه محجوزًا", async () => {
+  const { setItemPaid, looksPaid } = await import("../src/lib/bookings.ts");
+  const item = { id: "i", eventId: "e", title: "تذكرة", vendor: null, categoryKey: "transport", status: "planned", currency: "SAR", exchangeRate: 1, plannedAmount: 4200, actualAmount: null, paidByParticipantId: null, dueDate: null, excludedParticipantIds: [], notes: null, createdAt: "", updatedAt: "" } as unknown as import("../src/types/budget.ts").ExpenseItem;
+  const p = setItemPaid(item, true, "me", "t1");
+  assert.deepEqual([p.status, p.actualAmount, p.paidByParticipantId], ["paid", 4200, "me"]);
+  assert.equal(setItemPaid(p, true, "other", "t2"), p, "مدفوع من قبل: ما يتغير الدافع");
+  const back = setItemPaid(p, false, "me", "t3");
+  assert.deepEqual([back.status, back.actualAmount, back.paidByParticipantId], ["booked", null, null]);
+  assert.equal(setItemPaid(item, false, "me", "t4"), item);
+  assert.equal(looksPaid("Ticketed"), true);
+  assert.equal(looksPaid("مدفوع"), true);
+  assert.equal(looksPaid("بانتظار الدفع"), false);
+  assert.equal(looksPaid("Unpaid"), false);
+  assert.equal(looksPaid(null), false);
+});
