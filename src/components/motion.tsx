@@ -74,9 +74,11 @@ export function useCountUp(value: number, ms = 650): [number, "up" | "down" | nu
     }
     setDir(value > start ? "up" : "down");
     let raf = 0;
-    const t0 = performance.now();
+    // نبدأ العد من أول إطار: وقت الإطار قد يسبق performance.now() فيطلع الرقم سالب أو ضخم
+    let t0 = -1;
     const step = (t: number) => {
-      const k = Math.min(1, (t - t0) / ms);
+      if (t0 < 0) t0 = t;
+      const k = Math.max(0, Math.min(1, (t - t0) / ms));
       const e = 1 - Math.pow(1 - k, 3);
       setShown(k >= 1 ? value : start + (value - start) * e);
       if (k < 1) raf = requestAnimationFrame(step);
