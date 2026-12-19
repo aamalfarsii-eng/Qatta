@@ -2,11 +2,11 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { SUPPORTED_CURRENCIES, type Booking, type BookingKind, type CategoryKey, type EventBundle, type ExpenseItem } from "@/types/budget";
-import { applyBookingFill, extraLegBookings, legTitle, normalizeBooking, type BookingLeg, type RawBooking } from "@/lib/bookingParse";
+import { applyBookingFill, legTitle, normalizeBooking, type BookingLeg, type RawBooking } from "@/lib/bookingParse";
 import { getSupabase } from "@/lib/supabase";
 import { langHeaders } from "@/lib/i18n";
 import { useRate } from "../budget/useRate";
-import { BOOKING_KINDS, MAX_BOOKINGS, checkBooking, cityRoute, cityStays, nightsWithoutHotel, sortBookings } from "@/lib/bookings";
+import { BOOKING_KINDS, MAX_BOOKINGS, checkBooking, cityRoute, cityStays, mergeLegBookings, nightsWithoutHotel, sortBookings, ticketRoute } from "@/lib/bookings";
 import { createItem } from "@/lib/factory";
 import { formatDate, formatMoney, parseAmountInput } from "@/lib/format";
 import { photoStore } from "@/lib/photoStore";
@@ -24,7 +24,8 @@ const kindOf = (k: BookingKind) => BOOKING_KINDS.find((x) => x.id === k)!;
 /** الحجوزات والمدن في الرحلة: طيران وفنادق وتذاكر وسيارات، مع مستند الحجز وربطه ببند في الميزانية */
 export function TripBookings({ bundle, readOnly, mode, onChange }: { bundle: EventBundle; readOnly: boolean; mode: string; onChange: (b: EventBundle) => void }) {
   const { event } = bundle;
-  const list = useMemo(() => sortBookings(event.bookings ?? []), [event.bookings]);
+  // تذاكر قديمة انحفظت حجزًا لكل مسار تظهر حجزًا واحدًا، وتنحفظ كذا مع أول تعديل
+  const list = useMemo(() => sortBookings(mergeLegBookings(event.bookings ?? [])), [event.bookings]);
   const [draft, setDraft] = useState<Booking | null>(null);
   const [isNew, setIsNew] = useState(false);
   const [amount, setAmount] = useState("");
@@ -62,7 +63,7 @@ export function TripBookings({ bundle, readOnly, mode, onChange }: { bundle: Eve
     setReadMsg("");
     setPaste(null);
     setCurrency(event.baseCurrency);
-    setLegs([]);
+    setLegs(b?.kind === "flight" && b.legs && b.legs.length > 1 ? b.legs : []);
     setIsNew(!b);
     setDraft(b ? { ...b } : { ...blank(), startDate: event.startDate ?? "" });
   };
@@ -81,6 +82,7 @@ export function TripBookings({ bundle, readOnly, mode, onChange }: { bundle: Eve
       startTime: draft.startTime || null,
       endDate: draft.endDate || null,
       endTime: draft.endTime || null,
+      legs: draft.kind === "flight" && legs.length > 1 ? legs : null,
     };
     const bad = checkBooking(clean);
     if (bad) {
@@ -100,20 +102,19 @@ export function TripBookings({ bundle, readOnly, mode, onChange }: { bundle: Eve
       items = [...items, item];
       clean.itemId = item.id;
     }
-    const others = (event.bookings ?? []).filter((b) => b.id !== clean.id);
-    const extra = isNew && clean.kind === "flight" ? extraLegBookings(clean, legs, uuid) : [];
-    if (isNew && others.length + extra.length >= MAX_BOOKINGS) {
+    const others = list.filter((b) => b.id !== clean.id);
+    if (isNew && others.length >= MAX_BOOKINGS) {
       setErr({ error: t("الحد {n} حجزًا للرحلة", { n: MAX_BOOKINGS }), field: "title" });
       return;
     }
-    onChange({ ...bundle, items, event: { ...event, bookings: [...others, clean, ...extra] } });
+    onChange({ ...bundle, items, event: { ...event, bookings: [...others, clean] } });
     setDraft(null);
-    say(extra.length ? t("حُفظت التذكرة بـ {n} مسارات", { n: extra.length + 1 }) : t("حُفظ «{x}»", { x: clean.title }));
+    say(clean.legs ? t("حُفظت التذكرة بـ {n} مسارات", { n: clean.legs.length }) : t("حُفظ «{x}»", { x: clean.title }));
   };
 
   const remove = async (b: Booking) => {
     if (!(await ask(t("حذف حجز «{x}»؟ البند المرتبط في الميزانية يبقى كما هو.", { x: b.title }), { danger: true, ok: "حذف" }))) return;
-    const rest = (event.bookings ?? []).filter((x) => x.id !== b.id);
+    const rest = list.filter((x) => x.id !== b.id);
     onChange({ ...bundle, event: { ...event, bookings: rest } });
     setDraft(null);
   };
@@ -142,8 +143,8 @@ export function TripBookings({ bundle, readOnly, mode, onChange }: { bundle: Eve
       setDraft((d) => {
         if (!d) return d;
         const next = applyBookingFill(d, fill);
-        // في التذكرة متعددة المسارات كل حجز يتسمى بمساره
-        return fill.legs.length ? { ...next, title: legTitle(fill.legs[0]) || next.title } : next;
+        // التذكرة متعددة المسارات حجز واحد يتسمى بمسارها كامل
+        return fill.legs.length ? { ...next, title: ticketRoute(fill.legs) || next.title } : next;
       });
       if (fill.amount) {
         setAmount(fill.amount);
@@ -194,6 +195,7 @@ export function TripBookings({ bundle, readOnly, mode, onChange }: { bundle: Eve
   const linkable = bundle.items.filter((i) => !i.monthKey);
   const hl = (f: string) => (filled.has(f) ? "ring-2 ring-teal-600/40 bg-teal-50/60" : undefined);
   const kindLabel = (b: Booking) => kindOf(b.kind).label;
+  const legWhen = (l: BookingLeg) => formatDate(l.startDate) + (l.startTime ? " " + l.startTime : "") + (l.endTime ? " ← " + (l.endDate && l.endDate !== l.startDate ? formatDate(l.endDate) + " " : "") + l.endTime : "");
   const when = (b: Booking) => {
     const s = formatDate(b.startDate) + (b.startTime ? " " + b.startTime : "");
     if (!b.endDate || b.endDate === b.startDate) return s;
@@ -243,7 +245,17 @@ export function TripBookings({ bundle, readOnly, mode, onChange }: { bundle: Eve
                   <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-sand-100 text-teal-800" aria-label={kindLabel(b)}><Icon name={kindOf(b.kind).icon as IconName} size={16} /></span>
                   <div className="min-w-0 flex-1">
                     <p className="truncate font-bold" translate="no">{b.title}</p>
-                    <p className="text-xs text-ink-500"><span translate="no">{b.kind === "flight" && b.fromCity ? b.fromCity + " ← " : ""}{b.city}</span> · <bdi>{when(b)}</bdi></p>
+                    {!(b.kind === "flight" && b.legs && b.legs.length > 1) && <p className="text-xs text-ink-500"><span translate="no">{b.kind === "flight" && b.fromCity ? b.fromCity + " ← " : ""}{b.city}</span> · <bdi>{when(b)}</bdi></p>}
+                    {b.kind === "flight" && b.legs && b.legs.length > 1 && (
+                      <ol aria-label={t("مسارات التذكرة")} className="mt-1.5 space-y-1 border-s-2 border-teal-600/30 ps-2">
+                        {b.legs.map((l, i) => (
+                          <li key={i} className="text-xs">
+                            <b className="block break-words text-ink-900" translate="no">{legTitle(l)}</b>
+                            <span className="block text-ink-500">{legWhen(l)}</span>
+                          </li>
+                        ))}
+                      </ol>
+                    )}
                     {(b.confirmation || item) && (
                       <p className="mt-0.5 flex flex-wrap gap-x-2 text-xs">
                         {b.confirmation && (
@@ -310,13 +322,13 @@ export function TripBookings({ bundle, readOnly, mode, onChange }: { bundle: Eve
             {legs.length > 1 && draft.kind === "flight" && (
               <section aria-label={t("مسارات التذكرة")} className="rounded-2xl border border-sand-200 p-3">
                 <p className="text-sm font-bold text-ink-900">{t("مسارات التذكرة ({n})", { n: legs.length })}</p>
-                <p className="text-xs text-ink-500">الأول معبّى تحت للمراجعة، وكل مسار ينحفظ حجز طيران بنفس رقم الحجز والسعر.</p>
+                <p className="text-xs text-ink-500">التذكرة تنحفظ حجزًا واحدًا بسعرها الإجمالي، وكل مسار يظهر بتاريخه ووقته في يومية الرحلة.</p>
                 <ol className="mt-2 space-y-1.5">
                   {legs.map((l, i) => (
                     <li key={i} className="flex items-center justify-between gap-2 rounded-xl bg-sand-50 px-2.5 py-2 text-sm">
                       <span className="min-w-0">
                         <b className="block break-words">{i + 1}. {legTitle(l)}</b>
-                        <span className="num text-xs text-ink-500">{formatDate(l.startDate)}{l.startTime ? " · " + l.startTime : ""}{l.endTime ? " ← " + l.endTime : ""}</span>
+                        <span className="block text-xs text-ink-500">{legWhen(l)}</span>
                       </span>
                       {i > 0 && <button type="button" aria-label={t("حذف المسار {n}", { n: i + 1 })} className="press grid size-9 shrink-0 place-items-center rounded-lg text-ink-500" onClick={() => setLegs(legs.filter((_, j) => j !== i))}>✕</button>}
                     </li>

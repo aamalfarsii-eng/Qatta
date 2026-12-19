@@ -171,7 +171,20 @@ export interface QattaMonth {
 
 /** حجز في رحلة: طيران أو فندق أو تذكرة أو سيارة. التواريخ محلية YYYY-MM-DD والوقت HH:MM اختياري */
 export type BookingKind = "flight" | "hotel" | "ticket" | "car" | "other";
+/** مسار واحد من تذكرة طيران فيها أكثر من مسار */
+export interface BookingLeg {
+  fromCity: string | null;
+  city: string;
+  startDate: string;
+  startTime: string | null;
+  endDate: string | null;
+  endTime: string | null;
+  flightNumber: string | null;
+}
+
 export interface Booking {
+  /** تذكرة طيران بأكثر من مسار: حجز واحد وسعر واحد، وكل مسار يظهر بتاريخه في يومية الرحلة */
+  legs?: BookingLeg[] | null;
   id: string;
   kind: BookingKind;
   title: string;

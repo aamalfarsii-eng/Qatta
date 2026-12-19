@@ -1,6 +1,6 @@
 // الحجوزات والمدن في الرحلة: ترتيب زمني، والمدينة لكل يوم، والإقامات حسب المدينة، وتحقق النموذج.
 
-import type { Booking, BookingKind } from "../types/budget.ts";
+import type { Booking, BookingKind, BookingLeg } from "../types/budget.ts";
 
 export const BOOKING_KINDS: { id: BookingKind; label: string; icon: string }[] = [
   { id: "flight", label: "طيران", icon: "plane" },
@@ -43,6 +43,66 @@ export function sortBookings(list: Booking[]): Booking[] {
   );
 }
 
+/** عنوان مسار واحد: من وين لوين ورقم الرحلة */
+export function legLabel(l: BookingLeg): string {
+  return [[l.fromCity, l.city].filter(Boolean).join(" ← "), l.flightNumber].filter(Boolean).join(" · ").slice(0, 120);
+}
+
+/** مسار التذكرة كاملًا: المدن بالترتيب، ومع انقطاع المسار (رجوع من مدينة ثانية) يفصل بـ « · » */
+export function ticketRoute(legs: BookingLeg[]): string {
+  const parts: string[][] = [];
+  for (const l of legs) {
+    const cur = parts[parts.length - 1];
+    if (cur && l.fromCity && cur[cur.length - 1] === l.fromCity) cur.push(l.city);
+    else parts.push([l.fromCity, l.city].filter((x): x is string => !!x));
+  }
+  return parts.map((p) => p.join(" ← ")).join(" · ").slice(0, 120);
+}
+
+const legsOf = (b: Booking): BookingLeg[] => (b.kind === "flight" && Array.isArray(b.legs) && b.legs.length > 1 ? b.legs : []);
+
+/** للمواعيد واليومية: كل مسار في التذكرة يصير موعدًا بتاريخه ووقته (السعر يبقى على التذكرة) */
+export function expandLegs(list: Booking[]): Booking[] {
+  return list.flatMap((b) => {
+    const legs = legsOf(b);
+    if (!legs.length) return [b];
+    return legs.map((l, i) => ({ ...b, id: b.id + "#" + i, title: legLabel(l) || b.title, fromCity: l.fromCity, city: l.city, startDate: l.startDate, startTime: l.startTime, endDate: l.endDate, endTime: l.endTime, legs: null }));
+  });
+}
+
+/**
+ * تذاكر قديمة انحفظت حجزًا لكل مسار (نفس رقم الحجز): تُجمع في حجز واحد بمساراته.
+ * أول مسار يبقى هو الحجز (بمعرّفه وبنده ومستنده)، والباقي يدخل مساراته.
+ */
+export function mergeLegBookings(list: Booking[]): Booking[] {
+  const groups = new Map<string, Booking[]>();
+  for (const b of list) {
+    const key = b.kind === "flight" && !legsOf(b).length && b.confirmation?.trim() ? b.confirmation.trim().toUpperCase() + "|" + (b.provider ?? "").trim().toLowerCase() : "";
+    if (key) groups.set(key, [...(groups.get(key) ?? []), b]);
+  }
+  const merged = new Map<string, Booking>();
+  const drop = new Set<string>();
+  for (const g of groups.values()) {
+    if (g.length < 2) continue;
+    const sorted = sortBookings(g);
+    const legs: BookingLeg[] = sorted.map((b) => ({ fromCity: b.fromCity ?? null, city: b.city, startDate: b.startDate, startTime: b.startTime ?? null, endDate: b.endDate ?? null, endTime: b.endTime ?? null, flightNumber: null }));
+    const first = sorted[0], last = legs[legs.length - 1];
+    merged.set(first.id, {
+      ...first,
+      title: ticketRoute(legs) || first.title,
+      city: last.city,
+      endDate: last.endDate ?? last.startDate,
+      endTime: last.endTime,
+      itemId: first.itemId ?? sorted.find((b) => b.itemId)?.itemId ?? null,
+      attachment: first.attachment ?? sorted.find((b) => b.attachment)?.attachment ?? null,
+      legs,
+    });
+    for (const b of sorted.slice(1)) drop.add(b.id);
+  }
+  if (!merged.size) return list;
+  return list.filter((b) => !drop.has(b.id)).map((b) => merged.get(b.id) ?? b);
+}
+
 const day = (iso: string, add: number) => {
   const d = new Date(iso + "T00:00:00Z");
   d.setUTCDate(d.getUTCDate() + add);
@@ -72,7 +132,7 @@ export function cityRoute(list: Booking[]): string[] {
     const v = c?.trim();
     if (v && route[route.length - 1] !== v) route.push(v);
   };
-  for (const b of sortBookings(list)) {
+  for (const b of sortBookings(expandLegs(list))) {
     if (b.kind === "flight") push(b.fromCity);
     push(b.city);
   }
@@ -81,7 +141,7 @@ export function cityRoute(list: Booking[]): string[] {
 
 /** المدينة في يوم معيّن: الفندق اللي يغطي الليلة، وإلا آخر وصول طيران قبله أو فيه */
 export function cityOn(list: Booking[], date: string): string | null {
-  const sorted = sortBookings(list);
+  const sorted = sortBookings(expandLegs(list));
   const hotel = sorted.find((b) => b.kind === "hotel" && b.endDate && b.startDate <= date && date < b.endDate);
   if (hotel) return hotel.city.trim();
   let city: string | null = null;
@@ -95,7 +155,7 @@ export function cityOn(list: Booking[], date: string): string | null {
 /** الحجوزات اللي تبدأ في يوم معيّن (وللفنادق: يوم الخروج أيضًا) */
 export function bookingsOn(list: Booking[], date: string): { booking: Booking; edge: "start" | "end" }[] {
   const out: { booking: Booking; edge: "start" | "end" }[] = [];
-  for (const b of sortBookings(list)) {
+  for (const b of sortBookings(expandLegs(list))) {
     if (b.startDate === date) out.push({ booking: b, edge: "start" });
     else if (b.kind === "hotel" && b.endDate === date) out.push({ booking: b, edge: "end" });
   }
