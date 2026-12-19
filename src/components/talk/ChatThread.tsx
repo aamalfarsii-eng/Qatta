@@ -240,7 +240,7 @@ export function ChatThread({
         {picking && (
           <div className="flex flex-wrap gap-1.5 px-1 pb-2">
             {participants
-              .filter((p) => p.displayName.trim())
+              .filter((p) => p.displayName.trim() && !p.removedAt)
               .map((p) => (
                 <button key={p.id} onClick={() => mention(p.displayName.trim())} className="rounded-full bg-sand-100 px-2.5 py-1 text-xs hover:bg-teal-50">
                   @{p.displayName}

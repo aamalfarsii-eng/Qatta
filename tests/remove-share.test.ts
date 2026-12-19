@@ -47,6 +47,9 @@ test("المحذوف الذي دفع بندًا يبقى بحصة صفر وتب�
  // دفع 90 وحصته صارت عند الباقين: له 90
  assert.equal(net(r.bundle).C,90);
  assert.equal(net(r.bundle)[a.displayName],-45);
+ // يختفي من قائمة المشاركين ويبقى في الحسابات
+ assert.ok(r.bundle.participants.find(p=>p.id===c.id)?.removedAt);
+ assert.ok(!r.bundle.participants.find(p=>p.id===a.id)?.removedAt);
 });
 
 test("تسجيل حصته كمدفوعة: تحويلات مؤكدة تصفّي رصيده دون تغيير حسابات الباقين بينهم",()=>{

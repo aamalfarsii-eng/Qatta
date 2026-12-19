@@ -2455,6 +2455,12 @@ export const EN: Record<string, string> = {
   "نزّل آخر نسخة": "Download the latest version",
   "ما فيه بصمة أو وجه مسجّل في جوالك. سجّلها من إعدادات الجوال ثم ارجع هنا.": "No fingerprint or face is enrolled on your phone. Add one in your phone settings, then come back here.",
   "حسبة مقفلة": "Hasba is locked", "افتحها ببصمتك أو وجهك": "Unlock with your fingerprint or face", "ما تم التحقق. جرّب مرة ثانية.": "Not verified. Try again.",
+  // ترجمة الرسائل والأخطاء والدول (المرحلة الثانية)
+  "حُذف {0} وتوزعت حصته على الباقين. دفع مبالغ قبل، فيبقى في التسوية لين ياخذها": "{0} was removed and their share was spread over the others. They paid before, so they stay in the settlement until they get it back",
+  "حُذف {0} وسُجّلت حصته مدفوعة ({1})": "{0} was removed and their share was recorded as paid ({1})",
+  "حُذف {0} وبقيت حصته معلّقة في التسوية": "{0} was removed and their share stays pending in the settlement",
+  "يختفي من القائمة، ورصيده يبقى زي ما هو في القطة": "They leave the list, and their balance stays as it is in the split",
+  "المحذوفين ({n}) ما يطلعون هنا. يبقى اسمهم على البنود اللي دفعوها، وفي التسوية لو لهم أو عليهم مبلغ.": "Removed participants ({n}) aren't shown here. Their name stays on items they paid, and in the settlement if they're owed or owe money.",
 };
 
 /** نصوص فيها أرقام أو أسماء متغيرة */

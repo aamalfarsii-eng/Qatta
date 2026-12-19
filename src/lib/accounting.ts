@@ -583,7 +583,8 @@ export function removeParticipantSafely(bundle: EventBundle, participantId: stri
     bundle: {
       ...bundle,
       items,
-      participants: bundle.participants.map((p) => (p.id === participantId ? { ...p, weight: 0 } : p)),
+      // يختفي من قائمة المشاركين، ويبقى في الحسابات عشان مبالغه المسجلة ما تضيع
+      participants: bundle.participants.map((p) => (p.id === participantId ? { ...p, weight: 0, removedAt: p.removedAt ?? now } : p)),
     },
   };
 }

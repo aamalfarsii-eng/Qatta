@@ -129,6 +129,8 @@ export function ItemForm({
 
   const needsPayer = paid && (amount ?? 0) > 0 && participants.length > 0 && !paidBy && !payers?.length;
   const sharing = participants.filter((p) => !excluded.includes(p.id));
+  // المحذوفون ما يطلعون في الاختيارات، إلا لو مرتبطين بهذا البند نفسه
+  const shown = participants.filter((p) => !p.removedAt || p.id === paidBy || !!payers?.some((x) => x.participantId === p.id) || excluded.includes(p.id) || (!!splitRule && p.id in splitRule.shares));
   const payerName = participants.find((p) => p.id === paidBy)?.displayName;
   const categoryName = categories?.find((c) => c.key === categoryKey)?.name ?? CATEGORY_LABELS[categoryKey] ?? "مصروف";
 
@@ -307,7 +309,7 @@ export function ItemForm({
           {paid && participants.length > 0 && (
             <PayersEditor
               allowMulti={v2}
-              participants={participants}
+              participants={shown}
               meParticipantId={meParticipantId}
               paidBy={paidBy}
               setPaidBy={setPaidBy}
@@ -322,7 +324,7 @@ export function ItemForm({
           {participants.length > 1 && (
             <Field group label="من يشارك في هذا البند؟" hint="اضغط على الاسم لاستبعاده أو إشراكه">
               <div className="flex flex-wrap gap-1.5">
-                {participants.map((p) => {
+                {shown.map((p) => {
                   const out = excluded.includes(p.id);
                   return (
                     <button
@@ -345,7 +347,7 @@ export function ItemForm({
 
           {v2 && participants.length > 1 && (
             <SplitEditor
-              participants={participants}
+              participants={shown}
               excluded={excluded}
               rule={splitRule}
               onChange={setSplitRule}

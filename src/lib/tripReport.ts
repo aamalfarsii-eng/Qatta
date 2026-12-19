@@ -55,8 +55,10 @@ export function finalReport(b: EventBundle): FinalReport {
     let sum = 0;
     for (const { key } of categories) { const c = row.get(key) ?? 0; byCategory[key] = fromCents(c); sum += c; }
     const bal = balances.get(p.id);
-    return { participantId: p.id, name: p.displayName, byCategory, cost: fromCents(sum), paid: bal?.paid ?? 0, net: bal?.net ?? 0 };
-  });
+    return { participantId: p.id, name: p.displayName, byCategory, cost: fromCents(sum), paid: bal?.paid ?? 0, net: bal?.net ?? 0, removed: !!p.removedAt };
+  }).filter((p) => !p.removed || p.cost !== 0 || p.paid !== 0 || Math.abs(p.net) > 0.004)
+    // المحذوف يطلع بس لو له مبالغ في التقرير
+    .map(({ removed: _removed, ...p }) => p);
   return { currency: cur, categories, people, total: fromCents([...catTotals.values()].reduce((a, c) => a + c, 0)), skipped };
 }
 

@@ -44,6 +44,8 @@ export interface Participant {
   projectRole?: ProjectRole | null;
   /** صلاحية المشارك: تعديل (الافتراضي) أو مشاهدة فقط. يحددها صاحب الحدث */
   access?: ParticipantAccess;
+  /** حُذف من قائمة المشاركين لكنه باقٍ في الحسابات لأن له مبالغ مسجلة (مدفوعات أو تحويلات) */
+  removedAt?: string | null;
 }
 
 export type ParticipantAccess = "edit" | "view";

@@ -158,7 +158,7 @@ export function summarize(bundle: EventBundle, profile: Profile | null): EventSu
     baseCurrency: bundle.event.baseCurrency,
     startDate: bundle.event.startDate,
     endDate: bundle.event.endDate,
-    participantCount: bundle.participants.length,
+    participantCount: bundle.participants.filter((p) => !p.removedAt).length,
     plannedTotal: t.plannedWithContingency,
     actualTotal: t.actualTotal,
     updatedAt: bundle.event.updatedAt,
@@ -523,6 +523,7 @@ const rowToParticipant = (r: Row): Participant => ({
   ...(Array.isArray(r.weight_history) && r.weight_history.length ? { weightHistory: r.weight_history as WeightStep[] } : {}),
   ...(r.project_role ? { projectRole: r.project_role as ProjectRole } : {}),
   ...(r.access === "view" ? { access: "view" as const } : {}),
+  ...(r.removed_at ? { removedAt: String(r.removed_at) } : {}),
 });
 
 const participantToRow = (p: Participant): Row => ({
@@ -538,6 +539,8 @@ const participantToRow = (p: Participant): Row => ({
   ...(p.projectRole !== undefined ? { project_role: p.projectRole } : {}),
   // نرسل الصلاحية دايماً: الحفظ الجماعي يعبّي الأعمدة الناقصة بـ null والعمود ما يقبلها
   access: p.access ?? "edit",
+  // نرسله فقط لما يكون محذوف، عشان الحفظ العادي ما يعتمد على العمود
+  ...(p.removedAt ? { removed_at: p.removedAt } : {}),
 });
 
 const rowToTask = (r: Row): ProjectTask => ({
