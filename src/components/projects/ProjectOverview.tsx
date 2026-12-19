@@ -25,9 +25,9 @@ export function ProjectOverview({updateItems,add,bundle,edit,openTask,openPhase,
    next?"أقرب دفعة غير متأخرة «"+next.title+"» بمقدار "+money(r.due(next))+" يوم "+formatDate(next.dueDate):r.payments.some(i=>!i.dueDate)?"توجد دفعات بلا تاريخ. حدّد مواعيدها من تبويب الدفعات.":"لا توجد دفعة قادمة بموعد مسجل."
  ];
  const tabs=["المتابعة","المراحل","الدفعات","الجهات"];
- // جهات بلا دفعات: مقاولون مضافون كمشاركين وملفات جهات ما لها أي بند بعد
- const scheduled=new Set(r.vendors.filter(v=>v.name).map(v=>vendorKey(v.name)));
- const unscheduled=[...new Map([...bundle.participants.filter(p=>p.projectRole==="contractor").map(p=>p.displayName),...files].filter(n=>n.trim()&&!scheduled.has(vendorKey(n))).map(n=>[vendorKey(n),n.trim()] as const)).values()];
+ // جهات غير مجدولة: ما لها دفعة مفتوحة. مقاولون مضافون كمشاركين، ملفات جهات بلا بنود، وجهات دفعاتها كلها مسددة
+ const scheduled=new Set(r.vendors.filter(v=>v.name&&v.due>0).map(v=>vendorKey(v.name)));
+ const unscheduled=[...new Map([...bundle.participants.filter(p=>p.projectRole==="contractor").map(p=>p.displayName),...files,...r.vendors.map(v=>v.name)].filter(n=>n.trim()&&!scheduled.has(vendorKey(n))).map(n=>[vendorKey(n),n.trim()] as const)).values()];
  const tabIcons=["chart","steps","coins","users"];
  const row="flex w-full items-center justify-between gap-2 border-b border-sand-100 py-3 text-start";
  const link="rounded-xl bg-teal-50 px-3 py-2 text-sm font-bold text-teal-800";
