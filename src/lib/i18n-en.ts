@@ -2471,6 +2471,12 @@ export const EN: Record<string, string> = {
 
   // مدفوع الحجز 2
   "يُضاف بند مدفوع بتاريخ الحجز": "A paid item is added on the booking date",
+
+  // تقرير التحويلات
+  "تكلفة كل مشارك حسب القسم، وما دفعه، وتحويلاته (موجب = حوّل، سالب = استلم)، وصافي رصيده (موجب = له، سالب = عليه)": "Each person's cost by category, what they paid, their transfers (positive = sent, negative = received), and their net balance (positive = owed to them, negative = they owe)",
+  "تحويلات": "Transfers",
+  "استلم": "received",
+  "محذوف": "removed",
 };
 
 /** نصوص فيها أرقام أو أسماء متغيرة */

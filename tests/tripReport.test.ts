@@ -24,7 +24,7 @@ test("التقرير الختامي: نصيب كل مشارك لكل قسم يط
  for(const bal of computeBalances(b))assert.equal(by[bal.participantId].net,bal.net);
  assert.equal(r.people.reduce((s,p)=>s+p.cost,0),r.total);
  const t=finalReportTable(r);
- assert.equal(t.head.length,2+3+1);assert.equal(t.rows.length,3);assert.equal(t.foot[t.foot.length-3],390);
+ assert.equal(t.head.length,2+3+2);assert.equal(t.rows.length,3);assert.equal(t.foot[t.foot.length-4],390);
 });
 
 test("البند غير الصالح يُحسب ضمن المتجاهَل ولا يغيّر المجموع",()=>{
@@ -54,4 +54,24 @@ test("يومية الرحلة: كل الأيام بالترتيب، والبنو
  assert.deepEqual([r.days[1].planned,r.days[1].actual],[600,650]);
  assert.deepEqual([r.days[2].planned,r.days[2].actual,r.days[2].items[0].actual],[100,0,null]);
  assert.equal(r.days[3].items.length,0);
+});
+
+test("التقرير: التحويل المسجل يظهر ويفسّر الصافي، والمحذوف اللي حوّل يطلع",()=>{
+ const b=createEventBundle(owner,{type:"trip",name:"t",baseCurrency:"SAR",participants:[{name:"R"},{name:"X"}]} as never);
+ const [a,r,x]=b.participants;
+ const item=createItem(b.event,{title:"فندق",categoryKey:"lodging",plannedAmount:300,actualAmount:300,status:"paid",paidByParticipantId:a.id});
+ item.splitRule={mode:"amount",shares:{[a.id]:150,[r.id]:150}};
+ b.items=[item];
+ x.removedAt="2026-12-19T00:00:00Z";x.weight=0;
+ b.settlements=[
+  {id:"s1",eventId:b.event.id,fromParticipantId:r.id,toParticipantId:a.id,amount:150,completedAt:"2026-12-19T00:00:00Z"},
+  {id:"s2",eventId:b.event.id,fromParticipantId:x.id,toParticipantId:a.id,amount:40,completedAt:"2026-12-13T00:00:00Z"},
+ ] as never;
+ const rep=finalReport(b);
+ const by=Object.fromEntries(rep.people.map(p=>[p.participantId,p]));
+ assert.deepEqual([by[r.id].cost,by[r.id].paid,by[r.id].transferred,by[r.id].net],[150,0,150,0]);
+ assert.deepEqual([by[x.id].cost,by[x.id].transferred,by[x.id].net,by[x.id].removed],[0,40,40,true]);
+ assert.equal(by[a.id].transferred,-190);
+ const t=finalReportTable(rep);
+ assert.equal(t.head[t.head.length-2],"تحويلات");
 });

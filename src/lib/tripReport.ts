@@ -12,6 +12,9 @@ export interface PersonCost {
   /** مجموع نصيبه (تكلفته الفعلية) */
   cost: number;
   paid: number;
+  /** صافي التحويلات المسجلة: موجب = حوّل لغيره، سالب = استلم */
+  transferred: number;
+  removed?: boolean;
   /** موجب = له، سالب = عليه (بعد التحويلات المسجلة) */
   net: number;
 }
@@ -55,18 +58,17 @@ export function finalReport(b: EventBundle): FinalReport {
     let sum = 0;
     for (const { key } of categories) { const c = row.get(key) ?? 0; byCategory[key] = fromCents(c); sum += c; }
     const bal = balances.get(p.id);
-    return { participantId: p.id, name: p.displayName, byCategory, cost: fromCents(sum), paid: bal?.paid ?? 0, net: bal?.net ?? 0, removed: !!p.removedAt };
-  }).filter((p) => !p.removed || p.cost !== 0 || p.paid !== 0 || Math.abs(p.net) > 0.004)
+    return { participantId: p.id, name: p.displayName, byCategory, cost: fromCents(sum), paid: bal?.paid ?? 0, transferred: fromCents(toCents(bal?.settledOut ?? 0) - toCents(bal?.settledIn ?? 0)), net: bal?.net ?? 0, removed: !!p.removedAt };
+  }).filter((p) => !p.removed || p.cost !== 0 || p.paid !== 0 || p.transferred !== 0 || Math.abs(p.net) > 0.004);
     // المحذوف يطلع بس لو له مبالغ في التقرير
-    .map(({ removed: _removed, ...p }) => p);
   return { currency: cur, categories, people, total: fromCents([...catTotals.values()].reduce((a, c) => a + c, 0)), skipped };
 }
 
 /** صفوف جدول التقرير: الاسم، الأقسام، التكلفة، المدفوع، الصافي */
 export function finalReportTable(r: FinalReport, fmt: (n: number) => string | number = (n) => n) {
-  const head = ["المشارك", ...r.categories.map((c) => c.label), "تكلفته", "دفع", "الصافي"];
-  const rows = r.people.map((p) => [p.name, ...r.categories.map((c) => fmt(p.byCategory[c.key] ?? 0)), fmt(p.cost), fmt(p.paid), fmt(p.net)]);
-  const foot = ["المجموع", ...r.categories.map((c) => fmt(c.total)), fmt(r.total), fmt(r.people.reduce((a, p) => a + p.paid, 0)), ""];
+  const head = ["المشارك", ...r.categories.map((c) => c.label), "تكلفته", "دفع", "تحويلات", "الصافي"];
+  const rows = r.people.map((p) => [p.name, ...r.categories.map((c) => fmt(p.byCategory[c.key] ?? 0)), fmt(p.cost), fmt(p.paid), fmt(p.transferred), fmt(p.net)]);
+  const foot = ["المجموع", ...r.categories.map((c) => fmt(c.total)), fmt(r.total), fmt(r.people.reduce((a, p) => a + p.paid, 0)), "", ""];
   return { head, rows, foot };
 }
 

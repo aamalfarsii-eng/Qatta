@@ -64,7 +64,7 @@ export function EventSummaryPanel({bundle:b}:{bundle:EventBundle}){
    return;
   }
   const v=finalReportTable(report,fmt);
-  printHtml(tablePrintHtml({title:e.name+" · "+tr("التقرير الختامي"),subtitle:tr("تكلفة كل مشارك حسب القسم، وما دفعه، وصافي رصيده (موجب = له، سالب = عليه)"),head:v.head.map(h=>tr(h)),rows:v.rows,foot:v.foot.map(x=>typeof x==="string"?tr(x):x),lang:getLang()}));
+  printHtml(tablePrintHtml({title:e.name+" · "+tr("التقرير الختامي"),subtitle:tr("تكلفة كل مشارك حسب القسم، وما دفعه، وتحويلاته (موجب = حوّل، سالب = استلم)، وصافي رصيده (موجب = له، سالب = عليه)"),head:v.head.map(h=>tr(h)),rows:v.rows,foot:v.foot.map(x=>typeof x==="string"?tr(x):x),lang:getLang()}));
  }
  const btn="press inline-flex min-h-10 items-center justify-center rounded-xl border border-sand-200 bg-white px-3 text-sm font-semibold text-ink-900";
  return <details className="rounded-2xl bg-surface p-4 text-sm"><summary className="cursor-pointer font-bold">{e.type==="trip"?"ملخص الرحلة والميزانية اليومية":"تقرير الحدث"}</summary>
@@ -86,8 +86,8 @@ export function EventSummaryPanel({bundle:b}:{bundle:EventBundle}){
  {report.total>0&&b.participants.length>1&&<section aria-label="التقرير الختامي" className="space-y-2 border-t border-sand-100 pt-3">
   <p className="font-bold">التقرير الختامي لكل مشارك</p>
   <ul className="space-y-1.5">{report.people.map(p=><li key={p.participantId} className="flex flex-wrap items-baseline justify-between gap-x-3 rounded-xl bg-sand-50 px-3 py-2">
-   <b className="min-w-0 truncate">{p.name}</b>
-   <span className="text-xs text-ink-700">{"تكلفته "+fmt(p.cost)+" · دفع "+fmt(p.paid)}</span>
+   <b className="min-w-0 truncate"><bdi>{p.name}</bdi>{p.removed&&<span className="font-normal text-xs text-ink-500"> · محذوف</span>}</b>
+   <span className="text-xs text-ink-700">{"تكلفته "+fmt(p.cost)+" · دفع "+fmt(p.paid)+(p.transferred>0?" · حوّل "+fmt(p.transferred):p.transferred<0?" · استلم "+fmt(-p.transferred):"")}</span>
    <span className={p.net<0?"num text-xs font-bold text-over-600":"num text-xs font-bold text-save-600"}>{Math.abs(p.net)<0.005?"متساوٍ":p.net>0?"له "+fmt(p.net):"عليه "+fmt(-p.net)}</span>
   </li>)}</ul>
   {report.skipped>0&&<p className="text-xs text-saffron-800">{`لم يدخل ${report.skipped} بند لأن تقسيمه غير مكتمل. راجعه في القطة.`}</p>}
