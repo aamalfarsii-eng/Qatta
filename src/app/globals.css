@@ -946,3 +946,6 @@ details[open] > summary:not(.list-none)::after { transform: translateY(.06em) ro
 @media (prefers-reduced-motion: reduce) { .tab-fade { animation: none; } }
 .summary-chev { display: inline-block; inline-size: .5rem; block-size: .5rem; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: translateY(-2px) rotate(45deg); transition: transform .2s ease; }
 details[open] > summary .summary-chev { transform: translateY(2px) rotate(225deg); }
+
+/* قفل البصمة: لا يبان شي غير شاشة القفل */
+html.bio-locked body > *:not(.bio-lock) { visibility: hidden; }
