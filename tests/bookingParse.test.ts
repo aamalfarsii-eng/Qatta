@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {applyBookingFill,legTitle,normalizeBooking} from "../src/lib/bookingParse.ts";
-import {bookingsOn,cityOn,cityRoute,expandLegs,mergeLegBookings,ticketRoute} from "../src/lib/bookings.ts";
+import {bookingsOn,cityOn,cityRoute,expandLegs,mergeLegBookings,ticketRoute,stripMarks} from "../src/lib/bookings.ts";
 import type {Booking} from "../src/types/budget.ts";
 
 const blank:Booking={id:"b",kind:"hotel",title:"",city:"",fromCity:null,startDate:"2027-01-01",startTime:null,endDate:null,endTime:null,confirmation:null,provider:null,notes:null,attachment:null,itemId:null};
@@ -55,15 +55,15 @@ test("تذكرة بثلاث مسارات وعملة CAD: كل المسارات �
  assert.equal(f.legs[0].flightNumber,"WK2200");
  const first=applyBookingFill({...blank,id:"a"},f);
  const ticket={...first,itemId:"item1",legs:f.legs};
- assert.equal(ticketRoute(f.legs),"Montreal ← Frankfurt ← Amsterdam · Munich ← Montreal");
+ assert.equal(stripMarks(ticketRoute(f.legs)),"Montreal ← Frankfurt ← Amsterdam · Munich ← Montreal");
  // في اليومية كل مسار موعد بتاريخه، والحجز نفسه واحد
  const days=expandLegs([ticket]);
- assert.deepEqual(days.map(b=>[b.startDate,b.startTime,b.title]),[["2006-05-04","17:15","Montreal ← Frankfurt · WK2200"],["2006-05-05","07:50","Frankfurt ← Amsterdam · WK2495"],["2006-05-22","15:30","Munich ← Montreal · WK2293"]]);
+ assert.deepEqual(days.map(b=>[b.startDate,b.startTime,stripMarks(b.title)]),[["2006-05-04","17:15","Montreal ← Frankfurt · WK2200"],["2006-05-05","07:50","Frankfurt ← Amsterdam · WK2495"],["2006-05-22","15:30","Munich ← Montreal · WK2293"]]);
  assert.ok(days.every(b=>b.itemId==="item1"));
- assert.deepEqual(bookingsOn([ticket],"2006-05-05").map(x=>x.booking.title),["Frankfurt ← Amsterdam · WK2495"]);
+ assert.deepEqual(bookingsOn([ticket],"2006-05-05").map(x=>stripMarks(x.booking.title)),["Frankfurt ← Amsterdam · WK2495"]);
  assert.equal(cityOn([ticket],"2006-05-10"),"Amsterdam");
  assert.deepEqual(cityRoute([ticket]),["Montreal","Frankfurt","Amsterdam","Munich","Montreal"]);
- assert.equal(legTitle(f.legs[2]),"Munich ← Montreal · WK2293");
+ assert.equal(stripMarks(legTitle(f.legs[2])),"Munich ← Montreal · WK2293");
 });
 
 test("رمز العملة يتحول لرمزها الدولي، والعملة غير المدعومة ما تعبّي المبلغ بعملة غلط",()=>{
@@ -84,10 +84,29 @@ test("تذكرة قديمة انحفظت حجزًا لكل مسار تنجمع �
  assert.equal(m.length,2);
  const t=m.find(b=>b.kind==="flight")!;
  assert.equal(t.id,"a");assert.equal(t.itemId,"item1");
- assert.equal(t.title,"الرياض ← دبي ← لندن ← الرياض");
+ assert.equal(stripMarks(t.title),"الرياض ← دبي ← لندن ← الرياض");
  assert.equal(t.legs?.length,3);assert.equal(t.startDate,"2027-01-01");assert.equal(t.endDate,"2027-01-05");assert.equal(t.city,"الرياض");
  // رقم حجز مختلف أو بدون رقم ما ينجمع
  assert.equal(mergeLegBookings([leg("x","أ","ب","2027-01-01","08:00"),leg("y","ب","ج","2027-01-02","08:00",{confirmation:"ZZ"})]).length,2);
  assert.equal(mergeLegBookings([leg("x","أ","ب","2027-01-01","08:00",{confirmation:null}),leg("y","ب","ج","2027-01-02","08:00",{confirmation:null})]).length,2);
  assert.deepEqual(mergeLegBookings([hotel]),[hotel]);
+});
+
+test("سهم المسار يتجه صح في الواجهة العربية، واسم التذكرة يصير مسارها كاملًا",async()=>{
+ const {legLabel,ticketRoute,bookingTitle,ROUTE_SEP,stripMarks}=await import("../src/lib/bookings.ts");
+ const legs=[{fromCity:"Montreal",city:"Frankfurt",startDate:"2006-05-04",startTime:"17:15",endDate:"2006-05-05",endTime:"06:30",flightNumber:"WK2200"},{fromCity:"Frankfurt",city:"Amsterdam",startDate:"2006-05-05",startTime:"07:50",endDate:null,endTime:"09:00",flightNumber:null},{fromCity:"Munich",city:"Montreal",startDate:"2006-05-22",startTime:"15:30",endDate:null,endTime:"17:50",flightNumber:"WK2293"}];
+ // علامة اتجاه من اليمين لليسار في البداية وحول كل سهم
+ assert.ok(legLabel(legs[0]).startsWith("\u200F"));
+ assert.ok(ticketRoute(legs).includes(ROUTE_SEP));
+ const b={id:"x",kind:"flight" as const,title:"Munich ← Montreal",city:"Montreal",fromCity:"Munich",startDate:"2006-05-04",startTime:null,endDate:null,endTime:null,confirmation:null,provider:null,notes:null,attachment:null,itemId:null,legs};
+ assert.equal(stripMarks(bookingTitle(b)),"Montreal ← Frankfurt ← Amsterdam · Munich ← Montreal");
+ assert.equal(bookingTitle({...b,title:"Montreal ← Frankfurt ← Amsterdam · Munich ← Montreal"}),ticketRoute(legs));
+ assert.equal(bookingTitle({...b,title:"رحلة كندا"}),"رحلة كندا");
+ assert.equal(bookingTitle({...b,legs:null,title:"Munich ← Montreal"}),"Munich ← Montreal");
+});
+
+test("الصالة ما تقطع المسار: Frankfurt (FRA) ثم Frankfurt (FRA) T1",async()=>{
+ const {ticketRoute,stripMarks}=await import("../src/lib/bookings.ts");
+ const L=(a:string,b:string)=>({fromCity:a,city:b,startDate:"2006-05-04",startTime:null,endDate:null,endTime:null,flightNumber:null});
+ assert.equal(stripMarks(ticketRoute([L("YUL","Frankfurt (FRA)"),L("Frankfurt (FRA) T1","AMS"),L("MUC T2","YUL")])),"YUL ← Frankfurt (FRA) ← AMS · MUC T2 ← YUL");
 });

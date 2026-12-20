@@ -6,7 +6,7 @@ import { applyBookingFill, legTitle, normalizeBooking, type BookingLeg, type Raw
 import { getSupabase } from "@/lib/supabase";
 import { langHeaders } from "@/lib/i18n";
 import { useRate } from "../budget/useRate";
-import { BOOKING_KINDS, MAX_BOOKINGS, checkBooking, cityRoute, cityStays, looksPaid, mergeLegBookings, setItemPaid, nightsWithoutHotel, sortBookings, ticketRoute } from "@/lib/bookings";
+import { BOOKING_KINDS, MAX_BOOKINGS, checkBooking, cityRoute, cityStays, looksPaid, mergeLegBookings, setItemPaid, bookingTitle, routeText, stripMarks, nightsWithoutHotel, sortBookings, ticketRoute } from "@/lib/bookings";
 import { createItem } from "@/lib/factory";
 import { formatDate, formatMoney, parseAmountInput } from "@/lib/format";
 import { photoStore } from "@/lib/photoStore";
@@ -73,17 +73,19 @@ export function TripBookings({ bundle, readOnly, mode, onChange }: { bundle: Eve
     setPaid(linked?.status === "paid");
     setPayer(linked?.paidByParticipantId ?? organizerOf(bundle)?.id ?? bundle.participants[0]?.id ?? "");
     setIsNew(!b);
-    setDraft(b ? { ...b } : { ...blank(), startDate: event.startDate ?? "" });
+    setDraft(b ? { ...b, title: bookingTitle(b) } : { ...blank(), startDate: event.startDate ?? "" });
   };
   const patch = (x: Partial<Booking>) => setDraft((d) => (d ? { ...d, ...x } : d));
 
   const save = () => {
     if (!draft) return;
+    const multi = draft.kind === "flight" && legs.length > 1;
     const clean: Booking = {
       ...draft,
       title: draft.title.trim(),
-      city: draft.city.trim(),
-      fromCity: draft.kind === "flight" ? draft.fromCity?.trim() || null : null,
+      // التذكرة بأكثر من مسار: المدن من المسارات نفسها (أول إقلاع وآخر وصول)
+      city: multi ? legs[legs.length - 1].city : draft.city.trim(),
+      fromCity: multi ? legs[0].fromCity ?? null : draft.kind === "flight" ? draft.fromCity?.trim() || null : null,
       confirmation: draft.confirmation?.trim() || null,
       provider: draft.provider?.trim() || null,
       notes: draft.notes?.trim() || null,
@@ -256,8 +258,8 @@ export function TripBookings({ bundle, readOnly, mode, onChange }: { bundle: Eve
                 <div className="flex items-start gap-2">
                   <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-sand-100 text-teal-800" aria-label={kindLabel(b)}><Icon name={kindOf(b.kind).icon as IconName} size={16} /></span>
                   <div className="min-w-0 flex-1">
-                    <p className="truncate font-bold" translate="no">{b.title}</p>
-                    {!(b.kind === "flight" && b.legs && b.legs.length > 1) && <p className="text-xs text-ink-500"><span translate="no">{b.kind === "flight" && b.fromCity ? b.fromCity + " ← " : ""}{b.city}</span> · <bdi>{when(b)}</bdi></p>}
+                    <p className="truncate font-bold" translate="no">{bookingTitle(b)}</p>
+                    {!(b.kind === "flight" && b.legs && b.legs.length > 1) && <p className="text-xs text-ink-500"><span translate="no">{b.kind === "flight" ? routeText([b.fromCity, b.city]) : b.city}</span> · <bdi>{when(b)}</bdi></p>}
                     {b.kind === "flight" && b.legs && b.legs.length > 1 && (
                       <ol aria-label={t("مسارات التذكرة")} className="mt-1.5 space-y-1 border-s-2 border-teal-600/30 ps-2">
                         {b.legs.map((l, i) => (
@@ -286,7 +288,7 @@ export function TripBookings({ bundle, readOnly, mode, onChange }: { bundle: Eve
                       </button>
                     )}
                     {!readOnly && (
-                      <button type="button" className="press grid h-9 w-9 place-items-center rounded-lg text-teal-800 hover:bg-teal-50" aria-label={t("تعديل {x}", { x: b.title })} onClick={() => open(b)}>
+                      <button type="button" className="press grid h-9 w-9 place-items-center rounded-lg text-teal-800 hover:bg-teal-50" aria-label={t("تعديل {x}", { x: stripMarks(bookingTitle(b)) })} onClick={() => open(b)}>
                         <Icon name="pen" size={16} />
                       </button>
                     )}
@@ -351,6 +353,15 @@ export function TripBookings({ bundle, readOnly, mode, onChange }: { bundle: Eve
             <Field label="الاسم" error={err?.field === "title" ? err.error : undefined} errorId="bk-title-err">
               <TextInput id="bk-title" className={hl("title")} value={draft.title} maxLength={120} aria-invalid={err?.field === "title"} placeholder={draft.kind === "flight" ? "مثال: رحلة الرياض أبها" : draft.kind === "hotel" ? "مثال: فندق المطل" : "مثال: تذكرة الحديقة"} onChange={(e) => patch({ title: e.target.value })} />
             </Field>
+            {draft.kind === "flight" && legs.length > 1 ? (
+              <div className="rounded-xl bg-sand-50 px-3 py-2">
+                <p className="text-xs text-ink-500">مسار التذكرة كاملًا</p>
+                <ol className="mt-1 space-y-0.5 text-sm font-semibold text-ink-900" translate="no">
+                  {ticketRoute(legs).split(" · ").map((r, i) => <li key={i} className="flex flex-wrap items-baseline gap-x-1.5">{stripMarks(r).split(" ← ").map((c, j) => <span key={j} className="inline-flex items-baseline gap-x-1.5">{j > 0 && <span aria-hidden className="text-ink-500">←</span>}<bdi>{c}</bdi></span>)}</li>)}
+                </ol>
+                <p className="mt-1 text-xs text-ink-500">المدن تتحدث من المسارات فوق.</p>
+              </div>
+            ) : <>
             {draft.kind === "flight" && (
               <Field label="من مدينة (اختياري)">
                 <TextInput id="bk-fromCity" className={hl("fromCity")} value={draft.fromCity ?? ""} onChange={(e) => patch({ fromCity: e.target.value })} />
@@ -359,6 +370,7 @@ export function TripBookings({ bundle, readOnly, mode, onChange }: { bundle: Eve
             <Field label={draft.kind === "flight" ? "إلى مدينة" : "المدينة"} error={err?.field === "city" ? err.error : undefined} errorId="bk-city-err">
               <TextInput id="bk-city" className={hl("city")} value={draft.city} aria-invalid={err?.field === "city"} onChange={(e) => patch({ city: e.target.value })} />
             </Field>
+            </>}
             <div className="grid grid-cols-[minmax(0,1fr)_7rem] gap-2">
               <Field label={draft.kind === "hotel" ? "الدخول" : draft.kind === "flight" ? "الإقلاع" : "التاريخ"} error={err?.field === "startDate" ? err.error : undefined} errorId="bk-startDate-err">
                 <TextInput id="bk-startDate" className={hl("startDate")} type="date" value={draft.startDate} aria-invalid={err?.field === "startDate"} onChange={(e) => patch({ startDate: e.target.value })} />
