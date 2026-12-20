@@ -2,6 +2,7 @@
 // لا تُترك خانة فارغة إذا كانت موجودة في المصدر: المسافرون والحالة وبقية التفاصيل تدخل الملاحظات.
 
 import type { Booking, BookingKind, BookingLeg } from "../types/budget.ts";
+import { legLabel } from "./bookings.ts";
 export type { BookingLeg };
 
 export interface RawBooking {
@@ -154,5 +155,5 @@ export function applyBookingFill(draft: Booking, fill: BookingFill): Booking {
 
 /** عنوان قصير لمسار: من وين لوين ورقم الرحلة */
 export function legTitle(l: BookingLeg): string {
-  return [[l.fromCity, l.city].filter(Boolean).join(" ← "), l.flightNumber].filter(Boolean).join(" · ").slice(0, 120);
+  return legLabel(l);
 }

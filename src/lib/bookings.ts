@@ -43,20 +43,55 @@ export function sortBookings(list: Booking[]): Booking[] {
   );
 }
 
+/**
+ * سهم المسار. أسماء المدن غالبًا لاتينية، فبدون علامة اتجاه تنعرض «ميونخ ← مونتريال» من اليسار
+ * لليمين والسهم يأشر عكس الرحلة. علامة RLM حول السهم وفي أول النص تخلي الترتيب من اليمين لليسار.
+ */
+const RLM = "\u200F";
+export const ROUTE_SEP = " " + RLM + "←" + RLM + " ";
+const rtl = (s: string) => (s ? RLM + s : s);
+/** يشيل علامات الاتجاه للمقارنة */
+export const stripMarks = (s: string) => s.replace(/[\u200E\u200F\u2066-\u2069]/g, "").replace(/\s+/g, " ").trim();
+/** «من ← إلى» بترتيب صحيح في الواجهة العربية */
+export function routeText(cities: (string | null | undefined)[]): string {
+  return rtl(cities.filter((x): x is string => !!x).join(ROUTE_SEP));
+}
+
 /** عنوان مسار واحد: من وين لوين ورقم الرحلة */
 export function legLabel(l: BookingLeg): string {
-  return [[l.fromCity, l.city].filter(Boolean).join(" ← "), l.flightNumber].filter(Boolean).join(" · ").slice(0, 120);
+  return rtl([[l.fromCity, l.city].filter(Boolean).join(ROUTE_SEP), l.flightNumber].filter(Boolean).join(" · ")).slice(0, 120);
 }
+
+/** نفس المطار حتى لو اختلفت الصالة: «Frankfurt (FRA)» و«Frankfurt (FRA) T1» */
+const sameCity = (a: string, b: string) => {
+  const k = (x: string) => stripMarks(x).replace(/\s+(T|Terminal\s*|صالة\s*)\d+\w?$/i, "").toLowerCase();
+  return k(a) === k(b);
+};
 
 /** مسار التذكرة كاملًا: المدن بالترتيب، ومع انقطاع المسار (رجوع من مدينة ثانية) يفصل بـ « · » */
 export function ticketRoute(legs: BookingLeg[]): string {
   const parts: string[][] = [];
   for (const l of legs) {
     const cur = parts[parts.length - 1];
-    if (cur && l.fromCity && cur[cur.length - 1] === l.fromCity) cur.push(l.city);
+    if (cur && l.fromCity && sameCity(cur[cur.length - 1], l.fromCity)) cur.push(l.city);
     else parts.push([l.fromCity, l.city].filter((x): x is string => !!x));
   }
-  return parts.map((p) => p.join(" ← ")).join(" · ").slice(0, 120);
+  return rtl(parts.map((p) => p.join(ROUTE_SEP)).join(" · ")).slice(0, 120);
+}
+
+/**
+ * اسم التذكرة: إذا الاسم المحفوظ هو اسم مسار واحد منها (تذاكر قديمة أو مستورَدة)، يصير المسار كاملًا.
+ * الاسم اللي كتبه المستخدم بنفسه يبقى كما هو.
+ */
+export function bookingTitle(b: Booking): string {
+  const legs = legsOf(b);
+  if (!legs.length) return b.title;
+  const t = stripMarks(b.title);
+  const old = (x: string | null | undefined) => (x ? stripMarks(x).replace(/ ← /g, "←") : "");
+  const tt = t.replace(/ ← /g, "←");
+  if (t === stripMarks(ticketRoute(legs))) return ticketRoute(legs);
+  const isLeg = !t || legs.some((l) => [legLabel(l), [l.fromCity, l.city].filter(Boolean).join(" ← "), l.city].some((x) => old(x) === tt));
+  return isLeg ? ticketRoute(legs) || b.title : b.title;
 }
 
 const legsOf = (b: Booking): BookingLeg[] => (b.kind === "flight" && Array.isArray(b.legs) && b.legs.length > 1 ? b.legs : []);

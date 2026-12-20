@@ -2477,6 +2477,10 @@ export const EN: Record<string, string> = {
   "تحويلات": "Transfers",
   "استلم": "received",
   "محذوف": "removed",
+
+  // مسار التذكرة
+  "مسار التذكرة كاملًا": "Full ticket route",
+  "المدن تتحدث من المسارات فوق.": "Cities update from the legs above.",
 };
 
 /** نصوص فيها أرقام أو أسماء متغيرة */
