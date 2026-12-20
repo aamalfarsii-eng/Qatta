@@ -225,3 +225,46 @@ export function setItemPaid(item: ExpenseItem, paid: boolean, payerId: string | 
   if (item.status !== "paid" && item.actualAmount == null) return item;
   return { ...item, status: "booked", actualAmount: null, paidByParticipantId: null, payers: null, updatedAt: now };
 }
+
+/** مسار فاضي يكمل من آخر مسار: من مدينة وصوله وبتاريخه */
+export function nextLeg(prev?: BookingLeg | null): BookingLeg {
+  return { fromCity: prev?.city ?? null, city: "", startDate: prev?.endDate ?? prev?.startDate ?? "", startTime: null, endDate: null, endTime: null, flightNumber: null };
+}
+
+/** يرتّب المسارات بالتاريخ والوقت وينظّف الخانات */
+export function cleanLegs(legs: BookingLeg[]): BookingLeg[] {
+  return legs
+    .map((l) => ({ fromCity: l.fromCity?.trim() || null, city: l.city.trim(), startDate: l.startDate, startTime: l.startTime || null, endDate: l.endDate || null, endTime: l.endTime || null, flightNumber: l.flightNumber?.trim().toUpperCase() || null }))
+    .sort((a, b) => a.startDate.localeCompare(b.startDate) || (a.startTime && b.startTime ? a.startTime.localeCompare(b.startTime) : 0));
+}
+
+/** يرجّع رقم المسار (من 0) ورسالة الخطأ، أو null إذا كل المسارات سليمة */
+export function checkLegs(legs: BookingLeg[]): { index: number; error: string } | null {
+  for (let i = 0; i < legs.length; i++) {
+    const l = legs[i];
+    if (!l.city.trim()) return { index: i, error: "اكتب مدينة الوصول" };
+    if (!ISO.test(l.startDate)) return { index: i, error: "اختر تاريخ الإقلاع" };
+    if ((l.startTime && !TIME.test(l.startTime)) || (l.endTime && !TIME.test(l.endTime))) return { index: i, error: "الوقت غير صحيح" };
+    if (l.endDate && (!ISO.test(l.endDate) || l.endDate < l.startDate)) return { index: i, error: "الوصول قبل الإقلاع" };
+  }
+  return null;
+}
+
+/** بداية التذكرة ونهايتها ومدنها من مساراتها (بعد cleanLegs) */
+export function legsSpan(legs: BookingLeg[]): Pick<Booking, "fromCity" | "city" | "startDate" | "startTime" | "endDate" | "endTime"> {
+  const first = legs[0], last = legs[legs.length - 1];
+  return { fromCity: first.fromCity, city: last.city, startDate: first.startDate, startTime: first.startTime, endDate: last.endDate ?? last.startDate, endTime: last.endTime };
+}
+
+/** المبلغ الحالي للبند: الفعلي إذا مدفوع، وإلا المخطط */
+export const itemPrice = (item: ExpenseItem): number => (item.status === "paid" && item.actualAmount != null ? item.actualAmount : item.plannedAmount);
+
+/**
+ * سعر الحجز تغيّر (تعديل الحجز أو رسوم تغيير): البند المدفوع يتحدث مبلغه الفعلي، والمخطط يتحدث مخططه.
+ * يرجّع البند نفسه إذا ما تغيّر شي.
+ */
+export function repriceItem(item: ExpenseItem, price: number, now: string): ExpenseItem {
+  const round = Math.round(price * 100) / 100;
+  if (round === itemPrice(item)) return item;
+  return item.status === "paid" && item.actualAmount != null ? { ...item, actualAmount: round, updatedAt: now } : { ...item, plannedAmount: round, updatedAt: now };
+}

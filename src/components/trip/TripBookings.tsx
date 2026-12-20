@@ -1,12 +1,12 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { SUPPORTED_CURRENCIES, type Booking, type BookingKind, type CategoryKey, type EventBundle, type ExpenseItem } from "@/types/budget";
+import { SUPPORTED_CURRENCIES, type Booking, type BookingChange, type BookingKind, type CategoryKey, type EventBundle, type ExpenseItem } from "@/types/budget";
 import { applyBookingFill, legTitle, normalizeBooking, type BookingLeg, type RawBooking } from "@/lib/bookingParse";
 import { getSupabase } from "@/lib/supabase";
 import { langHeaders } from "@/lib/i18n";
 import { useRate } from "../budget/useRate";
-import { BOOKING_KINDS, MAX_BOOKINGS, checkBooking, cityRoute, cityStays, looksPaid, mergeLegBookings, setItemPaid, bookingTitle, routeText, stripMarks, nightsWithoutHotel, sortBookings, ticketRoute } from "@/lib/bookings";
+import { BOOKING_KINDS, MAX_BOOKINGS, checkBooking, cityRoute, cityStays, looksPaid, mergeLegBookings, setItemPaid, nextLeg, cleanLegs, checkLegs, legsSpan, itemPrice, repriceItem, bookingTitle, routeText, stripMarks, nightsWithoutHotel, sortBookings, ticketRoute } from "@/lib/bookings";
 import { createItem } from "@/lib/factory";
 import { formatDate, formatMoney, parseAmountInput } from "@/lib/format";
 import { photoStore } from "@/lib/photoStore";
@@ -41,6 +41,12 @@ export function TripBookings({ bundle, readOnly, mode, onChange }: { bundle: Eve
   const [currency, setCurrency] = useState(event.baseCurrency);
   // التذكرة متعددة المسارات: الأول في النموذج، والباقي يتحفظ معه
   const [legs, setLegs] = useState<BookingLeg[]>([]);
+  // المسار المفتوح للتعديل (رقمه في القائمة)
+  const [editLeg, setEditLeg] = useState<number | null>(null);
+  // سعر الحجز المرتبط ببند: يتعدّل بعد الحجز، أو يُضاف عليه فرق التعديل أو رسومه
+  const [price, setPrice] = useState("");
+  const [extra, setExtra] = useState("");
+  const [changeNote, setChangeNote] = useState("");
   // مدفوع: البند يتسجل مصروفًا فعليًا باسم الدافع، وإلا يبقى مخططًا
   const [paid, setPaid] = useState(false);
   const [payer, setPayer] = useState<string>("");
@@ -69,30 +75,69 @@ export function TripBookings({ bundle, readOnly, mode, onChange }: { bundle: Eve
     setPaste(null);
     setCurrency(event.baseCurrency);
     setLegs(b?.kind === "flight" && b.legs && b.legs.length > 1 ? b.legs : []);
+    setEditLeg(null);
     const linked = b?.itemId ? bundle.items.find((i) => i.id === b.itemId) : undefined;
+    setPrice(linked ? String(itemPrice(linked)) : "");
+    setExtra("");
+    setChangeNote("");
     setPaid(linked?.status === "paid");
     setPayer(linked?.paidByParticipantId ?? organizerOf(bundle)?.id ?? bundle.participants[0]?.id ?? "");
     setIsNew(!b);
     setDraft(b ? { ...b, title: bookingTitle(b) } : { ...blank(), startDate: event.startDate ?? "" });
   };
   const patch = (x: Partial<Booking>) => setDraft((d) => (d ? { ...d, ...x } : d));
+  const patchLeg = (i: number, x: Partial<BookingLeg>) => {
+    setLegs((ls) => ls.map((l, j) => (j === i ? { ...l, ...x } : l)));
+    if (err?.field === "legs") setErr(null);
+  };
+  // مسار جديد: الرحلة الحالية بمسار واحد تصير تذكرة بمسارين
+  const addLeg = () => {
+    if (!draft) return;
+    const base: BookingLeg[] = legs.length > 1 ? legs : [{ fromCity: draft.fromCity?.trim() || null, city: draft.city.trim(), startDate: draft.startDate, startTime: draft.startTime ?? null, endDate: draft.endDate ?? null, endTime: draft.endTime ?? null, flightNumber: null }];
+    setLegs([...base, nextLeg(base[base.length - 1])]);
+    setEditLeg(base.length);
+    setErr(null);
+  };
+  // حذف مسار: إذا بقي مسار واحد ترجع الرحلة عادية بخاناته
+  const removeLeg = (i: number) => {
+    const rest = legs.filter((_, j) => j !== i);
+    setEditLeg(null);
+    if (rest.length > 1) { setLegs(rest); return; }
+    const l = rest[0];
+    setLegs([]);
+    if (l) patch({ fromCity: l.fromCity, city: l.city, startDate: l.startDate, startTime: l.startTime, endDate: l.endDate, endTime: l.endTime, title: draft && legs.length > 1 && stripMarks(draft.title) === stripMarks(ticketRoute(legs)) ? routeText([l.fromCity, l.city]) : draft?.title ?? "" });
+  };
 
   const save = () => {
     if (!draft) return;
     const multi = draft.kind === "flight" && legs.length > 1;
+    const ticket = multi ? cleanLegs(legs) : [];
+    if (multi) {
+      const badLeg = checkLegs(ticket);
+      if (badLeg) {
+        setLegs(ticket);
+        setEditLeg(badLeg.index);
+        setErr({ error: t("المسار {n}: {e}", { n: badLeg.index + 1, e: t(badLeg.error) }), field: "legs" });
+        return;
+      }
+    }
+    // اسم التذكرة اللي هو مسارها يتحدث مع تعديل المسارات، والاسم اللي كتبه المستخدم يبقى
+    const oldRoute = draft.legs && draft.legs.length > 1 ? stripMarks(ticketRoute(draft.legs)) : "";
+    const title = multi && (!draft.title.trim() || stripMarks(draft.title) === oldRoute) ? ticketRoute(ticket) : draft.title.trim();
     const clean: Booking = {
       ...draft,
-      title: draft.title.trim(),
-      // التذكرة بأكثر من مسار: المدن من المسارات نفسها (أول إقلاع وآخر وصول)
-      city: multi ? legs[legs.length - 1].city : draft.city.trim(),
-      fromCity: multi ? legs[0].fromCity ?? null : draft.kind === "flight" ? draft.fromCity?.trim() || null : null,
+      title,
+      city: draft.city.trim(),
+      fromCity: draft.kind === "flight" ? draft.fromCity?.trim() || null : null,
       confirmation: draft.confirmation?.trim() || null,
       provider: draft.provider?.trim() || null,
       notes: draft.notes?.trim() || null,
       startTime: draft.startTime || null,
       endDate: draft.endDate || null,
       endTime: draft.endTime || null,
-      legs: draft.kind === "flight" && legs.length > 1 ? legs : null,
+      // التذكرة بأكثر من مسار: المدن والتواريخ من المسارات نفسها (أول إقلاع وآخر وصول)
+      ...(multi ? legsSpan(ticket) : {}),
+      legs: multi ? ticket : null,
     };
     const bad = checkBooking(clean);
     if (bad) {
@@ -113,7 +158,27 @@ export function TripBookings({ bundle, readOnly, mode, onChange }: { bundle: Eve
       clean.itemId = item.id;
     } else if (clean.itemId) {
       const now = nowIso();
-      items = items.map((i) => (i.id === clean.itemId ? setItemPaid(i, paid, payer || null, now) : i));
+      const linked = items.find((i) => i.id === clean.itemId);
+      // السعر الجديد: المكتوب، وفوقه فرق التعديل أو رسومه إن وُجد
+      const base = price.trim() ? parseAmountInput(price) : linked ? itemPrice(linked) : null;
+      const add = extra.trim() ? parseAmountInput(extra) : 0;
+      if (base == null || base < 0) { setErr({ error: "السعر غير صحيح", field: "price" }); return; }
+      if (add == null) { setErr({ error: "المبلغ غير صحيح", field: "extra" }); return; }
+      const next = Math.round((base + add) * 100) / 100;
+      if (next < 0) { setErr({ error: "السعر بعد التعديل أقل من صفر", field: "extra" }); return; }
+      if (linked) {
+        const before = itemPrice(linked);
+        const wasPaid = linked.status === "paid";
+        const oldTitle = draft.itemId === linked.id ? stripMarks(bookingTitle(list.find((b) => b.id === clean.id) ?? clean)) : "";
+        let it = wasPaid && !paid ? repriceItem(setItemPaid(linked, paid, payer || null, now), next, now) : setItemPaid(repriceItem(linked, next, now), paid, payer || null, now);
+        // اسم البند يتبع اسم الحجز إذا كان هو نفسه
+        if (oldTitle && stripMarks(it.title) === oldTitle && stripMarks(clean.title) !== oldTitle) it = { ...it, title: stripMarks(clean.title).slice(0, 120), updatedAt: now };
+        items = items.map((i) => (i.id === linked.id ? it : i));
+        if (next !== before) {
+          const change: BookingChange = { at: now, from: before, to: next, note: changeNote.trim().slice(0, 140) || null };
+          clean.changes = [...(clean.changes ?? []), change].slice(-20);
+        }
+      }
     }
     const others = list.filter((b) => b.id !== clean.id);
     if (isNew && others.length >= MAX_BOOKINGS) {
@@ -122,7 +187,7 @@ export function TripBookings({ bundle, readOnly, mode, onChange }: { bundle: Eve
     }
     onChange({ ...bundle, items, event: { ...event, bookings: [...others, clean] } });
     setDraft(null);
-    say(clean.legs ? t("حُفظت التذكرة بـ {n} مسارات", { n: clean.legs.length }) : t("حُفظ «{x}»", { x: clean.title }));
+    say(clean.legs ? t("حُفظت التذكرة بـ {n} مسارات", { n: clean.legs.length }) : t("حُفظ «{x}»", { x: stripMarks(clean.title) }));
   };
 
   const remove = async (b: Booking) => {
@@ -159,7 +224,14 @@ export function TripBookings({ bundle, readOnly, mode, onChange }: { bundle: Eve
         // التذكرة متعددة المسارات حجز واحد يتسمى بمسارها كامل
         return fill.legs.length ? { ...next, title: ticketRoute(fill.legs) || next.title } : next;
       });
-      if (fill.amount) {
+      const linked = draft?.itemId ? bundle.items.find((i) => i.id === draft.itemId) : undefined;
+      const sameCur = linked && (!fill.currency || fill.currency === linked.currency);
+      if (fill.amount && linked && sameCur) {
+        // حجز معدّل: السعر الجديد يحدّث البند نفسه بدل بند ثاني
+        setPrice(fill.amount);
+        setExtra("");
+        if (!changeNote) setChangeNote(t("تعديل الحجز"));
+      } else if (fill.amount) {
         setAmount(fill.amount);
         patch({ itemId: null });
         setCurrency(fill.currency && (SUPPORTED_CURRENCIES as string[]).includes(fill.currency) ? fill.currency : event.baseCurrency);
@@ -207,6 +279,13 @@ export function TripBookings({ bundle, readOnly, mode, onChange }: { bundle: Eve
   };
 
   const linkable = bundle.items.filter((i) => !i.monthKey);
+  const linkedItem = draft?.itemId ? bundle.items.find((i) => i.id === draft.itemId) : undefined;
+  const newPrice = (() => {
+    if (!linkedItem) return null;
+    const base = price.trim() ? parseAmountInput(price) : itemPrice(linkedItem);
+    const add = extra.trim() ? parseAmountInput(extra) : 0;
+    return base == null || add == null ? null : Math.round((base + add) * 100) / 100;
+  })();
   const hl = (f: string) => (filled.has(f) ? "ring-2 ring-teal-600/40 bg-teal-50/60" : undefined);
   const kindLabel = (b: Booking) => kindOf(b.kind).label;
   const legWhen = (l: BookingLeg) => formatDate(l.startDate) + (l.startTime ? " " + l.startTime : "") + (l.endTime ? " ← " + (l.endDate && l.endDate !== l.startDate ? formatDate(l.endDate) + " " : "") + l.endTime : "");
@@ -270,7 +349,7 @@ export function TripBookings({ bundle, readOnly, mode, onChange }: { bundle: Eve
                         ))}
                       </ol>
                     )}
-                    {(b.confirmation || item) && (
+                    {(b.confirmation || item || !!b.changes?.length) && (
                       <p className="mt-0.5 flex flex-wrap gap-x-2 text-xs">
                         {b.confirmation && (
                           <button type="button" className="text-teal-800 underline-offset-2 hover:underline" onClick={async () => say((await copyText(b.confirmation!)) ? t("نُسخ رقم الحجز") : "")}>
@@ -278,6 +357,7 @@ export function TripBookings({ bundle, readOnly, mode, onChange }: { bundle: Eve
                           </button>
                         )}
                         {item && <span className="text-ink-700">{item.actualAmount != null ? fmt(item.actualAmount) : fmt(item.plannedAmount)}</span>}
+                        {!!b.changes?.length && <span className="text-saffron-800">{b.changes.length === 1 ? t("عُدّل مرة") : t("عُدّل {n} مرات", { n: b.changes.length })}</span>}
                       </p>
                     )}
                   </div>
@@ -336,18 +416,42 @@ export function TripBookings({ bundle, readOnly, mode, onChange }: { bundle: Eve
             {legs.length > 1 && draft.kind === "flight" && (
               <section aria-label={t("مسارات التذكرة")} className="rounded-2xl border border-sand-200 p-3">
                 <p className="text-sm font-bold text-ink-900">{t("مسارات التذكرة ({n})", { n: legs.length })}</p>
-                <p className="text-xs text-ink-500">التذكرة تنحفظ حجزًا واحدًا بسعرها الإجمالي، وكل مسار يظهر بتاريخه ووقته في يومية الرحلة.</p>
+                <p className="text-xs text-ink-500">التذكرة تنحفظ حجزًا واحدًا بسعرها الإجمالي، وكل مسار يظهر بتاريخه ووقته في يومية الرحلة. اضغط القلم لتعديل الرحلة أو التاريخ.</p>
                 <ol className="mt-2 space-y-1.5">
                   {legs.map((l, i) => (
-                    <li key={i} className="flex items-center justify-between gap-2 rounded-xl bg-sand-50 px-2.5 py-2 text-sm">
-                      <span className="min-w-0">
-                        <b className="block break-words">{i + 1}. {legTitle(l)}</b>
-                        <span className="block text-xs text-ink-500">{legWhen(l)}</span>
-                      </span>
-                      {i > 0 && <button type="button" aria-label={t("حذف المسار {n}", { n: i + 1 })} className="press grid size-9 shrink-0 place-items-center rounded-lg text-ink-500" onClick={() => setLegs(legs.filter((_, j) => j !== i))}>✕</button>}
+                    <li key={i} className={cx("rounded-xl bg-sand-50 px-2.5 py-2 text-sm", editLeg === i && "ring-2 ring-teal-600/40")}>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="min-w-0">
+                          <b className="block break-words" translate="no">{i + 1}. {legTitle(l) || t("مسار جديد")}</b>
+                          <span className="block text-xs text-ink-500">{l.startDate ? legWhen(l) : t("بدون تاريخ")}</span>
+                        </span>
+                        <span className="flex shrink-0 gap-1">
+                          <button type="button" aria-label={t("تعديل المسار {n}", { n: i + 1 })} aria-expanded={editLeg === i} className="press grid size-9 place-items-center rounded-lg text-teal-800 hover:bg-teal-50" onClick={() => setEditLeg(editLeg === i ? null : i)}><Icon name="pen" size={15} /></button>
+                          <button type="button" aria-label={t("حذف المسار {n}", { n: i + 1 })} className="press grid size-9 place-items-center rounded-lg text-ink-500" onClick={() => removeLeg(i)}>✕</button>
+                        </span>
+                      </div>
+                      {editLeg === i && (
+                        <div className="mt-2 space-y-2">
+                          <div className="grid grid-cols-2 gap-2">
+                            <Field label="من مدينة"><TextInput value={l.fromCity ?? ""} maxLength={80} onChange={(e) => patchLeg(i, { fromCity: e.target.value })} /></Field>
+                            <Field label="إلى مدينة"><TextInput id={"bk-leg-" + i} value={l.city} maxLength={80} aria-invalid={err?.field === "legs" && !l.city.trim()} onChange={(e) => patchLeg(i, { city: e.target.value })} /></Field>
+                          </div>
+                          <Field label="رقم الرحلة (اختياري)"><TextInput dir="ltr" value={l.flightNumber ?? ""} maxLength={12} placeholder="SV 123" onChange={(e) => patchLeg(i, { flightNumber: e.target.value })} /></Field>
+                          <div className="grid grid-cols-[minmax(0,1fr)_7rem] gap-2">
+                            <Field label="الإقلاع"><TextInput type="date" value={l.startDate} onChange={(e) => patchLeg(i, { startDate: e.target.value })} /></Field>
+                            <Field label="الوقت"><TextInput type="time" value={l.startTime ?? ""} onChange={(e) => patchLeg(i, { startTime: e.target.value || null })} /></Field>
+                          </div>
+                          <div className="grid grid-cols-[minmax(0,1fr)_7rem] gap-2">
+                            <Field label="الوصول (اختياري)"><TextInput type="date" value={l.endDate ?? ""} min={l.startDate || undefined} onChange={(e) => patchLeg(i, { endDate: e.target.value || null })} /></Field>
+                            <Field label="الوقت"><TextInput type="time" value={l.endTime ?? ""} onChange={(e) => patchLeg(i, { endTime: e.target.value || null })} /></Field>
+                          </div>
+                        </div>
+                      )}
                     </li>
                   ))}
                 </ol>
+                {err?.field === "legs" && <p role="alert" className="mt-2 text-xs text-over-600">{err.error}</p>}
+                <Button type="button" size="sm" variant="secondary" className="mt-2" onClick={addLeg}>+ مسار</Button>
               </section>
             )}
             <Field label="الاسم" error={err?.field === "title" ? err.error : undefined} errorId="bk-title-err">
@@ -371,6 +475,7 @@ export function TripBookings({ bundle, readOnly, mode, onChange }: { bundle: Eve
               <TextInput id="bk-city" className={hl("city")} value={draft.city} aria-invalid={err?.field === "city"} onChange={(e) => patch({ city: e.target.value })} />
             </Field>
             </>}
+            {!(draft.kind === "flight" && legs.length > 1) && <>
             <div className="grid grid-cols-[minmax(0,1fr)_7rem] gap-2">
               <Field label={draft.kind === "hotel" ? "الدخول" : draft.kind === "flight" ? "الإقلاع" : "التاريخ"} error={err?.field === "startDate" ? err.error : undefined} errorId="bk-startDate-err">
                 <TextInput id="bk-startDate" className={hl("startDate")} type="date" value={draft.startDate} aria-invalid={err?.field === "startDate"} onChange={(e) => patch({ startDate: e.target.value })} />
@@ -387,6 +492,10 @@ export function TripBookings({ bundle, readOnly, mode, onChange }: { bundle: Eve
                 <TextInput id="bk-endTime" className={hl("endTime")} type="time" value={draft.endTime ?? ""} onChange={(e) => patch({ endTime: e.target.value || null })} />
               </Field>
             </div>
+            {draft.kind === "flight" && (
+              <button type="button" className="text-sm font-semibold text-teal-800 underline-offset-2 hover:underline" onClick={addLeg}>+ مسار ثاني (ترانزيت أو رجوع بنفس التذكرة)</button>
+            )}
+            </>}
             <div className="grid grid-cols-2 gap-2">
               <Field label="رقم الحجز (اختياري)">
                 <TextInput id="bk-confirmation" className={hl("confirmation")} dir="ltr" value={draft.confirmation ?? ""} maxLength={60} onChange={(e) => patch({ confirmation: e.target.value })} />
@@ -410,7 +519,7 @@ export function TripBookings({ bundle, readOnly, mode, onChange }: { bundle: Eve
               <input ref={fileRef} type="file" accept="image/*,application/pdf" hidden onChange={(e) => { void attach(e.target.files?.[0]); e.target.value = ""; }} />
             </Field>
             <Field label="البند في الميزانية">
-              <Select value={draft.itemId ?? ""} onChange={(e) => { patch({ itemId: e.target.value || null }); if (e.target.value) setAmount(""); }}>
+              <Select value={draft.itemId ?? ""} onChange={(e) => { const id = e.target.value || null; patch({ itemId: id }); if (id) setAmount(""); const it = id ? bundle.items.find((i) => i.id === id) : undefined; setPrice(it ? String(itemPrice(it)) : ""); setExtra(""); }}>
                 <option value="">بدون ربط</option>
                 {linkable.map((i: ExpenseItem) => (
                   <option key={i.id} value={i.id}>{i.title} · {fmt(i.actualAmount ?? i.plannedAmount)}</option>
@@ -427,6 +536,38 @@ export function TripBookings({ bundle, readOnly, mode, onChange }: { bundle: Eve
                 </div>
                 {currency !== event.baseCurrency && <p className="mt-1 text-xs text-ink-500">{rate && parseAmountInput(amount) ? "≈ " + fmt((parseAmountInput(amount) ?? 0) * rate) + " · " : ""}{rateHint}</p>}
               </Field>
+            )}
+            {linkedItem && (
+              <section aria-label={t("سعر الحجز")} className="space-y-2 rounded-2xl border border-sand-200 p-3">
+                <p className="text-sm font-bold text-ink-900">سعر الحجز</p>
+                <p className="text-xs text-ink-500">تغيّر الحجز أو عليه رسوم تعديل؟ عدّل السعر أو أضف الفرق، ويتحدث البند في الميزانية.</p>
+                <div className="grid grid-cols-2 gap-2">
+                  <Field label={t("السعر الحالي ({c})", { c: linkedItem.currency })} error={err?.field === "price" ? err.error : undefined}>
+                    <TextInput id="bk-price" inputMode="decimal" dir="ltr" value={price} onChange={(e) => setPrice(e.target.value)} />
+                  </Field>
+                  <Field label="+ فرق أو رسوم التعديل" error={err?.field === "extra" ? err.error : undefined}>
+                    <TextInput id="bk-extra" inputMode="decimal" dir="ltr" value={extra} placeholder="0" onChange={(e) => setExtra(e.target.value)} />
+                  </Field>
+                </div>
+                {newPrice != null && newPrice !== itemPrice(linkedItem) && (
+                  <>
+                    <p role="status" className="text-xs font-semibold text-teal-900">{t("السعر بعد التعديل: {x} (كان {y})", { x: formatMoney(newPrice, linkedItem.currency), y: formatMoney(itemPrice(linkedItem), linkedItem.currency) })}</p>
+                    <Field label="سبب التعديل (اختياري)">
+                      <TextInput value={changeNote} maxLength={140} placeholder="مثال: تغيير موعد الرحلة" onChange={(e) => setChangeNote(e.target.value)} />
+                    </Field>
+                  </>
+                )}
+                {!!draft.changes?.length && (
+                  <details className="text-xs">
+                    <summary className="cursor-pointer font-semibold text-ink-700">{t("سجل التعديلات ({n})", { n: draft.changes.length })}</summary>
+                    <ul className="mt-1 space-y-1">
+                      {[...draft.changes].reverse().map((c, i) => (
+                        <li key={i} className="text-ink-700">{formatDate(c.at.slice(0, 10))} · <bdi>{formatMoney(c.from, linkedItem.currency)} ← {formatMoney(c.to, linkedItem.currency)}</bdi>{c.note ? " · " + c.note : ""}</li>
+                      ))}
+                    </ul>
+                  </details>
+                )}
+              </section>
             )}
             {(draft.itemId || amount.trim()) && (
               <div className="space-y-2 rounded-2xl bg-sand-50 p-3">
@@ -447,7 +588,7 @@ export function TripBookings({ bundle, readOnly, mode, onChange }: { bundle: Eve
             <Field label="ملاحظات (اختياري)">
               <TextInput className={hl("notes")} value={draft.notes ?? ""} maxLength={500} onChange={(e) => patch({ notes: e.target.value })} />
             </Field>
-            {err && !["title", "city", "startDate", "endDate", "startTime", "endTime", "amount", "attachment"].includes(err.field) && <p role="alert" className="text-xs text-over-600">{err.error}</p>}
+            {err && !["title", "city", "startDate", "endDate", "startTime", "endTime", "amount", "attachment", "price", "extra", "legs"].includes(err.field) && <p role="alert" className="text-xs text-over-600">{err.error}</p>}
             <div className="flex gap-2">
               <Button className="flex-1" disabled={busy} onClick={save}>حفظ</Button>
               {!isNew && <Button variant="secondary" onClick={() => remove(draft)}>حذف</Button>}

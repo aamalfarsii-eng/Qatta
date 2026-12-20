@@ -63,3 +63,34 @@ test("خيار مدفوع في الحجز: البند يصير مدفوعًا ب
   assert.equal(looksPaid("Unpaid"), false);
   assert.equal(looksPaid(null), false);
 });
+
+import { checkLegs, cleanLegs, legsSpan, nextLeg, repriceItem, itemPrice } from "../src/lib/bookings.ts";
+import type { BookingLeg, ExpenseItem } from "../src/types/budget.ts";
+
+const leg = (x: Partial<BookingLeg>): BookingLeg => ({ fromCity: null, city: "", startDate: "", startTime: null, endDate: null, endTime: null, flightNumber: null, ...x });
+
+test("تعديل المسارات: الترتيب بالتاريخ، والتحقق، وبداية ونهاية التذكرة", () => {
+  const legs = cleanLegs([
+    leg({ fromCity: "Frankfurt ", city: "Riyadh", startDate: "2027-02-05", startTime: "09:00", flightNumber: "lh 590" }),
+    leg({ fromCity: "Riyadh", city: "Frankfurt", startDate: "2027-01-20", startTime: "02:00", endDate: "2027-01-20", endTime: "06:30" }),
+  ]);
+  assert.deepEqual(legs.map((l) => l.city), ["Frankfurt", "Riyadh"]);
+  assert.equal(legs[1].flightNumber, "LH 590");
+  assert.equal(legs[1].fromCity, "Frankfurt");
+  assert.deepEqual(legsSpan(legs), { fromCity: "Riyadh", city: "Riyadh", startDate: "2027-01-20", startTime: "02:00", endDate: "2027-02-05", endTime: null });
+  assert.equal(checkLegs(legs), null);
+  assert.deepEqual(checkLegs([legs[0], leg({ fromCity: "Riyadh", startDate: "2027-02-05" })]), { index: 1, error: "اكتب مدينة الوصول" });
+  assert.equal(checkLegs([leg({ city: "X", startDate: "2027-02-05", endDate: "2027-02-04" })])?.error, "الوصول قبل الإقلاع");
+  assert.deepEqual(nextLeg(legs[0]), leg({ fromCity: "Frankfurt", startDate: "2027-01-20" }));
+});
+
+test("تعديل سعر الحجز: المخطط يتحدث مخططه، والمدفوع يتحدث فعليه", () => {
+  const it = { id: "i", status: "booked", plannedAmount: 1000, actualAmount: null, updatedAt: "x" } as unknown as ExpenseItem;
+  assert.equal(repriceItem(it, 1000, "n"), it);
+  assert.equal(repriceItem(it, 1250.5, "n").plannedAmount, 1250.5);
+  const paid = { ...it, status: "paid", actualAmount: 1000 } as ExpenseItem;
+  const r = repriceItem(paid, 1300, "n");
+  assert.equal(r.actualAmount, 1300);
+  assert.equal(r.plannedAmount, 1000);
+  assert.equal(itemPrice(r), 1300);
+});
