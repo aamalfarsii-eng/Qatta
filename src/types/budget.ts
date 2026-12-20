@@ -182,7 +182,17 @@ export interface BookingLeg {
   flightNumber: string | null;
 }
 
+/** تعديل على سعر الحجز (تغيير الحجز أو رسوم تعديل)، بعملة البند المرتبط */
+export interface BookingChange {
+  at: string;
+  from: number;
+  to: number;
+  note: string | null;
+}
+
 export interface Booking {
+  /** سجل تعديلات السعر بعد الحجز */
+  changes?: BookingChange[] | null;
   /** تذكرة طيران بأكثر من مسار: حجز واحد وسعر واحد، وكل مسار يظهر بتاريخه في يومية الرحلة */
   legs?: BookingLeg[] | null;
   id: string;
