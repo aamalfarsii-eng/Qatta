@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {cleanCode,clock,noteSend,noteSuccess,noteWrong,otpError,readLedger,saudiMobile,sendWait,MAX_SENDS_PER_HOUR,RESEND_SECONDS} from "../src/lib/otp.ts";
+import {cleanCode,clock,isAlreadyRegistered,noteSend,noteSuccess,noteWrong,otpError,readLedger,saudiMobile,sendWait,MAX_SENDS_PER_HOUR,RESEND_SECONDS} from "../src/lib/otp.ts";
 
 const mem=()=>{const m=new Map<string,string>();return{getItem:(k:string)=>m.get(k)??null,setItem:(k:string,v:string)=>{m.set(k,v)}}};
 
@@ -42,6 +42,13 @@ test("raw supabase errors become arabic messages",()=>{
  assert.equal(otpError({message:"Error sending sms OTP to provider",status:500}).kind,"unavailable");
  assert.equal(otpError({message:"Invalid phone number format"}).kind,"phone");
  for(const e of [otpError({message:"weird"}),otpError({message:"Token has expired"})])assert.doesNotMatch(e.message,/[a-z]{4}/i);
+});
+
+test("already-registered phone is detected for duplicate release",()=>{
+ assert.equal(isAlreadyRegistered({message:"Phone number already registered"}),true);
+ assert.equal(isAlreadyRegistered({code:"phone_exists",message:"exists"}),true);
+ assert.equal(isAlreadyRegistered({message:"Token has expired"}),false);
+ assert.equal(isAlreadyRegistered(null),false);
 });
 
 test("code cleaning and clock",()=>{

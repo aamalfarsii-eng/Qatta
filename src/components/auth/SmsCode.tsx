@@ -63,8 +63,13 @@ export function SmsCode({
     setBusy(true);
     setError(null);
     try {
-      if (purpose === "link") await otp.linkStart(normalized);
-      else if (purpose === "confirm") await otp.confirmStart();
+      if (purpose === "link") {
+        if (await otp.linkStart(normalized)) {
+          // الرقم مربوط ومؤكد أصلاً بهذا الحساب: لا رمز ولا خطوة إدخال
+          onLinked?.();
+          return;
+        }
+      } else if (purpose === "confirm") await otp.confirmStart();
       else await otp.send(normalized, create, name);
       noteSend(store(), normalized);
       setNow(Date.now());

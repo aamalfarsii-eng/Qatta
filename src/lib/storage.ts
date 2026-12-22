@@ -27,7 +27,7 @@ import { latestMonthKey, activeParticipants, itemMonthKey } from "./monthly.ts";
 import { nowIso, uuid } from "./ids.ts";
 import { looksLikePhone, normalizePhone } from "./phone.ts";
 import { sha256Hex, toPublicBundle } from "./privacy.ts";
-import { OtpError, otpError, saudiMobile } from "./otp.ts";
+import { OtpError, isAlreadyRegistered, otpError, saudiMobile } from "./otp.ts";
 import { getSupabase, keyFingerprint } from "./supabase.ts";
 
 export type StorageMode = "cloud" | "local";
@@ -121,8 +121,8 @@ export interface OtpAuth {
   send(phone: string, create: boolean, displayName?: string): Promise<void>;
   /** التحقق من الرمز وفتح الجلسة */
   verify(phone: string, token: string, displayName?: string): Promise<Profile>;
-  /** ربط رقم الجوال بالحساب الحالي (المسجل بالرمز السري) */
-  linkStart(phone: string): Promise<void>;
+  /** ربط رقم الجوال بالحساب الحالي (المسجل بالرمز السري). true = مربوط أصلاً، لا رمز يُرسل */
+  linkStart(phone: string): Promise<boolean>;
   linkVerify(phone: string, token: string): Promise<void>;
   /** الرقم المربوط للدخول برسالة، أو null */
   linkedPhone(): Promise<string | null>;
@@ -860,11 +860,25 @@ class SupabaseAdapter implements StorageAdapter {
     linkStart: async (phone) => {
       const p = saudiMobile(phone);
       if (!p) throw new OtpError("phone", "رقم الجوال غير صحيح. اكتب رقمًا سعوديًا يبدأ بـ 05.");
-      const { error } = await this.sb.auth.updateUser({ phone: p });
+      // مربوط أصلاً بهذا الحساب ومؤكد: لا نطلب رمزاً ولا نصطدم بـ«مسجّل من قبل»
+      const { data } = await this.sb.auth.getUser();
+      const u = data.user;
+      if (u?.phone && u.phone_confirmed_at && "+" + u.phone.replace(/^\+/, "") === p) return true;
+      let { error } = await this.sb.auth.updateUser({ phone: p });
+      if (error && isAlreadyRegistered(error)) {
+        // حساب رسالة مكرر فارغ بنفس الرقم يحجب الربط: نحرّر الرقم منه
+        // (الدالة تتحقق أن المستدعي صاحب حساب الرمز السري وأن المكرر فارغ)
+        const { error: rpcError } = await this.sb.rpc("release_duplicate_phone", { target_phone: p });
+        if (!rpcError) ({ error } = await this.sb.auth.updateUser({ phone: p }));
+        else if (/duplicate has data/i.test(rpcError.message)) {
+          throw new OtpError("no_account", "هذا الرقم مربوط بحساب آخر فيه بيانات. تواصل معنا لدمج الحسابين.");
+        }
+      }
       if (error) {
-        if (/already|registered|exists/i.test(error.message)) throw new OtpError("no_account", "هذا الرقم مربوط بحساب آخر. تواصل معنا لدمج الحسابين.");
+        if (isAlreadyRegistered(error)) throw new OtpError("no_account", "هذا الرقم مربوط بحساب آخر. تواصل معنا لدمج الحسابين.");
         throw otpError(error);
       }
+      return false;
     },
     linkVerify: async (phone, token) => {
       const p = saudiMobile(phone);

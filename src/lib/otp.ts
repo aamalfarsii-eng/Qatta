@@ -40,6 +40,11 @@ export function otpError(raw: { message?: string; code?: string; status?: number
   return new OtpError("unknown", "تعذّر إكمال الطلب. حاول مرة ثانية.");
 }
 
+/** الرقم مربوط بحساب آخر في Supabase (حساب رسالة مكرر فارغ غالباً) */
+export function isAlreadyRegistered(raw: { message?: string; code?: string } | null | undefined): boolean {
+  return /already|registered|exists/i.test(`${raw?.code ?? ""} ${raw?.message ?? ""}`);
+}
+
 /** سجل الإرسال والمحاولات لكل رقم على هذا الجهاز */
 export interface OtpLedger {
   sends: number[];
