@@ -326,6 +326,7 @@ body::before {
   *, *::before, *::after { animation-duration: 1ms !important; animation-delay: 0ms !important; transition-duration: 1ms !important; }
 }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .nav-float .nav-glass { background: var(--hero-3); }
   .glass { background: rgb(var(--surface-rgb) / 0.96); }
 }
 
@@ -650,16 +651,71 @@ h1, h2, h3, h4, p, li, figcaption { text-wrap: pretty; }
   .num { flex-shrink: 0; }
 }
 
-/* الشريط السفلي العائم: كحلي مثل رأس الصفحة، والنشط بلون الزعفران */
+/* ============================================================
+   قوائم التنقل الزجاجية: الشريط السفلي (NavBar) وأقسام الصفحات (GlassTabs).
+   زجاج داكن فوق كل الثيمات، والضوء بلون --nav-glow حسب الثيم.
+   ============================================================ */
+:root, [data-theme="oasis"], [data-theme="sea"], [data-theme="night"] { --nav-glow: #74f0cf; --nav-orb: #1f7f6d; }
+[data-theme="lavender"] { --nav-glow: #cdb4ff; --nav-orb: #6d4cb5; }
+[data-theme="coffee"] { --nav-glow: #f3cf98; --nav-orb: #8f5f36; }
+
 .nav-float { padding-bottom: max(env(safe-area-inset-bottom), 0.75rem); }
-.nav-pill {
-  background: linear-gradient(180deg, color-mix(in srgb, var(--hero-2) 92%, #fff), var(--hero-3));
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.12), 0 18px 40px -16px rgb(6 18 38 / 0.65), 0 4px 12px -6px rgb(6 18 38 / 0.4);
+.nav-glass, .nav-edge, .nav-shadow { position: absolute; inset: 0; pointer-events: none; }
+/* الشكل نفسه (clip-path) يأتي من NavBar مع كل حركة */
+.nav-glass {
+  border-radius: 28px;
+  background:
+    linear-gradient(180deg, rgb(255 255 255 / 0.1), rgb(255 255 255 / 0) 45%, rgb(255 255 255 / 0.05)),
+    color-mix(in srgb, var(--hero-3) 86%, transparent);
+  -webkit-backdrop-filter: blur(18px) saturate(170%);
+  backdrop-filter: blur(18px) saturate(170%);
 }
-.nav-item { color: rgb(255 255 255 / 0.62); transition: color 160ms ease; }
-.nav-item:hover { color: rgb(255 255 255 / 0.9); }
-.nav-item.is-on { color: var(--color-saffron-500); }
+/* الظل تحت الشريط فقط، ثابت لا يعاد رسمه مع الحركة */
+.nav-shadow { top: 6px; border-radius: 28px; box-shadow: 0 16px 28px -10px rgb(6 18 38 / 0.55); }
+.nav-edge { overflow: visible; }
+.nav-orb {
+  position: absolute; left: -22px; top: -22px; width: 44px; height: 44px; border-radius: 999px; pointer-events: none;
+  background: radial-gradient(circle at 50% 22%, color-mix(in srgb, var(--nav-orb) 72%, var(--nav-glow)), var(--nav-orb) 58%, color-mix(in srgb, var(--nav-orb) 68%, #000));
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--nav-glow) 55%, transparent),
+    inset 0 1px 1px rgb(255 255 255 / 0.35),
+    0 0 20px -2px color-mix(in srgb, var(--nav-glow) 60%, transparent),
+    0 6px 14px -6px rgb(6 18 38 / 0.6);
+}
+.nav-item { position: relative; color: rgb(255 255 255 / 0.8); transition: color 200ms ease; }
+.nav-item > * { position: relative; }
+.nav-item .ico { transition: transform 460ms var(--glide); }
+.nav-item.is-on { color: #fff; }
+/* الأيقونة تطلع داخل الكرة، ومساحة اللمس تطلع معها */
+.nav-item.is-on .ico { transform: translateY(-23px); }
+.nav-item.is-on::before { content: ""; position: absolute; inset: -22px 0 0; }
+.nav-item:focus-visible, .glass-tab:focus-visible { outline: 2px solid var(--nav-glow); outline-offset: -3px; border-radius: 18px; }
+@media (hover: hover) { .nav-item:not(.is-on):hover { color: var(--nav-glow); } }
+
+.glass-tabs {
+  position: relative; display: flex; overflow: hidden; border-radius: 20px;
+  background:
+    linear-gradient(180deg, rgb(255 255 255 / 0.1), rgb(255 255 255 / 0.02)),
+    color-mix(in srgb, var(--hero-3) 88%, var(--hero-1));
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.16), 0 8px 18px -12px rgb(var(--shade-rgb) / 0.6);
+}
+.glass-tab { position: relative; min-height: 46px; color: rgb(255 255 255 / 0.75); transition: color 220ms ease; }
+.glass-tab[aria-current] { color: #fff; }
+@media (hover: hover) { .glass-tab:not([aria-current]):hover { color: var(--nav-glow); } }
+.glass-tabs-beam { position: absolute; inset-block: 0; pointer-events: none; transition: inset-inline-start 480ms var(--glide); }
+.glass-tabs-beam::before {
+  content: ""; position: absolute; top: 0; left: 50%; width: 38px; height: 3px; margin-left: -19px; border-radius: 0 0 4px 4px;
+  background: var(--nav-glow); box-shadow: 0 0 12px 1px var(--nav-glow);
+}
+.glass-tabs-beam::after {
+  content: ""; position: absolute; top: 0; bottom: 0; left: 50%; width: min(100%, 92px); transform: translateX(-50%);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--nav-glow) 52%, transparent), transparent 94%);
+  clip-path: polygon(29% 0, 71% 0, 100% 100%, 0 100%);
+}
+@media (prefers-reduced-motion: reduce) { .nav-item .ico, .glass-tabs-beam { transition: none; } }
+
 .nav-add {
+  position: relative;
   color: var(--hero-3);
   background: radial-gradient(120% 120% at 30% 20%, color-mix(in srgb, var(--color-saffron-500) 55%, #fff), var(--color-saffron-500) 55%, color-mix(in srgb, var(--color-saffron-500) 82%, #000));
   box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.55), 0 10px 22px -8px color-mix(in srgb, var(--color-saffron-500) 80%, transparent);
@@ -786,16 +842,6 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { box-shadow: 
 }
 @keyframes shimmer { to { transform: translateX(-100%); } }
 
-/* مؤشر الشريط السفلي: نقطة مضيئة تنزلق تحت العنصر الفعّال */
-.nav-item { position: relative; }
-.nav-item::after {
-  content: ""; position: absolute; bottom: 5px; left: 50%; width: 18px; height: 3px; border-radius: 3px;
-  background: var(--color-saffron-500); transform: translateX(-50%) scaleX(0); opacity: 0;
-  transition: transform 420ms var(--spring), opacity 200ms;
-  box-shadow: 0 0 10px var(--color-saffron-500);
-}
-.nav-item.is-on::after { transform: translateX(-50%) scaleX(1); opacity: 1; }
-.nav-item.is-on .ico { animation: nav-pop 420ms var(--spring); }
 .nav-add .ico { transition: transform 420ms var(--spring); }
 .nav-add:hover .ico, .nav-add:active .ico { transform: rotate(90deg); }
 

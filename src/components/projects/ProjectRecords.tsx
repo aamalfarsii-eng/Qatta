@@ -20,7 +20,7 @@ type Log={id:string;actor_name:string|null;source:string;label:string;action:str
 const names:Record<string,string>={contract:"عقد",plan:"توصية",proof:"توثيق",project_tasks:"مهمة",expense_items:"مصروف"};
 const actions:Record<string,string>={INSERT:"أضاف",UPDATE:"عدّل",DELETE:"حذف"};
 const btn="rounded-xl bg-teal-50 px-3 py-2 text-sm font-bold text-teal-900";
-const field="w-full min-w-0 rounded-xl border border-sand-200 bg-white p-2 text-base";
+const field="w-full min-w-0 rounded-xl border border-sand-200 bg-surface p-2 text-base";
 export type SaveTask=(title:string,notes:string,phaseId:string|null)=>Promise<boolean>;
 export function ProjectRecords({updateItems,editItem,bundle,seed,clear,add}:{updateItems:(items:ExpenseItem[])=>void;editItem:(item:ExpenseItem)=>void;bundle:EventBundle;seed:string;clear:()=>void;add:SaveTask}){
  const db=getSupabase(),event_id=bundle.event.id;
@@ -92,7 +92,7 @@ export function ProjectRecords({updateItems,editItem,bundle,seed,clear,add}:{upd
  }
  const list=records.filter(r=>(!selected||r.contractor?.trim()===selected)&&r.kind===tab&&norm([r.title,r.contractor,r.body,bundle.event.phases?.find(p=>p.id===r.phase)?.title].join(" ")).includes(norm(query))&&
   (tab!=="contract"||!filter||(filter==="expired"?!!r.warranty&&r.warranty<day:!!r.warranty&&r.warranty>=day&&r.warranty<=soon)));
- return <details id="project-files" className="scroll-mt-24 rounded-2xl border border-sand-200 bg-white p-3 text-sm" open={open} onToggle={e=>show(e.currentTarget.open)}>
+ return <details id="project-files" className="scroll-mt-24 rounded-2xl border border-sand-200 bg-surface p-3 text-sm" open={open} onToggle={e=>show(e.currentTarget.open)}>
  <summary className="list-none cursor-pointer py-1 [&::-webkit-details-marker]:hidden"><span className="flex items-center gap-3"><span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-teal-50 text-teal-800"><Icon name="archive" size={19}/></span><span className="min-w-0 flex-1"><b className="block">ملف المشروع</b><span className="block text-xs text-ink-500">العقود والتوثيق والتوصيات والسجل</span></span><span className="summary-chev text-ink-500" aria-hidden="true"/></span></summary>
  {!db?<p>يتطلب ملف المشروع تسجيل الدخول السحابي.</p>:<>
  <div className="my-2 flex flex-wrap gap-1">{(["contract","proof","plan","history"] as const).map((k,i)=><button key={k} disabled={busy} aria-pressed={tab===k} className={tab===k?"rounded-xl bg-teal-800 p-2 text-white":btn} onClick={async ()=>{if(draft&&!(await ask("ترك التعديلات غير المحفوظة؟")))return;setDraft(null);setFile(null);search("");choose("");selectSupplier("");setTab(k);say("");reload(n=>n+1)}}>{["العقود","التوثيق","التوصيات","السجل"][i]}</button>)}</div>

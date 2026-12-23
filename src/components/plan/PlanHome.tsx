@@ -15,6 +15,7 @@ import { getPlanStore, type PlanStore } from "@/lib/planStorage";
 import { isManager, memberFor, monthTotals, planMonthKeys, roleOf, canEdit as canEditRole, isClosed } from "@/lib/plan";
 import { addMonths, formatMonth, monthKeyOf } from "@/lib/monthly";
 import { formatMoney } from "@/lib/format";
+import { GlassTabs } from "../GlassTabs";
 import { Badge, Button, Card, EmptyState, Sheet, cx } from "../ui";
 import { MonthBoard } from "./MonthBoard";
 import { PocketsView } from "./PocketsView";
@@ -417,25 +418,17 @@ export function PlanHome({
         </button>
       )}
 
-      <nav aria-label="أقسام مصروف البيت" className="glass flex rounded-2xl p-1">
-        {(
-          [
-            ["month", "الشهر"],
-            ["pockets", "الفائض"],
-            ["family", "العائلة"],
-            ["year", "السنة"],
-          ] as const
-        ).map(([k, label]) => (
-          <button
-            key={k}
-            aria-pressed={tab === k}
-            onClick={() => setTab(k)}
-            className={cx("press flex-1 rounded-xl py-2 text-sm font-semibold transition", tab === k ? "bg-teal-900 text-white shadow-sm" : "text-ink-500 hover:text-ink-900")}
-          >
-            {label}
-          </button>
-        ))}
-      </nav>
+      <GlassTabs
+        label="أقسام مصروف البيت"
+        tabs={[
+          { key: "month", label: "الشهر" },
+          { key: "pockets", label: "الفائض" },
+          { key: "family", label: "العائلة" },
+          { key: "year", label: "السنة" },
+        ]}
+        value={tab}
+        onChange={setTab}
+      />
 
       {tab === "month" && <MonthBoard ctx={ctx} lastKnown={lastKnown} addAsk={addAsk} />}
       {tab === "pockets" && <PocketsView ctx={ctx} />}

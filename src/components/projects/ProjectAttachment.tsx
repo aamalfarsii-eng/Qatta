@@ -41,7 +41,7 @@ function Pages({blob}:{blob:Blob}){
  },[doc,page]);
  if(error)return <p>تعذرت المعاينة. نزّل الملف وافتحه بقارئ PDF.</p>;
  return <>{loading&&<p>جارٍ تجهيز الصفحة…</p>}<canvas ref={canvas} className="mx-auto w-full max-w-3xl" style={{visibility:loading?"hidden":"visible"}}/>
- {doc&&doc.numPages>1&&<div className="sticky bottom-0 flex items-center justify-center gap-2 bg-white py-2">
+ {doc&&doc.numPages>1&&<div className="sticky bottom-0 flex items-center justify-center gap-2 bg-surface py-2">
  <button className={style} disabled={page<=1||loading} onClick={()=>num(page-1)}>السابق</button>
  <span>{page} من {doc.numPages}</span>
  <button className={style} disabled={page>=doc.numPages||loading} onClick={()=>num(page+1)}>التالي</button></div>}</>;
@@ -75,8 +75,8 @@ export function ProjectAttachment({path,eventId,title}:{path:string;eventId:stri
  <button className={style} disabled={busy} onClick={()=>void get(true)}>عرض المرفق</button>
  <button className={style} disabled={busy} onClick={()=>void get(false)}>تنزيل</button>
  {(busy||error)&&<span role="status">{busy?"جارٍ جلب الملف…":error}</span>}
- <dialog ref={dialog} className="m-auto max-h-[94dvh] w-[96vw] max-w-3xl overflow-auto rounded-2xl bg-white p-2 text-ink-900 backdrop:bg-black/60" onClose={()=>setFile(null)}>
- {file&&<><div className="sticky top-0 z-10 flex items-center justify-between gap-2 bg-white py-2">
+ <dialog ref={dialog} className="m-auto max-h-[94dvh] w-[96vw] max-w-3xl overflow-auto rounded-2xl bg-surface p-2 text-ink-900 backdrop:bg-black/60" onClose={()=>setFile(null)}>
+ {file&&<><div className="sticky top-0 z-10 flex items-center justify-between gap-2 bg-surface py-2">
  <button className={style} onClick={()=>dialog.current?.close()}>إغلاق</button>
  <strong className="min-w-0 truncate">{title}</strong><a className={style} href={file.url} download={filename}>تنزيل</a></div>
  {/\.pdf$/i.test(path)?<Pages blob={file.blob}/>:<img className="mx-auto max-h-[78dvh] max-w-full object-contain" src={file.url} alt={title}/>}</>}

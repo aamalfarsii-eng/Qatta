@@ -22,6 +22,7 @@ import { NotificationsBell } from "../talk/NotificationsBell";
 import type { TalkFocus } from "@/lib/talkCore";
 import { FeedbackForm } from "../talk/FeedbackForm";
 import { Glyph, Icon, IconChip } from "../Icon";
+import { GlassTabs } from "../GlassTabs";
 import { NavBar } from "../NavBar";
 import { toLatinDigits } from "@/lib/phone";
 import type { OtpAuth } from "@/lib/storage";
@@ -162,22 +163,15 @@ export function EventsDashboard({ openBills,
 
       <main className="pb-nav space-y-5 px-4 pt-3">
         {isHome && (
-          <div className="glass flex rounded-2xl p-1" role="tablist" aria-label="أقسام الشهري">
-            {([["house", "مصروف البيت"], ["shared", "المصاريف المشتركة"]] as const).map(([key, label]) => (
-              <button
-                key={key}
-                role="tab"
-                aria-selected={monthlyTab === key}
-                onClick={() => pickMonthlyTab(key)}
-                className={cx(
-                  "press flex-1 rounded-xl px-3 py-2 text-sm font-bold transition-colors",
-                  monthlyTab === key ? "bg-teal-900 text-white shadow-[0_6px_16px_-8px_rgb(15_40_70/0.7)]" : "text-ink-700",
-                )}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
+          <GlassTabs
+            label="أقسام الشهري"
+            tabs={[
+              { key: "house", label: "مصروف البيت" },
+              { key: "shared", label: "المصاريف المشتركة" },
+            ]}
+            value={monthlyTab}
+            onChange={pickMonthlyTab}
+          />
         )}
         {isHome && !shared && home}
         {projects && !showArchive && projectsTop}

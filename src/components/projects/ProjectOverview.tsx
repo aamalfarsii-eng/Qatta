@@ -6,7 +6,8 @@ import {useMemo,useState} from "react";
 import type {EventBundle,ExpenseItem} from "@/types/budget";
 import {projectReport,vendorKey} from "@/lib/projectReport";
 import {VendorDirectory} from "./VendorDirectory";
-import {Icon} from "../Icon";
+import {Icon,type IconName} from "../Icon";
+import {GlassTabs} from "../GlassTabs";
 import {formatMoney,formatDate} from "@/lib/format";
 
 export type PaymentAction=(item?:ExpenseItem,vendor?:string)=>void;
@@ -28,7 +29,7 @@ export function ProjectOverview({updateItems,add,bundle,edit,openTask,openPhase,
  // جهات غير مجدولة: ما لها دفعة مفتوحة. مقاولون مضافون كمشاركين، ملفات جهات بلا بنود، وجهات دفعاتها كلها مسددة
  const scheduled=new Set(r.vendors.filter(v=>v.name&&v.due>0).map(v=>vendorKey(v.name)));
  const unscheduled=[...new Map([...bundle.participants.filter(p=>p.projectRole==="contractor").map(p=>p.displayName),...files,...r.vendors.map(v=>v.name)].filter(n=>n.trim()&&!scheduled.has(vendorKey(n))).map(n=>[vendorKey(n),n.trim()] as const)).values()];
- const tabIcons=["chart","steps","coins","users"];
+ const tabIcons:IconName[]=["chart","steps","coins","users"];
  const row="flex w-full items-center justify-between gap-2 border-b border-sand-100 py-3 text-start";
  const link="rounded-xl bg-teal-50 px-3 py-2 text-sm font-bold text-teal-800";
  const breakdown=(a:{planned:number;spent:number;due:number})=><div className="mt-2 grid grid-cols-3 gap-1 text-xs text-ink-500">
@@ -46,13 +47,11 @@ export function ProjectOverview({updateItems,add,bundle,edit,openTask,openPhase,
   const url=URL.createObjectURL(new Blob(["\uFEFF"+lines.join("\n")],{type:"text/plain;charset=utf-8"}));
   const a=document.createElement("a");a.href=url;a.download="تقرير المشروع "+r.day+".txt";a.click();setTimeout(()=>URL.revokeObjectURL(url),3000);
  }
- return <section className="min-w-0 rounded-3xl border border-sand-200 bg-white p-3 text-sm text-ink-900">
+ return <section className="min-w-0 rounded-3xl border border-sand-200 bg-surface p-3 text-sm text-ink-900">
  <div className="mb-3 space-y-2">
  <h2 className="flex items-center gap-2 text-base font-bold"><span className="grid size-8 place-items-center rounded-xl bg-teal-50 text-teal-800"><Icon name="chart" size={17}/></span>متابعة المشروع</h2>
  <div className="flex flex-wrap gap-2"><ProjectPrint bundle={bundle} r={r}/><button className="press inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-teal-50 px-3 text-xs font-bold text-teal-900" onClick={download}><Icon name="clipboard" size={15}/>ملف نصي</button></div></div>
- <div className="relative grid grid-cols-4 rounded-2xl bg-sand-100 p-1 text-xs">
- <span aria-hidden="true" className="absolute inset-y-1 rounded-xl bg-teal-800 shadow-sm transition-[inset-inline-start] duration-300 ease-[var(--ease-out)]" style={{insetInlineStart:`calc(${tab*25}% + 4px)`,width:"calc(25% - 8px)"}}/>
- {tabs.map((t,i)=><button key={t} aria-pressed={tab===i} onClick={()=>setTab(i)} className={"press relative z-10 flex flex-col items-center gap-1 rounded-xl py-2.5 font-bold transition-colors duration-300 "+(tab===i?"text-white":"text-ink-700")}><Icon name={tabIcons[i]} size={17}/>{t}</button>)}</div>
+ <GlassTabs label="أقسام متابعة المشروع" tabs={tabs.map((label,i)=>({key:String(i),label,icon:tabIcons[i]}))} value={String(tab)} onChange={k=>setTab(Number(k))}/>
  <div key={tab} className="tab-fade">
  {tab===0&&<>
  <div className="my-3 grid grid-cols-2 gap-2">{([["التكلفة المتوقعة",r.forecast,"chart"],["متبقي الدفعات",r.remaining,"coins"]] as const).map(([title,n,ic],i)=><div key={title} className="rise rounded-2xl bg-teal-50 p-3" style={{["--d" as string]:i*70+"ms"}}><span className="flex items-center gap-1.5 text-xs text-ink-700"><Icon name={ic} size={14}/>{title}</span><bdi className="mt-1 block text-base font-bold">{money(Number(n))}</bdi></div>)}</div>
@@ -72,7 +71,7 @@ export function ProjectOverview({updateItems,add,bundle,edit,openTask,openPhase,
  <div className="my-2 flex justify-between text-xs"><bdi>{formatDate(dates.start)}</bdi><bdi>{formatDate(dates.end)}</bdi></div>
  {dates.rows.map(p=><button className="block w-full py-1 text-start text-xs" key={p.id} onClick={()=>openPhase(p.id)}>
  {p.title} · {p.progress}٪ {p.late?"· متأخرة":""}
- <span className="relative my-1 block h-3 overflow-hidden rounded-full bg-white">
+ <span className="relative my-1 block h-3 overflow-hidden rounded-full bg-surface">
  <span style={{right:p.offset+"%",width:p.width+"%"}} className="absolute inset-y-0 min-w-px overflow-hidden rounded-full bg-teal-100"><span style={{width:p.progress+"%"}} className="block h-full bg-teal-700"/></span>
  {dates.marker!==null&&<span className="absolute inset-y-0 w-0.5 bg-orange-600" style={{right:dates.marker+"%"}}/>}</span></button>)}
  <p className="text-xs">الفاتح مدة المرحلة والداكن نسبة الإنجاز{dates.marker!==null?" والخط البرتقالي يمثل اليوم":""}.</p>
