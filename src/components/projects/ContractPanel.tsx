@@ -12,7 +12,7 @@ import {createItem} from "@/lib/factory";
 import {itemActualBase,itemPlannedBase,toBase} from "@/lib/accounting";
 import {formatDate,formatMoney} from "@/lib/format";
 import {parseAmountInput} from "@/lib/format";
-const field="w-full min-w-0 rounded-xl border border-sand-200 bg-white p-2 text-base";
+const field="w-full min-w-0 rounded-xl border border-sand-200 bg-surface p-2 text-base";
 const btn="rounded-xl bg-teal-800 px-3 py-2 text-white disabled:opacity-50";
 export function ContractPanel({b,contract:base,update,edit,changes=[]}:{b:EventBundle;contract:Agreement;update:(items:ExpenseItem[])=>void;edit:(i:ExpenseItem)=>void;changes?:{id:string;title:string;amount:number|null}[]}){
  // أوامر التغيير (الأعمال الإضافية المسجلة بمبلغ لنفس المقاول) ترفع قيمة العقد
@@ -114,11 +114,11 @@ function Claim({b,c,vendor,update}:{b:EventBundle;c:Agreement;vendor:string;upda
  <p className="text-xs text-ink-500">نسبة الإنجاز المعتمدة لكل مرحلة، والافتراضي إنجاز المهام. النتيجة اقتراح تراجعه قبل الدفع.</p>
  {r.rows.map(row=><label key={row.phaseId??"none"} className="flex items-center gap-2">
   <span className="min-w-0 flex-1 truncate">{label(row)} · <bdi className="text-xs text-ink-500">{fmt(row.planned)}</bdi></span>
-  <input className="w-20 rounded-xl border border-sand-200 bg-white p-2 text-center" inputMode="decimal" dir="ltr" aria-label={"نسبة إنجاز "+label(row)} value={pct[row.phaseId??""]??String(row.percent)} onChange={e=>setPct({...pct,[row.phaseId??""]:e.target.value})}/>%
+  <input className="w-20 rounded-xl border border-sand-200 bg-surface p-2 text-center" inputMode="decimal" dir="ltr" aria-label={"نسبة إنجاز "+label(row)} value={pct[row.phaseId??""]??String(row.percent)} onChange={e=>setPct({...pct,[row.phaseId??""]:e.target.value})}/>%
  </label>)}
  <label className="flex items-center gap-2"><span className="flex-1">المحتجز (ضمان حسن التنفيذ)</span>
-  <input className="w-20 rounded-xl border border-sand-200 bg-white p-2 text-center" inputMode="decimal" dir="ltr" value={ret} onChange={e=>setRet(e.target.value)}/>%</label>
- <div className="grid grid-cols-2 gap-1 rounded-xl bg-white p-2 text-xs">
+  <input className="w-20 rounded-xl border border-sand-200 bg-surface p-2 text-center" inputMode="decimal" dir="ltr" value={ret} onChange={e=>setRet(e.target.value)}/>%</label>
+ <div className="grid grid-cols-2 gap-1 rounded-xl bg-surface p-2 text-xs">
   <span>قيمة الأعمال المنجزة</span><bdi className="text-end font-bold">{fmt(r.earned)}</bdi>
   <span>المحتجز</span><bdi className="text-end">− {fmt(r.retention)}</bdi>
   <span>المدفوع سابقًا</span><bdi className="text-end">− {fmt(r.paid)}</bdi>
@@ -141,7 +141,7 @@ function Claim({b,c,vendor,update}:{b:EventBundle;c:Agreement;vendor:string;upda
   {store.claims.map(cl=>{
    const can=claimActions(cl,store.isOwner);
    const stamp=cl.decidedAt?t("{s} من {who} في {d}",{s:t(CLAIM_STATUS[cl.status]),who:cl.decidedByName||t("المالك"),d:formatDate(cl.decidedAt.slice(0,10))}):"";
-   return <div key={cl.id} className="rounded-xl border border-sand-200 bg-white p-2.5">
+   return <div key={cl.id} className="rounded-xl border border-sand-200 bg-surface p-2.5">
     <div className="flex items-center gap-2">
      <span className="min-w-0 flex-1 truncate font-bold">{cl.title}</span>
      <span className={"shrink-0 rounded-full px-2 py-0.5 text-2xs font-bold "+(cl.status==="approved"?"bg-save-50 text-save-600":cl.status==="rejected"?"bg-over-50 text-over-600":cl.status==="submitted"?"bg-saffron-100 text-saffron-800":"bg-sand-100 text-ink-700")}>{CLAIM_STATUS[cl.status]}</span>
