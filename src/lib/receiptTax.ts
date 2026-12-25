@@ -1,3 +1,4 @@
+import { currencyDecimals } from "./accounting.ts";
 import {minorUnits} from "./minorUnits.ts";
 // الضريبة مو صنف: نطلعها من أسطر الفاتورة ونعرضها سطر لحالها تحت الإجمالي.
 // دوال صافية بدون اتصال، تنفع للخادم والمتصفح والاختبارات.
@@ -11,7 +12,7 @@ export function isTaxLine(text:string|null|undefined):boolean{
  return !!t&&t.length<=60&&TAX.test(t)&&!NOT_TAX.test(t);
 }
 
-const digitsOf=(currency:string)=>currency==="JPY"?0:["KWD","BHD","OMR"].includes(currency)?3:2;
+const digitsOf=currencyDecimals;
 
 /**
  * يشيل أسطر الضريبة من المنتجات ويجمعها في حقل الضريبة.

@@ -22,11 +22,13 @@ export function receiptLimit(items:{notes?:string|null;currency:string;actualAmo
 
 import {normalize,type Bill} from "./bills.ts";
 // Never put the merchant's invoice number into a shared expense note.
-export async function receiptMarker(b:Pick<Bill,"id"|"vendor"|"ref"|"date"|"receipt">,destination:string){
+export async function receiptMarker(b:Pick<Bill,"id"|"vendor"|"ref"|"date"|"receipt"|"hash">,destination:string){
  const prefix="فاتورة · "+b.id;
  const ref=normalize(b.ref)||normalize(b.receipt||"");
- if(!ref||!normalize(b.vendor)||!b.date)return prefix;
- const bytes=new TextEncoder().encode(JSON.stringify([destination,normalize(b.vendor),b.date,ref]));
+ // بلا رقم مرجعي نعتمد بصمة الملف نفسه
+ const source=ref&&normalize(b.vendor)&&b.date?[destination,normalize(b.vendor),b.date,ref]:b.hash?[destination,"file",b.hash]:null;
+ if(!source)return prefix;
+ const bytes=new TextEncoder().encode(JSON.stringify(source));
  const hash=new Uint8Array(await crypto.subtle.digest("SHA-256",bytes));
  return prefix+" #"+Array.from(hash.slice(0,12),v=>v.toString(16).padStart(2,"0")).join("");
 }

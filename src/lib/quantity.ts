@@ -1,8 +1,9 @@
+import { currencyDecimals } from "./accounting.ts";
 import {minorUnits} from "./minorUnits.ts";
 // الكمية لكل صنف: سعر الصنف يبقى إجمالي السطر (الكمية × سعر الوحدة)، والكمية تنحفظ جنبه.
 // دوال صافية بدون اتصال، تنفع للخادم والمتصفح والاختبارات.
 
-const digitsOf=(currency:string)=>currency==="JPY"?0:["KWD","BHD","OMR"].includes(currency)?3:2;
+const digitsOf=currencyDecimals;
 const MAX=9999;
 
 /** كمية صالحة (أكبر من صفر وحد أقصى ٩٩٩٩، ثلاث منازل عشرية) أو null */
