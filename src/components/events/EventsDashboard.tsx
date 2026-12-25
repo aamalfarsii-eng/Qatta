@@ -197,13 +197,14 @@ export function EventsDashboard({ openBills,
           const pct = e.plannedTotal > 0 ? Math.min(100, (e.actualTotal / e.plannedTotal) * 100) : 0;
           const ended = !!e.archivedAt || (e.type !== "monthly" && !!e.endDate && e.endDate < new Date().toISOString().slice(0, 10));
           return (
-            <Card key={e.id} className={cx("spine lift rise cursor-pointer p-4", ended && "is-done")} style={{ "--spine": SPINE[e.type], "--d": `${Math.min(i, 8) * 60}ms` } as CSSProperties} onClick={() => onOpen(e.id)} role="button" tabIndex={0} onKeyDown={(ev) => ev.key === "Enter" && onOpen(e.id)}>
+            <Card key={e.id} className={cx("spine lift rise cursor-pointer p-4", ended && "is-done")} style={{ "--spine": SPINE[e.type], "--d": `${Math.min(i, 8) * 60}ms` } as CSSProperties} onClick={() => onOpen(e.id)}>
               <div className="flex items-start justify-between gap-3">
                 <div className="flex min-w-0 items-start gap-3">
                 <IconChip e={EVENT_TYPE_ICONS[e.type]} size={20} />
                 <div className="min-w-0">
                   <p className="text-xs font-semibold text-teal-700">{EVENT_TYPE_LABELS[e.type]}</p>
-                  <p className="mt-0.5 truncate font-display text-xl font-bold leading-snug text-ink-900">{e.name}</p>
+                  {/* زر حقيقي للوحة المفاتيح وقارئ الشاشة، ونقرته تصعد للبطاقة */}
+                  <button type="button" className="mt-0.5 block max-w-full truncate text-start font-display text-xl font-bold leading-snug text-ink-900">{e.name}</button>
                   <p className="text-xs text-ink-500">
                     {e.participantCount} مشارك{e.startDate ? `، ${formatDate(e.startDate)}` : ""}
                   </p>

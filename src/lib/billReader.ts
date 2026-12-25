@@ -21,12 +21,31 @@ ctx.putImageData(imgData,0,0);
    return String((await res.json()).text||"");
   }
  report("جارٍ تحميل قارئ الصور العربي والإنجليزي على جهازك…");
+ const job=queue.then(async()=>{
+  clearTimeout(idle);progress=report;
+  try{
+   const w=await (worker??=startWorker(base));
+   return (await w.recognize(c)).data.text;
+  }catch(error){await dropWorker();throw error}
+  finally{idle=setTimeout(()=>void dropWorker(),120000)}
+ });
+ queue=job.catch(()=>{});
+ return job;
+}
+// العامل الواحد يخدم كل الصفحات بالتتابع، ويُقفل بعد دقيقتين خمول لتحرير الذاكرة
+let worker:Promise<import("tesseract.js").Worker>|undefined;
+let queue:Promise<unknown>=Promise.resolve();
+let idle:ReturnType<typeof setTimeout>|undefined;
+let progress:(v:string)=>void=()=>{};
+async function startWorker(base:string){
  const {createWorker,PSM}=await import("tesseract.js");
- const w=await createWorker(["ara","eng"],1,{workerPath:base+"worker.min.js",corePath:location.origin+base+"core.wasm.js",langPath:location.origin+base.slice(0,-1),logger:m=>{if(m.status==="recognizing text")report("قراءة الصورة "+Math.round(100*m.progress)+"٪")}});
- try{
-  await w.setParameters({tessedit_pageseg_mode:PSM.SPARSE_TEXT});
-  return (await w.recognize(c)).data.text;
- }finally{await w.terminate()}
+ const w=await createWorker(["ara","eng"],1,{workerPath:base+"worker.min.js",corePath:location.origin+base+"core.wasm.js",langPath:location.origin+base.slice(0,-1),logger:m=>{if(m.status==="recognizing text")progress("قراءة الصورة "+Math.round(100*m.progress)+"٪")}});
+ await w.setParameters({tessedit_pageseg_mode:PSM.SPARSE_TEXT});
+ return w;
+}
+async function dropWorker(){
+ const current=worker;worker=undefined;
+ if(current)await current.then(w=>w.terminate()).catch(()=>{});
 }
 export async function readBill(file:Blob,name:string,report:(v:string)=>void,online=false,deep=false){
  const canvas=document.createElement("canvas");
