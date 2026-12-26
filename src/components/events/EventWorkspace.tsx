@@ -319,13 +319,15 @@ export function EventWorkspace({ taskFocus,onTaskSaved, openBills,incoming,clear
 
         {tab === "planner" && event.type === "trip" && (
           <div className="space-y-6">
-          <TravelAssistant key={event.id} owner={profile.id}
+          {storage.demo ? (
+            <p className="rounded-xl bg-sand-50 p-3 text-sm text-ink-700">جرّب المساعد السريع أدناه دون اتصال. التخطيط السحابي وحفظ الخطط يتطلبان حسابًا.</p>
+          ) : <TravelAssistant key={event.id} owner={profile.id}
             bundle={bundle}
             onAdd={(items) => {
               onChange({ ...bundle, items: [...bundle.items, ...items] });
               notify(items.length === 1 ? "أُضيف البند للميزانية" : `أُضيف ${items.length} بنود مخططة`);
             }}
-          />
+          />}
           <SmartPlanner
             bundle={bundle}
             onApply={(items) => {
