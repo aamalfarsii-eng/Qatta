@@ -277,13 +277,9 @@ begin
 
   select jsonb_build_object(
     'event', to_jsonb(ev),
-    -- لا نكشف أرقام الجوالات في الرابط العام: نرسل بصمة SHA-256 ورقماً مُقنّعاً فقط
+    -- لا رقم ولا بصمة ولا جزء من الرقم في الرابط العام
     'participants', coalesce((
-      select jsonb_agg(
-        (to_jsonb(p) - 'phone_normalized') || jsonb_build_object(
-          'phone_hash',   case when p.phone_normalized is null then null else encode(digest(p.phone_normalized, 'sha256'), 'hex') end,
-          'phone_masked', case when p.phone_normalized is null then null else left(p.phone_normalized, 4) || '•••' || right(p.phone_normalized, 3) end
-        ) order by p.created_at)
+      select jsonb_agg(to_jsonb(p) - 'phone_normalized' order by p.created_at)
       from public.event_participants p where p.event_id = ev.id), '[]'::jsonb),
     'categories',   coalesce((select jsonb_agg(to_jsonb(c)) from public.budget_categories c where c.event_id = ev.id), '[]'::jsonb),
     'items',        coalesce((select jsonb_agg(to_jsonb(i) order by i.created_at) from public.expense_items i where i.event_id = ev.id), '[]'::jsonb),

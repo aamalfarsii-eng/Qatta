@@ -192,7 +192,7 @@ export default function Home() {
     }
     if (!theirs) { acknowledge(); notify("لم يعد الحدث «" + mine.event.name + "» متاحًا، فلم تُرسل تعديلاته المحفوظة على جهازك."); return null; }
     const { bundle: merged, conflicts } = base ? mergeBundles(base, mine, theirs!) : { bundle: mine, conflicts: [] };
-    await storage.saveBundle(merged);
+    await storage.saveBundle(merged, theirs);
     if (!acknowledge()) return null;
     synced.current.set(id, merged);
     offlineTold.current = false;
@@ -226,11 +226,11 @@ export default function Home() {
             const theirs = base ? await storage.getBundle(b.event.id) : null;
             if (base && theirs && bundleChanged(base, theirs)) {
               const { bundle: merged, conflicts } = mergeBundles(base, b, theirs);
-              await storage.saveBundle(merged);
+              await storage.saveBundle(merged, theirs);
               adopt(b, merged);
               notify(conflicts.length ? `عدّل غيرك هذا الحدث في نفس الوقت. دُمجت التعديلات، و${conflicts.length} تعارض اعتُمد فيه الأحدث.` : "عدّل غيرك هذا الحدث في نفس الوقت، ودُمجت تعديلاته مع تعديلاتك.");
             } else {
-              await storage.saveBundle(b);
+              await storage.saveBundle(b, theirs);
               synced.current.set(b.event.id, b);
             }
           }
@@ -587,7 +587,7 @@ export default function Home() {
         if(additions.some(i=>i.phaseId&&!latest.event.phases?.some(p=>p.id===i.phaseId)))throw Error("تغيّرت مراحل المشروع. أعد فتح المراجعة.");
         if(additions.some(i=>i.paidByParticipantId&&!latest.participants.some(p=>p.id===i.paidByParticipantId)))throw Error("تغيّر المشاركون. راجع الدافع.");
         const updated=touch({...latest,items:[...latest.items,...additions]});
-        await storage.saveBundle(updated);
+        await storage.saveBundle(updated, latest);
         if(bundle?.event.id===b.event.id)setBundle(updated);
         // شاشة الفواتير تقرر: تفتح الفاتورة التالية لو باقي ملفات، وإلا تقفل
         if(b.event.id===review.group.at(-1)?.event.id)window.dispatchEvent(new CustomEvent("bills-sent",{detail:{id:b.event.id,name:b.event.name}}));

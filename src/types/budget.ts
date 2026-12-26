@@ -30,10 +30,6 @@ export interface Participant {
   /** الوزن / عدد الحصص: 1 للفرد، 2 أو 3 للعائلة */
   weight: number;
   createdAt: string;
-  /** في صفحة المشاركة العامة فقط: بصمة SHA-256 للرقم بدلاً من الرقم نفسه */
-  phoneHash?: string | null;
-  /** في صفحة المشاركة العامة فقط: رقم مُقنّع للعرض */
-  phoneMasked?: string | null;
   /** القطة الشهرية: أول شهر يشارك فيه (YYYY-MM). فارغ = من البداية */
   activeFrom?: string | null;
   /** القطة الشهرية: آخر شهر يشارك فيه (YYYY-MM). فارغ = مستمر */

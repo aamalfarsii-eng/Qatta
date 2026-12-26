@@ -108,3 +108,22 @@ export function bundleChanged(base: EventBundle, theirs: EventBundle): boolean {
   const pick = (b: EventBundle) => ({ event: b.event, participants: b.participants, categories: b.categories, items: b.items, settlements: b.settlements, tasks: b.tasks ?? [] });
   return !same(pick(base), pick(theirs));
 }
+
+type Part = { id: string };
+/**
+ * ما يكتبه الحفظ وما يحذفه. الكتابة لما اختلف عن نسخة الخادم المقروءة (base)، والحذف لما كان معروفًا (known) وأُزيل.
+ * عنصر لم نقرأه أبدًا (أضافه جهاز آخر في نفس اللحظة) لا يدخل في الحذف. بدون base يُكتب كل شيء.
+ */
+export function saveDiff(next: EventBundle, base: EventBundle | null, known: EventBundle | null) {
+  const part = <T extends Part>(xs: T[], from: T[] | undefined, old: T[] | undefined) => {
+    const prev = new Map((from ?? []).map((x) => [x.id, x]));
+    const keep = new Set(xs.map((x) => x.id));
+    return { write: xs.filter((x) => !prev.has(x.id) || !same(prev.get(x.id), x)), remove: (old ?? []).map((x) => x.id).filter((id) => !keep.has(id)) };
+  };
+  return {
+    participants: part(next.participants, base?.participants, known?.participants),
+    categories: part(next.categories, base?.categories, known?.categories),
+    items: part(next.items, base?.items, known?.items),
+    settlements: part(next.settlements, base?.settlements, known?.settlements),
+  };
+}

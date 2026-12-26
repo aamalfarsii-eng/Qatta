@@ -8,7 +8,7 @@ import { EVENT_TYPE_ICONS, EVENT_TYPE_LABELS } from "@/types/budget";
 import { computeTotals, participantSummary } from "@/lib/accounting";
 import { formatDate, formatMoney } from "@/lib/format";
 import { decodeBundle } from "@/lib/shareCodec";
-import { findParticipantByPhone, getStorage } from "@/lib/storage";
+import { getStorage } from "@/lib/storage";
 import { buildWhatsAppSummary } from "@/lib/whatsapp";
 import { activeParticipants, formatMonth, isMonthly, latestMonthKey, monthView } from "@/lib/monthly";
 import { BudgetLedger } from "../budget/BudgetLedger";
@@ -98,7 +98,13 @@ export function SharedEventView({ token }: { token: string }) {
   const name = (id: string) => participants.find((p) => p.id === id)?.displayName ?? "—";
 
   const pickByPhone = async () => {
-    const p = await findParticipantByPhone(participants, phoneInput);
+    let id: string | null;
+    try {
+      id = await storage.matchSharedParticipant(token, phoneInput);
+    } catch (e) {
+      return notify(e instanceof Error ? e.message : "تعذّر البحث عن الرقم");
+    }
+    const p = participants.find((x) => x.id === id);
     if (p) {
       choose(p.id);
       notify(`أهلاً ${p.displayName}`);
@@ -153,9 +159,9 @@ export function SharedEventView({ token }: { token: string }) {
         <Card className={cx("p-4", !meValid && "border-saffron-500 ring-2 ring-saffron-100")}>
           {!meValid ? (
             <>
-              <p className="font-bold">اختر اسمك أو رقم جوالك</p>
+              <p className="font-bold">{source === "link" ? "اختر اسمك" : "اختر اسمك أو رقم جوالك"}</p>
               <p className="mb-3 text-xs text-ink-500">لترى حصتك والمبالغ المطلوبة منك أو المستحقة لك فقط.</p>
-              <Segmented
+              {source !== "link" && <Segmented
                 value={pickMode}
                 onChange={setPickMode}
                 options={[
@@ -163,8 +169,8 @@ export function SharedEventView({ token }: { token: string }) {
                   { value: "phone", label: "برقم الجوال" },
                 ]}
                 className="mb-3"
-              />
-              {pickMode === "name" ? (
+              />}
+              {pickMode === "name" || source === "link" ? (
                 <Select value="" onChange={(e) => choose(e.target.value || null)}>
                   <option value="">— اختر اسمك —</option>
                   {participants.filter((p) => !p.removedAt).map((p) => (

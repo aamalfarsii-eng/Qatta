@@ -27,7 +27,8 @@ import { myTasksFromBundles,visibleTasks,myRole,seesAll,projectProgress,isOverdu
 import { latestMonthKey, activeParticipants, itemMonthKey } from "./monthly.ts";
 import { nowIso, uuid } from "./ids.ts";
 import { looksLikePhone, normalizePhone } from "./phone.ts";
-import { sha256Hex, toPublicBundle } from "./privacy.ts";
+import { saveDiff } from "./merge.ts";
+import { toPublicBundle } from "./privacy.ts";
 import { OtpError, isAlreadyRegistered, otpError, saudiMobile } from "./otp.ts";
 import { getSupabase, keyFingerprint } from "./supabase.ts";
 
@@ -99,7 +100,8 @@ export interface StorageAdapter {
   getBundle(eventId: string): Promise<EventBundle | null>;
   /** نسخة محفوظة في الذاكرة (بدون شبكة) لفتح الحدث فوراً، ثم يتحدّث من الخادم */
   peekBundle?(eventId: string): EventBundle | null;
-  saveBundle(bundle: EventBundle): Promise<void>;
+  /** seen: نسخة الخادم التي بُني عليها هذا الحفظ. يُكتب ما اختلف عنها ويُحذف ما كان فيها وأُزيل، ولا يُلمس غيرها */
+  saveBundle(bundle: EventBundle, seen?: EventBundle | null): Promise<void>;
   deleteEvent(eventId: string): Promise<void>;
   /** أرشفة حدث أو إرجاعه (للمالك) */
   setArchived(eventId: string, archived: boolean): Promise<void>;
@@ -111,6 +113,8 @@ export interface StorageAdapter {
   searchContacts(query: string, profile: Profile): Promise<ContactResult[]>;
   /** صفحة المشاركة: يعيد نسخة عامة (بدون أرقام جوالات صريحة) */
   getSharedBundle(token: string): Promise<EventBundle | null>;
+  /** من صاحب هذا الرقم في الحدث المشترك؟ المطابقة تتم عند من يملك الأرقام، والصفحة لا تستلمها */
+  matchSharedParticipant(token: string, phoneInput: string): Promise<string | null>;
   sharedSaveItem(token: string, item: ExpenseItem): Promise<void>;
   sharedDeleteItem(token: string, itemId: string): Promise<void>;
   /** الدخول برمز SMS (السحابة فقط) */
@@ -438,6 +442,12 @@ class LocalAdapter implements StorageAdapter {
     return b ? toPublicBundle(b) : null;
   }
 
+  async matchSharedParticipant(token: string, phoneInput: string): Promise<string | null> {
+    const phone = normalizePhone(phoneInput);
+    const b = Object.values(this.read().bundles).find((x) => x.event.shareToken === token);
+    return (phone && b?.participants.find((p) => p.phoneNormalized === phone)?.id) || null;
+  }
+
   async sharedSaveItem(token: string, item: ExpenseItem): Promise<void> {
     const db = this.read();
     const b = Object.values(db.bundles).find((x) => x.event.shareToken === token);
@@ -520,8 +530,6 @@ const rowToParticipant = (r: Row): Participant => ({
   phoneNormalized: str(r.phone_normalized),
   weight: num(r.weight, 1),
   createdAt: String(r.created_at ?? nowIso()),
-  phoneHash: str(r.phone_hash),
-  phoneMasked: str(r.phone_masked),
   ...(r.active_from ? { activeFrom: String(r.active_from) } : {}),
   ...(r.active_to ? { activeTo: String(r.active_to) } : {}),
   ...(Array.isArray(r.weight_history) && r.weight_history.length ? { weightHistory: r.weight_history as WeightStep[] } : {}),
@@ -1072,15 +1080,18 @@ class SupabaseAdapter implements StorageAdapter {
     return this.cache.get(eventId);
   }
 
-  private async deleteMissing(table: string, eventId: string, keepIds: string[]): Promise<void> {
-    let q = this.sb.from(table).delete().eq("event_id", eventId);
-    if (keepIds.length > 0) q = q.not("id", "in", `(${keepIds.join(",")})`);
-    const { error } = await q;
-    fail(error, `تعذّر تحديث ${table}`);
+  /** حذف بمعرّفات معلومة فقط. الحذف بـ«كل ما ليس في قائمتي» يمسح ما أضافه جهاز آخر بعد قراءتنا */
+  private async deleteIds(table: string, eventId: string, ids: string[], column = "id"): Promise<void> {
+    for (let i = 0; i < ids.length; i += 100) {
+      const { error } = await this.sb.from(table).delete().eq("event_id", eventId).in(column, ids.slice(i, i + 100));
+      fail(error, `تعذّر تحديث ${table}`);
+    }
   }
 
-  async saveBundle(bundle: EventBundle): Promise<void> {
-    const { event, participants, categories, items, settlements } = bundle;
+  async saveBundle(bundle: EventBundle, seen?: EventBundle | null): Promise<void> {
+    const known = seen ?? this.cache.get(bundle.event.id);
+    const plan = saveDiff(bundle, seen ?? null, known);
+    const { event, participants } = bundle;
     const uid = await this.uid();
     if (!uid) throw new Error("انتهى تسجيل الدخول. سجّل دخولك مرة ثانية عشان ينحفظ.");
     const run = async (p: PromiseLike<{ error: { message: string } | null }>, context: string) => fail((await p).error, context);
@@ -1104,36 +1115,36 @@ class SupabaseAdapter implements StorageAdapter {
 
     // 2) المشاركون والتصنيفات معاً
     await Promise.all([
-      participants.length ? run(this.sb.from("event_participants").upsert(participants.map(participantToRow)), "تعذّر حفظ المشاركين") : null,
-      categories.length ? run(this.sb.from("budget_categories").upsert(categories.map(categoryToRow)), "تعذّر حفظ التصنيفات") : null,
+      plan.participants.write.length ? run(this.sb.from("event_participants").upsert(plan.participants.write.map(participantToRow)), "تعذّر حفظ المشاركين") : null,
+      plan.categories.write.length ? run(this.sb.from("budget_categories").upsert(plan.categories.write.map(categoryToRow)), "تعذّر حفظ التصنيفات") : null,
     ]);
 
     // 3) البنود
-    if (items.length) await run(this.sb.from("expense_items").upsert(items.map(itemToRow)), "تعذّر حفظ البنود");
+    if (plan.items.write.length) await run(this.sb.from("expense_items").upsert(plan.items.write.map(itemToRow)), "تعذّر حفظ البنود");
 
     // 4) ثلاث سلاسل مستقلة معاً: البنود المحذوفة، الحصص، التحويلات
-    const splitRows = items.flatMap((i) =>
+    const splitRows = plan.items.write.flatMap((i) =>
       i.excludedParticipantIds
         .filter((pid) => participants.some((p) => p.id === pid))
         .map((pid) => ({ event_id: event.id, item_id: i.id, participant_id: pid, included: false })),
     );
     await Promise.all([
       (async () => {
-        await this.deleteMissing("expense_items", event.id, items.map((i) => i.id));
-        if (event.type === "project") await this.deleteMissing("budget_categories", event.id, categories.map((c) => c.id));
+        await this.deleteIds("expense_items", event.id, plan.items.remove);
+        if (event.type === "project") await this.deleteIds("budget_categories", event.id, plan.categories.remove);
       })(),
       (async () => {
-        await run(this.sb.from("expense_splits").delete().eq("event_id", event.id), "تعذّر تحديث الحصص");
+        await this.deleteIds("expense_splits", event.id, plan.items.write.map((i) => i.id), "item_id");
         if (splitRows.length) await run(this.sb.from("expense_splits").insert(splitRows), "تعذّر حفظ الحصص");
       })(),
       (async () => {
-        if (settlements.length) await run(this.sb.from("settlements").upsert(settlements.map(settlementToRow)), "تعذّر حفظ التحويلات");
-        await this.deleteMissing("settlements", event.id, settlements.map((s) => s.id));
+        if (plan.settlements.write.length) await run(this.sb.from("settlements").upsert(plan.settlements.write.map(settlementToRow)), "تعذّر حفظ التحويلات");
+        await this.deleteIds("settlements", event.id, plan.settlements.remove);
       })(),
     ]);
 
     // 5) حذف المشاركين المحذوفين أخيراً
-    await this.deleteMissing("event_participants", event.id, participants.map((p) => p.id));
+    await this.deleteIds("event_participants", event.id, plan.participants.remove);
     if (bookingsPending) {
       // الحجوزات ما انحفظت: نرجعها من النسخة المحلية ونبلّغ الواجهة بدل ما نفشل الحفظ كله
       const { bookings: _b, ...plain } = event;
@@ -1194,6 +1205,14 @@ class SupabaseAdapter implements StorageAdapter {
     return data ? rowsToBundle(data as Row) : null;
   }
 
+  async matchSharedParticipant(token: string, phoneInput: string): Promise<string | null> {
+    const phone = normalizePhone(phoneInput);
+    if (!phone) return null;
+    const { data, error } = await this.sb.rpc("match_shared_participant", { token, phone });
+    fail(error, "تعذّر البحث عن الرقم");
+    return (data as string | null) ?? null;
+  }
+
   async sharedSaveItem(token: string, item: ExpenseItem): Promise<void> {
     const { error } = await this.sb.rpc("shared_upsert_item", {
       token,
@@ -1230,14 +1249,4 @@ export function getStorage(): StorageAdapter {
     adapter = sb ? new SupabaseAdapter(sb) : new LocalAdapter();
   }
   return adapter;
-}
-
-/** مطابقة رقم مُدخل في صفحة المشاركة مع مشارك (بالرقم الصريح أو ببصمته) */
-export async function findParticipantByPhone(participants: Participant[], phoneInput: string): Promise<Participant | null> {
-  const n = normalizePhone(phoneInput);
-  if (!n) return null;
-  const direct = participants.find((p) => p.phoneNormalized === n);
-  if (direct) return direct;
-  const h = await sha256Hex(n);
-  return participants.find((p) => p.phoneHash === h) ?? null;
 }
