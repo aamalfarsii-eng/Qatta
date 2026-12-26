@@ -389,7 +389,7 @@ export function ParticipantsManager({
                                   updateParticipant(p.id, { access: v });
                                   notify(v === "view" ? `${p.displayName} صار يشوف بس` : `${p.displayName} يقدر يعدّل`);
                                 }}
-                                className={cx("whitespace-nowrap rounded-full px-3 py-1 font-semibold transition disabled:opacity-50", on ? "bg-surface text-teal-800 shadow-sm" : "text-ink-500")}
+                                className={cx("min-h-9 whitespace-nowrap rounded-full px-3 py-1 font-semibold transition disabled:opacity-50", on ? "bg-surface text-teal-800 shadow-sm" : "text-ink-500")}
                               >
                                 {label}
                               </button>
@@ -442,7 +442,7 @@ export function ParticipantsManager({
                   </button>
                 </div>
                 {!isOwner && !locked && !readOnly && (
-                  <button onClick={() => remove(p)} className="text-xs text-over-600 hover:underline" aria-label={`${monthKey ? "إخراج" : "حذف"} ${p.displayName}`}>
+                  <button onClick={() => remove(p)} className="-me-2 min-h-10 px-3 text-xs text-over-600 hover:underline" aria-label={`${monthKey ? "إخراج" : "حذف"} ${p.displayName}`}>
                     {monthKey ? "إخراج" : "حذف"}
                   </button>
                 )}

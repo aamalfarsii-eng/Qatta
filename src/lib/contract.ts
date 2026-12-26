@@ -96,3 +96,8 @@ export function claimPayments(b:EventBundle,c:Agreement,claim:{rows:ClaimRow[];r
  }
  return {items,payments};
 }
+
+/** المستخلص المحفوظ بنسبه هو، محسوبًا على مدفوعات العقد الآن. يكشف مسودة قديمة أو مبلغًا غُطّي بعد رفعها */
+export function claimNow(b:EventBundle,c:Agreement,claim:{rows:ClaimRow[];retentionPercent:number}){
+ return progressClaim(b,c,Object.fromEntries(claim.rows.map(r=>[r.phaseId??"",r.percent])),claim.retentionPercent);
+}

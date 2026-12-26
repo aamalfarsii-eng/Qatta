@@ -13,7 +13,7 @@ import type { StorageAdapter } from "@/lib/storage";
 import { readPlanSnapshot, writePlanSnapshot } from "@/lib/planCache";
 import { getPlanStore, type PlanStore } from "@/lib/planStorage";
 import { isManager, memberFor, monthTotals, planMonthKeys, roleOf, canEdit as canEditRole, isClosed } from "@/lib/plan";
-import { addMonths, formatMonth, monthKeyOf } from "@/lib/monthly";
+import { activityText, addMonths, formatMonth, monthKeyOf } from "@/lib/monthly";
 import { formatAmount, formatMoney } from "@/lib/format";
 import { Badge, Button, Card, EmptyState, Sheet, cx } from "../ui";
 import { FocusCard, InHeader, SubTabs } from "../FocusCard";
@@ -39,6 +39,8 @@ export interface PlanCtx {
   /** البيانات جات من السحابة في هذي الفتحة (مو من النسخة السريعة) */
   fresh: boolean;
   canEdit: boolean;
+  /** يعيد قراءة الخطة من المصدر قبل حفظ يعتمد على رصيد أو حالة شهر. null = تعذّرت القراءة (وينبّه المستخدم) */
+  reread: () => Promise<PlanBundle | null>;
   cur: string;
   monthKey: string;
   events: EventSummary[];
@@ -182,6 +184,19 @@ export function PlanHome({
     [store, notify, load, activeId],
   );
 
+  const reread = useCallback(async (): Promise<PlanBundle | null> => {
+    try {
+      const p = activeId ? await store.loadPlan(activeId) : null;
+      if (!p) throw new Error("empty");
+      setPlan(p);
+      setFresh(true);
+      return p;
+    } catch {
+      notify("تعذّر التأكد من آخر رصيد، فما حفظنا الحركة. تحقق من الاتصال وأعد المحاولة.");
+      return null;
+    }
+  }, [store, notify, activeId]);
+
   const switchTo = (id: string) => {
     window.localStorage.setItem("qatta-plan-active", id);
     setActiveId(id);
@@ -287,6 +302,7 @@ export function PlanHome({
 
   const ctx: PlanCtx = {
     fresh,
+    reread,
     plan,
     profile,
     me,
@@ -339,7 +355,7 @@ export function PlanHome({
         <Card className="flex items-center gap-3 border-saffron-500/40 p-3">
           <IconChip name="moon" size={18} className="sm" />
           <p className="min-w-0 flex-1 text-sm">
-            <b>{news.actorName || "مدير الميزانية"}</b> {news.summary}. شوف تحويلات الإقفال في الشهر نفسه.
+            <b>{news.actorName || "مدير الميزانية"}</b> {activityText(news.summary)}. شوف تحويلات الإقفال في الشهر نفسه.
           </p>
           <button className="text-xs font-semibold text-teal-700" onClick={dismissNews}>
             تم
