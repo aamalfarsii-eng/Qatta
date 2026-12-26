@@ -30,7 +30,7 @@ import { looksLikePhone, normalizePhone } from "./phone.ts";
 import { emailRecovery, type EmailRecovery } from "./emailRecovery.ts";
 import { saveDiff } from "./merge.ts";
 import { toPublicBundle } from "./privacy.ts";
-import { OtpError, isAlreadyRegistered, otpError, saudiMobile } from "./otp.ts";
+import { OtpError, isAlreadyRegistered, otpError, openedBySms, saudiMobile } from "./otp.ts";
 import { getSupabase, keyFingerprint } from "./supabase.ts";
 
 export type StorageMode = "cloud" | "local";
@@ -141,6 +141,10 @@ export interface OtpAuth {
   confirmVerify(token: string): Promise<void>;
   /** حساب جديد سجّل بالرمز السري ولم يؤكد رقمه برسالة بعد */
   needsVerify(): Promise<boolean>;
+  /** أول دخول برسالة لحساب بالرمز السري لم يتأكد رقمه من قبل: نسأل صاحبه عن الرمز القديم */
+  needsPinChoice(): Promise<boolean>;
+  /** رمز سري جديد يُخرج الأجهزة الأخرى، أو null لإبقاء الحالي */
+  choosePin(next: string | null): Promise<void>;
   /** هل تأكد صاحب الجلسة برسالة قبل قليل؟ عندها يعيّن رمزًا سريًا جديدًا دون الحالي ودون رسالة ثانية */
   resetReady(): Promise<boolean>;
   resetPassword(next: string): Promise<void>;
@@ -864,11 +868,20 @@ class SupabaseAdapter implements StorageAdapter {
 
   readonly recovery = emailRecovery(this.sb);
 
+  /** رقم سُجّل بالرمز السري ولم يُربط: نجهّز حسابه نفسه لاستقبال الرمز، فلا ينشأ حساب ثانٍ. لا نعرف هل وُجد حساب */
+  private async prepareSms(phone: string): Promise<void> {
+    await this.sb.rpc("sms_login_prepare", { phone }).then(() => undefined, () => undefined);
+  }
+
+  /** الرقم على الحساب لكنه غير مؤكد: Supabase لا يعده تغييرًا، فرمزه من نوع الدخول */
+  private linkBySms = false;
+
   readonly otp: OtpAuth = {
     send: async (phone, create, displayName) => {
       const p = saudiMobile(phone);
       if (!p) throw new OtpError("phone", "رقم الجوال غير صحيح. اكتب رقمًا سعوديًا يبدأ بـ 05.");
       if (create) await this.sb.auth.signOut({ scope: "local" }).catch(() => undefined);
+      await this.prepareSms(p);
       const { error } = await this.sb.auth.signInWithOtp({
         phone: p,
         options: {
@@ -902,7 +915,14 @@ class SupabaseAdapter implements StorageAdapter {
       // مربوط أصلاً بهذا الحساب ومؤكد: لا نطلب رمزاً ولا نصطدم بـ«مسجّل من قبل»
       const { data } = await this.sb.auth.getUser();
       const u = data.user;
-      if (u?.phone && u.phone_confirmed_at && "+" + u.phone.replace(/^\+/, "") === p) return true;
+      const same = !!u?.phone && "+" + u.phone.replace(/^\+/, "") === p;
+      if (same && u.phone_confirmed_at) return true;
+      this.linkBySms = same;
+      if (same) {
+        const { error } = await this.sb.auth.signInWithOtp({ phone: p, options: { shouldCreateUser: false } });
+        if (error) throw otpError(error);
+        return false;
+      }
       let { error } = await this.sb.auth.updateUser({ phone: p });
       if (error && isAlreadyRegistered(error)) {
         // حساب رسالة مكرر فارغ بنفس الرقم يحجب الربط: نحرّر الرقم منه
@@ -922,8 +942,11 @@ class SupabaseAdapter implements StorageAdapter {
     linkVerify: async (phone, token) => {
       const p = saudiMobile(phone);
       if (!p) throw new OtpError("phone", "رقم الجوال غير صحيح. اكتب رقمًا سعوديًا يبدأ بـ 05.");
-      const { error } = await this.sb.auth.verifyOtp({ phone: p, token, type: "phone_change" });
+      const { error } = await this.sb.auth.verifyOtp({ phone: p, token, type: this.linkBySms ? "sms" : "phone_change" });
       if (error) throw otpError(error);
+      // أثبت الرمز السري والرقم معًا، فلا حاجة لسؤاله عن الرمز القديم
+      if (this.linkBySms) await this.sb.rpc("sms_login_settle", { new_pin: null }).then(() => undefined, () => undefined);
+      this.linkBySms = false;
     },
     confirmStart: async () => {
       const { data } = await this.sb.auth.getUser();
@@ -964,6 +987,19 @@ class SupabaseAdapter implements StorageAdapter {
       const { data } = await this.sb.auth.getUser();
       const u = data.user;
       return !!u && u.user_metadata?.verify_phone === true && !u.phone_confirmed_at;
+    },
+    needsPinChoice: async () => {
+      const { data } = await this.sb.auth.getUser();
+      const u = data.user;
+      if (!u?.phone_confirmed_at || u.app_metadata?.sms_first !== true) return false;
+      const token = (await this.sb.auth.getSession()).data.session?.access_token;
+      return !!token && openedBySms(token);
+    },
+    choosePin: async (next) => {
+      if (next !== null) requirePassword(next);
+      const { data, error } = await this.sb.rpc("sms_login_settle", { new_pin: next });
+      if (error) fail(error, "تعذّر حفظ الرمز السري");
+      if (data === "bad_pin") throw new Error("الرمز السري طويل جدًا. اختر رمزًا أقصر.");
     },
   };
 
