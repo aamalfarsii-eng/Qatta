@@ -12,11 +12,13 @@ import { MIN_PASSWORD_LENGTH, type StorageAdapter } from "@/lib/storage";
 import { Button, Field, Segmented, Select, Sheet, TextInput } from "../ui";
 import { ThemePicker } from "../theme/ThemePicker";
 import { WaveRule } from "../art/SeaArt";
+import { EmailReset } from "./EmailRecovery";
 import { SmsCode } from "./SmsCode";
 import { LangSwitch } from "../LangSwitch";
 import { smsLoginEnabled } from "@/lib/smsFlag";
 
 export function PhoneLogin({ storage, onSignedIn, onRegistered, onDemo, initialMode = "signin" }: { storage: StorageAdapter; onSignedIn: (p: Profile) => void; onRegistered?: (p: Profile) => void; onDemo?: () => void; initialMode?: "signin" | "signup" }) {
+  const [mailReady, setMailReady] = useState(false);
   const [demo,example]=useState(false);
   const [third,include]=useState(false);
   const [country, setCountry] = useState(DEFAULT_COUNTRY_CODE);
@@ -246,7 +248,7 @@ export function PhoneLogin({ storage, onSignedIn, onRegistered, onDemo, initialM
             </div>
           </Field>
           {mode === "signin" && (
-            <details className="text-sm leading-relaxed">
+            <details className="text-sm leading-relaxed" onToggle={(e) => { if (e.currentTarget.open && !mailReady) void storage.recovery?.ready().then(setMailReady); }}>
               <summary className="cursor-pointer py-3 font-semibold text-teal-700">نسيت الرمز السري؟</summary>
               {recovery.kind === "sms" ? (
                 <>
@@ -259,12 +261,17 @@ export function PhoneLogin({ storage, onSignedIn, onRegistered, onDemo, initialM
                       setMethod("sms");
                     }}>متابعة الدخول برسالة SMS</button>
                 </>
-              ) : (
+              ) : mailReady ? null : (
                 <p>{recovery.kind === "local"
                   ? "الحساب محلي ولا يدعم الاستعادة برسالة. لا تمسح بيانات المتصفح."
                   : recovery.kind === "international"
                   ? "الدخول برسالة متاح للأرقام السعودية المرتبطة فقط. لا تتوفر استعادة ذاتية لهذا الرقم حاليًا."
                   : "الدخول برسالة غير متاح حاليًا."} إذا حفظت الرمز في مدير كلمات المرور، ابحث عن حِسبة فيه. لا تشارك الرمز مع أحد.</p>
+              )}
+              {mailReady && storage.recovery && (
+                <div className={recovery.kind === "sms" ? "mt-2 border-t border-sand-200 pt-3" : ""}>
+                  <EmailReset recovery={storage.recovery} phone={valid && normalized ? normalized : ""} signIn={(p, pin) => storage.signIn(p, pin)} onSignedIn={onSignedIn} />
+                </div>
               )}
             </details>
           )}
