@@ -4,7 +4,7 @@ import { Mascot } from "@/components/art/Mascot";
 import { useRef, useState } from "react";
 import type { MoneyTransfer, Pocket } from "@/types/plan";
 import { POCKET_KIND_LABELS } from "@/types/plan";
-import { emergencyGoalHint, isClosed, makeTransfer, pocketBalance, pocketHistory, requestIssue } from "@/lib/plan";
+import { emergencyGoalHint, isClosed, makeTransfer, pocketBalance, pocketHistory, requestIssue, transfersIssue } from "@/lib/plan";
 import { formatMonth } from "@/lib/monthly";
 import { AmountInput, Badge, Button, Card, Field, Segmented, Select, Sheet, TextInput, cx } from "../ui";
 import type { PlanCtx } from "./PlanHome";
@@ -163,7 +163,7 @@ function describe(ctx: PlanCtx, t: MoneyTransfer, pocketId: string): { label: st
     other.kind === "month"
       ? `شهر ${formatMonth(other.ref ?? "")}`
       : other.kind === "pocket"
-        ? `فائض ${ctx.plan.pockets.find((p) => p.id === other.ref)?.name ?? ""}`
+        ? `فائض ${ctx.plan.pockets.find((p) => p.id === other.ref)?.name ?? "شخصي"}`
         : other.kind === "event"
           ? `«${ev(other.ref)}»`
           : "خارج التطبيق";
@@ -228,7 +228,16 @@ function RequestRow({ ctx, r, pocketName }: { ctx: PlanCtx; r: MoneyTransfer; po
     if (lock.current) return;
     lock.current = true;
     setBusy(true);
-    await ctx.saveTransfers([{ ...r, status, amount: status === "done" ? (amount ?? r.amount) : r.amount, suggested: r.suggested ?? r.amount, decidedBy: ctx.profile.id, decidedAt: new Date().toISOString() }], status === "done" ? "تمت الموافقة" : "رُفض الطلب");
+    const latest = await ctx.reread();
+    if (latest) {
+      const now = latest.transfers.find((t) => t.id === r.id);
+      const problem = status === "done" ? requestIssue(latest, r, amount) : null;
+      if (now?.status !== "requested") ctx.notify("الطلب تغيّر من جهاز آخر، وهذي آخر حالة له.");
+      else if (problem === "balance") ctx.notify(`أكبر من الرصيد. المتاح ${ctx.money(pocketBalance(latest, r.fromRef ?? ""))}`);
+      else if (problem === "closed") ctx.notify("الشهر مقفل. افتحه أولًا أو ارفض الطلب.");
+      else if (!problem)
+        await ctx.saveTransfers([{ ...r, status, amount: status === "done" ? (amount ?? r.amount) : r.amount, suggested: r.suggested ?? r.amount, decidedBy: ctx.profile.id, decidedAt: new Date().toISOString() }], status === "done" ? "تمت الموافقة" : "رُفض الطلب");
+    }
     lock.current = false;
     setBusy(false);
   };
@@ -272,12 +281,14 @@ function MoveForm({ ctx, move, onDone }: { ctx: PlanCtx; move: Move; onDone: () 
   const [other, setOther] = useState<"month" | "pocket" | "event" | "external">("month");
   const [amount, setAmount] = useState<number | null>(null);
   const [note, setNote] = useState("");
-  const targets = plan.pockets.filter((p) => p.id !== pocket.id && (!p.ownerId || p.ownerId === ctx.meId));
+  // الإيداع من فائض مشترك سحبٌ منه، فهو للمدير. غيره يطلبه من بطاقة ذلك الفائض
+  const targets = plan.pockets.filter((p) => p.id !== pocket.id && (p.ownerId ? p.ownerId === ctx.meId : dir === "out" || ctx.manager));
   const [pocketRef, setPocketRef] = useState(targets[0]?.id ?? "");
   const events = ctx.events.filter((e) => e.type !== "monthly");
   const [eventRef, setEventRef] = useState(events[0]?.id ?? "");
   const needsApproval = dir === "out" && !pocket.ownerId && !ctx.manager;
-  const tooMuch = dir === "out" && (amount ?? 0) > balance;
+  const source = dir === "out" ? pocket : other === "pocket" ? plan.pockets.find((p) => p.id === pocketRef) : null;
+  const tooMuch = !!source && (amount ?? 0) > pocketBalance(plan, source.id);
   // حركة على شهر مقفل تغيّر متبقيه بعد ما ترحّل، فيختل رصيد الخزينة والشهر التالي
   const monthClosed = other === "month" && isClosed(plan, ctx.monthKey);
   const [busy, setBusy] = useState(false);
@@ -302,7 +313,11 @@ function MoveForm({ ctx, move, onDone }: { ctx: PlanCtx; move: Move; onDone: () 
     });
     lock.current = true;
     setBusy(true);
-    const ok = await ctx.saveTransfers([t], needsApproval ? "أُرسل الطلب لمدير الميزانية" : "تم");
+    const latest = await ctx.reread();
+    const problem = latest && transfersIssue(latest, [t]);
+    if (problem === "balance") ctx.notify(`أكبر من الرصيد. المتاح ${ctx.money(pocketBalance(latest!, t.fromRef ?? ""))}`);
+    if (problem === "closed") ctx.notify(`${formatMonth(ctx.monthKey)} مقفل. اختر جهة أخرى أو افتح الشهر أولًا.`);
+    const ok = !!latest && !problem && (await ctx.saveTransfers([t], needsApproval ? "أُرسل الطلب لمدير الميزانية" : "تم"));
     lock.current = false;
     setBusy(false);
     if (ok) onDone();

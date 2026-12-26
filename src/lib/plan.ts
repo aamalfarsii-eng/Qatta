@@ -246,9 +246,9 @@ export interface TransferDraft {
 }
 
 export function makeTransfer(plan: Pick<PlanBundle, "household" | "pockets">, actorId: string, d: TransferDraft): MoneyTransfer {
-  const personal = [d.fromKind === "pocket" ? d.fromRef : null, d.toKind === "pocket" ? d.toRef : null]
-    .map((id) => plan.pockets.find((p) => p.id === id)?.ownerId ?? null)
-    .find(Boolean) ?? null;
+  const touched = [d.fromKind === "pocket" ? d.fromRef : null, d.toKind === "pocket" ? d.toRef : null].flatMap((id) => plan.pockets.find((p) => p.id === id) ?? []);
+  // حركة تمس فائضًا مشتركًا لازم يشوفها كل البيت، وإلا اختلف رصيده بينهم وما وصل الطلب للمدير
+  const personal = touched.some((p) => !p.ownerId) ? null : (touched[0]?.ownerId ?? null);
   return {
     id: uuid(),
     householdId: plan.household.id,
@@ -340,6 +340,22 @@ export function requestIssue(plan: PlanBundle, r: MoneyTransfer, amount: number 
   if (r.fromKind === "pocket" && r.fromRef && toCents(amount) > toCents(pocketBalance(plan, r.fromRef))) return "balance";
   if ([[r.fromKind, r.fromRef], [r.toKind, r.toRef]].some(([k, ref]) => k === "month" && !!ref && isClosed(plan, ref))) return "closed";
   return null;
+}
+
+/**
+ * ما يمنع حفظ حركات جديدة على أحدث نسخة من الخطة: رصيد فائض ما يكفي، أو شهر أُقفل.
+ * النسخة المعروضة قد تكون قديمة إذا سُجلت حركة من جهاز آخر، فتُستدعى بعد إعادة القراءة.
+ */
+export function transfersIssue(plan: PlanBundle, ts: MoneyTransfer[]): "balance" | "closed" | null {
+  const ids = new Set(ts.map((t) => t.id));
+  const rest = { transfers: plan.transfers.filter((t) => !ids.has(t.id)) };
+  const pockets = new Set(ts.flatMap((t) => (t.fromKind === "pocket" && t.fromRef ? [t.fromRef] : [])));
+  for (const id of pockets) {
+    const out = ts.reduce((n, t) => n + (t.fromKind === "pocket" && t.fromRef === id ? toCents(t.amount) : 0), 0);
+    if (out > toCents(pocketBalance(rest, id))) return "balance";
+  }
+  const months = ts.flatMap((t) => [t.fromKind === "month" ? t.fromRef : null, t.toKind === "month" ? t.toRef : null]);
+  return months.some((m) => !!m && isClosed(plan, m)) ? "closed" : null;
 }
 
 /** ما يمنع إعادة فتح الشهر: إلغاء إقفاله يغيّر رصيد شهر تالٍ مقفل، أو يسحب من الخزينة مبلغًا صُرف منها */

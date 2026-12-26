@@ -2,7 +2,7 @@
 import {Icon} from "../Icon";
 import { ask } from "@/lib/dialog";
 import {contractTotals,withChanges} from "@/lib/contract";
-import {CHANGE_STATES,changeState,changesOf,contractOf,isChange,readChange,writeChange} from "@/lib/changeOrders";
+import {CHANGE_STATES,changeNeedsOwner,changeState,changesOf,contractOf,isChange,readChange,writeChange} from "@/lib/changeOrders";
 import {vendorKey} from "@/lib/projectReport";
 import {money,itemPlannedBase,itemActualBase} from "@/lib/accounting";
 import {ContractPanel} from "./ContractPanel";
@@ -30,6 +30,8 @@ export function ProjectRecords({updateItems,editItem,bundle,seed,clear,add}:{upd
  const [records,setRecords]=useState<Entry[]>([]),[logs,setLogs]=useState<Log[]>([]);
  const [draft,setDraft]=useState<Entry|null>(null),[file,setFile]=useState<File|null>(null);
  const [msg,say]=useState(""),[busy,setBusy]=useState(false),[refresh,reload]=useState(0);
+ const [isOwner,setOwner]=useState(false);
+ useEffect(()=>{let live=true;void db?.auth.getUser().then(({data})=>{if(live)setOwner(!!data.user&&data.user.id===bundle.event.ownerId)}).catch(()=>{});return ()=>{live=false}},[db,bundle.event.ownerId]);
  const [open,show]=useState(false),[ready,setReady]=useState(false);
  function fresh(kind:Kind,body=""):Entry{return {kind,id:uuid(),title:"",body,amount:null,warranty:null,phase:null,attachment:null,updated_at:""}}
  useEffect(()=>{if(seed)void (async()=>{if(draft&&!(await ask("استبدال المسودة الحالية بالتوصية؟"))){clear();return}show(true);search("");choose("");setTab("plan");setDraft(fresh("plan",seed));setFile(null);say("");clear();requestAnimationFrame(()=>document.getElementById("project-files")?.scrollIntoView({block:"start"}))})()},[seed]);
@@ -49,6 +51,7 @@ export function ProjectRecords({updateItems,editItem,bundle,seed,clear,add}:{upd
  },[event_id,tab,refresh,open,db]);
  async function save(){
   if(!draft||busy||!db)return;
+  if(!isOwner&&changeNeedsOwner(draft,records.find(r=>r.id===draft.id)??null)){say("اعتماد أمر التغيير لمالك المشروع. اختر «بانتظار الموافقة» ثم احفظ.");return}
   setBusy(true);say("");
   try{
    let attachment=draft.attachment;
@@ -165,8 +168,8 @@ export function ProjectRecords({updateItems,editItem,bundle,seed,clear,add}:{upd
  <label className="block">انتهاء الضمان<input className={field} type="date" value={draft.warranty||""} onChange={e=>patch({warranty:e.target.value||null})}/></label></>}
  {isChange(draft)&&<>
  <label className="block">العقد المرتبط<select className={field} value={readChange(draft.body,"contract")} onChange={e=>patch({body:writeChange(draft.body,"contract",e.target.value)})}><option value="">تلقائي، إذا كان للمقاول عقد واحد</option>{records.filter(r=>r.kind==="contract"&&(!draft.contractor?.trim()||vendorKey(r.contractor)===vendorKey(draft.contractor))).map(r=><option key={r.id} value={r.title.trim()}>{r.title}</option>)}</select></label>
- <label className="block">حالة الموافقة<select className={field} value={changeState(draft.body)} onChange={e=>patch({body:writeChange(draft.body,"state",e.target.value)})}>{CHANGE_STATES.map(s=><option key={s} value={s}>{s}</option>)}</select></label>
- <p className="text-xs text-ink-500">المعتمد وحده يرفع قيمة العقد. لا تعتمده قبل موافقة مالك المشروع.</p></>}
+ <label className="block">حالة الموافقة<select className={field} value={changeState(draft.body)} onChange={e=>patch({body:writeChange(draft.body,"state",e.target.value)})}>{CHANGE_STATES.filter(s=>isOwner||s!=="معتمد"||changeState(draft.body)===s).map(s=><option key={s} value={s}>{s}</option>)}</select></label>
+ <p className="text-xs text-ink-500">المعتمد وحده يرفع قيمة العقد، ويعتمده مالك المشروع.</p></>}
  {draft.attachment&&<p>المرفق محفوظ في التخزين. لا حاجة لإعادة رفعه.</p>}
  {!draft.attachment&&<label className="block">صورة أو PDF حتى 10 ميجابايت<input className={field} type="file" accept="image/jpeg,image/png,image/webp,application/pdf" onChange={e=>setFile(e.target.files?.[0]||null)}/></label>}
  <button className={btn} disabled={tab==="proof"&&draft.title.startsWith(quote)&&(!draft.contractor?.trim()||!draft.title.slice(quote.length).trim()||draft.amount==null)||!draft.title.trim()||(draft.amount??0)<0} onClick={()=>void save()}>{busy?"جارٍ الحفظ…":"حفظ"}</button>

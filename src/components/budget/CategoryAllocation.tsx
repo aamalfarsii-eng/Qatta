@@ -4,6 +4,7 @@ import type { BudgetCategory, EventBundle } from "@/types/budget";
 import { CATEGORY_ICONS } from "@/types/budget";
 import { computeCategoryBreakdown, computeTotals, money, suggestAllocations } from "@/lib/accounting";
 import { formatMoney } from "@/lib/format";
+import { t } from "@/lib/i18n";
 import { AmountInput, Button, Card, SectionTitle, cx } from "../ui";
 import { Glyph } from "../Icon";
 
@@ -79,7 +80,7 @@ export function CategoryAllocation({ bundle, onChange }: { bundle: EventBundle; 
       )}
       {unmatched.length > 0 && (
         <Button size="sm" variant="secondary" className="mt-3 w-full" onClick={matchItems}>
-          خصّص لـ {unmatched.length === 1 ? `«${unmatched[0].name}»` : `${unmatched.length} تصنيفات`} قدر المخطط في بنودها
+          خصّص لـ {unmatched.length === 1 ? `«${t(unmatched[0].name)}»` : `${unmatched.length} تصنيفات`} قدر المخطط في بنودها
         </Button>
       )}
     </Card>

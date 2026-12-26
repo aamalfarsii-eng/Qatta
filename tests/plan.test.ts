@@ -17,6 +17,7 @@ import {
   roleOf,
   savingStatus,
   startMonth,
+  transfersIssue,
   yearClosePreview,
   yearSummary,
 } from "../src/lib/plan.ts";
@@ -133,6 +134,26 @@ test("الجيب الشخصي يجعل التحويل خاصاً بصاحبه", 
   assert.equal(t.privateTo, ME);
   const t2 = makeTransfer(p, ME, { fromKind: "external", fromRef: null, toKind: "pocket", toRef: "tre", amount: 50, reason: "deposit" });
   assert.equal(t2.privateTo, null);
+  // من الخزينة المشتركة لجيب شخصي: يشوفها الكل حتى يتطابق رصيد الخزينة ويصل الطلب للمدير
+  const t3 = makeTransfer(p, ME, { fromKind: "pocket", fromRef: "tre", toKind: "pocket", toRef: "mine", amount: 50, reason: "move" });
+  assert.equal(t3.privateTo, null);
+});
+
+test("السحب يُفحص على أحدث رصيد: سحبان من جهازين لا ينزلان الخزينة تحت الصفر", () => {
+  const p = plan();
+  p.transfers.push(makeTransfer(p, ME, { fromKind: "external", fromRef: null, toKind: "pocket", toRef: "tre", amount: 1000, reason: "deposit" }));
+  const out = (amount: number, toKind: "external" | "month" = "external") =>
+    makeTransfer(p, ME, { fromKind: "pocket", fromRef: "tre", toKind, toRef: toKind === "month" ? "2026-03" : null, amount, reason: "withdraw" });
+  const a = out(800);
+  assert.equal(transfersIssue(p, [a]), null);
+  const later = { ...p, transfers: [...p.transfers, a] };
+  assert.equal(transfersIssue(later, [out(800)]), "balance");
+  assert.equal(transfersIssue(later, [out(200)]), null);
+  assert.equal(transfersIssue(later, [out(150), out(100)]), "balance");
+  assert.equal(transfersIssue(later, [a]), null, "إعادة حفظ نفس الحركة لا تُحسب مرتين");
+  const w = withLines(p, "2026-03");
+  w.months.push(buildClose(w, "2026-03", {}, ME).month);
+  assert.equal(transfersIssue(w, [out(100, "month")]), "closed");
 });
 
 test("المالك مدير دائماً", () => {

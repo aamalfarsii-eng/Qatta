@@ -36,3 +36,10 @@ export function changesOf<T extends Rec>(contract: T, records: T[]) {
   const own = records.filter((r) => isChange(r) && !!r.amount && contractOf(r, records)?.id === contract.id);
   return { approved: own.filter((r) => changeState(r.body) === "معتمد"), pending: own.filter((r) => changeState(r.body) === "بانتظار الموافقة") };
 }
+
+/** اعتماد أمر التغيير لمالك المشروع، ومثله تغيير مبلغ أو عقد أمر معتمد. ترجع true إذا كان الحفظ يحتاج المالك */
+export function changeNeedsOwner(next: Omit<Rec, "id">, prev: Omit<Rec, "id"> | null): boolean {
+  if (!isChange(next) || changeState(next.body) !== "معتمد") return false;
+  if (!prev || !isChange(prev) || changeState(prev.body) !== "معتمد") return true;
+  return next.amount !== prev.amount || vendorKey(next.contractor) !== vendorKey(prev.contractor) || readChange(next.body, "contract") !== readChange(prev.body, "contract");
+}

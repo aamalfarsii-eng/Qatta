@@ -5,7 +5,7 @@ import { useState } from "react";
 import type { HouseholdMember, MemberRole } from "@/types/plan";
 import { ROLE_HINTS, ROLE_LABELS } from "@/types/plan";
 import { memberShares } from "@/lib/plan";
-import { formatMonth } from "@/lib/monthly";
+import { activityText, formatMonth } from "@/lib/monthly";
 import { DEFAULT_COUNTRY_CODE, formatPhoneDisplay, isValidPhone, normalizePhone } from "@/lib/phone";
 import { Badge, Button, canAutoFocus, Card, EmptyState, Field, Segmented, Sheet, TextInput, cx } from "../ui";
 import type { PlanCtx } from "./PlanHome";
@@ -114,7 +114,7 @@ export function FamilyView({ ctx }: { ctx: PlanCtx }) {
                 <span aria-hidden className="mt-1.5 size-2 shrink-0 rounded-full bg-saffron-500" />
                 <div className="min-w-0">
                   <p>
-                    <b>{a.actorName || "أحد الأفراد"}</b> {a.summary}
+                    <b>{a.actorName || "أحد الأفراد"}</b> {activityText(a.summary)}
                   </p>
                   <p className="text-xs text-ink-500">
                     {new Intl.DateTimeFormat(dateLocale(), { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).format(new Date(a.at))}

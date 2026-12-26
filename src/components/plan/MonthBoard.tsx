@@ -19,6 +19,7 @@ import {
   newLine,
   reopen,
   reopenIssue,
+  transfersIssue,
   savingStatus,
   startMonth,
   isYearClosed,
@@ -742,7 +743,10 @@ function SavingForm({ ctx, kind, onDone }: { ctx: PlanCtx; kind: "emergency" | "
             monthKey: ctx.monthKey,
           });
           setSending(true);
-          const ok = await ctx.saveTransfers([tr], "تم التحويل");
+          const latest = await ctx.reread();
+          const shut = !!latest && transfersIssue(latest, [tr]) === "closed";
+          if (shut) ctx.notify(`${formatMonth(ctx.monthKey)} أُقفل من جهاز آخر.`);
+          const ok = !!latest && !shut && (await ctx.saveTransfers([tr], "تم التحويل"));
           lock.current = false;
           setSending(false);
           if (ok) onDone();
@@ -806,7 +810,19 @@ function CloseForm({ ctx, onDone }: { ctx: PlanCtx; onDone: () => void }) {
         disabled={busy}
         onClick={async () => {
           setBusy(true);
-          const { transfers, month } = buildClose(plan, key, positive ? { toTreasury: amount ?? 0 } : { fromTreasury: amount ?? 0 }, ctx.profile.id);
+          const latest = await ctx.reread();
+          const now = latest && closePreview(latest, key, {});
+          const shut = !!latest && isClosed(latest, key);
+          if (!latest || !now || shut || now.remaining !== base.remaining || (!positive && now.treasuryBalance !== base.treasuryBalance)) {
+            if (now) {
+              setAmount(now.suggestedTreasury);
+              ctx.notify(shut ? `${formatMonth(key)} أُقفل من جهاز آخر.` : "تغيّرت أرقام الشهر من جهاز آخر. راجعها ثم أقفل.");
+            }
+            setBusy(false);
+            if (shut) onDone();
+            return;
+          }
+          const { transfers, month } = buildClose(latest, key, positive ? { toTreasury: amount ?? 0 } : { fromTreasury: amount ?? 0 }, ctx.profile.id);
           const ok = (await ctx.saveTransfers(transfers)) && (await ctx.saveMonth(month, `أُقفل ${formatMonth(key)}`));
           setBusy(false);
           if (ok) onDone();
@@ -858,7 +874,10 @@ function ClosedCard({ ctx }: { ctx: PlanCtx }) {
               variant="secondary"
               className="flex-1"
               onClick={async () => {
-                if (await ctx.saveMonth(reopen(plan, key, ctx.profile.id))) await ctx.removeTransfers(ts.map((x) => x.id), "رجع الشهر مفتوحاً");
+                const latest = await ctx.reread();
+                if (!latest || !isClosed(latest, key)) return;
+                if (reopenIssue(latest, key)) return ctx.notify("تغيّرت الأرقام من جهاز آخر، فما ينفتح الشهر الآن.");
+                if (await ctx.saveMonth(reopen(latest, key, ctx.profile.id))) await ctx.removeTransfers(closeTransfersOf(latest, key).map((x) => x.id), "رجع الشهر مفتوحاً");
               }}
             >
               أعد فتحه وألغِ تحويلات الإقفال

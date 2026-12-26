@@ -5,7 +5,7 @@ import {getSupabase} from "@/lib/supabase";
 import {uuid} from "@/lib/ids";
 import {CLAIM_STATUS,claimActions,nextClaimNumber,toClaim,type ClaimSnapshot,type ClaimStatus,type SavedClaim} from "@/lib/claims";
 import type {EventBundle,ExpenseItem} from "@/types/budget";
-import {claimNumberIn,claimPayments,contractProgress,contractTotals,progressClaim,withChanges,type Agreement} from "@/lib/contract";
+import {claimNow,claimNumberIn,claimPayments,contractProgress,contractTotals,progressClaim,withChanges,type Agreement} from "@/lib/contract";
 import {getLang,t} from "@/lib/i18n";
 import {printHtml,tablePrintHtml} from "@/lib/tableExport";
 import {createItem} from "@/lib/factory";
@@ -102,10 +102,15 @@ function Claim({b,c,vendor,update}:{b:EventBundle;c:Agreement;vendor:string;upda
  const label=(row:{title:string})=>row.title||t("بدون مرحلة");
  const store=useClaims(b.event.id,c.id);
  const n=store.ready?nextClaimNumber(store.claims,legacy):legacy+1;
- const snapshot=(number:number):ClaimSnapshot=>({v:1,number,rows:r.rows,retentionPercent:retention,earned:r.earned,retention:r.retention,paid:r.paid,net:r.net});
+ const snap=(number:number,x:typeof r,percent:number):ClaimSnapshot=>({v:1,number,rows:x.rows,retentionPercent:percent,earned:x.earned,retention:x.retention,paid:x.paid,net:x.net});
+ const snapshot=(number:number)=>snap(number,r,retention);
  const paidFor=(number:number)=>b.items.some(i=>i.contractId===c.id&&claimNumberIn(i.title)===number);
  // مستخلص مرفوع أو معتمد لم يُضف دفعة بعد لا يظهر في المدفوع، فمستخلص جديد فوقه يطالب بنفس العمل مرتين
- const waiting=store.claims.find(x=>x.status==="submitted"||x.status==="approved"&&!paidFor(x.snapshot?.number??0));
+ // معتمد غطّت المدفوعات المسجلة كل مستحقه لا ينتظر شيئًا
+ const unpaid=(x:SavedClaim)=>x.status==="approved"&&!paidFor(x.snapshot?.number??0)&&(!x.snapshot||claimNow(b,c,x.snapshot).net>0);
+ const waitingIn=(claims:SavedClaim[],except?:string)=>claims.find(x=>x.id!==except&&(x.status==="submitted"||unpaid(x)));
+ const waitText=(x:SavedClaim)=>x.status==="submitted"?t("«{x}» بانتظار الاعتماد. ارفع التالي بعد البت فيه.",{x:x.title}):t("«{x}» معتمد ولم يُضف كدفعة. أضفه أولًا حتى لا يُطالب به مرتين.",{x:x.title});
+ const waiting=waitingIn(store.claims);
  const claimTitle=(number:number)=>t("مستخلص رقم {n}",{n:number});
  const pdf=(s:ClaimSnapshot,stamp?:string)=>printHtml(tablePrintHtml({
    title:claimTitle(s.number)+" · "+vendor, subtitle:b.event.name+" · "+c.title+(stamp?" · "+stamp:""),
@@ -117,9 +122,53 @@ function Claim({b,c,vendor,update}:{b:EventBundle;c:Agreement;vendor:string;upda
   if(paidFor(number))return;
   const {items,payments}=claimPayments(b,c,s);
   if(!payments.length)return;
+  if(store.ready){
+   if((await store.paidNumbers()).includes(number)){store.say(t("أُضيفت دفعة هذا المستخلص من جهاز آخر. حدّث الصفحة لتظهر."));return}
+   // دفعات سُجلت بعد الاعتماد: لا ندفع نفس العمل مرتين بلا علم
+   const left=claimNow(b,c,s).net;
+   if(left<=0){store.say(t("المدفوع في العقد يغطي هذا المستخلص، فلا تُضاف له دفعة."));return}
+   if(left<net&&!(await ask(t("سُجلت مدفوعات بعد رفع المستخلص، والمستحق الآن {v} بدل {old}. هل تريد إضافة المبلغ المعتمد كاملًا؟",{v:fmt(left),old:fmt(net)}))))return;
+  }
   if(!(await ask(t("إضافة دفعة مخططة بقيمة {v} باسم «مستخلص رقم {n}»؟",{v:fmt(net),n:number}))))return;
   const kindOf=(phaseId:string|null)=>b.items.find(i=>i.contractId===c.id&&(i.phaseId??null)===phaseId)?.categoryKey??b.categories[0]?.key??"supplies";
   update([...items,...payments.map(p=>createItem(b.event,{title:c.title+" · "+claimTitle(number)+(payments.length>1?" · "+(p.title||t("بدون مرحلة")):""),vendor,contractId:c.id,categoryKey:kindOf(p.phaseId),plannedAmount:p.amount,status:"planned",phaseId:p.phaseId,dueDate:null}))]);
+ };
+ /** رفع أو حفظ مستخلص جديد برقم وحالة مقروءين الآن، لا من نسخة الشاشة */
+ const createClaim=async(status:"draft"|"submitted")=>{
+  const claims=await store.refresh();
+  if(!claims)return;
+  const w=status==="submitted"?waitingIn(claims):undefined;
+  if(w){store.say(waitText(w));return}
+  const number=nextClaimNumber(claims,legacy);
+  if(status==="submitted"&&!(await ask(t("رفع «مستخلص رقم {n}» بقيمة {v} لاعتماد مالك المشروع؟",{n:number,v:fmt(r.net)}))))return;
+  await store.create(claimTitle(number),snapshot(number),status);
+ };
+ /** المسودة قد تكون أقدم من مستخلص اعتُمد ودُفع بعدها، فتُرفع بالمستحق الآن وليس بأرقام يوم حفظها */
+ const submitDraft=async(id:string)=>{
+  const claims=await store.refresh();
+  if(!claims)return;
+  const cl=claims.find(x=>x.id===id);
+  if(cl?.status!=="draft"){store.say(t("تغيّر المستخلص من جهاز آخر، وهذي آخر حالة له."));return}
+  const w=waitingIn(claims,id);
+  if(w){store.say(waitText(w));return}
+  const now=cl.snapshot?claimNow(b,c,cl.snapshot):r;
+  if(now.net<=0){store.say(t("لا يوجد مستحق جديد في «{x}» بعد المدفوع والمعتمد. عدّل نسب الإنجاز ثم اضغط «تحديث بالأرقام الحالية».",{x:cl.title}));return}
+  const mine=cl.snapshot?.number;
+  const number=mine&&!paidFor(mine)&&!claims.some(x=>x.id!==id&&x.snapshot?.number===mine)?mine:nextClaimNumber(claims,legacy);
+  const title=number===mine?cl.title:claimTitle(number);
+  if(!(await ask(now.net===cl.net?t("رفع «{x}» بقيمة {v} لاعتماد مالك المشروع؟",{x:title,v:fmt(now.net)}):t("تغيّر المستحق منذ حفظ المسودة من {old} إلى {v}. رفع «{x}» بالقيمة الجديدة؟",{x:title,v:fmt(now.net),old:fmt(cl.net)}))))return;
+  await store.submit(cl,title,snap(number,now,cl.snapshot?.retentionPercent??retention));
+ };
+ const approve=async(id:string)=>{
+  const claims=await store.refresh();
+  if(!claims)return;
+  const cl=claims.find(x=>x.id===id);
+  if(cl?.status!=="submitted"){store.say(t("تغيّر المستخلص من جهاز آخر، وهذي آخر حالة له."));return}
+  const w=claims.find(x=>x.id!==id&&unpaid(x));
+  if(w){store.say(waitText(w));return}
+  const left=cl.snapshot?claimNow(b,c,cl.snapshot).net:cl.net;
+  if(left<cl.net){store.say(t("المستحق الآن {v} أقل من قيمة «{x}». ارفضه ليُحدَّث ثم يُرفع من جديد.",{v:fmt(Math.max(0,left)),x:cl.title}));return}
+  if(await ask(t("اعتماد «{x}» بصافي {v}؟ بعد الاعتماد لا يمكن تعديله.",{x:cl.title,v:fmt(cl.net)})))await store.setStatus(cl,"approved");
  };
  return <details className="mt-3">
  <summary className="cursor-pointer font-bold text-teal-800">مستخلص (مطالبة دفعة)</summary>
@@ -141,14 +190,11 @@ function Claim({b,c,vendor,update}:{b:EventBundle;c:Agreement;vendor:string;upda
  <div className="grid grid-cols-2 gap-2">
   <button className="rounded-xl border border-teal-800 px-3 py-2 text-teal-800" onClick={()=>pdf(snapshot(n),t("مسودة غير معتمدة"))}>PDF</button>
   {store.ready
-   ?<button className={btn} disabled={r.net<=0||store.busy||!!waiting} onClick={async()=>{
-     if(!(await ask(t("رفع «مستخلص رقم {n}» بقيمة {v} لاعتماد مالك المشروع؟",{n,v:fmt(r.net)}))))return;
-     await store.create(claimTitle(n),snapshot(n),"submitted");
-    }}>رفع للاعتماد</button>
+   ?<button className={btn} disabled={r.net<=0||store.busy||!!waiting} onClick={()=>void createClaim("submitted")}>رفع للاعتماد</button>
    :<button className={btn} disabled={r.net<=0} onClick={()=>addPayment(snapshot(n))}>إضافة كدفعة</button>}
  </div>
- {store.ready&&<button className="w-full rounded-xl px-3 py-1.5 text-xs text-teal-800 hover:bg-teal-50 disabled:opacity-50" disabled={r.net<=0||store.busy} onClick={()=>store.create(claimTitle(n),snapshot(n),"draft")}>حفظ كمسودة</button>}
- {waiting&&<p className="text-xs text-saffron-800">{waiting.status==="submitted"?t("«{x}» بانتظار الاعتماد. ارفع التالي بعد البت فيه.",{x:waiting.title}):t("«{x}» معتمد ولم يُضف كدفعة. أضفه أولًا حتى لا يُطالب به مرتين.",{x:waiting.title})}</p>}
+ {store.ready&&<button className="w-full rounded-xl px-3 py-1.5 text-xs text-teal-800 hover:bg-teal-50 disabled:opacity-50" disabled={r.net<=0||store.busy} onClick={()=>void createClaim("draft")}>حفظ كمسودة</button>}
+ {waiting&&<p className="text-xs text-saffron-800">{waitText(waiting)}</p>}
  {store.msg&&<p role="status" className="text-xs text-ink-700">{store.msg}</p>}
  {store.ready&&store.claims.length>0&&<div className="space-y-2 pt-1">
   <p className="text-xs font-bold text-ink-700">المستخلصات المحفوظة</p>
@@ -164,13 +210,14 @@ function Claim({b,c,vendor,update}:{b:EventBundle;c:Agreement;vendor:string;upda
     {cl.note&&<p className="mt-1 rounded-lg bg-sand-100 p-1.5 text-xs">ملاحظة المالك: {cl.note}</p>}
     <div className="mt-2 flex flex-wrap gap-1.5 text-xs">
      {cl.snapshot&&<button className="rounded-lg border border-teal-800 px-2.5 py-1 text-teal-800" onClick={()=>pdf(cl.snapshot!,cl.status==="approved"?stamp:t(CLAIM_STATUS[cl.status]))}>PDF</button>}
-     {can.submit&&<button className="rounded-lg bg-teal-800 px-2.5 py-1 text-white disabled:opacity-50" disabled={store.busy} onClick={()=>store.setStatus(cl,"submitted")}>رفع للاعتماد</button>}
+     {can.submit&&<button className="rounded-lg bg-teal-800 px-2.5 py-1 text-white disabled:opacity-50" disabled={store.busy} onClick={()=>void submitDraft(cl.id)}>رفع للاعتماد</button>}
      {can.edit&&<button className="rounded-lg bg-teal-50 px-2.5 py-1 font-bold text-teal-900 disabled:opacity-50" disabled={store.busy||r.net<=0} onClick={async()=>{if(await ask(t("تحديث «{x}» بالأرقام الحالية ({v})؟",{x:cl.title,v:fmt(r.net)})))await store.refill(cl,snapshot(cl.snapshot?.number??n))}}>تحديث بالأرقام الحالية</button>}
-     {can.decide&&<button className="rounded-lg bg-save-600 px-2.5 py-1 font-bold text-white disabled:opacity-50" disabled={store.busy} onClick={async()=>{if(await ask(t("اعتماد «{x}» بصافي {v}؟ بعد الاعتماد لا يمكن تعديله.",{x:cl.title,v:fmt(cl.net)})))await store.setStatus(cl,"approved")}}>اعتماد</button>}
+     {can.decide&&<button className="rounded-lg bg-save-600 px-2.5 py-1 font-bold text-white disabled:opacity-50" disabled={store.busy} onClick={()=>void approve(cl.id)}>اعتماد</button>}
      {can.decide&&<button className="rounded-lg border border-over-600 px-2.5 py-1 text-over-600 disabled:opacity-50" disabled={store.busy} onClick={async()=>{const why=await askText(t("سبب الرفض (يظهر لمن رفعه)"));if(why!=null)await store.setStatus(cl,"rejected",why)}}>رفض</button>}
      {can.reopen&&<button className="rounded-lg bg-teal-50 px-2.5 py-1 font-bold text-teal-900 disabled:opacity-50" disabled={store.busy} onClick={()=>store.setStatus(cl,"draft")}>إرجاع مسودة للتعديل</button>}
      {can.pay&&(paidFor(cl.snapshot?.number??0)
        ?<span className="px-1 py-1 text-save-600">✓ أُضيف كدفعة</span>
+       :cl.snapshot&&!unpaid(cl)?<span className="px-1 py-1 text-ink-500">مغطّى بمدفوعات العقد</span>
        :<button className="rounded-lg bg-teal-800 px-2.5 py-1 text-white" disabled={!cl.snapshot} onClick={()=>addPayment(cl.snapshot!)}>إضافة كدفعة</button>)}
     </div>
    </div>})}
@@ -184,32 +231,51 @@ function useClaims(eventId:string,contractId:string){
  const [claims,setClaims]=useState<SavedClaim[]>([]);
  const [ready,setReady]=useState(false),[isOwner,setOwner]=useState(false),[busy,setBusy]=useState(false),[msg,say]=useState("");
  const [tick,reload]=useState(0);
+ const read=async()=>{
+  const {data,error}=await db!.from("project_records").select("*").eq("event_id",eventId).eq("kind","claim").eq("contract_id",contractId).order("updated_at",{ascending:false});
+  if(error)throw error;
+  return (data as Record<string,unknown>[]).map(toClaim);
+ };
  useEffect(()=>{
   if(!db)return;
   let live=true;
   void (async()=>{
-   const [{data,error},user,ev]=await Promise.all([
-    db.from("project_records").select("*").eq("event_id",eventId).eq("kind","claim").eq("contract_id",contractId).order("updated_at",{ascending:false}),
+   const [found,user,ev]=await Promise.all([
+    read(),
     db.auth.getUser(),
     db.from("events").select("owner_id").eq("id",eventId).maybeSingle(),
    ]);
    if(!live)return;
-   if(error){setReady(false);return}
-   setClaims((data as Record<string,unknown>[]).map(toClaim));
+   setClaims(found);
    setOwner(!!user.data.user&&ev.data?.owner_id===user.data.user.id);
    setReady(true);
   })().catch(()=>live&&setReady(false));
   return ()=>{live=false};
+ // eslint-disable-next-line react-hooks/exhaustive-deps
  },[db,eventId,contractId,tick]);
- const run=async(job:()=>PromiseLike<{error:{message:string}|null}>,ok:string)=>{
+ /** قراءة حديثة قبل أي قرار مالي. null = تعذّرت، ولا نكمل على نسخة قديمة */
+ const refresh=async()=>{
+  if(!db||busy)return null;
+  setBusy(true);say("");
+  try{const found=await read();setClaims(found);return found}
+  catch{say(t("تعذّر التأكد من آخر حالة للمستخلصات. تحقق من الاتصال وأعد المحاولة."));return null}
+  finally{setBusy(false)}
+ };
+ const run=async(job:()=>PromiseLike<{data:unknown[]|null;error:{message:string}|null}>,ok:string)=>{
   if(!db||busy)return;
   setBusy(true);say("");
-  try{const {error}=await job();if(error)say(error.message.includes("لمالك")||error.message.includes("معتمد")||error.message.includes("مسودة")?error.message:t("تعذّر الحفظ. راجع الصلاحيات والاتصال."));else{say(ok);reload(x=>x+1)}}
+  try{const {data,error}=await job();if(!error&&!data?.length){say(t("تغيّر المستخلص من جهاز آخر، وهذي آخر حالة له."));reload(x=>x+1)}else if(error)say(error.message.includes("لمالك")||error.message.includes("معتمد")||error.message.includes("مسودة")?error.message:t("تعذّر الحفظ. راجع الصلاحيات والاتصال."));else{say(ok);reload(x=>x+1)}}
   catch{say(t("تعذّر الاتصال"))}finally{setBusy(false)}
  };
- return {claims,ready,isOwner,busy,msg,
-  create:(title:string,s:ClaimSnapshot,status:"draft"|"submitted")=>run(()=>db!.from("project_records").insert({id:uuid(),event_id:eventId,kind:"claim",contract_id:contractId,title,body:JSON.stringify(s),amount:s.net,claim_status:status}),status==="submitted"?t("رُفع للاعتماد"):t("حُفظ كمسودة")),
-  refill:(cl:SavedClaim,s:ClaimSnapshot)=>run(()=>db!.from("project_records").update({body:JSON.stringify(s),amount:s.net}).eq("id",cl.id).eq("updated_at",cl.updatedAt),t("حُدّث المستخلص")),
-  setStatus:(cl:SavedClaim,status:ClaimStatus,note?:string)=>run(()=>db!.from("project_records").update({claim_status:status,...(note!=null?{decision_note:note.trim().slice(0,1000)||null}:{})}).eq("id",cl.id),t(({approved:"اعتُمد المستخلص",rejected:"رُفض المستخلص",draft:"رجع مسودة للتعديل",submitted:"رُفع للاعتماد"} as Record<ClaimStatus,string>)[status])),
+ return {claims,ready,isOwner,busy,msg,say,refresh,
+  /** أرقام المستخلصات التي لها دفعة في السحابة الآن (نسخة الشاشة قد لا تعرف دفعة أُضيفت من جهاز آخر) */
+  paidNumbers:async()=>{
+   const {data}=await db!.from("expense_items").select("title").eq("event_id",eventId).eq("contract_id",contractId);
+   return (data??[]).flatMap(x=>claimNumberIn(String(x.title))??[]);
+  },
+  create:(title:string,s:ClaimSnapshot,status:"draft"|"submitted")=>run(()=>db!.from("project_records").insert({id:uuid(),event_id:eventId,kind:"claim",contract_id:contractId,title,body:JSON.stringify(s),amount:s.net,claim_status:status}).select("id"),status==="submitted"?t("رُفع للاعتماد"):t("حُفظ كمسودة")),
+  refill:(cl:SavedClaim,s:ClaimSnapshot)=>run(()=>db!.from("project_records").update({body:JSON.stringify(s),amount:s.net}).eq("id",cl.id).eq("updated_at",cl.updatedAt).select("id"),t("حُدّث المستخلص")),
+  submit:(cl:SavedClaim,title:string,s:ClaimSnapshot)=>run(()=>db!.from("project_records").update({title,body:JSON.stringify(s),amount:s.net,claim_status:"submitted"}).eq("id",cl.id).eq("updated_at",cl.updatedAt).select("id"),t("رُفع للاعتماد")),
+  setStatus:(cl:SavedClaim,status:ClaimStatus,note?:string)=>run(()=>db!.from("project_records").update({claim_status:status,...(note!=null?{decision_note:note.trim().slice(0,1000)||null}:{})}).eq("id",cl.id).eq("updated_at",cl.updatedAt).select("id"),t(({approved:"اعتُمد المستخلص",rejected:"رُفض المستخلص",draft:"رجع مسودة للتعديل",submitted:"رُفع للاعتماد"} as Record<ClaimStatus,string>)[status])),
  };
 }

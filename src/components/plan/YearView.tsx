@@ -220,7 +220,13 @@ function YearCloseCard({ ctx, year }: { ctx: PlanCtx; year: number }) {
             disabled={busy}
             onClick={async () => {
               setBusy(true);
-              const { household, transfers } = buildYearClose(plan, year, { toEmergency: toE, toInvestment: toI }, ctx.profile.id);
+              const latest = await ctx.reread();
+              if (!latest) return setBusy(false);
+              if (yearClosePreview(latest, year).treasuryBalance !== pre.treasuryBalance) {
+                ctx.notify("تغيّر رصيد الخزينة من جهاز آخر. راجع المبالغ ثم أقفل السنة.");
+                return setBusy(false);
+              }
+              const { household, transfers } = buildYearClose(latest, year, { toEmergency: toE, toInvestment: toI }, ctx.profile.id);
               const ok = transfers.length ? await ctx.saveTransfers(transfers) : true;
               if (ok) await ctx.saveHousehold(household, `انقفلت سنة ${year}`);
               setBusy(false);

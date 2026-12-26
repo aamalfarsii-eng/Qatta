@@ -318,3 +318,5 @@ export function monthStatusLabel(m: QattaMonth, settled: boolean): string {
   return settled ? "مُسوّى" : "مفتوح";
 }
 
+/** سجل البيت يكتب الشهر برمزه (2026-11)، ونعرضه باسمه */
+export const activityText = (summary: string): string => summary.replace(/\b\d{4}-(0[1-9]|1[0-2])\b/g, (k) => formatMonth(k));
