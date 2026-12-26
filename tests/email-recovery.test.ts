@@ -1,15 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { looksLikeEmail, recoveryMessage } from "../src/lib/emailRecovery.ts";
-import { codeMail, mailConfig } from "../src/lib/mail.ts";
+import { codeMail, keyShape, mailConfig } from "../src/lib/mail.ts";
 
-test("الإرسال معطل حتى يُضبط مفتاح Resend أو خادم SMTP كامل", () => {
-  assert.equal(mailConfig({}), null);
-  assert.equal(mailConfig({ RESEND_API_KEY: "  " }), null);
-  assert.equal(mailConfig({ MAIL_USER: "a", MAIL_PASS: "b" }), null);
-  const c = mailConfig({ RESEND_API_KEY: ' "re_key"\n' })!;
-  assert.deepEqual([c.host, c.port, c.secure, c.user, c.pass, c.from], ["smtp.resend.com", 465, true, "resend", "re_key", "hello@allinlingo.com"]);
-  assert.equal(mailConfig({ MAIL_USER: "a", MAIL_PASS: "b", MAIL_HOST: "smtp.x.co" })!.secure, false);
+test("الإرسال معطل دون مفتاح Resend، والمفتاح يُستخرج مما لُصق معه", () => {
+  for (const v of [undefined, "", "  ", "qatta"]) assert.equal(mailConfig({ RESEND_API_KEY: v }), null);
+  for (const v of ["re_abcd1234_XYZ", ' "re_abcd1234_XYZ"\n', "RESEND_API_KEY=re_abcd1234_XYZ"])
+    assert.deepEqual(mailConfig({ RESEND_API_KEY: v }), { key: "re_abcd1234_XYZ", from: "hello@allinlingo.com" });
+  assert.ok(!keyShape("re_abcd1234_XYZ").includes("abcd"));
 });
 
 test("الرسالة بالعربية والإنجليزية وفيها الرمز", () => {
