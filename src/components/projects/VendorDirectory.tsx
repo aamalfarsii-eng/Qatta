@@ -48,7 +48,7 @@ export function VendorDirectory({ eventId, names, canEdit, onNames }: { eventId:
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [list, eventId]);
 
-  if (!db || !list) return msg ? <p className="py-2 text-sm text-over-700">{msg}</p> : null;
+  if (!db || !list) return msg ? <p className="py-2 text-sm text-over-600">{msg}</p> : null;
 
   const save = async () => {
     if (!draft || busy) return;
@@ -85,7 +85,7 @@ export function VendorDirectory({ eventId, names, canEdit, onNames }: { eventId:
     setDraft((d) => (d ? { ...d, input: { ...d.input, ...p } } : d));
   };
   const inv = (f: VendorField) => (bad?.field === f ? { "aria-invalid": true as const, "aria-describedby": "vendor-err-" + f } : {});
-  const errFor = (f: VendorField) => bad?.field === f ? <span id={"vendor-err-" + f} role="alert" className="mt-1 block text-xs font-semibold text-over-700">{bad.error}</span> : null;
+  const errFor = (f: VendorField) => bad?.field === f ? <span id={"vendor-err-" + f} role="alert" className="mt-1 block text-xs font-semibold text-over-600">{bad.error}</span> : null;
   const fieldCls = (f: VendorField) => field + (bad?.field === f ? " border-over-600 ring-2 ring-over-600/20" : "");
 
   return (
@@ -94,7 +94,7 @@ export function VendorDirectory({ eventId, names, canEdit, onNames }: { eventId:
         <strong>ملفات الجهات ({list.length})</strong>
         {canEdit && !draft && <button className={link} onClick={() => setDraft({ input: blank() })}>+ جهة جديدة</button>}
       </div>
-      {msg && !draft && <p className="text-sm text-over-700" role="alert">{msg}</p>}
+      {msg && !draft && <p className="text-sm text-over-600" role="alert">{msg}</p>}
       {saved && <p className="text-sm font-semibold text-save-600" role="status">{saved}</p>}
       {draft && (
         <div className="space-y-2 rounded-2xl bg-sand-100/70 p-3">
@@ -119,7 +119,7 @@ export function VendorDirectory({ eventId, names, canEdit, onNames }: { eventId:
             <button className={link + " justify-center bg-teal-700 text-white"} disabled={busy} onClick={() => void save()}>{busy ? "جارٍ الحفظ…" : "حفظ"}</button>
             <button className={link + " justify-center"} onClick={() => { setDraft(null); say(""); setBad(null); }}>إلغاء</button>
           </div>
-          {msg && <p className="text-sm font-semibold text-over-700" role="alert">{msg}</p>}
+          {msg && <p className="text-sm font-semibold text-over-600" role="alert">{msg}</p>}
         </div>
       )}
       {list.map((v) => (
@@ -129,7 +129,7 @@ export function VendorDirectory({ eventId, names, canEdit, onNames }: { eventId:
             {canEdit && (
               <span className="flex shrink-0 gap-1">
                 <button className="min-h-11 px-2 text-xs underline" onClick={() => setDraft({ id: v.id, input: { name: v.name, kind: v.kind, phone: v.phone ?? "", crNumber: v.crNumber ?? "", note: v.note, rating: v.rating } })}>تعديل</button>
-                <button className="min-h-11 px-2 text-xs text-over-700 underline" onClick={() => void remove(v)}>حذف</button>
+                <button className="min-h-11 px-2 text-xs text-over-600 underline" onClick={() => void remove(v)}>حذف</button>
               </span>
             )}
           </div>

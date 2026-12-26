@@ -31,7 +31,7 @@ function printBills(html:string){
   const f=document.createElement("iframe");f.style.cssText="position:fixed;width:0;height:0;border:0";f.srcdoc=html;
   f.onload=()=>{f.contentWindow?.print();setTimeout(()=>f.remove(),60000)};document.body.appendChild(f);
 }
-const money=(amount:string,currency:string)=>amount+" "+(currency==="SAR"?"ريال سعودي":currency);
+const money=(amount:string,currency:string)=>amount+" "+(currency==="SAR"?t("ريال سعودي"):currency);
 const blank=():Product=>({name:"",serial:"",until:""});
 const fresh=(paper:string):Bill=>({paper,id:numberForBill(),vendor:"",ref:"",date:localDay(),amount:"",currency:"SAR",folder:"",notes:"",products:[blank()],filename:"",updated:0});
 const download=(blob:Blob,name:string)=>{
@@ -296,7 +296,7 @@ export default function Bills({owner,close,openEvent,events=[],current,initialFi
             <span className={cx("bill-dot",urgent?"is-soon":expired&&!due?"is-off":"")} aria-hidden/>
             <b className="min-w-0 flex-1 truncate text-start">{unreadableLine(b.vendor)?"راجع اسم المتجر":b.vendor||"بدون اسم"}</b>
             <b className="shrink-0 text-teal-800">{b.amount?<><span className="num">{b.amount}</span> <span className="text-xs font-semibold">{b.currency==="SAR"?"ر.س":b.currency}</span></>:"—"}</b>
-            <span className="shrink-0 text-ink-500" aria-hidden>‹</span>
+            <span className="shrink-0 text-ink-500" aria-hidden>›</span>
           </button>})}
 
         <details><summary>النسخ الاحتياطي والاستعادة</summary>

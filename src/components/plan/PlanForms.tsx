@@ -158,8 +158,8 @@ function PresetRows({ presets, values, onChange }: { presets: string[]; values: 
 
 export function RuleField({ label, rule, onChange, currency }: { label: string; rule: SavingRule; onChange: (r: SavingRule) => void; currency: string }) {
   return (
-    <div className="grid grid-cols-[5.5rem_1fr_auto] items-center gap-2">
-      <span className="text-sm font-semibold text-ink-900">{label}</span>
+    <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 min-[400px]:grid-cols-[5.5rem_minmax(0,1fr)_auto]">
+      <span className="col-span-2 text-sm font-semibold text-ink-900 min-[400px]:col-span-1">{label}</span>
       <AmountInput value={rule.value} onCommit={(v) => onChange({ ...rule, value: Math.max(0, v ?? 0) })} ariaLabel={`ادخار ${label}`} />
       <Segmented
         value={rule.mode}

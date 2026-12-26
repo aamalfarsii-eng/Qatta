@@ -4,7 +4,7 @@ import { createContext, useContext, useRef, type ReactNode, type TouchEvent } fr
 import { createPortal } from "react-dom";
 import { cx } from "./ui";
 
-const Chevron = ({ to }: { to: "start" | "end" }) => (
+export const Chevron = ({ to }: { to: "start" | "end" }) => (
   <svg aria-hidden width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className={to === "start" ? "rtl:-scale-x-100" : "ltr:-scale-x-100"}>
     <path d="m14.5 6-6 6 6 6" />
   </svg>

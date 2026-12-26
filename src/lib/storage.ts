@@ -28,7 +28,7 @@ import { latestMonthKey, activeParticipants, itemMonthKey } from "./monthly.ts";
 import { nowIso, uuid } from "./ids.ts";
 import { looksLikePhone, normalizePhone } from "./phone.ts";
 import { emailRecovery, type EmailRecovery } from "./emailRecovery.ts";
-import { saveDiff } from "./merge.ts";
+import { rowPatch, sameTransfer, saveDiff } from "./merge.ts";
 import { toPublicBundle } from "./privacy.ts";
 import { OtpError, isAlreadyRegistered, otpError, openedBySms, saudiMobile } from "./otp.ts";
 import { getSupabase, keyFingerprint } from "./supabase.ts";
@@ -1175,7 +1175,20 @@ class SupabaseAdapter implements StorageAdapter {
     ]);
 
     // 3) البنود
-    if (plan.items.write.length) await run(this.sb.from("expense_items").upsert(plan.items.write.map(itemToRow)), "تعذّر حفظ البنود");
+    // بنود قليلة قرأناها قبل لحظات: نرسل الأعمدة المتغيرة وحدها، فلا نمسح حقلًا عدّله جهاز آخر في اللحظة نفسها
+    const before = new Map((seen?.items ?? []).map((i) => [i.id, i]));
+    const edited = plan.items.write.filter((i) => before.has(i.id));
+    const byColumn = edited.length > 0 && edited.length <= 5 ? edited : [];
+    const gone: ExpenseItem[] = [];
+    await Promise.all(byColumn.map(async (i) => {
+      const patch = rowPatch(itemToRow(before.get(i.id)!), itemToRow(i));
+      if (!Object.keys(patch).length) return; // تغيّر المستبعدون فقط، ومكانهم جدول الحصص
+      const { data, error } = await this.sb.from("expense_items").update(patch).eq("id", i.id).eq("event_id", event.id).select("id");
+      fail(error, "تعذّر حفظ البنود");
+      if (!data?.length) gone.push(i); // حذفه جهاز آخر الآن: يعود بتعديلي كما في الدمج
+    }));
+    const whole = [...plan.items.write.filter((i) => !byColumn.includes(i)), ...gone];
+    if (whole.length) await run(this.sb.from("expense_items").upsert(whole.map(itemToRow)), "تعذّر حفظ البنود");
 
     // 4) ثلاث سلاسل مستقلة معاً: البنود المحذوفة، الحصص، التحويلات
     const splitRows = plan.items.write.flatMap((i) =>
@@ -1195,6 +1208,15 @@ class SupabaseAdapter implements StorageAdapter {
       (async () => {
         if (plan.settlements.write.length) await run(this.sb.from("settlements").upsert(plan.settlements.write.map(settlementToRow)), "تعذّر حفظ التحويلات");
         await this.deleteIds("settlements", event.id, plan.settlements.remove);
+        // جهازان سجّلا التحويل نفسه في اللحظة نفسها: نقرأ بعد الكتابة ونُبقي صاحب المعرّف الأصغر، فيتفق الجهازان
+        const old = new Set(seen?.settlements.map((x) => x.id));
+        const added = seen ? plan.settlements.write.filter((x) => !old.has(x.id)) : [];
+        if (added.length) {
+          const { data } = await this.sb.from("settlements").select("*").eq("event_id", event.id);
+          const mineIds = new Set(added.map((x) => x.id));
+          const others = ((data as Row[] | null) ?? []).map(rowToSettlement).filter((x) => !old.has(x.id) && !mineIds.has(x.id));
+          await this.deleteIds("settlements", event.id, added.flatMap((m) => { const t = others.find((o) => sameTransfer(m, o)); return t ? [m.id > t.id ? m.id : t.id] : []; }));
+        }
       })(),
     ]);
 

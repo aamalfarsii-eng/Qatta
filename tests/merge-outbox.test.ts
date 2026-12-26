@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {createEventBundle,createItem,createParticipant} from "../src/lib/factory.ts";
-import {mergeBundles,bundleChanged as bc} from "../src/lib/merge.ts";
+import {mergeBundles,rowPatch,bundleChanged as bc} from "../src/lib/merge.ts";
 const awaitImport={bundleChanged:bc};
 import {enqueue,dequeue,parseOutbox,isNetworkError} from "../src/lib/outbox.ts";
 import type {EventBundle} from "../src/types/budget.ts";
@@ -104,4 +104,35 @@ test("نسخة الخادم بعد الحفظ (updatedAt من الخادم، ص�
  // وحذف بند عندي يبقى محذوفًا رغم اختلاف الشكل
  const mine=clone(b);mine.items=mine.items.slice(0,1);
  assert.equal(mergeBundles(b,mine,server).bundle.items.length,1);
+});
+
+test("نفس البند: اسم عدّلته أنا ومبلغ عدّله غيري يجتمعان بلا تعارض، والمبالغ لا تُخلط من نسختين",()=>{
+ const b=base();const mine=clone(b),theirs=clone(b);
+ mine.items[0]={...mine.items[0],title:"عشاء البحر",updatedAt:"2026-12-17T10:00:00.000Z"};
+ theirs.items[0]={...theirs.items[0],actualAmount:150,updatedAt:"2026-12-17T09:00:00.000Z"};
+ let r=mergeBundles(b,mine,theirs);
+ assert.equal(r.bundle.items[0].title,"عشاء البحر");assert.equal(r.bundle.items[0].actualAmount,150);assert.equal(r.conflicts.length,0);
+ mine.items[0]={...mine.items[0],plannedAmount:200,actualAmount:200};
+ r=mergeBundles(b,mine,theirs);
+ assert.equal(r.bundle.items[0].actualAmount,200);assert.equal(r.bundle.items[0].plannedAmount,200);assert.equal(r.conflicts.length,1);
+});
+
+test("الحفظ يرسل الأعمدة المتغيرة فقط، والمبالغ كتلة واحدة",()=>{
+ const prev={id:"1",event_id:"e",title:"أ",notes:null,planned_amount:10,actual_amount:10,status:"paid"};
+ assert.deepEqual(rowPatch(prev,{...prev,title:"ب"}),{title:"ب"});
+ assert.deepEqual(rowPatch(prev,{...prev,actual_amount:12}),{planned_amount:10,actual_amount:12,status:"paid"});
+ assert.deepEqual(rowPatch(prev,{...prev}),{});
+});
+
+test("نفس التحويل سجّله الطرفان يُحسب مرة، وتحويلان متساويان من جهاز واحد يبقيان",()=>{
+ const b=base();const [a,c]=b.participants;const st=(id:string,note?:string)=>({id,eventId:b.event.id,fromParticipantId:c.id,toParticipantId:a.id,amount:50,completedAt:"2026-12-17T10:00:00.000Z",...(note?{note}:{})});
+ const mine=clone(b),theirs=clone(b);
+ mine.settlements=[st("m1","رقم 7")];theirs.settlements=[st("t1")];
+ let r=mergeBundles(b,mine,theirs).bundle.settlements;
+ assert.deepEqual(r.map(x=>x.id),["t1"]);assert.equal(r[0].note,"رقم 7");
+ mine.settlements=[st("m1"),st("m2")];
+ r=mergeBundles(b,mine,theirs).bundle.settlements;
+ assert.equal(r.length,2);
+ theirs.settlements=[];
+ assert.equal(mergeBundles(b,mine,theirs).bundle.settlements.length,2);
 });

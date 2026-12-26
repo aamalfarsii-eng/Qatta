@@ -71,7 +71,7 @@ export function NativeContactPicker() {
                 <span
                   className={cx(
                     "grid h-6 w-6 shrink-0 place-items-center rounded-full border transition-colors",
-                    on ? "border-teal-700 bg-teal-700 text-white" : "border-ink-300 text-transparent",
+                    on ? "border-teal-700 bg-teal-700 text-white" : "border-ink-500 text-transparent",
                   )}
                 >
                   <Icon name="check" size={13} />

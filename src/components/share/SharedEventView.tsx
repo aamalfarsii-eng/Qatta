@@ -152,7 +152,7 @@ export function SharedEventView({ token }: { token: string }) {
         </div>
       </header>
 
-      <VarianceBar totals={totals} currency={cur} contingencyPercent={event.contingencyPercent} className="rounded-b-[24px] shadow-[0_14px_30px_-22px_rgb(0_0_0/0.6)]" />
+      <VarianceBar totals={totals} currency={cur} contingencyPercent={event.contingencyPercent} className="[--bar-w:48rem] rounded-b-[24px] shadow-[0_14px_30px_-22px_rgb(0_0_0/0.6)]" />
 
       <main className="pb-nav stagger mx-auto max-w-3xl space-y-4 px-4 pt-4">
         {/* اختر اسمك أو رقم جوالك */}

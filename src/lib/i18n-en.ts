@@ -168,7 +168,7 @@ export const EN: Record<string, string> = {
 
   // القطة
   "عليك": "You owe", "لك": "Owed to you", "حسابك": "Your balance", "مصفّى ✓": "Settled ✓", "راجع بيانات البنود قبل حساب الرصيد": "Check item details before computing the balance",
-  "دفعت": "You paid", "نصيبك": "Your share", "رصيد سابق": "Previous balance", "حوّل لـ": "Pay",
+  "دفعت": "You paid", "نصيبك": "Your share", "رصيد سابق": "Previous balance", "حوّل لـ": "Pay ",
   "أضف مشاركين أولاً": "Add participants first", "تحويلات مقترحة لتصفية الأرصدة بأقل خطوات ممكنة": "Suggested transfers to settle up in the fewest steps",
   "الحسابات مصفّاة": "All settled", "لا توجد مدفوعات بعد": "No payments yet", "لا أحد مدين لأحد.": "Nobody owes anybody.",
   "سجّل المبلغ الفعلي ومن دفعه في أي بند ليظهر هنا.": "Log an actual amount and who paid it on any item to see it here.",
@@ -210,6 +210,7 @@ export const EN: Record<string, string> = {
   "الفواتير تحتاج حسابًا. أنشئ حسابًا لحفظ فواتيرك.": "Bills need an account. Create one to save your bills.",
   "تعذّر تحميل الأحداث": "Couldn't load events", "الحدث غير موجود أو لا تملك صلاحية الوصول": "Event not found or you don't have access",
   "تعذّر فتح الحدث": "Couldn't open the event", "تعذّر إنشاء الحدث": "Couldn't create the event", "حُذف الحدث": "Event deleted",
+  "لم يعد هذا الحدث متاحًا لك.": "This event is no longer available to you.",
   "انتقل للأرشيف": "Moved to archive", "رجع من الأرشيف": "Restored from archive", "حُذف نهائياً": "Deleted permanently",
   "تغيّرت بيانات الوجهة. ألغِ المراجعة وأعد فتحها.": "The destination changed. Cancel the review and reopen it.",
   "تغيّرت مراحل المشروع. أعد فتح المراجعة.": "Project stages changed. Reopen the review.", "تغيّر المشاركون. راجع الدافع.": "Participants changed. Check the payer.",

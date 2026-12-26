@@ -209,8 +209,8 @@ export function ProjectBoard({ paymentAction,taskFocus,onTaskSaved,
       <Card className="hero-bg overflow-hidden p-5 text-white">
         <div className="flex items-center gap-5">
           <Ring value={progress} size={116} stroke={10} color="var(--color-saffron-400, #f4b860)">
-            <span>
-              <b className="num block text-3xl font-bold leading-none">{pct(progress)}</b>
+            <span className="grid justify-items-center gap-0.5">
+              <b className="num text-3xl font-bold leading-none">{pct(progress)}</b>
               <span className="text-xs text-teal-100">الإنجاز</span>
             </span>
           </Ring>
@@ -229,7 +229,7 @@ export function ProjectBoard({ paymentAction,taskFocus,onTaskSaved,
                 {left === null ? "بلا تاريخ نهاية" : left >= 0 ? <>باقي <b className="num">{left}</b> يوم</> : <>متأخر <b className="num">{-left}</b> يوم</>}
               </span>
               <span>
-                <b className="num">{tasks.filter((t) => t.status === "done").length}</b> من <b className="num">{tasks.length}</b> مهمة
+                المهام <b className="num">{tasks.filter((t) => t.status === "done").length}</b> من <b className="num">{tasks.length}</b>
               </span>
             </div>
           </div>

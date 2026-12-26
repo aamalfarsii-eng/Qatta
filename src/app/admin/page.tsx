@@ -110,7 +110,7 @@ export default function AdminPage() {
                         <button onClick={() => setResetFor(u)} className="press rounded-full bg-sand-100 px-3 py-1 font-semibold text-teal-800 hover:bg-teal-50">
                           إعادة تعيين الرمز
                         </button>
-                        <button onClick={() => setDeleteFor(u)} className="press rounded-full bg-over-50 px-3 py-1 font-semibold text-over-600 hover:bg-over-100">
+                        <button onClick={() => setDeleteFor(u)} className="press rounded-full bg-over-50 px-3 py-1 font-semibold text-over-600 hover:bg-over-50">
                           حذف
                         </button>
                       </div>
@@ -236,7 +236,7 @@ function DeleteUser({ user, onDelete }: { user: AdminUserRow; onDelete: () => Pr
       )}
       <Button
         size="lg"
-        className="w-full !bg-over-600 hover:!bg-over-700"
+        className="w-full !bg-over-600 hover:!bg-over-600"
         disabled={busy}
         onClick={async () => {
           setBusy(true);

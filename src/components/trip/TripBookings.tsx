@@ -309,7 +309,7 @@ export function TripBookings({ bundle, readOnly, mode, onChange }: { bundle: Eve
           <p className="flex flex-wrap items-center gap-1 text-xs text-ink-700" aria-label="مسار المدن">
             {route.map((c, i) => (
               <span key={i} className="flex items-center gap-1">
-                {i > 0 && <span aria-hidden className="text-ink-500">←</span>}
+                {i > 0 && <span aria-hidden className="text-ink-500 ltr:-scale-x-100">←</span>}
                 <span className="rounded-full bg-teal-50 px-2 py-0.5 font-semibold text-teal-900" translate="no">{c}</span>
               </span>
             ))}
@@ -461,7 +461,7 @@ export function TripBookings({ bundle, readOnly, mode, onChange }: { bundle: Eve
               <div className="rounded-xl bg-sand-50 px-3 py-2">
                 <p className="text-xs text-ink-500">مسار التذكرة كاملًا</p>
                 <ol className="mt-1 space-y-0.5 text-sm font-semibold text-ink-900" translate="no">
-                  {ticketRoute(legs).split(" · ").map((r, i) => <li key={i} className="flex flex-wrap items-baseline gap-x-1.5">{stripMarks(r).split(" ← ").map((c, j) => <span key={j} className="inline-flex items-baseline gap-x-1.5">{j > 0 && <span aria-hidden className="text-ink-500">←</span>}<bdi>{c}</bdi></span>)}</li>)}
+                  {ticketRoute(legs).split(" · ").map((r, i) => <li key={i} className="flex flex-wrap items-baseline gap-x-1.5">{stripMarks(r).split(" ← ").map((c, j) => <span key={j} className="inline-flex items-baseline gap-x-1.5">{j > 0 && <span aria-hidden className="text-ink-500 ltr:-scale-x-100">←</span>}<bdi>{c}</bdi></span>)}</li>)}
                 </ol>
                 <p className="mt-1 text-xs text-ink-500">المدن تتحدث من المسارات فوق.</p>
               </div>

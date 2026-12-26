@@ -56,7 +56,7 @@ export function ThemePicker() {
                 <div className="h-full w-2/3 rounded-full bg-[var(--color-saffron-500)]" />
               </div>
               <div aria-hidden className="sadu absolute inset-x-2 bottom-2.5" />
-              <span aria-hidden className="fab-core absolute left-2.5 top-2.5 grid h-8 w-8 place-items-center rounded-full text-lg leading-none">
+              <span aria-hidden className="fab-core absolute end-2.5 top-2.5 grid h-8 w-8 place-items-center rounded-full text-lg leading-none">
                 +
               </span>
             </div>

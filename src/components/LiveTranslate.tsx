@@ -23,6 +23,8 @@ export function LiveTranslate() {
       if (p && p.closest("[translate=no],textarea")) return;
       const o = translate(v, "en");
       if (o != null && o !== v) n.nodeValue = o;
+      // «(» «2» «)» نصوص متجاورة: استبدال أولها لا يعيد رسم اتجاه البقية في Chrome، فيبقى القوس الأخير مقلوبًا
+      else if (/^\s*[()[\]]/.test(v)) n.nodeValue = "\u200E" + v;
     };
     const fixEl = (el: Element) => {
       for (const a of ATTRS) {

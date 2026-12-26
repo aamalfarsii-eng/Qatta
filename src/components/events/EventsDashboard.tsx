@@ -698,7 +698,7 @@ function NewEventForm({ onSubmit, kind }: { kind: NewKind; onSubmit: (input: New
                     <button
                       type="button"
                       onClick={() => setRows((xs) => xs.filter((x) => x.id !== r.id))}
-                      className="press grid h-9 w-9 shrink-0 place-items-center rounded-full text-ink-400 hover:bg-sand-100"
+                      className="press grid h-9 w-9 shrink-0 place-items-center rounded-full text-ink-500 hover:bg-sand-100"
                       aria-label={`حذف البند ${i + 1}`}
                     >
                       <Icon name="close" size={14} />
@@ -769,7 +769,7 @@ function NewEventForm({ onSubmit, kind }: { kind: NewKind; onSubmit: (input: New
                   <button
                     type="button"
                     onClick={() => setPeople((xs) => xs.filter((x) => x.id !== p.id))}
-                    className="press grid h-9 w-9 shrink-0 place-items-center rounded-full text-ink-400 hover:bg-sand-100"
+                    className="press grid h-9 w-9 shrink-0 place-items-center rounded-full text-ink-500 hover:bg-sand-100"
                     aria-label={`حذف المشارك ${i + 1}`}
                   >
                     <Icon name="close" size={14} />
@@ -847,7 +847,7 @@ function DeleteAccount({ otp, phone, onDelete }: { otp: OtpAuth; phone: string; 
     };
   }, [otp]);
   const warn = (
-    <p className="rounded-xl bg-over-50 px-3 py-3 text-sm leading-relaxed text-over-700">
+    <p className="rounded-xl bg-over-50 px-3 py-3 text-sm leading-relaxed text-over-600">
       حذف الحساب نهائي ولا يمكن إرجاعه. تُحذف الأحداث والمشاريع والميزانيات التي أنشأتها لكل المشاركين، ورسائلك وفواتيرك المتزامنة. نزّل نسخة من «تصدير بياناتي» قبلها إن احتجت.
     </p>
   );
@@ -919,7 +919,7 @@ function AccountMenu({ profile, isAdmin, canFeedback, canSms, recovery, onPick, 
         <IconChip name="spark" size={18} className="sm" />
         <span className="min-w-0 flex-1">
           <b className="block text-sm text-teal-900">التحليل الذكي لكل حساباتك</b>
-          <span className="block text-xs text-ink-600">رحلاتك ومشاريعك وبيتك وفواتيرك في نظرة وحدة</span>
+          <span className="block text-xs text-ink-700">رحلاتك ومشاريعك وبيتك وفواتيرك في نظرة وحدة</span>
         </span>
         <Icon name="forward" size={16} className="text-teal-800" />
       </button>
@@ -1006,7 +1006,7 @@ function AccountMenu({ profile, isAdmin, canFeedback, canSms, recovery, onPick, 
       {onDeleteAccount && (
         <button
           type="button"
-          className="mx-auto block min-h-11 px-3 text-sm font-semibold text-over-700 underline"
+          className="mx-auto block min-h-11 px-3 text-sm font-semibold text-over-600 underline"
           onClick={async () => {
             if (canSms) return onPick("delete");
             const typed = await askText("حذف الحساب نهائي ولا يمكن إرجاعه. تُحذف الأحداث والمشاريع والميزانيات التي أنشأتها لكل المشاركين، ورسائلك وفواتيرك المتزامنة. نزّل نسخة من «تصدير بياناتي» قبلها إن احتجت.\n\nاكتب كلمة «حذف» للتأكيد:", "", { ok: "حذف الحساب" });
