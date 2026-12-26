@@ -38,7 +38,7 @@ const MyTasks=dynamic(()=>import("@/components/projects/MyTasks").then(m=>m.MyTa
 const Bills=dynamic(()=>import("@/components/bills/Bills"),{ssr:false,loading:Loading});
 import {isMonthly,latestMonthKey} from "@/lib/monthly";
 import {watchAutoTheme} from "@/lib/theme";
-import {OUTBOX_KEY,acknowledgeOutbox,enqueue,isNetworkError,parseOutbox,type Outbox} from "@/lib/outbox";
+import {outboxKey,acknowledgeOutbox,enqueue,isNetworkError,parseOutbox,type Outbox} from "@/lib/outbox";
 import {bundleChanged,mergeBundles} from "@/lib/merge";
 import {pushBack} from "@/lib/backStack";
 const DestinationReview=dynamic(()=>import("@/components/bills/DestinationReview"),{ssr:false});
@@ -156,7 +156,7 @@ export default function Home() {
   const inFlight = useRef(0);
   // آخر نسخة متزامنة مع الخادم لكل حدث: «الأساس» للدمج عند إرسال تعديلات حُفظت دون اتصال
   const synced = useRef(new Map<string, EventBundle>());
-  const boxKey = profile && storage.mode === "cloud" ? OUTBOX_KEY + ":" + profile.id : null;
+  const boxKey = outboxKey(storage.mode === "cloud" ? profile?.id ?? null : null);
   const readBox = useCallback((): Outbox => { try { return boxKey ? parseOutbox(localStorage.getItem(boxKey)) : {}; } catch { return {}; } }, [boxKey]);
   const writeBox = useCallback((box: Outbox) => { try { if (boxKey) Object.keys(box).length ? localStorage.setItem(boxKey, JSON.stringify(box)) : localStorage.removeItem(boxKey); } catch {} }, [boxKey]);
   const offlineTold = useRef(false);

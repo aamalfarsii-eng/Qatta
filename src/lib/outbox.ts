@@ -40,3 +40,7 @@ export function acknowledgeOutbox(box: Outbox, id: string, sent: OutboxEntry | u
   if (!sent || !box[id] || JSON.stringify(box[id]) !== JSON.stringify(sent)) return box;
   return dequeue(box, id);
 }
+
+export function outboxKey(profileId: string | null): string | null {
+  return profileId ? OUTBOX_KEY + ":" + profileId : null;
+}
