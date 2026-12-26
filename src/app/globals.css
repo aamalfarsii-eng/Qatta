@@ -742,7 +742,8 @@ h1, h2, h3, h4, p, li, figcaption { text-wrap: pretty; }
 .bill-book label {min-width:0;flex:1 1 8rem}
 .bill-book .bill-msg:not(:empty){padding:.8rem;border-radius:.8rem;position:sticky;top:.5rem;z-index:2;background:var(--color-saffron-100);color:var(--color-saffron-800);margin-block:.6rem}
 @media(max-width:480px),(max-height:740px) and (max-width:1023px){
-  .login-compact .benefits {display:none}
+  .login-compact .benefits {display:grid;gap:.25rem;margin-top:.5rem;font-size:.875rem;line-height:1.4}
+  .login-compact .benefits li {margin:0}
   .login-compact .login-art {height:5.5rem;margin-top:.25rem}
   .login-compact .login-card {padding:1rem;margin-top:-1.6rem}
   .login-compact h1 img {max-width:8rem}
@@ -995,3 +996,6 @@ details[open] > summary .summary-chev { transform: translateY(2px) rotate(225deg
 
 /* قفل البصمة: لا يبان شي غير شاشة القفل */
 html.bio-locked body > *:not(.bio-lock) { visibility: hidden; }
+
+/* Avoid fetching separate display and numeral faces just for the login form. */
+.login-compact .title-md, .login-compact .num { font-family: var(--font-sans); }

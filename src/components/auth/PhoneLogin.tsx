@@ -84,7 +84,7 @@ export function PhoneLogin({ storage, onSignedIn, onRegistered, onDemo, initialM
         <span className="aurora"><i /><i /><i /></span>
       </span>
       <div
-        className="login-compact stagger relative mx-auto flex min-h-full w-full max-w-md flex-col justify-center px-6 lg:grid lg:max-w-5xl lg:grid-cols-2 lg:items-center lg:gap-x-14 lg:px-10"
+        className="login-compact relative mx-auto flex min-h-full w-full max-w-md flex-col justify-center px-6 lg:grid lg:max-w-5xl lg:grid-cols-2 lg:items-center lg:gap-x-14 lg:px-10"
         style={{
           paddingTop: "calc(env(safe-area-inset-top) + 2.5rem)",
           paddingBottom: "max(env(safe-area-inset-bottom), 1.5rem)",
@@ -108,7 +108,7 @@ export function PhoneLogin({ storage, onSignedIn, onRegistered, onDemo, initialM
         <div className="login-art relative z-20 mt-4 flex justify-center lg:mt-8"><Mascot mood="hello" size={120} /></div>
         </div>
 
-        <div className="login-card glass dock-in relative z-10 -mt-10 rounded-[28px] lg:mt-0 !bg-surface/90 px-6 pb-6 pt-7 text-ink-900">
+        <div className="login-card glass relative z-10 -mt-10 rounded-[28px] lg:mt-0 !bg-surface/90 px-6 pb-6 pt-7 text-ink-900">
           <Segmented
             value={mode}
             onChange={(m) => {
