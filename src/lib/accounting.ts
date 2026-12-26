@@ -660,8 +660,14 @@ export function settleParticipantShare(bundle: EventBundle, participantId: strin
 export function plannerRoom(bundle: EventBundle): number {
   const cur = bundle.event.baseCurrency;
   const {sum,round2} = money(cur);
-  const allocated = sum(bundle.items.map(i => Math.max(itemPlannedBase(i,cur), itemActualBase(i,cur) ?? 0)));
-  return Math.max(0, round2(computeTotals(bundle).plannedBase - allocated));
+  const totals = computeTotals(bundle);
+  // Honor both the original plan and actual costs plus outstanding commitments.
+  const committed = sum(bundle.items.map(i => {
+    const actual = itemActualBase(i,cur);
+    if (i.status === "paid" && actual != null) return actual;
+    return Math.max(itemPlannedBase(i,cur), actual ?? 0);
+  }));
+  return Math.max(0, round2(totals.plannedBase - Math.max(totals.itemsPlanned, committed)));
 }
 
 export function fitsPlannerRoom(bundle: EventBundle, rows: ExpenseItem[]): boolean {

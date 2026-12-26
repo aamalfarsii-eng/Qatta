@@ -14,3 +14,14 @@ test("trip suggestions exclude contingency and count actual overruns",()=>{
  b.items=[row(6100)];
  assert.equal(plannerRoom(b),0);
 });
+
+test("Abha: paid savings offset overruns without releasing contingency or unspent plan",()=>{
+ const paid=(plan:number, actual:number):ExpenseItem=>({...row(plan,actual), status:"paid"});
+ const b={event:{budgetMode:"top_down",totalBudget:6000,baseCurrency:"SAR",contingencyPercent:10},participants:[],items:[paid(2100,1980),paid(2400,2550),paid(300,240),paid(60,60),row(450)]} as unknown as EventBundle;
+ assert.equal(plannerRoom(b),690);
+ assert.equal(fitsPlannerRoom(b,[row(690.01)]),false);
+ b.items[1]=paid(2400,2700);
+ assert.equal(plannerRoom(b),570);
+ b.items[4]=row(450,100);
+ assert.equal(plannerRoom(b),570);
+});
