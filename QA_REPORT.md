@@ -1,3 +1,6 @@
+## 26 ديسمبر 2026 | Q01: offer account-bound opt-in import of user-created demo events
+Q01 سبعة تحققات Node معزولة لتبديل المالك وتجديد رمز المشاركة وثبات الضيف والأصل ورفض حدث مفقود أو حساب آخر. لم يُختبر التسجيل الفعلي أو الحفظ الجزئي أو البناء.
+
 ## 26 ديسمبر 2026 | Q02: validate amount before manual item submission
 Q02 نجحت 8 حالات Node معزولة لشرط الحفظ. يلزم اختبار واجهة Enter والزر والضيف.
 

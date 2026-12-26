@@ -13,7 +13,7 @@ import { SmsCode } from "./SmsCode";
 import { LangSwitch } from "../LangSwitch";
 import { smsLoginEnabled } from "@/lib/smsFlag";
 
-export function PhoneLogin({ storage, onSignedIn, onDemo, initialMode = "signin" }: { storage: StorageAdapter; onSignedIn: (p: Profile) => void; onDemo?: () => void; initialMode?: "signin" | "signup" }) {
+export function PhoneLogin({ storage, onSignedIn, onRegistered, onDemo, initialMode = "signin" }: { storage: StorageAdapter; onSignedIn: (p: Profile) => void; onRegistered?: (p: Profile) => void; onDemo?: () => void; initialMode?: "signin" | "signup" }) {
   const [demo,example]=useState(false);
   const [third,include]=useState(false);
   const [country, setCountry] = useState(DEFAULT_COUNTRY_CODE);
@@ -66,7 +66,7 @@ export function PhoneLogin({ storage, onSignedIn, onDemo, initialMode = "signin"
     setError(null);
     setErrorField(null);
     try {
-      onSignedIn(mode === "signup" ? await storage.signUp(normalized, password, name) : await storage.signIn(normalized, password));
+      (mode === "signup" ? onRegistered ?? onSignedIn : onSignedIn)(mode === "signup" ? await storage.signUp(normalized, password, name) : await storage.signIn(normalized, password));
     } catch (e) {
       const msg = e instanceof Error ? e.message : "حدث خطأ";
       fail(null, msg);

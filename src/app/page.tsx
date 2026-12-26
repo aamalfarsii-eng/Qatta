@@ -14,7 +14,9 @@ import type { TalkFocus } from "@/lib/talkCore";
 import { useToast } from "@/components/ui";
 import { MascotLoader } from "@/components/art/Mascot";
 import { copyEventPlan,createEventBundle, touch, type NewEventInput } from "@/lib/factory";
-import { DEMO_KEY } from "@/lib/demo";
+import { signupBundle } from "@/lib/signupBundle";
+import { shareToken } from "@/lib/ids";
+import { DEMO_KEY, type DemoDb } from "@/lib/demo";
 import { exitDemo, getDemoStorage, getStorage, summarize } from "@/lib/storage";
 import { runHousekeeping } from "@/lib/housekeeping";
 import { clearPlanSnapshot, warmPlan } from "@/lib/planCache";
@@ -321,6 +323,7 @@ export default function Home() {
   const createEvent = async (input: NewEventInput) => {
     if (!profile) return;
     const b = createEventBundle(profile, input);
+    if (demo) sessionStorage.setItem("qatta-created:" + b.event.id, profile.id);
     setEvents((xs) => [summarize(b, profile), ...xs]);
     setBundle(b);
     window.history.replaceState(window.history.state, "", `?event=${b.event.id}`);
@@ -384,9 +387,45 @@ export default function Home() {
   };
 
   const draftKey = "qatta-demo-signup-draft";
+  const [importing, setImporting] = useState(false);
+  const [revision, redrawDraft] = useState(0);
+  const ownerKey = draftKey + ":owner";
+  function draftsFor(account: Profile) {
+    try {
+      if (sessionStorage.getItem(ownerKey) !== account.id) return [];
+      const db: DemoDb = JSON.parse(sessionStorage.getItem(draftKey) || "null");
+      return Object.values(db.bundles).filter(b => sessionStorage.getItem("qatta-created:" + b.event.id) === db.currentProfileId);
+    } catch { return []; }
+  }
+  async function importDraft(account: Profile, id: string) {
+    if (importing || !draftsFor(account).some(b => b.event.id === id)) return;
+    setImporting(true);
+    try {
+      const db: DemoDb = JSON.parse(sessionStorage.getItem(draftKey)!);
+      const copy = signupBundle(db, id, account, shareToken());
+      if (!copy || (storage.otp && await storage.otp.needsVerify())) {
+        notify("تحقق من الحساب وبيانات التجربة قبل النقل.");
+        return;
+      }
+      if (await storage.getBundle(id)) {
+        notify("يوجد حدث بنفس المعرّف. لم نستبدل بياناته.");
+        return;
+      }
+      await storage.saveBundle(copy);
+      sessionStorage.removeItem("qatta-created:" + id);
+      if (!draftsFor(account).length) {
+        sessionStorage.removeItem(draftKey);
+        sessionStorage.removeItem(ownerKey);
+      }
+      redrawDraft(n => n + 1);
+      await refreshEvents(account);
+      notify("تم نقل الحدث إلى حسابك.");
+    } catch { notify("تعذّر إكمال النقل. احتفظ بهذا التبويب وتحقق من قائمة الأحداث."); }
+    finally { setImporting(false); }
+  }
   const enterDemo = () => {
     const draft = sessionStorage.getItem(draftKey);
-    if (draft && !localStorage.getItem(DEMO_KEY)) {
+    if (draft && !sessionStorage.getItem(ownerKey) && !localStorage.getItem(DEMO_KEY)) {
       localStorage.setItem(DEMO_KEY, draft);
       sessionStorage.removeItem(draftKey);
     }
@@ -451,14 +490,30 @@ export default function Home() {
     );
   }
 
-  if (!profile) return <PhoneLogin key={loginMode} initialMode={loginMode} storage={storage} onSignedIn={setProfile} onDemo={enterDemo} />;
+  if (!profile) return <PhoneLogin key={loginMode} initialMode={loginMode} storage={storage} onSignedIn={setProfile} onRegistered={account => {
+    if (loginMode === "signup" && sessionStorage.getItem(draftKey) && !sessionStorage.getItem(ownerKey)) {
+      sessionStorage.setItem(ownerKey, account.id);
+      if (!draftsFor(account).length) {
+        sessionStorage.removeItem(ownerKey);
+        sessionStorage.removeItem(draftKey);
+      }
+    }
+    setProfile(account);
+  }} onDemo={enterDemo} />;
   if (verifyPhone && storage.otp) return <VerifyPhone otp={storage.otp} profile={profile} onVerified={() => setVerifyPhone(false)} onSignOut={() => void signOut()} />;
 
   return (
     <>
+      {!demo && !bundle && draftsFor(profile).map(b => (
+        <div key={b.event.id + revision} className="p-3 text-center">
+          <button type="button" disabled={importing} className="min-h-11 rounded-xl bg-teal-700 px-4 text-white"
+            onClick={() => void importDraft(profile, b.event.id)}>نقل «{b.event.name}» مع بيانات المشاركين إلى حسابي</button>
+          <p>المسودة مؤقتة حتى إغلاق التبويب. لا تُنقل التعديلات على الأمثلة الجاهزة.</p>
+        </div>
+      ))}
       {demo && (
         <div role="status" className="sticky top-0 z-40 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 bg-saffron-100 px-4 py-2 text-center text-sm text-saffron-800" style={{ paddingTop: "max(env(safe-area-inset-top), 0.5rem)" }}>
-          <span>عند التسجيل تبقى التجربة مؤقتًا في هذا التبويب فقط. ارجع عبر زر التجربة. الخروج يمسح التجربة.</span>
+          <span>يمكنك نقل الأحداث الجديدة بعد التسجيل في هذا التبويب فقط. التعديلات على الأمثلة لا تنتقل. الخروج يمسح التجربة.</span>
           <button type="button" className="min-h-11 rounded-full bg-teal-700 px-4 font-semibold text-white" onClick={() => leaveDemo("signup")}>أنشئ حسابًا</button>
           <button type="button" className="min-h-11 px-2 font-semibold underline" onClick={() => leaveDemo("signin")}>خروج من التجربة</button>
         </div>
