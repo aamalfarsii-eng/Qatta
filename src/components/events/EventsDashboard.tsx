@@ -32,9 +32,9 @@ import { alertsByEvent, dashboardAlerts, warrantyAlerts, type Alert, type Warran
 import { getStorage } from "@/lib/storage";
 import { LEGACY_LOCAL_KEY, legacyExport, legacySummary, type LegacySummary } from "@/lib/legacyLocal";
 import { LangSwitch } from "../LangSwitch";
-import { disablePush, enablePush, pushState, type PushState } from "@/lib/push";
+import { disablePush, enablePush, pushState, testPush, type PushState } from "@/lib/push";
 import { getSupabase } from "@/lib/supabase";
-import { getLang } from "@/lib/i18n";
+import { getLang, langHeaders } from "@/lib/i18n";
 import { PLAN_ADD_EVENT } from "@/components/plan/planEvents";
 import { InsightsPanel } from "../insights/InsightsPanel";
 import { ALERT_KINDS, readAlertPrefs, writeAlertPrefs, type AlertPrefs } from "@/lib/alertPrefs";
@@ -1083,13 +1083,24 @@ function DevicePush() {
   const [state, setState] = useState<PushState | "loading">("loading");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
+  const [note, setNote] = useState("");
   const db = getSupabase();
   useEffect(() => { void pushState().then(setState).catch(() => setState("unsupported")); }, []);
   if (!db || state === "loading" || state === "unconfigured") return null;
   const toggle = async () => {
-    setBusy(true); setErr("");
+    setBusy(true); setErr(""); setNote("");
     try { setState(state === "on" ? await disablePush(db) : await enablePush(db, getLang())); }
     catch { setErr("تعذّر تفعيل الإشعارات الآن. حاول مرة ثانية."); }
+    finally { setBusy(false); }
+  };
+  const test = async () => {
+    setBusy(true); setErr(""); setNote("");
+    try {
+      const r = await testPush(db, langHeaders());
+      if (r === "sent") setNote("أُرسل إشعار تجريبي. إذا لم يظهر خلال دقيقة فراجع إذن الإشعارات في إعدادات جوالك.");
+      else if (r === "wait") setNote("انتظر عشر ثوانٍ ثم جرّب مرة ثانية.");
+      else { setState(await disablePush(db)); setErr("انتهى اشتراك هذا الجهاز. اضغط «تفعيل» لتجديده."); }
+    } catch { setErr("تعذّر إرسال الإشعار التجريبي الآن. حاول مرة ثانية."); }
     finally { setBusy(false); }
   };
   return (
@@ -1103,7 +1114,13 @@ function DevicePush() {
           <Button size="sm" variant={state === "on" ? "secondary" : "primary"} disabled={busy} onClick={() => void toggle()}>{busy ? "لحظة…" : state === "on" ? "إيقاف" : "تفعيل"}</Button>
         ) : null}
       </div>
-      {state === "on" && <p className="text-xs font-semibold text-save-600">مفعّلة على هذا الجهاز</p>}
+      {state === "on" && (
+        <div className="flex flex-wrap items-center justify-between gap-x-3">
+          <p className="text-xs font-semibold text-save-600">مفعّلة على هذا الجهاز</p>
+          <button type="button" className="press min-h-11 text-sm font-semibold text-teal-700 underline" disabled={busy} onClick={() => void test()}>أرسل إشعارًا تجريبيًا</button>
+        </div>
+      )}
+      {note && <p role="status" className="text-xs text-ink-500">{note}</p>}
       {state === "denied" && <p className="text-xs text-over-600">الإشعارات محظورة لهذا الموقع. فعّلها من إعدادات المتصفح ثم ارجع هنا.</p>}
       {state === "unsupported" && <p className="text-xs text-ink-500">هذا المتصفح لا يدعم الإشعارات. في آيفون: أضف حسبة للشاشة الرئيسية ثم افتحها من الأيقونة.</p>}
       {err && <p role="alert" className="text-xs text-over-600">{err}</p>}

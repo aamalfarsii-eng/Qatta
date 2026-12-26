@@ -1,7 +1,7 @@
 import * as webpush from "web-push";
 import { createClient } from "@supabase/supabase-js";
 import { cleanEnvValue } from "@/lib/supabase";
-import { pushMessage } from "@/lib/push";
+import { pushEndpointOk, pushMessage } from "@/lib/push";
 
 export const runtime = "nodejs";
 
@@ -20,12 +20,12 @@ export async function POST(req: Request) {
     const { data: job, error } = await db.rpc("push_job", { s: secret, n: id });
     if (error) return fail(error.code === "42501" ? 403 : 503);
     if (!job) return Response.json({ sent: 0 });
-    webpush.setVapidDetails(cleanEnvValue(process.env.VAPID_SUBJECT) || "mailto:support@allinlingo.com", pub, priv);
+    webpush.setVapidDetails(cleanEnvValue(process.env.VAPID_SUBJECT) || "mailto:hello@allinlingo.com", pub, priv);
     const gone: string[] = [];
     let sent = 0;
-    await Promise.all((job.subs as { endpoint: string; p256dh: string; auth: string; lang: string }[]).map(async (s) => {
+    await Promise.all((job.subs as { endpoint: string; p256dh: string; auth: string; lang: string }[]).filter((s) => pushEndpointOk(s.endpoint)).map(async (s) => {
       try {
-        await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, JSON.stringify(pushMessage(job, s.lang)), { TTL: 86400, urgency: "normal" });
+        await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, JSON.stringify(pushMessage(job, s.lang)), { TTL: 86400, urgency: "normal", timeout: 8000 });
         sent++;
       } catch (e) {
         const code = (e as { statusCode?: number }).statusCode;

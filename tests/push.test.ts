@@ -2,11 +2,13 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createECDH, randomBytes } from "node:crypto";
 import * as webpush from "web-push";
-import { pushMessage, vapidKeyBytes } from "../src/lib/push.ts";
+import { readFileSync } from "node:fs";
+import { runInNewContext } from "node:vm";
+import { PUSH_USER_KEY, pushEndpointOk, pushMessage, pushTarget, syncPush, vapidKeyBytes } from "../src/lib/push.ts";
 
 test("نص الإشعار: العربي كما هو، والإنجليزي بعنوان عام، والرابط يفتح الحدث", () => {
   const job = { title: "أحمد في رحلة أبها", body: "وصلت الفاتورة", kind: "message", event_id: "e1" };
-  assert.deepEqual(pushMessage(job, "ar"), { title: "أحمد في رحلة أبها", body: "وصلت الفاتورة", url: "/?event=e1", tag: "e1" });
+  assert.deepEqual(pushMessage(job, "ar"), { title: "أحمد في رحلة أبها", body: "وصلت الفاتورة", url: "/?event=e1&talk=chat", tag: "e1" });
   const en = pushMessage(job, "en");
   assert.equal(en.title, "New message"); assert.equal(en.body, "أحمد في رحلة أبها · وصلت الفاتورة");
   assert.equal(pushMessage({ ...job, event_id: null, body: "x".repeat(400) }, "ar").body.length, 240);
@@ -23,4 +25,70 @@ test("مفتاح VAPID العام يتحول لبايتات، والطلب ال�
   const req = webpush.generateRequestDetails(sub, JSON.stringify(msg), { vapidDetails: { subject: "mailto:a@b.co", publicKey: keys.publicKey, privateKey: keys.privateKey }, TTL: 60 });
   assert.equal(req.method, "POST"); assert.match(String(req.headers.Authorization), /^vapid t=/);
   assert.equal(req.headers["Content-Encoding"], "aes128gcm"); assert.ok((req.body as Buffer).length > 50);
+});
+
+test("رابط الإشعار يفتح المحادثة أو الاقتراحات، ولا نرسل إلا لخوادم الإشعارات المعروفة", () => {
+  assert.deepEqual(pushTarget(pushMessage({ title: "", body: "", kind: "suggestion", event_id: "e1" }, "ar").url), { event: "e1", talk: "ideas" });
+  assert.deepEqual(pushTarget("https://q.test/?event=e1&talk=evil"), { event: "e1" });
+  assert.equal(pushTarget("/"), null);
+  assert.ok(pushEndpointOk("https://fcm.googleapis.com/fcm/send/a")); assert.ok(pushEndpointOk("https://web.push.apple.com/a"));
+  assert.ok(pushEndpointOk("https://updates.push.services.mozilla.com/wpush/v2/a")); assert.ok(pushEndpointOk("https://wns2-am3p.notify.windows.com/w/?token=a"));
+  for (const bad of ["http://fcm.googleapis.com/a", "https://169.254.169.254/a", "https://fcm.googleapis.com.evil.test/a", "https://localhost/a", "https://fcm.googleapis.com:8443/a", "x"]) assert.ok(!pushEndpointOk(bad), bad);
+});
+
+function device(opts: { owner?: string; endpoint?: string; key?: string; saveCode?: (endpoint: string) => string | undefined }) {
+  const keys = webpush.generateVAPIDKeys();
+  process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY = keys.publicKey;
+  let n = 0;
+  const saved: string[] = [], dropped: string[] = [], disk = new Map<string, string>(opts.owner ? [[PUSH_USER_KEY, opts.owner]] : []);
+  const make = (endpoint: string, key: string) => ({ endpoint, options: { applicationServerKey: vapidKeyBytes(key).buffer }, toJSON: () => ({ keys: { p256dh: "p", auth: "a" } }), unsubscribe: async () => { dropped.push(endpoint); sub = null; return true; } });
+  let sub: ReturnType<typeof make> | null = opts.endpoint ? make(opts.endpoint, opts.key ?? keys.publicKey) : null;
+  const reg = { pushManager: { getSubscription: async () => sub, subscribe: async () => (sub = make("new" + ++n, keys.publicKey)) } };
+  const store = { getItem: (k: string) => disk.get(k) ?? null, setItem: (k: string, v: string) => void disk.set(k, v), removeItem: (k: string) => void disk.delete(k) };
+  const def = (k: string, value: unknown) => Object.defineProperty(globalThis, k, { value, configurable: true, writable: true });
+  def("Notification", { permission: "granted" }); def("localStorage", store); def("navigator", { serviceWorker: { getRegistration: async () => reg } });
+  def("window", { PushManager: 1, Notification: 1 });
+  const db = { from: () => ({ upsert: async (r: { endpoint: string }) => { const code = opts.saveCode?.(r.endpoint); if (!code) saved.push(r.endpoint); return { error: code ? { code } : null }; } }) };
+  return { run: (user: string) => syncPush(db as never, user, "ar").finally(() => { for (const k of ["window", "Notification", "localStorage"]) delete (globalThis as Record<string, unknown>)[k]; }), saved, dropped, owner: () => disk.get(PUSH_USER_KEY) };
+}
+
+test("عند الفتح: اشتراك سقط أو تغيّر مفتاحه يتجدد ويُحفظ، ومن لم يفعّل لا يُشترك", async () => {
+  let d = device({ owner: "u1" }); await d.run("u1"); assert.deepEqual(d.saved, ["new1"]);
+  d = device({ owner: "u1", endpoint: "old" }); await d.run("u1"); assert.deepEqual([d.saved, d.dropped], [["old"], []]);
+  d = device({ owner: "u1", endpoint: "old", key: webpush.generateVAPIDKeys().publicKey }); await d.run("u1"); assert.deepEqual([d.saved, d.dropped], [["new1"], ["old"]]);
+  d = device({}); await d.run("u1"); assert.deepEqual([d.saved, d.owner()], [[], undefined]);
+});
+
+test("اشتراك بقي من حساب سابق على الجهاز يُلغى ولا يُنقل للحساب الجديد", async () => {
+  let d = device({ owner: "u1", endpoint: "old" }); await d.run("u2"); assert.deepEqual([d.saved, d.dropped, d.owner()], [[], ["old"], undefined]);
+  d = device({ endpoint: "old", saveCode: () => "42501" }); await d.run("u2"); assert.deepEqual([d.saved, d.dropped], [[], ["old"]]);
+  d = device({ endpoint: "old" }); await d.run("u1"); assert.deepEqual([d.saved, d.owner()], [["old"], "u1"]);
+  d = device({ endpoint: "old", saveCode: () => "500" }); await d.run("u1"); assert.deepEqual([d.dropped, d.owner()], [[], undefined]);
+});
+
+function worker(pages: { url: string; replies?: boolean }[], ua = "Chrome AppleWebKit") {
+  const log: string[] = [], on: Record<string, (e: unknown) => void> = {};
+  const list = pages.map((p) => ({ url: p.url, visibilityState: "visible", focused: true,
+    focus() { log.push("focus"); return Promise.resolve(this); }, navigate: async (u: string) => { log.push("navigate " + u); },
+    postMessage: (m: { url: string }, ports: { postMessage: (x: string) => void }[]) => { log.push("ask " + m.url); if (p.replies) ports[0].postMessage("ok"); } }));
+  const self = { location: { origin: "https://q.test" }, navigator: { userAgent: ua }, addEventListener: (k: string, f: (e: unknown) => void) => { on[k] = f; },
+    clients: { matchAll: async () => list, openWindow: async (u: string) => { log.push("open " + u); } }, registration: { showNotification: async (t: string) => { log.push("show " + t); } } };
+  class Channel { port1: { onmessage?: () => void } = {}; port2 = { postMessage: () => this.port1.onmessage?.() }; }
+  runInNewContext(readFileSync(new URL("../public/sw.js", import.meta.url), "utf8"), { self, URL, MessageChannel: Channel, setTimeout: (f: () => void) => setTimeout(f, 5), clearTimeout, caches: {} });
+  return async (kind: string, extra: object) => { let p: unknown; on[kind]({ waitUntil: (x: unknown) => { p = x; }, ...extra }); await p; return log; };
+}
+
+test("الضغط على الإشعار: الصفحة المفتوحة تفتح الحدث بنفسها، والقديمة تُنقل، وصفحة المشاركة لا تُمس", async () => {
+  const click = { notification: { close() {}, data: { url: "/?event=e1" } } }, u = "https://q.test/?event=e1";
+  assert.deepEqual(await worker([{ url: "https://q.test/?event=x", replies: true }])("notificationclick", click), ["focus", "ask " + u]);
+  assert.deepEqual(await worker([{ url: "https://q.test/" }])("notificationclick", click), ["focus", "ask " + u, "navigate " + u]);
+  assert.deepEqual(await worker([{ url: "https://q.test/share/abc", replies: true }])("notificationclick", click), ["open " + u]);
+});
+
+test("عرض الإشعار: لا يظهر والتطبيق أمام المستخدم إلا التجريبي، وفي سفاري يظهر دائمًا", async () => {
+  const push = (d: object) => ({ data: { json: () => d } }), open = [{ url: "https://q.test/" }];
+  assert.deepEqual(await worker(open)("push", push({ title: "a" })), []);
+  assert.deepEqual(await worker(open)("push", push({ title: "a", always: true })), ["show a"]);
+  assert.deepEqual(await worker(open, "iPhone AppleWebKit Safari")("push", push({ title: "a" })), ["show a"]);
+  assert.deepEqual(await worker([])("push", push({ title: "a" })), ["show a"]);
 });
