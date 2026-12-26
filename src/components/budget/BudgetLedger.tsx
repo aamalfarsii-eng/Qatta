@@ -230,7 +230,7 @@ function LedgerRow({
   return (
     <li data-item={item.id} className={cx("px-4 py-3", item.status === "paid" && !expanded && "is-done")}>
       <div className="flex items-start justify-between gap-2">
-        <button className="min-w-0 flex-1 text-start" onClick={onToggleExpand} aria-expanded={expanded}>
+        <button className="min-h-11 min-w-0 flex-1 text-start" onClick={onToggleExpand} aria-expanded={expanded}>
           <p className="truncate text-sm font-medium">{item.title}</p>
           <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-ink-500">
             {item.vendor && <span>{item.vendor}</span>}
@@ -242,6 +242,7 @@ function LedgerRow({
           </p>
         </button>
         <button
+          className="min-h-11 min-w-11"
           disabled={readOnly}
           onClick={() => {
             const next = NEXT_STATUS[item.status];

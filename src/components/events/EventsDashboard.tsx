@@ -200,7 +200,7 @@ export function EventsDashboard({ openBills,
         {showList && !loading && !showArchive && <AlertsCard events={listed} onOpen={onOpen} owner={profile.id} openBills={openBills} />}
         {showList && !loading && listed.length === 0 && !showArchive && (
           <EmptyState art={<Mascot mood="hello" size={150} className="mx-auto" />} title={EMPTY[listKind].title}>
-            {EMPTY[listKind].body}
+            <p>{EMPTY[listKind].body}</p>
             <Button className="mx-auto mt-4 flex" onClick={() => setCreating(listKind)}>
               <Icon name="plus" size={16} /> {NEW_LABEL[listKind]}
             </Button>

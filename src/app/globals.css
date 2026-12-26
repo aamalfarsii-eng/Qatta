@@ -26,7 +26,7 @@
   --color-surface: #ffffff;
   --color-over-600: #c2412d;
   --color-over-50: #fdf0ed;
-  --color-save-600: #23845a;
+  --color-save-600: #176742;
   --color-save-50: #eaf6ef;
   /* خطوط المعرض: المسيري للعناوين (خط فني مستدير)، وIBM Plex Sans Arabic للنص (عرضه مضبوط فما يطلع برا المربعات)،
      والأرقام بـ Readex Pro حتى تبقى المبالغ واضحة ومحاذية */
@@ -65,7 +65,7 @@ html { background: var(--color-sand-50); color-scheme: light; transition: backgr
   /* أساس مشترك للثيمات الفاتحة (حتى تعمل المعاينة داخل ثيم داكن) */
   color-scheme: light;
   --color-surface: #ffffff;
-  --color-over-50: #fdf0ed; --color-over-600: #c2412d; --color-save-50: #eaf6ef; --color-save-600: #23845a;
+  --color-over-50: #fdf0ed; --color-over-600: #c2412d; --color-save-50: #eaf6ef; --color-save-600: #176742;
   --surface-rgb: 255 255 255;
   --hairline: rgb(255 255 255 / 0.95);
 }
