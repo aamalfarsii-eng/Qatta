@@ -38,7 +38,7 @@ const MyTasks=dynamic(()=>import("@/components/projects/MyTasks").then(m=>m.MyTa
 const Bills=dynamic(()=>import("@/components/bills/Bills"),{ssr:false,loading:Loading});
 import {isMonthly,latestMonthKey} from "@/lib/monthly";
 import {watchAutoTheme} from "@/lib/theme";
-import {OUTBOX_KEY,dequeue,enqueue,isNetworkError,parseOutbox,type Outbox} from "@/lib/outbox";
+import {OUTBOX_KEY,acknowledgeOutbox,enqueue,isNetworkError,parseOutbox,type Outbox} from "@/lib/outbox";
 import {bundleChanged,mergeBundles} from "@/lib/merge";
 import {pushBack} from "@/lib/backStack";
 const DestinationReview=dynamic(()=>import("@/components/bills/DestinationReview"),{ssr:false});
@@ -165,6 +165,13 @@ export default function Home() {
   const sendQueued = useCallback(async (id: string, latest?: EventBundle): Promise<EventBundle | null> => {
     const box = readBox();
     const entry = box[id];
+    const acknowledge = () => {
+      const current = readBox();
+      const next = acknowledgeOutbox(current, id, entry);
+      if (next === current) return false;
+      writeBox(next);
+      return true;
+    };
     if (!entry && !latest) return null;
     const mine = latest ?? entry!.mine;
     const base = entry ? entry.base : synced.current.get(id) ?? null;
@@ -172,16 +179,16 @@ export default function Home() {
     // حدث أُنشئ دون اتصال ولم يصل الخادم قط: يُرسل كما هو
     if (!theirs && !base) {
       await storage.saveBundle(mine);
-      writeBox(dequeue(readBox(), id));
+      if (!acknowledge()) return null;
       synced.current.set(id, mine);
       offlineTold.current = false;
       notify("أُرسل «" + mine.event.name + "» المحفوظ على جهازك.");
       return mine;
     }
-    if (!theirs) { writeBox(dequeue(readBox(), id)); notify("لم يعد الحدث «" + mine.event.name + "» متاحًا، فلم تُرسل تعديلاته المحفوظة على جهازك."); return null; }
+    if (!theirs) { acknowledge(); notify("لم يعد الحدث «" + mine.event.name + "» متاحًا، فلم تُرسل تعديلاته المحفوظة على جهازك."); return null; }
     const { bundle: merged, conflicts } = base ? mergeBundles(base, mine, theirs!) : { bundle: mine, conflicts: [] };
     await storage.saveBundle(merged);
-    writeBox(dequeue(readBox(), id));
+    if (!acknowledge()) return null;
     synced.current.set(id, merged);
     offlineTold.current = false;
     notify(conflicts.length ? `أُرسلت تعديلاتك المحفوظة ودُمجت مع تعديلات الآخرين. ${conflicts.length} تعارض اعتُمد فيه الأحدث، راجعه.` : "أُرسلت تعديلاتك المحفوظة على جهازك.");
