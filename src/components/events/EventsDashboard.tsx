@@ -36,7 +36,7 @@ import { homeCurrency } from "@/lib/homeCurrency";
 import { getStorage } from "@/lib/storage";
 import { LEGACY_LOCAL_KEY, legacyExport, legacySummary, type LegacySummary } from "@/lib/legacyLocal";
 import { LangSwitch } from "../LangSwitch";
-import { disablePush, enablePush, pushState, testPush, type PushState } from "@/lib/push";
+import { disablePush, enablePush, plainNotification, pushState, reportPush, testPush, type PushState } from "@/lib/push";
 import { getSupabase } from "@/lib/supabase";
 import { getLang, langHeaders } from "@/lib/i18n";
 import { PLAN_ADD_EVENT } from "@/components/plan/planEvents";
@@ -904,10 +904,6 @@ const ACCOUNT_TITLES: Record<AccountView, string> = { menu: "حسابي", theme:
 function AccountMenu({ profile, isAdmin, canFeedback, canSms, recovery, onPick, onSignOut, onExport, onDeleteAccount }: { profile: Profile; isAdmin: boolean; canFeedback: boolean; canSms: boolean; recovery?: EmailRecovery; onPick: (v: AccountView) => void; onSignOut: () => void; onExport?: () => Promise<void>; onDeleteAccount?: () => Promise<void> }) {
   const row = "press flex w-full items-center gap-3 px-4 py-3.5 text-start text-sm font-semibold hover:bg-surface/60";
   const [exporting, setExporting] = useState(false);
-  const [canEmail, setCanEmail] = useState(false);
-  useEffect(() => {
-    void recovery?.ready().then(setCanEmail);
-  }, [recovery]);
   return (
     <div className="space-y-4">
       <div className="hero-bg flex items-center gap-3 rounded-[20px] p-4 text-white">
@@ -961,7 +957,7 @@ function AccountMenu({ profile, isAdmin, canFeedback, canSms, recovery, onPick, 
             <span className="flex-1">الدخول برسالة SMS</span>
           </button>
         )}
-        {canEmail && (
+        {recovery && (
           <button className={row} onClick={() => onPick("email")}>
             <IconChip name="key" size={18} className="sm" />
             <span className="flex-1">بريد الاستعادة</span>
@@ -1122,26 +1118,42 @@ function DevicePush() {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [note, setNote] = useState("");
+  /** ننتظر جواب صاحب الجهاز: هل ظهر الإشعار؟ أندرويد لا يخبرنا بذلك */
+  const [ask, setAsk] = useState<"push" | "plain" | null>(null);
+  const android = /Android/i.test(navigator.userAgent);
   const db = getSupabase();
   useEffect(() => { void pushState().then(setState).catch(() => setState("unsupported")); }, []);
   if (!db || state === "loading" || state === "unconfigured") return null;
   const toggle = async () => {
-    setBusy(true); setErr(""); setNote("");
+    setBusy(true); setErr(""); setNote(""); setAsk(null);
     try { setState(state === "on" ? await disablePush(db) : await enablePush(db, getLang())); }
     catch { setErr("تعذّر تفعيل الإشعارات الآن. حاول مرة ثانية."); }
     finally { setBusy(false); }
   };
   const test = async () => {
-    setBusy(true); setErr(""); setNote("نرسل الإشعار وننتظر وصوله لجوالك…");
+    setBusy(true); setErr(""); setAsk(null); setNote("نرسل الإشعار وننتظر وصوله لجوالك…");
     try {
       const r = await testPush(db, langHeaders(), getLang());
       setNote("");
-      if (r === "shown") setNote("وصل الإشعار، وهو الآن في قائمة إشعارات جهازك.");
+      if (r === "shown" && android) setAsk("push");
+      else if (r === "shown") setNote("وصل الإشعار، وهو الآن في قائمة إشعارات جهازك.");
       else if (r === "blocked") setErr("وصل الإشعار، لكن المتصفح منع عرضه. فعّل إشعاراته من إعدادات الجوال ← التطبيقات ← المتصفح ← الإشعارات.");
       else if (r === "lost") setErr("أُرسل الإشعار ولم يصل لهذا الجهاز، فجدّدنا اشتراكه. انتظر عشر ثوانٍ وجرّب مرة ثانية. إن تكرر، فتأكد من الإنترنت ومن أن توفير البطارية لا يوقف المتصفح.");
       else if (r === "wait") setNote("انتظر عشر ثوانٍ ثم جرّب مرة ثانية.");
       else { setState(await disablePush(db)); setErr("انتهى اشتراك هذا الجهاز. اضغط «تفعيل» لتجديده."); }
     } catch { setNote(""); setErr("تعذّر إرسال الإشعار التجريبي الآن. حاول مرة ثانية."); }
+    finally { setBusy(false); }
+  };
+  const answer = async (seen: boolean) => {
+    const way = ask!;
+    setBusy(true); setAsk(null);
+    try {
+      const device = await reportPush(db, seen, way);
+      if (seen) setNote(way === "push" ? "ممتاز، الإشعارات شغالة على هذا الجهاز." : "ظهر الإشعار المبسّط. سجّلنا ذلك، ونعدّل إشعارات حسبة لتظهر مثله.");
+      else if (device.installed) setErr("حسبة مثبتة كتطبيق على هذا الجوال، والمتصفح يسلّمه الإشعارات بدل أن يعرضها. افتح إعدادات الجوال ← التطبيقات ← حسبة ← الإشعارات، وفعّلها، ثم جرّب مرة ثانية.");
+      else if (way === "push") { await plainNotification("حسبة", "إشعار مبسّط للتجربة."); setAsk("plain"); }
+      else setErr("متصفحك يستلم الإشعار ولا يعرضه. سجّلنا تفاصيل المتصفح لنبحث عن السبب، ولا تحتاج لتغيير شيء الآن.");
+    } catch { setErr("متصفحك رفض عرض الإشعار. تأكد أن الإشعارات مسموحة لهذا الموقع."); }
     finally { setBusy(false); }
   };
   return (
@@ -1162,7 +1174,16 @@ function DevicePush() {
         </div>
       )}
       {note && <p role="status" className="rounded-xl bg-sand-100 p-3 text-sm leading-relaxed text-ink-900">{note}</p>}
-      {state === "on" && /Android/i.test(navigator.userAgent) && (
+      {ask && (
+        <div role="status" className="space-y-3 rounded-xl bg-sand-100 p-3 text-sm leading-relaxed text-ink-900">
+          <p>{ask === "push" ? "المتصفح استلم الإشعار. اسحب من أعلى الشاشة: هل تشوفه في القائمة؟" : "أرسلنا إشعارًا مبسّطًا. اسحب من أعلى الشاشة: هل ظهر؟"}</p>
+          <div className="grid grid-cols-2 gap-2">
+            <Button size="sm" variant="secondary" onClick={() => void answer(true)}>ظهر</Button>
+            <Button size="sm" variant="secondary" onClick={() => void answer(false)}>ما ظهر</Button>
+          </div>
+        </div>
+      )}
+      {state === "on" && android && (
         <details className="text-sm text-ink-700">
           <summary className="flex min-h-11 cursor-pointer items-center font-semibold text-teal-700">لا يظهر الإشعار فوق الشاشة؟</summary>
           <p className="text-xs leading-relaxed">أندرويد يضع إشعارات المواقع في القائمة فقط، فاسحب من أعلى الشاشة لتراها. لتظهر فوق الشاشة:</p>

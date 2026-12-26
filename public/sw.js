@@ -2,7 +2,7 @@
    - الصفحات: الشبكة أولًا، وعند الانقطاع آخر نسخة محفوظة.
    - ملفات /_next/static: ثابتة بأسماء مختلفة لكل إصدار، فنقرأها من الكاش أولًا.
    - أي طلب لجهة أخرى (Supabase وغيره) أو غير GET يمر كما هو بدون تخزين. */
-const VERSION = "qatta-sw-v4";
+const VERSION = "qatta-sw-v5";
 const SHELL = VERSION + "-shell";
 const STATIC = VERSION + "-static";
 
@@ -68,7 +68,8 @@ self.addEventListener("push", (e) => {
       if (!d.always) return shown;
       // الإشعار التجريبي: نخبر الصفحة هل وصل وعُرض، فيعرف صاحبها أين المشكلة
       const tell = (ok) => list.forEach((c) => c.postMessage({ type: "qatta-push-test", ok }));
-      // قبول المتصفح للإشعار لا يعني ظهوره: نتأكد أنه موجود فعلًا بين إشعارات الجهاز
+      // قبول المتصفح للإشعار لا يعني ظهوره: نتأكد أنه موجود فعلًا بين إشعارات الجهاز.
+      // في أندرويد هذه القائمة تُقرأ من سجل كروم لا من الشاشة، فلا تثبت الظهور، والصفحة تسأل صاحب الجهاز
       const listed = async () => {
         await new Promise((r) => setTimeout(r, 1000));
         return SAFARI || (await self.registration.getNotifications({ tag: d.tag })).length > 0;

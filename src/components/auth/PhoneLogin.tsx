@@ -32,6 +32,8 @@ export function PhoneLogin({ storage, onSignedIn, onRegistered, onDemo, initialM
   const [theming, setTheming] = useState(false);
   const sms = !!storage.otp && smsLoginEnabled();
   const [method, setMethod] = useState<"sms" | "password">(sms ? "sms" : "password");
+  /** «نسيت الرمز السري؟» مفتوحة: تظهر من شاشة الرسالة ومن شاشة الرمز */
+  const [forgot, setForgot] = useState(false);
   const [error, setError] = useState<string | null>(null);
   /** خطأ كل حقل يظهر تحته، وكلها معًا */
   const [fieldErrors, setFieldErrors] = useState<LoginErrors>({});
@@ -78,6 +80,12 @@ export function PhoneLogin({ storage, onSignedIn, onRegistered, onDemo, initialM
     if (typed) onPhone(typed);
     clearEarlyPhone();
   }, []);
+
+  // يُسأل الخادم عند كل فتح، فمن فتح الصفحة قبل تفعيل البريد لا يحتاج تحديثها
+  const openForgot = () => {
+    setForgot(true);
+    if (!mailReady) void storage.recovery?.ready().then(setMailReady);
+  };
 
   const submit = async () => {
     const found = loginErrors(mode, { name, phone, country, password }, MIN_PASSWORD_LENGTH);
@@ -142,7 +150,7 @@ export function PhoneLogin({ storage, onSignedIn, onRegistered, onDemo, initialM
               { value: "signup", label: "حساب جديد" },
               { value: "signin", label: "دخول" },
             ]}
-            className="mb-4 grid w-full grid-cols-2"
+            className="mb-4 w-full [&>button]:flex-1"
           />
           {sms && mode === "signin" && (
             <div className="mb-4 flex justify-center gap-1 text-xs" role="radiogroup" aria-label="طريقة الدخول">
@@ -162,7 +170,8 @@ export function PhoneLogin({ storage, onSignedIn, onRegistered, onDemo, initialM
           )}
           {sms && mode === "signin" && method === "sms" ? (
             <>
-              <SmsCode initialPhone={recovery.phone} otp={storage.otp!} purpose="login" onSignedIn={onSignedIn} onUsePassword={() => setMethod("password")} />
+              <SmsCode initialPhone={recovery.phone} otp={storage.otp!} purpose="login" onSignedIn={onSignedIn} onPhone={onPhone} onUsePassword={() => setMethod("password")} />
+              <button type="button" className="mt-1 min-h-11 w-full text-sm font-semibold text-teal-700" onClick={() => { clearErrors(); openForgot(); setMethod("password"); }}>نسيت الرمز السري؟</button>
               <p className="mt-3 text-center text-xs leading-relaxed text-ink-500">
                 باستخدام حسبة أنت توافق على <a href="/terms" className="font-semibold text-teal-700 underline">الشروط</a> و
                 <a href="/privacy" className="font-semibold text-teal-700 underline">سياسة الخصوصية</a>.
@@ -261,7 +270,7 @@ export function PhoneLogin({ storage, onSignedIn, onRegistered, onDemo, initialM
             </div>
           </Field>
           {mode === "signin" && (
-            <details className="text-sm leading-relaxed" onToggle={(e) => { if (e.currentTarget.open && !mailReady) void storage.recovery?.ready().then(setMailReady); }}>
+            <details className="text-sm leading-relaxed" open={forgot} onToggle={(e) => { if (e.currentTarget.open) openForgot(); else setForgot(false); }}>
               <summary className="cursor-pointer py-3 font-semibold text-teal-700">نسيت الرمز السري؟</summary>
               {recovery.kind === "sms" ? (
                 <>

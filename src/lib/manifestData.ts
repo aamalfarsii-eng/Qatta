@@ -16,6 +16,7 @@ export type AppManifest = {
   background_color: string;
   theme_color: string;
   icons: Icon[];
+  related_applications: { platform: string; url: string }[];
 };
 
 const ICONS: Icon[] = [
@@ -23,6 +24,8 @@ const ICONS: Icon[] = [
   { src: "/icon-512.png?v=5", sizes: "512x512", type: "image/png", purpose: "any" },
   { src: "/icon-512.png?v=5", sizes: "512x512", type: "image/png", purpose: "maskable" },
 ];
+
+export const MANIFEST_EN_PATH = "/manifest-en.webmanifest";
 
 const BASE = {
   start_url: "/",
@@ -32,9 +35,9 @@ const BASE = {
   background_color: "#112e52",
   theme_color: "#112e52",
   icons: ICONS,
+  // يتيح للصفحة أن تعرف أن حسبة مثبتة على الجوال (getInstalledRelatedApps)، فعندها يعرض التطبيق المثبت الإشعارات لا كروم
+  related_applications: ["/manifest.webmanifest", MANIFEST_EN_PATH].map((p) => ({ platform: "webapp", url: "https://qatta.allinlingo.com" + p })),
 };
-
-export const MANIFEST_EN_PATH = "/manifest-en.webmanifest";
 
 export function appManifest(lang: "ar" | "en"): AppManifest {
   if (lang === "en") {
