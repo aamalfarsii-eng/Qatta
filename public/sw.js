@@ -61,10 +61,14 @@ self.addEventListener("push", (e) => {
   e.waitUntil(
     self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((list) => {
       if (!SAFARI && !d.always && list.some((c) => c.visibilityState === "visible" && c.focused)) return;
-      return self.registration.showNotification(d.title || "حسبة", {
-        body: d.body || "", tag: d.tag || undefined, renotify: !!d.tag, icon: "/icon-192.png", badge: "/icon-192.png",
+      const shown = self.registration.showNotification(d.title || "حسبة", {
+        body: d.body || "", tag: d.tag || undefined, renotify: !!d.tag, icon: "/icon-192.png", badge: "/badge-96.png",
         dir: "auto", data: { url: d.url || "/" },
       });
+      if (!d.always) return shown;
+      // الإشعار التجريبي: نخبر الصفحة هل وصل وعُرض، فيعرف صاحبها أين المشكلة
+      const tell = (ok) => list.forEach((c) => c.postMessage({ type: "qatta-push-test", ok }));
+      return shown.then(() => tell(true), () => tell(false));
     }),
   );
 });

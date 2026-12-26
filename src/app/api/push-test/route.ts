@@ -32,9 +32,10 @@ export async function POST(req: Request) {
     const en = req.headers.get(LANG_HEADER) === "en";
     const message = { title: en ? "Hisba" : "حسبة", body: en ? "Notifications work on this device." : "الإشعارات تعمل على هذا الجهاز.", url: "/", tag: "test", always: true };
     try {
-      await webpush.sendNotification({ endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } }, JSON.stringify(message), { TTL: 60, urgency: "high", timeout: 8000 });
+      await webpush.sendNotification({ endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } }, JSON.stringify(message), { TTL: 600, urgency: "high", timeout: 8000 });
     } catch (e) {
       const code = (e as { statusCode?: number }).statusCode;
+      console.error("push-test", code ?? (e as Error).name);
       return fail(code === 404 || code === 410 ? 410 : 502);
     }
     return Response.json({ sent: 1 }, { headers: { "Cache-Control": "no-store" } });
