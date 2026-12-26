@@ -129,28 +129,37 @@ export async function backup(db:IDBDatabase,bills:Bill[],pass:string) {
   const ciphertext=await crypto.subtle.encrypt({name:"AES-GCM",iv},await key(pass,salt),await new Blob([len,meta,...blobs]).arrayBuffer());
   return new Blob(["HSB1",salt,iv,ciphertext],{type:"application/octet-stream"});
 }
-export async function restore(db:IDBDatabase,file:Blob,pass:string,sync?:{id:string;updated:number}) {
+/** يفك النسخة المشفرة ويتحقق من محتواها دون حفظ */
+export async function unpack(file:Blob,pass:string):Promise<{bill:Bill;file?:Blob}[]> {
   if(await file.slice(0,4).text()!=="HSB1") throw Error();
   const raw=await file.arrayBuffer();
   const data=await crypto.subtle.decrypt({name:"AES-GCM",iv:new Uint8Array(raw.slice(20,32))},await key(pass,new Uint8Array(raw.slice(4,20))),raw.slice(32));
   let start=4+new DataView(data).getUint32(0);
   const meta=JSON.parse(new TextDecoder().decode(data.slice(4,start)));
-  const existing=new Map((await list(db)).map(b=>[b.id,b])), rows:Row[]=[];
+  const rows:{bill:Bill;file?:Blob}[]=[];
   if(!Array.isArray(meta)) throw Error();
   for(const {bill,size,type} of meta) {
     if(!Number.isSafeInteger(size)||size<0||size>limit||start+size>data.byteLength||!!bill.filename!==!!size||(size&&!files.includes(type))||
       !/^\d{4}-[A-Z0-9]{7}$/.test(bill.id)||(bill.paper!==undefined&&(typeof bill.paper!=="string"||!/^\d{3,10}$/.test(bill.paper)||Number(bill.paper)<1))||!Array.isArray(bill.products)||!Number.isFinite(bill.updated)||
       ![bill.hash??"",bill.receipt??"",bill.tax??"",bill.vendor,bill.ref,bill.folder,bill.amount,bill.currency,bill.date,bill.notes,bill.filename,...bill.products.flatMap((p:Product)=>[p.name,p.printed??"",p.serial,p.until,p.price??"",p.sku??"",p.barcode??"",p.qty??""])].every(x=>typeof x==="string")) throw Error();
-    if(sync){
-      if(meta.length!==1||bill.id!==sync.id||bill.updated!==sync.updated)throw Error("version");
-      const prior=existing.get(bill.id);
-      if(prior&&prior.updated>=sync.updated){start+=size;continue;}
-      if(prior)bill.paper=prior.paper;
-    }else if(!existing.has(bill.id)){bill.updated=Date.now()}
-    if(sync||!existing.has(bill.id)) rows.push({bill,file:size?new Blob([data.slice(start,start+size)],{type}):undefined});
+    rows.push({bill,file:size?new Blob([data.slice(start,start+size)],{type}):undefined});
     start+=size;
   }
   if(start!==data.byteLength) throw Error();
+  return rows;
+}
+export async function restore(db:IDBDatabase,file:Blob,pass:string,sync?:{id:string;updated:number}) {
+  const meta=await unpack(file,pass);
+  const existing=new Map((await list(db)).map(b=>[b.id,b])), rows:Row[]=[];
+  for(const {bill,file} of meta) {
+    if(sync){
+      if(meta.length!==1||bill.id!==sync.id||bill.updated!==sync.updated)throw Error("version");
+      const prior=existing.get(bill.id);
+      if(prior&&prior.updated>=sync.updated)continue;
+      if(prior)bill.paper=prior.paper;
+    }else if(!existing.has(bill.id)){bill.updated=Date.now()}
+    if(sync||!existing.has(bill.id)) rows.push({bill,file});
+  }
   rows.sort((a,b)=>Number(a.bill.paper||0)-Number(b.bill.paper||0));
   const prev=rows.map(r=>r.bill.paper);
   if(rows.length) await commit(db,rows,sync&&existing.has(sync.id)?"edit":"add",true,!!sync);

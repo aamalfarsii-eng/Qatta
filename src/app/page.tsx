@@ -196,6 +196,16 @@ export default function Home() {
     return merged;
   }, [storage, readBox, writeBox, notify]);
 
+  /**
+   * يعرض نتيجة الدمج إن لم يُكمل المستخدم التعديل في الأثناء. وإن أكمل فتعديله مبني على ما أُرسل لا على الناتج،
+   * فيبقى المُرسل هو الأساس حتى يندمج الحفظ التالي مع تعديلات الآخرين بدل أن يمسحها.
+   */
+  const adopt = useCallback((sent: EventBundle, merged: EventBundle, own = 1) => {
+    const editing = pending.current !== null || inFlight.current > own;
+    synced.current.set(sent.event.id, editing ? sent : merged);
+    if (!editing) setBundle((cur) => (cur?.event.id === merged.event.id ? merged : cur));
+  }, []);
+
   const persist = useCallback(
     (b: EventBundle, failMsg = "تعذّر الحفظ") => {
       inFlight.current += 1;
@@ -205,7 +215,7 @@ export default function Home() {
           // تعديلات سابقة لم تصل: تُدمج مع الخادم بدل الكتابة فوقه
           if (readBox()[b.event.id]) {
             const merged = await sendQueued(b.event.id, b);
-            if (merged && !pending.current) setBundle((cur) => (cur?.event.id === merged.event.id ? merged : cur));
+            if (merged) adopt(b, merged);
           } else {
             // غيري عدّل الحدث نفسه منذ فتحته؟ ندمج بدل أن نمسح تعديله (الحفظ يكتب الحدث كاملًا)
             const base = storage.mode === "cloud" ? synced.current.get(b.event.id) : undefined;
@@ -213,8 +223,7 @@ export default function Home() {
             if (base && theirs && bundleChanged(base, theirs)) {
               const { bundle: merged, conflicts } = mergeBundles(base, b, theirs);
               await storage.saveBundle(merged);
-              synced.current.set(b.event.id, merged);
-              if (!pending.current) setBundle((cur) => (cur?.event.id === merged.event.id ? merged : cur));
+              adopt(b, merged);
               notify(conflicts.length ? `عدّل غيرك هذا الحدث في نفس الوقت. دُمجت التعديلات، و${conflicts.length} تعارض اعتُمد فيه الأحدث.` : "عدّل غيرك هذا الحدث في نفس الوقت، ودُمجت تعديلاته مع تعديلاتك.");
             } else {
               await storage.saveBundle(b);
@@ -239,7 +248,7 @@ export default function Home() {
       saveChain.current = job;
       return job;
     },
-    [storage, notify, readBox, writeBox, sendQueued],
+    [storage, notify, readBox, writeBox, sendQueued, adopt],
   );
 
   // عند عودة الاتصال (وعند بدء التشغيل): إرسال كل ما حُفظ على الجهاز
@@ -251,8 +260,9 @@ export default function Home() {
       saveChain.current = saveChain.current.then(async () => {
         for (const id of ids) {
           try {
+            const mine = readBox()[id]?.mine;
             const merged = await sendQueued(id);
-            if (merged && !pending.current) setBundle((cur) => (cur?.event.id === id ? merged : cur));
+            if (merged) adopt(mine ?? merged, merged, 0);
           } catch (e) {
             if (!isNetworkError(e, navigator.onLine)) notify(e instanceof Error ? e.message : "تعذّر إرسال التعديلات المحفوظة");
             break;
@@ -264,7 +274,7 @@ export default function Home() {
     drain();
     window.addEventListener("online", drain);
     return () => window.removeEventListener("online", drain);
-  }, [boxKey, readBox, sendQueued, notify]);
+  }, [boxKey, readBox, sendQueued, notify, adopt]);
 
   const flush = useCallback(async () => {
     if (saveTimer.current) clearTimeout(saveTimer.current);
@@ -310,6 +320,8 @@ export default function Home() {
     const queued = readBox()[id]?.mine ?? null;
     const cached = queued ?? storage.peekBundle?.(id) ?? null;
     if (queued) setSync("offline");
+    // المعروض من الذاكرة هو أساس أي تعديل يسبق وصول نسخة الخادم، وبدونه يُحفظ فوق تعديلات الآخرين
+    if (cached && !queued && !pending.current && inFlight.current === 0) synced.current.set(id, cached);
     if (cached) {
       show(cached);
       window.scrollTo(0, 0);
