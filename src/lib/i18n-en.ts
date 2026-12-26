@@ -21,6 +21,11 @@ export const EN: Record<string, string> = {
   "لحظة ونكون جاهزين…": "Almost ready…",
 
   // الشريط السفلي واللوحة
+  "المتبقي من الميزانية": "Left in budget", "فوق الميزانية": "Over budget", "فتح": "Open", "آخر شهر": "Latest month",
+  "قائمة المشاريع": "Projects list", "قائمة الأحداث": "Events list", "الأرشيف فارغ": "The archive is empty",
+  "كل الأحداث": "All events", "كل المشاريع": "All projects", "كل المصاريف المشتركة": "All shared expenses",
+  "يظهر كل تنبيه في سطر الحدث أو المشروع نفسه. الإعداد محفوظ على هذا الجهاز.": "Each alert shows on its own event or project row. This setting is saved on this device.",
+  "انتهى موعده": "Ended", "· شهر مقفل": "· Closed month", "الدخل المتوقع": "Expected income",
   "الأحداث": "Events", "المشاريع": "Projects", "الشهري": "Monthly", "حسابي": "Account", "إضافة جديد": "Add new",
   "أحداثك": "Your events", "مشاريعك": "Your projects",
   "مصروف بيتك ومصاريفك المشتركة مع أهلك وربعك، شهراً بشهر.": "Your household spending and costs shared with family and friends, month by month.",
@@ -2580,7 +2585,7 @@ export const EN: Record<string, string> = {
   // الحدث والميزانية
   "مشاركة": "Share",
   "، عدد المشاركين": ", participants:",
-  "عدد المشاركين": "Participants:",
+  "عدد المشاركين": "Participants:", "عدد المشاركين {0}": "Participants: {0}",
   "تعديل الميزانية": "Edit budget",
   "الرصيد الكلي": "Total balance",
   "الرصيد الكلي يشمل الاحتياطي المخصص (": "The total balance includes the reserve (",
