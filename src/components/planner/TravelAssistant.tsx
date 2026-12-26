@@ -5,7 +5,7 @@ import {PlanEditor} from "./PlanEditor";
 import { useEffect, useState } from "react";
 import type { CategoryKey, EventBundle, ExpenseItem } from "@/types/budget";
 import { CATEGORY_ICONS, CATEGORY_KEYS, CATEGORY_LABELS } from "@/types/budget";
-import { computeTotals, unallocatedBudget } from "@/lib/accounting";
+import { computeTotals, plannerRoom, fitsPlannerRoom } from "@/lib/accounting";
 import { formatMoney } from "@/lib/format";
 import { getSupabase } from "@/lib/supabase";
 import {
@@ -37,7 +37,7 @@ export function TravelAssistant({ owner,bundle, onAdd }: { owner:string;bundle: 
   const { event, items, participants } = bundle;
   const cur = event.baseCurrency;
   const totals = computeTotals(bundle);
-  const suggested = event.budgetMode === "top_down" ? unallocatedBudget(bundle) : Math.max(0, totals.remainingBudget);
+  const suggested = event.budgetMode === "top_down" ? plannerRoom(bundle) : Math.max(0, totals.plannedBase - totals.actualTotal);
 
   const [status, setStatus] = useState<Status>(null);
   const [destination, setDestination] = useState("");
@@ -171,6 +171,7 @@ export function TravelAssistant({ owner,bundle, onAdd }: { owner:string;bundle: 
     const fresh = ids.filter((id) => !added.has(id));
     const rows = planItemsToExpenses(event, plan, fresh);
     if (!rows.length) return;
+    if (!fitsPlannerRoom(bundle, rows)) { void tell("المبلغ يتجاوز المتاح دون الاحتياطي. عدّل الخطة أو الميزانية أولًا."); return; }
     onAdd(rows);
     const marked=new Set([...added,...fresh]);setAdded(marked);if(active)void keep(plan,false,marked);
   };
@@ -205,7 +206,7 @@ export function TravelAssistant({ owner,bundle, onAdd }: { owner:string;bundle: 
           <Field label="عدد المسافرين">
             <AmountInput value={travelers} onCommit={(v) => setTravelers(v == null ? null : Math.max(1, Math.round(v)))} nullable placeholder="1" />
           </Field>
-          <Field label={`الميزانية (${cur})`} hint="اتركها فاضية لخطة متوسطة">
+          <Field label={`الميزانية (${cur})`} hint={event.budgetMode === "top_down" ? `المتاح دون الاحتياطي ${formatMoney(suggested, cur)}` : "اتركها فاضية لخطة متوسطة"}>
             <AmountInput value={budget} onCommit={setBudget} nullable placeholder="0" />
           </Field>
           <Field label="وش تحبون؟" className="col-span-2" hint="اختياري: طبيعة، تسوق، أطفال، مطاعم حلال، فندق قريب من المترو...">
