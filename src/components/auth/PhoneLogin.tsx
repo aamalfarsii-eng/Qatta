@@ -1,5 +1,6 @@
 "use client";
 
+import { recoveryRoute } from "@/lib/recovery";
 import { Mascot } from "@/components/art/Mascot";
 import { BrandSignature } from "@/components/brand/BrandMark";
 import { useEffect, useState } from "react";
@@ -39,6 +40,7 @@ export function PhoneLogin({ storage, onSignedIn, onRegistered, onDemo, initialM
   const normalized = normalizePhone(phone, country);
   const valid = isValidPhone(normalized);
   const problem = phoneProblem(phone, country);
+  const recovery = recoveryRoute(phone, country, sms, storage.mode === "local");
 
   // إذا كتب الرقم برمز دولة، نحدّث قائمة الدولة تلقائياً
   const onPhone = (raw: string) => {
@@ -137,7 +139,7 @@ export function PhoneLogin({ storage, onSignedIn, onRegistered, onDemo, initialM
           )}
           {sms && mode === "signin" && method === "sms" ? (
             <>
-              <SmsCode otp={storage.otp!} purpose="login" onSignedIn={onSignedIn} onUsePassword={() => setMethod("password")} />
+              <SmsCode initialPhone={recovery.phone} otp={storage.otp!} purpose="login" onSignedIn={onSignedIn} onUsePassword={() => setMethod("password")} />
               <p className="mt-3 text-center text-xs leading-relaxed text-ink-500">
                 باستخدام حسبة أنت توافق على <a href="/terms" className="font-semibold text-teal-700 underline">الشروط</a> و
                 <a href="/privacy" className="font-semibold text-teal-700 underline">سياسة الخصوصية</a>.
@@ -226,6 +228,30 @@ export function PhoneLogin({ storage, onSignedIn, onRegistered, onDemo, initialM
               </button>
             </div>
           </Field>
+          {mode === "signin" && (
+            <details className="text-sm leading-relaxed">
+              <summary className="cursor-pointer py-3 font-semibold text-teal-700">نسيت الرمز السري؟</summary>
+              {recovery.kind === "sms" ? (
+                <>
+                  <p>إذا كان رقمك السعودي مربوطًا بحسابك، يمكنك الدخول برسالة تحقق دون تغيير الرمز السري. لن تُرسل رسالة حتى تطلبها.</p>
+                  <button type="button" disabled={busy} className="min-h-11 font-bold text-teal-700 underline"
+                    onClick={() => {
+                      setPassword("");
+                      setShowPassword(false);
+                      setError(null);
+                      setErrorField(null);
+                      setMethod("sms");
+                    }}>متابعة الدخول برسالة SMS</button>
+                </>
+              ) : (
+                <p>{recovery.kind === "local"
+                  ? "الحساب محلي ولا يدعم الاستعادة برسالة. لا تمسح بيانات المتصفح."
+                  : recovery.kind === "international"
+                  ? "الدخول برسالة متاح للأرقام السعودية المرتبطة فقط. لا تتوفر استعادة ذاتية لهذا الرقم حاليًا."
+                  : "الدخول برسالة غير متاح حاليًا."} إذا حفظت الرمز في مدير كلمات المرور، ابحث عن حِسبة فيه. لا تشارك الرمز مع أحد.</p>
+              )}
+            </details>
+          )}
           {error && !errorField && (
             <p role="alert" className="text-sm font-semibold text-over-600">
               {error}
