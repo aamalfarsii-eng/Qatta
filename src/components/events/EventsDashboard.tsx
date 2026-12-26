@@ -14,7 +14,7 @@ import { currencySymbol, formatAmount, formatDate, formatMoney, parseAmountInput
 import { DEFAULT_COUNTRY_CODE, formatPhoneDisplay, isValidPhone, normalizePhone } from "@/lib/phone";
 import { STUCK_PICK, contactsSupported, isNativeApp, parsePastedPeople, pickContacts, pickProblem, type PickedContact } from "@/lib/contacts";
 import { Mascot, MascotLoader } from "../art/Mascot";
-import { daysLabel, heroStats } from "@/lib/heroStats";
+import { daysLabel, heroStats, sharedTotals } from "@/lib/heroStats";
 import { useCountUp } from "../motion";
 import { Badge, Button, canAutoFocus, Card, EmptyState, Field, Segmented, Select, Sheet, TextInput, cx } from "../ui";
 import { isoLocal } from "@/lib/quickDates";
@@ -24,6 +24,7 @@ import { FeedbackForm } from "../talk/FeedbackForm";
 import { Glyph, Icon, IconChip } from "../Icon";
 import { GlassTabs } from "../GlassTabs";
 import { NavBar } from "../NavBar";
+import { ChipRow, SummaryCard } from "../plan/SummaryCard";
 import { toLatinDigits } from "@/lib/phone";
 import type { OtpAuth } from "@/lib/storage";
 import { SmsCode } from "../auth/SmsCode";
@@ -158,10 +159,11 @@ export function EventsDashboard({ openBills,
                 : "سفرة أو حفلة أو مناسبة: خطّط، وسجّل المدفوع، وقسّم بالعدل."}
           </p>
         </div>
-        {showList && !loading && listed.length > 0 && !showArchive && <HeroPulse events={listed} />}
+        {!isHome && !loading && listed.length > 0 && !showArchive && <HeroPulse events={listed} />}
       </header>
 
-      <main className="pb-nav space-y-5 px-4 pt-3">
+      {/* قسما «الشهري» بنفس الرأس ونفس البطاقة والمسافات، حتى لا تقفز الصفحة عند التبديل */}
+      <main className={cx("pb-nav px-4 pt-3", isHome ? "space-y-4" : "space-y-5")}>
         {isHome && (
           <GlassTabs
             label="أقسام الشهري"
@@ -176,7 +178,21 @@ export function EventsDashboard({ openBills,
         {isHome && !shared && home}
         {projects && !showArchive && projectsTop}
         {showList && loading && <MascotLoader compact />}
-        {showList && showArchive && (
+        {shared && !loading && visibleEvents.length > 0 && (
+          <ChipRow
+            label="قائمة المصاريف المشتركة"
+            chips={[
+              { key: "live", label: "الحالية" },
+              ...(archivedCount > 0 || showArchive ? [{ key: "archive" as const, label: `الأرشيف (${archivedCount})` }] : []),
+            ]}
+            value={showArchive ? "archive" : "live"}
+            onChange={(k) => setShowArchive(k === "archive")}
+            addLabel={NEW_LABEL.monthly}
+            onAdd={() => setCreating("monthly")}
+          />
+        )}
+        {shared && !loading && !showArchive && listed.length > 0 && <SharedSummary events={listed} />}
+        {showList && !shared && showArchive && (
           <div className="flex items-center justify-between gap-2 rounded-2xl bg-sand-100 px-4 py-3">
             <p className="text-sm font-bold text-ink-700"><Icon name="archive" size={16} /> الأرشيف: {archivedCount}</p>
             <Button size="sm" variant="ghost" onClick={() => setShowArchive(false)}>رجوع للقائمة</Button>
@@ -251,7 +267,7 @@ export function EventsDashboard({ openBills,
           );
         })}
         </div>
-        {showList && !showArchive && archivedCount > 0 && (
+        {showList && !shared && !showArchive && archivedCount > 0 && (
           <button type="button" onClick={() => setShowArchive(true)} className="press mx-auto block rounded-full px-4 py-2 text-sm font-semibold text-teal-700 hover:bg-sand-100">
             <Icon name="archive" size={16} /> الأرشيف ({archivedCount})
           </button>
@@ -1133,6 +1149,28 @@ function AlertsCard({ events, onOpen, owner, openBills }: { events: EventSummary
         ))}
       </ul>
     </section>
+  );
+}
+
+/** ملخص المصاريف المشتركة بنفس بطاقة مصروف البيت. أرقام كل مصروف هي أرقام آخر شهر فيه */
+function SharedSummary({ events }: { events: EventSummary[] }) {
+  const s = sharedTotals(events);
+  const money = (v: number) => (s.currency ? formatMoney(v, s.currency) : "—");
+  const left = s.planned - s.spent;
+  return (
+    <SummaryCard
+      title="المصاريف المشتركة"
+      subtitle="آخر شهر لكل مصروف"
+      label="المصروف حتى الآن"
+      value={s.currency ? money(s.spent) : "عملات مختلفة"}
+      pct={s.currency && s.planned > 0 ? Math.min(100, (s.spent / s.planned) * 100) : 0}
+      tiles={[
+        { label: "النشطة", value: s.count, hint: "مصروف مشترك" },
+        { label: "المخطط", value: s.planned > 0 ? money(s.planned) : "—", hint: "لآخر شهر" },
+        { label: "المتبقي", value: s.planned > 0 ? money(left) : "—", hint: "من المخطط" },
+      ]}
+      footer={s.over > 0 && `${s.over} فوق الميزانية`}
+    />
   );
 }
 
