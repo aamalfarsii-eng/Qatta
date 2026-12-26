@@ -7,6 +7,9 @@ import {vendorKey} from "@/lib/projectReport";
 import {money,itemPlannedBase,itemActualBase} from "@/lib/accounting";
 import {ContractPanel} from "./ContractPanel";
 import type {ExpenseItem} from "@/types/budget";
+import {QUOTE_PREFIX,chooseQuote,isQuote,quoteGroups,quoteNotes,quoteNumber,rawQuoteNotes,withQuoteNotes,writeQuote} from "@/lib/quotes";
+import {QuoteCompare} from "./QuoteCompare";
+import {AmountInput} from "../ui";
 import {ProjectAttachment} from "./ProjectAttachment";
 import {useState,useEffect} from "react";
 import {getSupabase} from "@/lib/supabase";
@@ -88,16 +91,23 @@ export function ProjectRecords({updateItems,editItem,bundle,seed,clear,add}:{upd
  const cur=bundle.event.baseCurrency;
  const fmt=(n:number)=>formatMoney(n,cur);
  const sum=money(cur).sum;
- const quote="عرض سعر · ";
- const groups=new Map<string,Entry[]>();
- for(const r of records){
-  if(r.kind!=="proof"||!r.title.startsWith(quote)||r.amount==null)continue;
-  const key=JSON.stringify([r.phase,norm(r.title)]);
-  groups.set(key,[...(groups.get(key)??[]),r]);
+ const quote=QUOTE_PREFIX,quoting=!!draft&&isQuote(draft);
+ // اختيار عرض: يُعلَّم مختارًا والبقية غير مختارة، ولا يُكتب فوق عرض عدّله غيري بعد فتحه
+ async function pickQuote(offers:Entry[],winner:string|null){
+  if(!db||busy)return;
+  setBusy(true);say("");
+  try{
+   for(const {offer,body} of chooseQuote(offers,winner)){
+    const {data,error}=await db.from("project_records").update({body}).eq("id",offer.id).eq("updated_at",offer.updated_at).select("id").maybeSingle();
+    if(error||!data){say("تغيّر أحد العروض أو تعذّر الحفظ. راجع العروض ثم أعد الاختيار.");return}
+   }
+   say(winner?"حُفظ اختيارك. جهّز مسودة العقد من العرض المختار.":"رجعت العروض للمقارنة.");
+  }catch{say("تعذّر الاتصال. لم يتم تأكيد الحفظ.")}finally{setBusy(false);reload(n=>n+1)}
  }
+ const groups=quoteGroups(records);
  // أمر تغيير لمقاول له أكثر من عقد ولم يُحدد عقده: نعرضه بدل ما يضيع أو يُحسب على كل عقوده
  const loose=records.filter(r=>isChange(r)&&!!r.amount&&changeState(r.body)!=="مرفوض"&&!contractOf(r,records));
- const list=records.filter(r=>(!selected||r.contractor?.trim()===selected)&&r.kind===tab&&norm([r.title,r.contractor,r.body,bundle.event.phases?.find(p=>p.id===r.phase)?.title].join(" ")).includes(norm(query))&&
+ const list=records.filter(r=>(!selected||r.contractor?.trim()===selected)&&r.kind===tab&&(query||!isQuote(r)||r.amount==null)&&norm([r.title,r.contractor,r.body,bundle.event.phases?.find(p=>p.id===r.phase)?.title].join(" ")).includes(norm(query))&&
   (tab!=="contract"||!filter||(filter==="expired"?!!r.warranty&&r.warranty<day:!!r.warranty&&r.warranty>=day&&r.warranty<=soon)));
  return <details id="project-files" className="scroll-mt-24 rounded-2xl border border-sand-200 bg-surface p-3 text-sm" open={open} onToggle={e=>show(e.currentTarget.open)}>
  <summary className="list-none cursor-pointer py-1 [&::-webkit-details-marker]:hidden"><span className="flex items-center gap-3"><span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-teal-50 text-teal-800"><Icon name="archive" size={19}/></span><span className="min-w-0 flex-1"><b className="block">ملف المشروع</b><span className="block text-xs text-ink-500">العقود والتوثيق والتوصيات والسجل</span></span><span className="summary-chev text-ink-500" aria-hidden="true"/></span></summary>
@@ -148,40 +158,40 @@ export function ProjectRecords({updateItems,editItem,bundle,seed,clear,add}:{upd
  <button className={btn} onClick={()=>setDraft({...fresh("proof",t("الأعمال المستلمة —\nالملاحظات والعيوب —\nالمسؤول عن التصحيح —\nموعد المعالجة —\nنتيجة الفحص —")),title:"محضر استلام · "})}>+ محضر استلام</button>
  <button className={btn} onClick={()=>setDraft({...fresh("proof",t("سبب التغيير —\nالعقد المرتبط —\nأثر التغيير على الموعد —\nحالة الموافقة —")),title:"عمل إضافي · "})}>+ عمل إضافي</button>
  </div>
- {ready&&Array.from(groups.entries()).map(([id,offers])=>{
- const sorted=offers.slice().sort((a,b)=>a.amount!-b.amount!);
- return <details key={id} className="mb-3 rounded-xl bg-teal-50 p-3">
- <summary className="cursor-pointer font-bold">مقارنة · {sorted[0].title.slice(quote.length)} · {bundle.event.phases?.find(p=>p.id===sorted[0].phase)?.title||"بدون مرحلة"} ({sorted.length})</summary>
- {sorted.map((o,i)=><div key={o.id} className="mt-2 border-t p-2 break-words"><b>{o.contractor} · {fmt(o.amount!)}</b>
- {i>0&&<p>الفرق عن الأقل {fmt(o.amount!-sorted[0].amount!)}</p>}
- <p className="whitespace-pre-wrap">{o.body}</p>
- <button className={btn} onClick={()=>{setTab("contract");selectSupplier("");search("");choose("");setFile(null);setDraft({...fresh("contract",o.body),title:o.title.slice(quote.length),phase:o.phase,contractor:o.contractor,amount:o.amount})}}>إعداد مسودة عقد</button></div>)}
- </details>})}
+ {ready&&groups.map(g=><QuoteCompare key={g.key} work={g.work} phase={bundle.event.phases?.find(p=>p.id===g.phase)?.title||"بدون مرحلة"} offers={g.offers} currency={cur} busy={busy}
+  file={o=>o.attachment&&<ProjectAttachment key={o.attachment} eventId={event_id} path={o.attachment} title={o.title}/>}
+  onChoose={id=>void pickQuote(g.offers,id)}
+  onEdit={o=>{setDraft(o);say("");document.getElementById("project-files")?.scrollIntoView()}}
+  onContract={o=>{setTab("contract");selectSupplier("");search("");choose("");setFile(null);setDraft({...fresh("contract",[quoteNumber(o.body,"warranty")!=null&&t("الضمان")+": "+quoteNumber(o.body,"warranty")+" "+t("شهر"),quoteNumber(o.body,"days")!=null&&t("مدة التنفيذ")+": "+quoteNumber(o.body,"days")+" "+t("يوم"),quoteNotes(o.body)].filter(Boolean).join("\n")),title:g.work,phase:o.phase,contractor:o.contractor,amount:o.amount})}}/>)}
  </>}
  {!draft?<button className={btn} onClick={()=>{setDraft(fresh(tab));say("")}}>+ إضافة {names[tab]}</button>:
  <fieldset disabled={busy} className="min-w-0 space-y-3 py-3">
+ {quoting?<><label className="block">اسم العمل<input className={field} list="quote-works" maxLength={150} placeholder="مثل: أعمال الكهرباء" value={draft.title.slice(quote.length)} onChange={e=>patch({title:quote+e.target.value})}/><datalist id="quote-works">{[...new Set(groups.map(g=>g.work))].map(w=><option key={w} value={w}/>)}</datalist></label>
+ <p className="text-xs text-ink-500">اكتب نفس اسم العمل ونفس المرحلة لكل مقاول حتى تظهر عروضهم في مقارنة واحدة. تأكد أن نطاق العمل واحد وأن الأسعار شاملة.</p>
+ <div className="grid grid-cols-3 gap-2">{([["days","المدة بالأيام"],["warranty","الضمان بالأشهر"],["advance","المقدّم %"]] as const).map(([f,label])=><label key={f} className="block text-xs font-semibold">{label}<AmountInput value={quoteNumber(draft.body,f)} nullable precision={0} disabled={busy} onCommit={v=>setDraft(d=>d&&{...d,body:writeQuote(d.body,f,v==null?null:f==="advance"?Math.min(100,Math.abs(v)):Math.abs(v))})}/></label>)}</div>
+ <label className="block">ما يشمله العرض وملاحظاتك<textarea rows={4} className={field} maxLength={7000} value={rawQuoteNotes(draft.body)} onChange={e=>patch({body:withQuoteNotes(draft.body,e.target.value)})}/></label></>:<>
  <label className="block">العنوان<input className={field} maxLength={180} value={draft.title} onChange={e=>patch({title:e.target.value})}/></label>
  <label className="block">التفاصيل<textarea rows={4} className={field} maxLength={8000} value={draft.body} onChange={e=>patch({body:e.target.value})}/></label>
+ </>}
  <label className="block">المرحلة<select className={field} value={draft.phase||""} onChange={e=>patch({phase:e.target.value||null})}><option value="">بدون مرحلة</option>{bundle.event.phases?.map(p=><option key={p.id} value={p.id}>{p.title}</option>)}</select></label>
- {tab==="proof"&&draft.title.startsWith(quote)&&<p>اترك «عرض سعر · » في بداية العنوان واكتب بعدها اسم العمل نفسه لكل مورد. تُقارن العروض حسب اسم العمل والمرحلة. وحّد نطاق العمل والضريبة قبل المقارنة.</p>}
- {(tab==="contract"||tab==="proof")&&<><label className="block">المقاول أو المورد<input className={field} list="contractors-list" placeholder="الاسم فقط، لا يلزم حساب" maxLength={160} value={draft.contractor??""} onChange={e=>patch({contractor:e.target.value})}/><datalist id="contractors-list">{Array.from(new Set([...records.map(r=>r.contractor),...bundle.participants.filter(p=>p.projectRole==="contractor").map(p=>p.displayName)].filter(Boolean))).map(n=><option key={n} value={n!}/>)}</datalist></label><label className="block">{tab==="contract"?"قيمة العقد":isChange(draft)?"قيمة العمل الإضافي":"المبلغ للتوثيق فقط"} ({bundle.event.baseCurrency})<input className={field} type="number" min="0" step="any" value={draft.amount??""} onChange={e=>patch({amount:e.target.value?Number(e.target.value):null})}/></label>
- <label className="block">انتهاء الضمان<input className={field} type="date" value={draft.warranty||""} onChange={e=>patch({warranty:e.target.value||null})}/></label></>}
+ {(tab==="contract"||tab==="proof")&&<><label className="block">المقاول أو المورد<input className={field} list="contractors-list" placeholder="الاسم فقط، لا يلزم حساب" maxLength={160} value={draft.contractor??""} onChange={e=>patch({contractor:e.target.value})}/><datalist id="contractors-list">{Array.from(new Set([...records.map(r=>r.contractor),...bundle.participants.filter(p=>p.projectRole==="contractor").map(p=>p.displayName)].filter(Boolean))).map(n=><option key={n} value={n!}/>)}</datalist></label><label className="block">{tab==="contract"?"قيمة العقد":isChange(draft)?"قيمة العمل الإضافي":quoting?"قيمة العرض":"المبلغ للتوثيق فقط"} ({bundle.event.baseCurrency})<input className={field} type="number" min="0" step="any" value={draft.amount??""} onChange={e=>patch({amount:e.target.value?Number(e.target.value):null})}/></label>
+ {!quoting&&<label className="block">انتهاء الضمان<input className={field} type="date" value={draft.warranty||""} onChange={e=>patch({warranty:e.target.value||null})}/></label>}</>}
  {isChange(draft)&&<>
  <label className="block">العقد المرتبط<select className={field} value={readChange(draft.body,"contract")} onChange={e=>patch({body:writeChange(draft.body,"contract",e.target.value)})}><option value="">تلقائي، إذا كان للمقاول عقد واحد</option>{records.filter(r=>r.kind==="contract"&&(!draft.contractor?.trim()||vendorKey(r.contractor)===vendorKey(draft.contractor))).map(r=><option key={r.id} value={r.title.trim()}>{r.title}</option>)}</select></label>
  <label className="block">حالة الموافقة<select className={field} value={changeState(draft.body)} onChange={e=>patch({body:writeChange(draft.body,"state",e.target.value)})}>{CHANGE_STATES.filter(s=>isOwner||s!=="معتمد"||changeState(draft.body)===s).map(s=><option key={s} value={s}>{s}</option>)}</select></label>
  <p className="text-xs text-ink-500">المعتمد وحده يرفع قيمة العقد، ويعتمده مالك المشروع.</p></>}
  {draft.attachment&&<p>المرفق محفوظ في التخزين. لا حاجة لإعادة رفعه.</p>}
  {!draft.attachment&&<label className="block">صورة أو PDF حتى 10 ميجابايت<input className={field} type="file" accept="image/jpeg,image/png,image/webp,application/pdf" onChange={e=>setFile(e.target.files?.[0]||null)}/></label>}
- <button className={btn} disabled={tab==="proof"&&draft.title.startsWith(quote)&&(!draft.contractor?.trim()||!draft.title.slice(quote.length).trim()||draft.amount==null)||!draft.title.trim()||(draft.amount??0)<0} onClick={()=>void save()}>{busy?"جارٍ الحفظ…":"حفظ"}</button>
+ <button className={btn} disabled={quoting&&(!draft.contractor?.trim()||!draft.title.slice(quote.length).trim()||draft.amount==null)||!draft.title.trim()||(draft.amount??0)<0} onClick={()=>void save()}>{busy?"جارٍ الحفظ…":"حفظ"}</button>
  <button className="p-2" onClick={()=>{setDraft(null);setFile(null)}}>إلغاء</button>
  </fieldset>}
- {ready&&!list.length&&!draft&&<p className="py-2">{query||filter?"لا توجد نتائج مطابقة.":"لا توجد سجلات في هذا القسم."}</p>}
+ {ready&&!list.length&&!draft&&!(tab==="proof"&&!query&&groups.length)&&<p className="py-2">{query||filter?"لا توجد نتائج مطابقة.":"لا توجد سجلات في هذا القسم."}</p>}
  {ready&&list.map(x=><div key={x.id} className="space-y-2 break-words border-t border-sand-200 py-3">
  <b>{x.title}</b> {bundle.event.phases?.find(p=>p.id===x.phase)?.title}
  {x.kind==="contract"&&<ContractPanel b={bundle} contract={x} update={updateItems} edit={editItem} changes={changesOf(x,records).approved} pending={changesOf(x,records).pending}/>}
  {x.kind!=="contract"&&x.amount!=null&&<p>{formatMoney(x.amount,bundle.event.baseCurrency)}</p>}
  {x.warranty&&<p>الضمان · {formatDate(x.warranty)} · <span>{status(x.warranty)}</span></p>}
- <p className="whitespace-pre-wrap">{x.body}</p>
+ <p className="whitespace-pre-wrap">{isQuote(x)?quoteNotes(x.body):x.body}</p>
  <div className="flex flex-wrap gap-1">
  {x.attachment&&<ProjectAttachment key={x.attachment} eventId={event_id} path={x.attachment} title={x.title}/>}
  <button disabled={!!draft||busy} className={btn} onClick={()=>{setDraft(x);say("");document.getElementById("project-files")?.scrollIntoView()}}>تعديل</button>

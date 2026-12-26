@@ -10,6 +10,7 @@ export const PROTECTED_KEYS = new Set([
   "qatta-monthly-tab",
   "qatta-plan-active",
   "qatta-plan-snap", // نسخة سريعة من مصروف البيت لفتح أسرع
+  "qatta-events-snap", // آخر قائمة أحداث معروفة لفتح أسرع
   "qatta:housekeeping",
   "qatta:demo:db", // بيانات وضع التجربة (تُمسح عند الخروج منه)
   "qatta-fx-cache", // آخر أسعار صرف لاستخدامها دون إنترنت

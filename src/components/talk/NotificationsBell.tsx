@@ -4,6 +4,10 @@ import { useEffect, useState } from "react";
 import { listNotifications, markAllRead, markRead, notificationFocus, subscribeNotifications, timeAgo, unreadCount, type AppNotification, type TalkFocus } from "@/lib/talk";
 import { Button, Sheet, cx } from "../ui";
 import { Glyph } from "../Icon";
+import { isFresh } from "@/lib/eventsCache";
+
+// آخر قائمة لهذا الحساب: يبقى عدد الجرس ثابتًا عند الرجوع من حدث، ولا نعيد الطلب إن وصل قبل ثوانٍ
+let last: { userId: string; list: AppNotification[]; at: number } | null = null;
 
 const ICON: Record<AppNotification["kind"], string> = {
   mention: "@",
@@ -18,22 +22,30 @@ const ICON: Record<AppNotification["kind"], string> = {
 
 /** جرس الإشعارات داخل التطبيق: الإشارات والإعلانات والاقتراحات وردود الأدمن */
 export function NotificationsBell({ userId, onOpenEvent }: { userId: string; onOpenEvent: (id: string, focus?: TalkFocus) => void }) {
-  const [list, setList] = useState<AppNotification[]>([]);
+  const [list, setList] = useState<AppNotification[]>(() => (last?.userId === userId ? last.list : []));
   const [open, setOpen] = useState(false);
   const [onlyUnread,filter]=useState(false);
   const unread = unreadCount(list);
 
   useEffect(() => {
     let alive = true;
-    listNotifications()
-      .then((l) => alive && setList(l))
-      .catch(() => {});
+    if (last?.userId !== userId || !isFresh(last.at))
+      listNotifications()
+        .then((l) => {
+          last = { userId, list: l, at: Date.now() };
+          if (alive) setList(l);
+        })
+        .catch(() => {});
     const off = subscribeNotifications(userId, (n) => setList((l) => (l.some((x) => x.id === n.id) ? l : [n, ...l])));
     return () => {
       alive = false;
       off();
     };
   }, [userId]);
+
+  useEffect(() => {
+    if (last?.userId === userId) last.list = list;
+  }, [list, userId]);
 
   const readAll = () => {
     const now = new Date().toISOString();

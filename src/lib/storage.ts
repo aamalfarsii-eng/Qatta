@@ -101,6 +101,8 @@ export interface StorageAdapter {
   getBundle(eventId: string): Promise<EventBundle | null>;
   /** نسخة محفوظة في الذاكرة (بدون شبكة) لفتح الحدث فوراً، ثم يتحدّث من الخادم */
   peekBundle?(eventId: string): EventBundle | null;
+  /** متى وصلت النسخة المحفوظة في الذاكرة من الخادم */
+  bundleLoadedAt?(eventId: string): number | undefined;
   /** seen: نسخة الخادم التي بُني عليها هذا الحفظ. يُكتب ما اختلف عنها ويُحذف ما كان فيها وأُزيل، ولا يُلمس غيرها */
   saveBundle(bundle: EventBundle, seen?: EventBundle | null): Promise<void>;
   deleteEvent(eventId: string): Promise<void>;
@@ -719,7 +721,12 @@ function rowsToBundle(r: Row): EventBundle {
 /** ذاكرة مؤقتة محدودة الحجم: الأقدم استخداماً يخرج أولاً، فما تكبر مع الوقت */
 export class BundleCache {
   private map = new Map<string, EventBundle>();
+  private stamps = new Map<string, number>();
   constructor(private limit = 30) {}
+  /** متى وصلت النسخة من الخادم أو حُفظت فيه */
+  loadedAt(id: string): number | undefined {
+    return this.map.has(id) ? this.stamps.get(id) : undefined;
+  }
   get(id: string): EventBundle | null {
     const b = this.map.get(id);
     if (!b) return null;
@@ -730,18 +737,21 @@ export class BundleCache {
   set(b: EventBundle): void {
     this.map.delete(b.event.id);
     this.map.set(b.event.id, b);
-    while (this.map.size > this.limit) this.map.delete(this.map.keys().next().value as string);
+    this.stamps.set(b.event.id, Date.now());
+    while (this.map.size > this.limit) this.delete(this.map.keys().next().value as string);
   }
   delete(id: string): void {
     this.map.delete(id);
+    this.stamps.delete(id);
   }
   /** بعد تحميل القائمة: الأحداث اللي ما عادت موجودة تطلع من الذاكرة */
   replaceAll(bundles: EventBundle[]): void {
-    this.map.clear();
-    for (const b of bundles.slice(0, this.limit).reverse()) this.map.set(b.event.id, b);
+    this.clear();
+    for (const b of bundles.slice(0, this.limit).reverse()) this.set(b);
   }
   clear(): void {
     this.map.clear();
+    this.stamps.clear();
   }
   get size(): number {
     return this.map.size;
@@ -1083,6 +1093,10 @@ class SupabaseAdapter implements StorageAdapter {
 
   peekBundle(eventId: string): EventBundle | null {
     return this.cache.get(eventId);
+  }
+
+  bundleLoadedAt(eventId: string): number | undefined {
+    return this.cache.loadedAt(eventId);
   }
 
   /** حذف بمعرّفات معلومة فقط. الحذف بـ«كل ما ليس في قائمتي» يمسح ما أضافه جهاز آخر بعد قراءتنا */

@@ -4,6 +4,7 @@ import type { BudgetEvent, CategoryKey, ExpenseItem, PlannerScenario, ScenarioKe
 import { CATEGORY_LABELS } from "../types/budget.ts";
 import { fromCents, round2, splitCentsByWeight, toCents } from "./accounting.ts";
 import { createItem } from "./factory.ts";
+import { PLANNER_NOTE } from "./suggested.ts";
 
 interface ScenarioProfile {
   key: ScenarioKey;
@@ -106,7 +107,7 @@ export function scenarioToItems(event: BudgetEvent, scenario: PlannerScenario): 
         currency: event.baseCurrency,
         exchangeRate: 1,
         status: "planned",
-        notes: `مقترح من مساعد التخطيط (${scenario.label}) — ${CATEGORY_LABELS[l.categoryKey]}`,
+        notes: `${PLANNER_NOTE} (${scenario.label}) — ${CATEGORY_LABELS[l.categoryKey]}`,
       }),
     );
 }

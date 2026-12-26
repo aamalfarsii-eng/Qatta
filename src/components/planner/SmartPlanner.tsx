@@ -1,12 +1,12 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import type { CategoryKey, EventBundle, ExpenseItem, ScenarioKey } from "@/types/budget";
+import type { CategoryKey, EventBundle, ExpenseItem, PlannerScenario, ScenarioKey } from "@/types/budget";
 import { CATEGORY_ICONS, CATEGORY_KEYS, CATEGORY_LABELS } from "@/types/budget";
-import { computeTotals, eventDays, plannerRoom, fitsPlannerRoom } from "@/lib/accounting";
+import { computeTotals, currencyDecimals, eventDays, money, plannerRoom, fitsPlannerRoom } from "@/lib/accounting";
 import { formatMoney } from "@/lib/format";
 import { generateScenarios, scenarioToItems } from "@/lib/planner";
-import { AmountInput, Button, Card, Field, SectionTitle, cx } from "../ui";
+import { AmountInput, Button, Card, Field, SectionTitle, Sheet, TextInput, cx } from "../ui";
 import { Glyph } from "../Icon";
 
 const SCENARIO_STYLE: Record<ScenarioKey, string> = {
@@ -19,7 +19,8 @@ export function SmartPlanner({ bundle, onApply }: { bundle: EventBundle; onApply
   const { event, items } = bundle;
   const cur = event.baseCurrency;
   const totals = computeTotals(bundle);
-  const [exceeded, setExceeded] = useState(false);
+  // السيناريو المفتوح للمراجعة: تُعدّل بنوده ومبالغه قبل إضافتها
+  const [draft, setDraft] = useState<PlannerScenario | null>(null);
   const suggested = event.budgetMode === "top_down" ? plannerRoom(bundle) : Math.max(0, totals.plannedBase - totals.actualTotal);
 
   const [budget, setBudget] = useState<number | null>(suggested || null);
@@ -40,7 +41,7 @@ export function SmartPlanner({ bundle, onApply }: { bundle: EventBundle; onApply
         <SectionTitle hint="بدون إنترنت: نوزّع الميزانية المتبقية على الأيام ونقترح 3 سيناريوهات تتحول لبنود مخططة بضغطة واحدة">المساعد السريع</SectionTitle>
         <div className="grid grid-cols-2 gap-3">
           <Field label={`الميزانية المتاحة (${cur})`} hint={event.budgetMode === "top_down" ? "المتاح للتخطيط دون الاحتياطي" : "المتبقي من المخطط"}>
-            <AmountInput value={budget} onCommit={v => { setBudget(v); setExceeded(false); }} nullable placeholder="0" />
+            <AmountInput value={budget} onCommit={setBudget} nullable placeholder="0" />
           </Field>
           <Field label="عدد الأيام">
             <AmountInput value={days} onCommit={(v) => setDays(v == null ? null : Math.max(1, Math.round(v)))} nullable placeholder="1" />
@@ -66,7 +67,6 @@ export function SmartPlanner({ bundle, onApply }: { bundle: EventBundle; onApply
         </div>
       </Card>
 
-      {exceeded && <p role="alert">المبلغ يتجاوز المتاح دون الاحتياطي. عدّل الميزانية أولًا.</p>}
       {(budget ?? 0) <= 0 ? (
         <p className="rounded-xl bg-sand-100 p-4 text-center text-sm text-ink-500">أدخل الميزانية المتاحة لعرض السيناريوهات.</p>
       ) : (
@@ -98,13 +98,66 @@ export function SmartPlanner({ bundle, onApply }: { bundle: EventBundle; onApply
                   </li>
                 ))}
               </ul>
-              <Button className="mt-4 w-full" variant={s.key === "balanced" ? "primary" : "secondary"} onClick={() => { const rows = scenarioToItems(event, s); if (fitsPlannerRoom(bundle, rows)) onApply(rows); else setExceeded(true); }}>
-                اعتماد كبنود مخططة
+              <Button className="mt-4 w-full" variant={s.key === "balanced" ? "primary" : "secondary"} onClick={() => setDraft(s)}>
+                راجع وعدّل ثم أضف
               </Button>
             </Card>
           ))}
         </div>
       )}
+      <Sheet open={!!draft} onClose={() => setDraft(null)} title={draft ? `مراجعة التوزيع · ${draft.label}` : "مراجعة التوزيع"}>
+        {draft && (
+          <ScenarioReview
+            key={draft.key}
+            bundle={bundle}
+            scenario={draft}
+            onApply={(rows) => {
+              setDraft(null);
+              onApply(rows);
+            }}
+          />
+        )}
+      </Sheet>
+    </div>
+  );
+}
+
+/** مراجعة السيناريو قبل الإضافة: اسم كل بند ومبلغه، وإزالة ما لا يلزم */
+function ScenarioReview({ bundle, scenario, onApply }: { bundle: EventBundle; scenario: PlannerScenario; onApply: (rows: ExpenseItem[]) => void }) {
+  const cur = bundle.event.baseCurrency;
+  const [lines, setLines] = useState(() => scenario.lines.filter((l) => l.amount > 0));
+  const rows = scenarioToItems(bundle.event, { ...scenario, lines });
+  const total = money(cur).sum(lines.map((l) => l.amount));
+  const fits = fitsPlannerRoom(bundle, rows);
+  const room = bundle.event.budgetMode === "top_down" && bundle.event.totalBudget ? plannerRoom(bundle) : null;
+  const change = (at: number, next: Partial<(typeof lines)[number]>) => setLines((xs) => xs.map((l, i) => (i === at ? { ...l, ...next } : l)));
+  return (
+    <div className="space-y-3">
+      <ul className="space-y-2">
+        {lines.map((l, i) => (
+          <li key={l.categoryKey} className="rounded-xl bg-sand-50 p-3">
+            <p className="mb-1.5 flex items-center justify-between gap-2 text-xs font-semibold text-ink-700">
+              <span><Glyph e={CATEGORY_ICONS[l.categoryKey]} size={15} /> {CATEGORY_LABELS[l.categoryKey]}</span>
+              <button type="button" className="min-h-11 px-2 text-over-600" onClick={() => setLines((xs) => xs.filter((_, n) => n !== i))}>إزالة</button>
+            </p>
+            <TextInput aria-label={`اسم البند · ${CATEGORY_LABELS[l.categoryKey]}`} value={l.title} maxLength={120} onChange={(e) => change(i, { title: e.target.value })} />
+            {/* العنوان المقترح يذكر نصيب اليوم من المبلغ القديم، فيُزال مع تغيير المبلغ */}
+            <div className="mt-2">
+              <AmountInput ariaLabel={`المبلغ · ${CATEGORY_LABELS[l.categoryKey]}`} value={l.amount} precision={currencyDecimals(cur)} onCommit={(v) => change(i, { amount: Math.max(0, v ?? 0), title: scenario.lines.some((o) => o.title === l.title) ? l.title.split(" — ")[0] : l.title })} />
+            </div>
+          </li>
+        ))}
+      </ul>
+      <div className="flex items-baseline justify-between gap-3 border-t border-sand-200 pt-3">
+        <span className="font-semibold">المجموع</span>
+        <span className={cx("num text-lg font-bold", fits ? "text-ink-900" : "text-over-600")}>{formatMoney(total, cur)}</span>
+      </div>
+      {room != null && <p className="text-xs text-ink-500">المتاح دون الاحتياطي <span className="num font-bold">{formatMoney(room, cur)}</span></p>}
+      {!fits && <p role="alert" className="rounded-xl bg-over-50 p-3 text-sm text-over-600">المجموع يتجاوز المتاح دون الاحتياطي. خفّض مبلغًا أو أزل بندًا.</p>}
+      <Button size="lg" className="w-full" disabled={!rows.length || !fits} onClick={() => onApply(rows)}>
+        {rows.length ? `أضف ${rows.length} بنود للميزانية` : "لا توجد بنود"}
+      </Button>
+      <p className="text-center text-xs text-ink-500">تقدر تلغيها لاحقًا من نفس الصفحة ما دامت غير محجوزة أو مدفوعة.</p>
     </div>
   );
 }
