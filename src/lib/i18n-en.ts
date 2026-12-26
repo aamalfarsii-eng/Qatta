@@ -2807,6 +2807,28 @@ export const EN: Record<string, string> = {
   "اختيار هذا العرض": "Choose this quote",
   "أضف عرضًا ثانيًا بنفس اسم العمل والمرحلة لتظهر المقارنة.": "Add a second quote with the same work name and phase to compare.",
   "اسم البند · {0}": "Item name · {0}",
+
+  // توزيع الميزانية والتسجيل الدولي
+  "أين تذهب الميزانية؟": "Where does the budget go?",
+  "تجاوزت المخطط": "Over the plan by",
+  "المتاح لبنود جديدة": "Available for new items",
+  "متاح لبنود جديدة": "Available for new items",
+  "خرج فعلًا": "Already spent",
+  "محجوز لم يُدفع": "Booked, not paid",
+  "التزام مؤكد باقي عليك": "A firm commitment you still owe",
+  "مخطط لم يُدفع": "Planned, not paid",
+  "بنود كتبتها ولم تلتزم بها": "Items you listed but haven't committed to",
+  "لم يُخصص لشيء بعد": "Not set aside for anything yet",
+  "وفّرته": "Saved",
+  "دفعت أقل من المخطط": "You paid less than planned",
+  "احتياطي للطوارئ": "Emergency reserve",
+  "{0}% فوق الميزانية": "{0}% on top of the budget",
+  "زيادة عن الميزانية": "Over budget",
+  "يغطيها الاحتياطي": "Covered by the reserve",
+  "أكبر من الاحتياطي": "More than the reserve",
+  "مع الاحتياطي": "With reserve",
+  "دول أخرى": "Other countries",
+  "رقم الجوال أو اسم الشخص": "Mobile number or name",
 };
 
 /** نصوص فيها أرقام أو أسماء متغيرة */

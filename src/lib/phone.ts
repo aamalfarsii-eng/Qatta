@@ -49,6 +49,33 @@ export const COUNTRY_OPTIONS: CountryOption[] = [
   { code: "61", name: "أستراليا", flag: "🇦🇺", nationalLength: [9] },
 ];
 
+/** بقية دول العالم: رمز ISO ثم رمز الاتصال. اسم الدولة من المتصفح نفسه بلغة الواجهة، فلا نحمّل قائمة أسماء */
+const REST = "AF93 AL355 AD376 AO244 AR54 AM374 AW297 AT43 AZ994 BY375 BE32 BZ501 BJ229 BT975 BO591 BA387 BW267 BR55 BN673 BG359 BF226 BI257 CV238 KH855 CM237 CF236 TD235 CL56 CN86 CO57 KM269 CG242 CD243 CR506 CI225 HR385 CU53 CY357 CZ420 DK45 DJ253 EC593 SV503 GQ240 ER291 EE372 SZ268 ET251 FJ679 FI358 GA241 GM220 GE995 GH233 GR30 GT502 GN224 GW245 GY592 HT509 HN504 HK852 HU36 IS354 IR98 IE353 IL972 JP81 KE254 KI686 XK383 KG996 LA856 LV371 LS266 LR231 LI423 LT370 LU352 MO853 MG261 MW265 MV960 ML223 MT356 MH692 MR222 MU230 MX52 FM691 MD373 MC377 MN976 ME382 MZ258 MM95 NA264 NR674 NP977 NZ64 NI505 NE227 NG234 KP850 MK389 NO47 PW680 PA507 PG675 PY595 PE51 PL48 PT351 RO40 RU7 RW250 WS685 SM378 ST239 SN221 RS381 SC248 SL232 SG65 SK421 SI386 SB677 SO252 ZA27 KR82 SS211 LK94 SR597 SE46 TW886 TJ992 TZ255 TH66 TL670 TG228 TO676 TM993 TV688 UG256 UA380 UY598 UZ998 VU678 VE58 VN84 ZM260 ZW263";
+export const MORE_COUNTRIES: { iso: string; code: string }[] = REST.split(" ").map((x) => ({ iso: x.slice(0, 2), code: x.slice(2) }));
+
+const flagOf = (iso: string): string => String.fromCodePoint(...[...iso].map((c) => 0x1f1a5 + c.charCodeAt(0)));
+
+/** قائمة بقية الدول للعرض، مرتبة بالاسم */
+export function moreCountryOptions(lang: string): { code: string; name: string; flag: string }[] {
+  let names: Intl.DisplayNames | null = null;
+  try { names = new Intl.DisplayNames([lang], { type: "region" }); } catch { /* متصفح قديم: نعرض رمز الدولة */ }
+  return MORE_COUNTRIES.map((c) => ({ code: c.code, name: names?.of(c.iso) ?? c.iso, flag: flagOf(c.iso) })).sort((a, b) => a.name.localeCompare(b.name, lang));
+}
+
+/** رمز اتصال رقم مطبّع: أطول رمز مطابق من كل الدول */
+export function countryCodeOf(normalized: string | null | undefined): string | null {
+  const d = (normalized ?? "").replace(/^\+/, "");
+  if (!d) return null;
+  return [...COUNTRY_OPTIONS, ...MORE_COUNTRIES].map((c) => c.code).filter((c) => d.startsWith(c)).sort((a, b) => b.length - a.length)[0] ?? null;
+}
+
+// دولة صاحب الحساب: من يكتب رقم صديقه بصيغته المحلية يقصد دولته هو، لا السعودية دائمًا
+let home = DEFAULT_COUNTRY_CODE;
+export const homeCountry = (): string => home;
+export function setHomeCountry(ownPhone: string | null | undefined): void {
+  home = countryCodeOf(ownPhone) ?? DEFAULT_COUNTRY_CODE;
+}
+
 const ARABIC_INDIC = "٠١٢٣٤٥٦٧٨٩";
 const PERSIAN = "۰۱۲۳۴۵۶۷۸۹";
 
@@ -71,7 +98,7 @@ export function toLatinDigits(input: string): string {
  * والرقم المكتوب برمز الدولة بدون +.
  * يعيد null إذا لم يكن الإدخال رقماً صالحاً.
  */
-export function normalizePhone(input: string, defaultCountryCode: string = DEFAULT_COUNTRY_CODE): string | null {
+export function normalizePhone(input: string, defaultCountryCode: string = home): string | null {
   if (!input) return null;
   let s = toLatinDigits(input.trim());
   const hasPlus = s.startsWith("+");
@@ -141,6 +168,9 @@ export function guessCountryCode(): string {
       "Europe/Rome": "39", "Europe/Zurich": "41", "Europe/Amsterdam": "31", "Australia/Sydney": "61",
     };
     if (map[tz]) return map[tz];
+    // منطقة زمنية خارج القائمة: دولة لغة الجهاز (مثل de-AT) أدق من افتراض السعودية
+    const region = tz && tz !== "UTC" ? (navigator.languages ?? [navigator.language]).map((l) => l.split("-").find((x) => /^[A-Z]{2}$/.test(x))).find((r) => MORE_COUNTRIES.some((c) => c.iso === r)) : undefined;
+    if (region) return MORE_COUNTRIES.find((c) => c.iso === region)!.code;
     if (tz.startsWith("America/")) return "1";
   } catch {
     /* ignore */
@@ -157,7 +187,7 @@ export function phoneProblem(input: string, countryCode: string): string | null 
   const d = (n ?? "").replace(/^\+/, "");
   const sorted = [...COUNTRY_OPTIONS].sort((a, b) => b.code.length - a.code.length);
   const country = sorted.find((c) => d.startsWith(c.code)) ?? COUNTRY_OPTIONS.find((c) => c.code === countryCode);
-  if (!country) return "تحقق من الرقم";
+  if (!country || !d.startsWith(country.code)) return "تحقق من الرقم";
   const national = d.slice(country.code.length);
   if (country.code === "966" && national.length === 9 && !national.startsWith("5")) {
     return "الجوال السعودي يبدأ بـ 05 — إذا رقمك من دولة ثانية غيّر رمز الدولة";
@@ -171,8 +201,8 @@ export function isValidPhone(normalized: string | null | undefined): boolean {
   const digits = normalized.slice(1);
   // نطابق أطول رمز دولة أولاً
   const sorted = [...COUNTRY_OPTIONS].sort((a, b) => b.code.length - a.code.length);
-  const country = sorted.find((c) => digits.startsWith(c.code));
-  if (!country) return true; // دولة غير معروفة: نقبل الطول العام
+  const country = sorted.find((c) => c.code === countryCodeOf(normalized));
+  if (!country) return true; // دولة لا نعرف طول أرقامها: نقبل الطول العام
   const national = digits.slice(country.code.length);
   if (!country.nationalLength.includes(national.length)) return false;
   if (country.code === "966") return /^5\d{8}$/.test(national); // جوال سعودي يبدأ بـ 5
@@ -184,8 +214,11 @@ export function formatPhoneDisplay(normalized: string | null | undefined): strin
   if (!normalized) return "";
   const digits = normalized.replace(/^\+/, "");
   const sorted = [...COUNTRY_OPTIONS].sort((a, b) => b.code.length - a.code.length);
-  const country = sorted.find((c) => digits.startsWith(c.code));
-  if (!country) return normalized;
+  const country = sorted.find((c) => c.code === countryCodeOf(normalized));
+  if (!country) {
+    const code = countryCodeOf(normalized);
+    return code ? `+${code} ${digits.slice(code.length).replace(/(\d{3})(?=\d{3,})/g, "$1 ")}` : normalized;
+  }
   const n = digits.slice(country.code.length);
   const parts = n.length === 9 ? [n.slice(0, 2), n.slice(2, 5), n.slice(5)] : n.length === 10 ? [n.slice(0, 3), n.slice(3, 6), n.slice(6)] : [n.slice(0, 4), n.slice(4)];
   return `+${country.code} ${parts.join(" ")}`;

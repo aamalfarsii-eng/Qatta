@@ -1,7 +1,7 @@
 // اختيار المشاركين من جهات اتصال الجوال، ودعوتهم بواتساب أو رسالة نصية.
 // الاختيار يستخدم Contact Picker API (كروم على أندرويد). الإرسال دائماً من جوال المستخدم نفسه.
 
-import { DEFAULT_COUNTRY_CODE, isValidPhone, normalizePhone } from "./phone.ts";
+import { homeCountry, isValidPhone, normalizePhone } from "./phone.ts";
 import { t } from "./i18n.ts";
 
 export interface PickedContact {
@@ -120,7 +120,7 @@ async function pickNative(plugin: NativeContactsPlugin): Promise<PickResult> {
 }
 
 /** يحوّل نتيجة المتصفح إلى قائمة مرتبة: أول رقم صالح لكل جهة، بدون تكرار الأرقام */
-export function toPickedContacts(raw: RawContact[], cc: string = DEFAULT_COUNTRY_CODE): PickedContact[] {
+export function toPickedContacts(raw: RawContact[], cc: string = homeCountry()): PickedContact[] {
   const seen = new Set<string>();
   const out: PickedContact[] = [];
   for (const c of raw) {
@@ -284,7 +284,7 @@ const PHONE_RE = /(\+?[\d\u0660-\u0669\u06F0-\u06F9][\d\u0660-\u0669\u06F0-\u06F
  * يقرأ أسماء وأرقام ملصوقة: «خالد 0551234567» في سطر، أو الاسم في سطر ورقمه في اللي بعده.
  * يرجع [] إذا ما فيه أي رقم صالح، عشان يبقى اللصق العادي يشتغل.
  */
-export function parsePastedPeople(text: string, cc: string = DEFAULT_COUNTRY_CODE): PickedContact[] {
+export function parsePastedPeople(text: string, cc: string = homeCountry()): PickedContact[] {
   const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
   const out: PickedContact[] = [];
   const seen = new Set<string>();

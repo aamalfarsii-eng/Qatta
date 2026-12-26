@@ -13,7 +13,7 @@ import type { EmailRecovery } from "@/lib/emailRecovery";
 import { ThemePicker } from "../theme/ThemePicker";
 import { BiometricSettings } from "../auth/BiometricSettings";
 import { formatAmount, formatDate, formatMoney, parseAmountInput } from "@/lib/format";
-import { DEFAULT_COUNTRY_CODE, formatPhoneDisplay, isValidPhone, normalizePhone } from "@/lib/phone";
+import { homeCountry, formatPhoneDisplay, isValidPhone, normalizePhone } from "@/lib/phone";
 import { STUCK_PICK, contactsSupported, isNativeApp, parsePastedPeople, pickContacts, pickProblem, type PickedContact } from "@/lib/contacts";
 import { Mascot, MascotLoader } from "../art/Mascot";
 import { focusFigure, focusIndex, whenLabel } from "@/lib/heroStats";
@@ -32,6 +32,7 @@ import { SmsCode } from "../auth/SmsCode";
 import { smsLoginEnabled } from "@/lib/smsFlag";
 import { alertsByEvent, contractWarranties, dashboardAlerts, warrantyAlerts, WARRANTY_WINDOW_DAYS, type Alert, type ContractWarranty, type WarrantyAlert } from "@/lib/alerts";
 import { isFresh } from "@/lib/eventsCache";
+import { homeCurrency } from "@/lib/homeCurrency";
 import { getStorage } from "@/lib/storage";
 import { LEGACY_LOCAL_KEY, legacyExport, legacySummary, type LegacySummary } from "@/lib/legacyLocal";
 import { LangSwitch } from "../LangSwitch";
@@ -499,11 +500,11 @@ function NewEventForm({ onSubmit, kind }: { kind: NewKind; onSubmit: (input: New
   const [people, setPeople] = useState<{ id: number; name: string; phone: string }[]>([]);
   const monthly = type === "monthly";
   // التواريخ والعملة من البداية، حتى لا تبدأ رحلة سويسرا بالريال ثم تحتاج تحويلًا لاحقًا
-  const [currency, setCurrency] = useState("SAR");
+  const [currency, setCurrency] = useState<string>(() => homeCurrency());
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const badDates = !!from && !!to && to < from;
-  const phoneOf = (t: string) => (t.trim() ? normalizePhone(t, DEFAULT_COUNTRY_CODE) : null);
+  const phoneOf = (t: string) => (t.trim() ? normalizePhone(t, homeCountry()) : null);
   const badPhone = people.some((p) => p.phone.trim() && !isValidPhone(phoneOf(p.phone)));
   const setPerson = (id: number, patch: Partial<{ name: string; phone: string }>) => setPeople((xs) => xs.map((p) => (p.id === id ? { ...p, ...patch } : p)));
   const [canPick, setCanPick] = useState(false);
@@ -584,7 +585,7 @@ function NewEventForm({ onSubmit, kind }: { kind: NewKind; onSubmit: (input: New
         const ph = phoneOf(p.phone);
         return { name: p.name.trim() || formatPhoneDisplay(ph), phoneNormalized: ph };
       });
-    const base = { name, type, ...(participants.length ? { participants } : {}), ...(!project && !monthly ? { baseCurrency: currency, startDate: from || null, endDate: to || from || null } : {}) };
+    const base = { name, type, ...(participants.length ? { participants } : {}), ...(!project && !monthly ? { baseCurrency: currency, startDate: from || null, endDate: to || from || null } : { baseCurrency: homeCurrency() }) };
     if (monthly) return onSubmit(base);
     const amounts=mode==="total"?[total]:rows.map(row=>row.amount);
     if(amounts.some(raw=>raw.trim()&&parseAmountInput(raw)==null))return void tell("راجع المبالغ. اكتب الآلاف دون فواصل والكسور بنقطة.");
@@ -714,7 +715,7 @@ function NewEventForm({ onSubmit, kind }: { kind: NewKind; onSubmit: (input: New
                   <Icon name="plus" size={14} />
                   بند آخر
                 </button>
-                {itemsSum > 0 && <span className="text-sm text-ink-500">المجموع <span className="num">{formatMoney(itemsSum, "SAR")}</span></span>}
+                {itemsSum > 0 && <span className="text-sm text-ink-500">المجموع <span className="num">{formatMoney(itemsSum, project || monthly ? homeCurrency() : currency)}</span></span>}
               </div>
             </div>
           )}
@@ -760,7 +761,7 @@ function NewEventForm({ onSubmit, kind }: { kind: NewKind; onSubmit: (input: New
                     dir="ltr"
                     value={p.phone}
                     onChange={(e) => setPerson(p.id, { phone: toLatinDigits(e.target.value) })}
-                    placeholder="05x (اختياري)"
+                    placeholder={homeCountry() === "966" ? "05x (اختياري)" : "الجوال (اختياري)"}
                     aria-label={`جوال المشارك ${i + 1}`}
                     aria-invalid={bad || undefined}
                     className={cx("min-w-0 flex-[3] text-left tabular-nums", bad && "!border-over-600/60")}

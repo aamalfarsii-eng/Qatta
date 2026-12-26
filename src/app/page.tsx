@@ -4,7 +4,7 @@
 // الحفظ تلقائي (مع تأخير بسيط) عبر طبقة التخزين الموحدة (Supabase أو محلي).
 
 import { BrandMark } from "@/components/brand/BrandMark";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useMemo } from "react";
 import type { EventBundle, EventSummary, Profile } from "@/types/budget";
 import { PhoneLogin } from "@/components/auth/PhoneLogin";
 import { VerifyPhone } from "@/components/auth/VerifyPhone";
@@ -20,6 +20,7 @@ import { shareToken } from "@/lib/ids";
 import { DEMO_KEY, type DemoDb } from "@/lib/demo";
 import { exitDemo, getDemoStorage, getStorage, summarize } from "@/lib/storage";
 import { runHousekeeping } from "@/lib/housekeeping";
+import { setHomeCountry } from "@/lib/phone";
 import { clearPlanSnapshot, warmPlan } from "@/lib/planCache";
 import { clearEventsSnapshot, isFresh, putSummary, readEventsSnapshot, writeEventsSnapshot } from "@/lib/eventsCache";
 import { getPlanStore } from "@/lib/planStorage";
@@ -74,6 +75,8 @@ export default function Home() {
   const [incoming,receive]=useState<{id:string,bill:Bill}|null>(null);
   const [syncLabel,label]=useState("");
   const uid=profile?.id;
+  // أرقام المشاركين المكتوبة بصيغة محلية تُقرأ بدولة صاحب الحساب. تُضبط قبل رسم الشاشات التي تستعملها
+  useMemo(() => setHomeCountry(profile?.phoneNormalized), [profile?.phoneNormalized]);
   useEffect(()=>watchAutoTheme(),[]);
   useEffect(()=>{
     label("");

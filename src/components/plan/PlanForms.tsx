@@ -1,5 +1,6 @@
 "use client";
 
+import { homeCurrency } from "@/lib/homeCurrency";
 import { useState } from "react";
 import type { Profile } from "@/types/budget";
 import { SUPPORTED_CURRENCIES } from "@/types/budget";
@@ -24,7 +25,7 @@ const VARIABLE_PRESETS = ["المقاضي", "البنزين", "المطاعم و
 /** إعداد أول مرة: الدخل، المصاريف الأساسية، ونسب الادخار. كل شيء يتعدّل بعدها */
 export function SetupForm({ profile, onSubmit }: { profile: Profile; onSubmit: (r: SetupResult) => Promise<void> | void }) {
   const [name, setName] = useState("بيتنا");
-  const [currency, setCurrency] = useState("SAR");
+  const [currency, setCurrency] = useState<string>(() => homeCurrency());
   const [income, setIncome] = useState<number | null>(null);
   const [payday, setPayday] = useState<number | null>(27);
   const [fixed, setFixed] = useState<Record<string, number | null>>({});

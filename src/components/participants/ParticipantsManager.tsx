@@ -11,7 +11,7 @@ import { uuid } from "@/lib/ids";
 import { t as tr } from "@/lib/i18n";
 import { splitsV2Enabled } from "@/lib/features";
 import { moneyFromMonth, activeParticipants, formatMonth, monthlyBalances, prevMonthKey, removeFromMonth, setWeightFrom, weightIn } from "@/lib/monthly";
-import { DEFAULT_COUNTRY_CODE, formatPhoneDisplay, isValidPhone, looksLikePhone, normalizePhone, toLatinDigits } from "@/lib/phone";
+import { homeCountry, formatPhoneDisplay, isValidPhone, looksLikePhone, normalizePhone, toLatinDigits } from "@/lib/phone";
 import type { ContactResult, StorageAdapter } from "@/lib/storage";
 import { contactsSupported, inviteText, isIOS, pickContacts, pickProblem, smsTo, whatsappTo } from "@/lib/contacts";
 import { Avatar, Badge, Button, Card, SectionTitle, Sheet, TextInput, cx } from "../ui";
@@ -88,7 +88,7 @@ export function ParticipantsManager({
   };
 
   const isPhone = looksLikePhone(query);
-  const phone = isPhone ? normalizePhone(query, DEFAULT_COUNTRY_CODE) : null;
+  const phone = isPhone ? normalizePhone(query, homeCountry()) : null;
   const phoneValid = isValidPhone(phone);
   // في القطة الشهرية: من خرج في شهر سابق لا يُعد موجوداً، ومن سيبدأ لاحقاً يُعد موجوداً
   const alreadyIn = (ph: string | null) =>
@@ -278,7 +278,7 @@ export function ParticipantsManager({
       {!locked && !readOnly && <Card className="p-4">
         <SectionTitle hint={monthKey ? `يدخل المصروف المشترك من ${formatMonth(monthKey)} وما بعده` : "ابحث برقم الجوال أو الاسم — ستظهر الرحلة تلقائياً في حسابه عند تسجيله بنفس الرقم"}>إضافة مشارك</SectionTitle>
         <div className="flex items-center gap-2">
-          <TextInput value={query} onChange={(e) => setQuery(e.target.value)} placeholder="05xxxxxxxx أو اسم الشخص" className="min-w-0 flex-1" />
+          <TextInput value={query} onChange={(e) => setQuery(e.target.value)} placeholder={homeCountry() === "966" ? "05xxxxxxxx أو اسم الشخص" : "رقم الجوال أو اسم الشخص"} className="min-w-0 flex-1" />
           {canPick && (
             <button
               type="button"
@@ -489,7 +489,7 @@ function GuestPhone({
     );
   }
   const save = async () => {
-    const ph = normalizePhone(value, DEFAULT_COUNTRY_CODE);
+    const ph = normalizePhone(value, homeCountry());
     if (!ph || !isValidPhone(ph)) return notify("تحقق من الرقم (مثال: 0501234567)");
     if (taken(ph)) return notify("هذا الرقم مضاف مسبقاً");
     setBusy(true);
@@ -509,7 +509,7 @@ function GuestPhone({
         inputMode="tel"
         type="tel"
         dir="ltr"
-        placeholder="05x xxx xxxx"
+        placeholder={homeCountry() === "966" ? "05x xxx xxxx" : "رقم الجوال"}
         aria-label={`رقم جوال ${name}`}
         className="h-9 min-w-0 flex-1 text-left"
         autoFocus

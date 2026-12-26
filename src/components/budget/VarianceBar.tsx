@@ -18,7 +18,7 @@ export function VarianceBar({ totals, currency, contingencyPercent, className, s
     <div data-budget={state} className={cx(sticky && "sticky top-0 z-30", "event-head", className)}>
       {/* ثلاثة أرقام فقط بلا هللات، والتفاصيل (الاحتياطي ونصيب الحصة) في تبويباتها */}
       <div className="mx-auto grid max-w-5xl grid-cols-3 gap-x-4 px-5 pb-4 pt-3 sm:grid-cols-4">
-        <Stat label="المخطط" value={totals.plannedWithContingency} currency={currency} />
+        <Stat label={contingencyPercent > 0 ? "مع الاحتياطي" : "المخطط"} value={totals.plannedWithContingency} currency={currency} />
         <Stat label="المدفوع" value={totals.actualTotal} currency={currency} tone={totals.actualTotal <= 0.004 ? undefined : over ? "over" : "up"} />
         <div className="hidden min-w-0 sm:block">
           <p className="head-muted truncate text-xs">الفرق عن الخطة</p>
@@ -34,7 +34,7 @@ export function VarianceBar({ totals, currency, contingencyPercent, className, s
             </p>
           )}
         </div>
-        <Stat label={contingencyPercent > 0 ? "الرصيد الكلي" : "المتبقي"} value={totals.remainingBudget} currency={currency} tone={totals.remainingBudget < -0.004 ? "over" : totals.remainingBudget > 0.004 ? "up" : undefined} />
+        <Stat label={"المتبقي"} value={totals.remainingBudget} currency={currency} tone={totals.remainingBudget < -0.004 ? "over" : totals.remainingBudget > 0.004 ? "up" : undefined} />
       </div>
       {/* شريط التقدم داخل الكتلة، رفيع وبحواف دائرية، لا يمتد للأطراف فلا يبدو خطاً فاصلاً */}
       <div className="mx-auto max-w-5xl px-5 pb-4">
