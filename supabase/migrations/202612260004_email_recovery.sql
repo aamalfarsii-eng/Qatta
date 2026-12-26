@@ -183,7 +183,7 @@ begin
   if length(coalesce(new_pin, '')) < 6 or octet_length(new_pin) > 72 then return 'bad_pin'; end if;
   select a.id into uid from auth.users a where a.email = 'qatta+' || substr(coalesce(pin_reset_finish.phone, ''), 2) || '@allinlingo.com';
   if uid is null or public.recovery_check(uid, 'reset', code) is null then return 'bad_code'; end if;
-  update auth.users set encrypted_password = extensions.crypt(new_pin, extensions.gen_salt('bf')), updated_at = now() where id = uid;
+  update auth.users set encrypted_password = extensions.crypt(new_pin, extensions.gen_salt('bf', 10)), updated_at = now() where id = uid;
   -- من كان داخلًا بالرمز القديم يخرج
   delete from auth.sessions where user_id = uid;
   delete from public.recovery_pin_fails where user_id = uid;
