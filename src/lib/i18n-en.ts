@@ -2113,6 +2113,8 @@ export const EN: Record<string, string> = {
   "منتج": "Product",
   "جارٍ مزامنة الفواتير…": "Syncing bills…",
   "بانتظار تفعيل مزامنة الأرشيف السابق": "Waiting for older archive sync to be turned on",
+  "عُدّلت فاتورة على جهازين معًا. حفظنا النسختين في «فواتيري» لتراجعهما.": "A bill was edited on two devices at once. We kept both copies in My bills for you to review.",
+  "نسخة من تعديل متزامن على جهاز آخر. قارنها بالأصل ثم احذف الزائدة.": "A copy from an edit made on another device at the same time. Compare it with the original, then delete the extra one.",
   "تمت المزامنة مع حسابك · {0}": "Synced with your account · {0}",
   "المزامنة معلّقة · ستُعاد المحاولة تلقائيًا": "Sync is paused · it will retry on its own",
   "المزامنة معلّقة · ستُعاد المحاولة تلقائيًا · آخر نجاح {0}": "Sync is paused · it will retry on its own · last success {0}",

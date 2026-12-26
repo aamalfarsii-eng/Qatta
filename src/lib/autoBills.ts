@@ -1,5 +1,6 @@
 import {getSupabase} from "./supabase";
-import {original,backup,commit,list,openArchive,restore} from "./bills";
+import {original,backup,commit,list,openArchive,restore,unpack,type Bill} from "./bills";
+import {conflictCopy,mergeBills} from "./billMerge";
 import {getLang} from "./i18n";
 
 export function removed(db:IDBDatabase):Promise<Map<string,number>>{
@@ -10,6 +11,23 @@ export function removed(db:IDBDatabase):Promise<Map<string,number>>{
   op.onsuccess=()=>{const cur=op.result;if(!cur)return resolve(out);out.set(String(cur.key).slice(8),cur.value);cur.continue()};
  });
 }
+// «الأساس»: آخر نسخة من الفاتورة اتفق عليها هذا الجهاز والسحابة. به نعرف من عدّل فعلًا بدل الاعتماد على ساعة الجهاز.
+function bases(db:IDBDatabase):Promise<Map<string,Bill>>{
+ return new Promise((resolve,reject)=>{
+  const out=new Map<string,Bill>();
+  const op=db.transaction("files").objectStore("files").openCursor(IDBKeyRange.bound("base:","base:\uffff"));
+  op.onerror=()=>reject(op.error);
+  op.onsuccess=()=>{const cur=op.result;if(!cur)return resolve(out);out.set(String(cur.key).slice(5),cur.value);cur.continue()};
+ });
+}
+function putFiles(db:IDBDatabase,write:(files:IDBObjectStore)=>void):Promise<void>{
+ return new Promise((resolve,reject)=>{
+  const tx=db.transaction("files","readwrite");
+  tx.oncomplete=()=>resolve();tx.onabort=()=>reject(tx.error);
+  write(tx.objectStore("files"));
+ });
+}
+const setBase=(db:IDBDatabase,id:string,bill:Bill|undefined)=>putFiles(db,f=>{if(bill)f.put(bill,"base:"+id);else f.delete("base:"+id)});
 export type Version={id:string;updated:number;deleted:boolean;name:string};
 export function versions(names:string[]){
  const newest=new Map<string,Version>();
@@ -37,12 +55,75 @@ async function synchronize(owner:string,db:IDBDatabase,active:()=>boolean){
   if(result.error)throw result.error;
   names.push(...result.data.map(f=>f.name));if(result.data.length<100)break;
  }
- const cloud=versions(names),local=new Map((await list(db)).map(b=>[b.id,b])),deleted=await removed(db);
- let changed=false;
- for(const id of new Set([...cloud.keys(),...local.keys(),...deleted.keys()])){
+ const cloud=versions(names),local=new Map((await list(db)).map(b=>[b.id,b])),deleted=await removed(db),known=await bases(db);
+ let changed=false,copies=0;
+ const read=async(v:Version)=>{const f=await storage.download(dir+"/"+v.name);if(f.error)throw f.error;auth();return f.data};
+ const attached=async(b:Bill)=>b.filename?original(db,b.id):undefined;
+ const upload=async(id:string,ts:number,bill:Bill|undefined)=>{
+  const blob=bill?await backup(db,[bill],pass):new Blob(["deleted"]);
   auth();
-  const bill=local.get(id),ts=bill?.updated??deleted.get(id)??0,v=cloud.get(id);
-  if(v&&v.updated===ts&&v.deleted===!bill)continue;
+  const name=id+"-"+ts+(bill?".hsb":".del");
+  const sent=await storage.upload(dir+"/"+name,blob,{upsert:false,contentType:"application/octet-stream",cacheControl:"0"});
+  // جهاز آخر وصل للنتيجة نفسها ورفعها قبلنا
+  if(sent.error&&!/exist|duplicate/i.test(sent.error.message))throw sent.error;
+  // من رفع في نفس اللحظة لم يظهر في القائمة الأولى. نقرأ القائمة ثانية بعد الرفع حتى يراه أحد الطرفين على الأقل
+  const seen=await storage.list(dir,{limit:100,search:id});
+  if(seen.error)throw seen.error;
+  const fresh=seen.data.map(f=>f.name).filter(n=>n!==name&&!names.includes(n));
+  names.push(name,...fresh);
+  const rival=versions(fresh).get(id);
+  if(!rival)await clean(id,name);
+  return rival;
+ };
+ const clean=async(id:string,keep:string)=>{
+  const stale=names.filter(n=>n.startsWith(id+"-")&&n!==keep).map(n=>dir+"/"+n);
+  if(stale.length)await storage.remove(stale);
+ };
+ const drop=(id:string,bill:Bill,v:Version)=>commit(db,[{bill:{...bill,updated:v.updated},expected:bill.updated}],"remove",false,true);
+ async function settle(id:string,bill:Bill|undefined,gone:number,v:Version|undefined,base:Bill|undefined,depth=0):Promise<void>{
+  auth();
+  if(depth>4)throw Error("busy");
+  const ts=bill?.updated??gone;
+  if(v&&v.updated===ts&&v.deleted===!bill){
+   if(base?.updated!==bill?.updated)await setBase(db,id,bill);
+   return;
+  }
+  const push=async(b:Bill|undefined,at:number)=>{
+   const rival=await upload(id,at,b);
+   if(rival)return settle(id,b,b?0:at,rival,base,depth+1);
+   await setBase(db,id,b);
+  };
+  const mineChanged=base?ts!==base.updated:false,theirsChanged=!!v&&(!base||v.updated!==base.updated);
+  if(v&&bill&&base&&mineChanged&&theirsChanged){
+   if(v.deleted){
+    // حُذفت هناك وعُدّلت هنا: يبقى التعديل
+    const kept={...bill,updated:Math.max(ts,v.updated)+1};
+    await commit(db,[{bill:kept,expected:ts}],"edit",false,true);changed=true;
+    return push(kept,kept.updated);
+   }
+   const [remote]=await unpack(await read(v),pass);
+   if(remote?.bill.id!==id||remote.bill.updated!==v.updated)throw Error("version");
+   const theirs={...remote.bill,paper:bill.paper},m=mergeBills(base,bill,theirs),mineFile=await attached(bill);
+   if(m.loser){
+    const lost=conflictCopy(m.loser==="mine"?bill:theirs);
+    if(!local.has(lost.id)&&!deleted.has(lost.id)&&!cloud.has(lost.id)){
+     await commit(db,[{bill:lost,file:m.loser==="mine"?mineFile:remote.file}],"add",false,true);
+     local.set(lost.id,lost);changed=true;copies++;
+     await settle(lost.id,lost,0,undefined,undefined);
+    }
+   }
+   await commit(db,[{bill:m.bill,file:m.file==="mine"?mineFile:remote.file,expected:ts}],"edit",false,true);changed=true;
+   return push(m.bill,m.bill.updated);
+  }
+  if(v&&!bill&&gone&&base&&!v.deleted&&theirsChanged){
+   // حذفتها هنا وعُدّلت هناك بعد آخر مزامنة: يبقى التعديل
+   const [remote]=await unpack(await read(v),pass);
+   if(remote?.bill.id!==id)throw Error("version");
+   const kept={...remote.bill,updated:Math.max(gone,v.updated)+1};
+   await commit(db,[{bill:kept,file:remote.file}],"add",true,true);changed=true;
+   return push(kept,kept.updated);
+  }
+  // بلا أساس (أول مزامنة بعد التحديث) يبقى الحسم للأحدث
   if(v&&(v.updated>ts||(v.updated===ts&&v.deleted))){
    if(v.deleted){
     if(!bill){
@@ -55,36 +136,30 @@ async function synchronize(owner:string,db:IDBDatabase,active:()=>boolean){
       const current=tx.objectStore("list").get(id);
       current.onsuccess=()=>{
        if(current.result)return;
+       files.delete("base:"+id);
        const old=files.get(key);
        old.onsuccess=()=>{if((old.result??0)<v.updated)files.put(v.updated,key)};
       };
      });
-     continue;
+     return;
     }
-    if(bill){
-     const latest=(await list(db)).find(b=>b.id===id);
-     if(!latest||latest.updated!==ts)continue;
-     await commit(db,[{bill:{...bill,updated:v.updated},expected:ts}],"remove",false,true)
-    }
+    const latest=(await list(db)).find(b=>b.id===id);
+    if(!latest||latest.updated!==ts)return;
+    await drop(id,bill,v);
+    await setBase(db,id,undefined);
    }else{
-    const file=await storage.download(dir+"/"+v.name);
-    if(file.error)throw file.error;
-    auth();if(((await removed(db)).get(id)??0)>v.updated)continue;
-    await restore(db,file.data,pass,v);
+    const file=await read(v);
+    if(((await removed(db)).get(id)??0)>v.updated)return;
+    await restore(db,file,pass,v);
+    const now=(await list(db)).find(b=>b.id===id);
+    if(now?.updated===v.updated)await setBase(db,id,now);
    }
    changed=true;
-  }else if(ts){
-   const blob=bill?await backup(db,[bill],pass):new Blob(["deleted"]);
-   if(bill?.filename&&!(await original(db,bill.id)))throw Error("attachment");
-   auth();
-   const path=dir+"/"+id+"-"+ts+(bill?".hsb":".del");
-   const sent=await storage.upload(path,blob,{upsert:false,contentType:"application/octet-stream",cacheControl:"0"});
-   if(sent.error)throw sent.error;
-   const stale=names.filter(n=>n.startsWith(id+"-")&&n!==path.split("/").pop()).map(n=>dir+"/"+n);
-   if(stale.length)await storage.remove(stale);
-  }
+  }else if(ts)await push(bill,ts);
  }
+ for(const id of new Set([...cloud.keys(),...local.keys(),...deleted.keys()]))await settle(id,local.get(id),deleted.get(id)??0,cloud.get(id),known.get(id));
  if(changed)window.dispatchEvent(new CustomEvent("bills-reload",{detail:owner}));
+ return copies;
 }
 export function listenBills(owner:string,status:(msg:string)=>void){
  let stopped=false,running=false,queued=false;
@@ -94,6 +169,7 @@ export function listenBills(owner:string,status:(msg:string)=>void){
   running=true;status("جارٍ مزامنة الفواتير…");
   try{
    const db=await openArchive(owner);
+   let copies=0;
    try{
     const consentKey="sync-bills:"+owner;
     if(!localStorage.getItem(consentKey)){
@@ -102,9 +178,10 @@ export function listenBills(owner:string,status:(msg:string)=>void){
       if(existing.length){status("بانتظار تفعيل مزامنة الأرشيف السابق");return}
       localStorage.setItem(consentKey,"1");
     }
-    await synchronize(owner,db,()=>!stopped)
+    copies=await synchronize(owner,db,()=>!stopped)
    }finally{db.close()}
-   if(!stopped){
+   if(!stopped&&copies)status("عُدّلت فاتورة على جهازين معًا. حفظنا النسختين في «فواتيري» لتراجعهما.");
+   else if(!stopped){
      const stamp=Date.now();
      try{localStorage.setItem("bills-last:"+owner,String(stamp))}catch{ /* The optional sync timestamp may be unavailable. */ }
      status("تمت المزامنة مع حسابك · "+new Date(stamp).toLocaleTimeString(getLang()==="en"?"en-GB":"ar-SA",{hour:"2-digit",minute:"2-digit"}));
