@@ -213,7 +213,7 @@ export function TravelAssistant({ owner,bundle, onAdd, onCancel }: { owner:strin
       {!saved.length&&<p>اعتمد الخطة بعد إنشائها لتجدها هنا داخل الرحلة.</p>}
       {saved.map(r=><button className="my-2 flex w-full justify-between rounded-xl bg-teal-50 p-3 text-start text-teal-900" key={r.id} disabled={saving||busy||editing} onClick={()=>openPlan(r)}>
       <span>{r.payload.destination||event.name} · {r.payload.plan.days.length} أيام<small className="block">{r.payload.startDate} · {r.payload.plan.summary.slice(0,42)}</small></span>
-      <b>{formatMoney(planTotal(r.payload.plan),r.payload.plan.currency)} ‹</b></button>)}
+      <b>{formatMoney(planTotal(r.payload.plan),r.payload.plan.currency)} ›</b></button>)}
       </Card>
       {status?.enabled===false&&<p>إنشاء خطة جديدة غير متاح حاليًا.</p>}
       <fieldset disabled={saving||editing||status?.enabled===false}>

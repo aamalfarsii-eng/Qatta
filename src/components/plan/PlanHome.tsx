@@ -446,7 +446,7 @@ export function PlanHome({
       {pending > 0 && tab !== "pockets" && (
         <button onClick={() => setTab("pockets")} className="press flex w-full items-center justify-between rounded-2xl bg-saffron-100 px-4 py-3 text-sm font-semibold text-saffron-800">
           <span>{pending === 1 ? "طلب سحب ينتظر موافقتك" : `${pending} طلبات سحب تنتظر موافقتك`}</span>
-          <span aria-hidden>←</span>
+          <span aria-hidden className="ltr:-scale-x-100">←</span>
         </button>
       )}
 
@@ -481,7 +481,7 @@ export function PlanHome({
 
       <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 pt-2 text-xs">
         {manager && (
-          <button className="font-semibold text-teal-700 underline underline-offset-4" onClick={() => setSettingsOpen(true)}>
+          <button className="min-h-10 px-2 font-semibold text-teal-700 underline underline-offset-4" onClick={() => setSettingsOpen(true)}>
             إعدادات البيت، التصفير والحذف
           </button>
         )}

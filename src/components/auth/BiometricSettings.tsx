@@ -61,7 +61,7 @@ export function BiometricSettings() {
           } else setMsg("ما تم التحقق، القفل باقي مطفي.");
         }}
       />
-      {msg && <p className="text-xs text-ink-600">{msg}</p>}
+      {msg && <p className="text-xs text-ink-700">{msg}</p>}
     </div>
   );
 }

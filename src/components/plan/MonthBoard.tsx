@@ -157,7 +157,7 @@ export function MonthBoard({ ctx, lastKnown, addAsk = 0 }: { ctx: PlanCtx; lastK
        {prior?<><p>مصروف {formatMonth(priorKey)} · {money(prior.spent)}</p>
        <p>{diff===0?"المصروف متساوٍ":(diff>0?"زيادة ":"انخفاض ")+money(Math.abs(diff))}</p>
        <small>المقارنة بين المبالغ المسجلة، وقد يكون أحد الشهرين غير مكتمل.</small>
-       <button onClick={()=>ctx.setMonthKey(priorKey)} className="block font-bold text-teal-700">عرض الشهر السابق</button></>:<p>لا توجد بيانات للشهر السابق.</p>}
+       <button onClick={()=>ctx.setMonthKey(priorKey)} className="block min-h-9 font-bold text-teal-700">عرض الشهر السابق</button></>:<p>لا توجد بيانات للشهر السابق.</p>}
        </div></details>}
       {needsStart && !ctx.canEdit && (
         <Card className="overflow-hidden">
@@ -368,7 +368,7 @@ function KindCard({
                   <p className="num text-sm text-ink-500">{money(l.planned)}</p>
                 )}
                 {editable && (l.actual == null || l.kind === "variable") && (
-                  <button type="button" onClick={() => onPay(l)} className="press mt-1 rounded-full border border-sand-200 bg-surface px-2.5 py-0.5 text-xs font-semibold text-teal-800">
+                  <button type="button" onClick={() => onPay(l)} className="press ms-auto mt-1 block min-h-8 rounded-full border border-sand-200 bg-surface px-3 text-xs font-semibold text-teal-800">
                     {l.kind === "income" ? "+ سجّل الوصول" : l.kind === "variable" ? "+ صرف" : "+ سجّل الدفع"}
                   </button>
                 )}

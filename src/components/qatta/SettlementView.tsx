@@ -212,14 +212,14 @@ export function SettlementView({
                 {!readOnly && (
                   <span className="flex shrink-0 flex-wrap justify-end gap-3">
                     {s.confirmation === "pending" && (
-                      <button onClick={() => confirmReceipt(s.id)} className="text-xs font-bold text-save-600 hover:underline">
+                      <button onClick={() => confirmReceipt(s.id)} className="min-h-9 text-xs font-bold text-save-600 hover:underline">
                         {highlightParticipantId === s.toParticipantId ? "تأكيد الاستلام" : "تأكيد نيابةً عنه"}
                       </button>
                     )}
-                    <button onClick={() => setEditing({ id: s.id, amount: s.amount })} className="text-xs font-semibold text-teal-700 hover:underline">
+                    <button onClick={() => setEditing({ id: s.id, amount: s.amount })} className="min-h-9 text-xs font-semibold text-teal-700 hover:underline">
                       تعديل المبلغ
                     </button>
-                    <button onClick={() => undo(s.id)} className="text-xs text-ink-500 hover:text-over-600">
+                    <button onClick={() => undo(s.id)} className="min-h-9 px-1 text-xs text-ink-500 hover:text-over-600">
                       تراجع
                     </button>
                   </span>

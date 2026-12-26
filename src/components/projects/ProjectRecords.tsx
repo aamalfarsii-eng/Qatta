@@ -134,7 +134,7 @@ export function ProjectRecords({updateItems,editItem,bundle,seed,clear,add}:{upd
   const warranties=contracts.filter(c=>c.warranty&&c.warranty>=day&&c.warranty<=soon);
   const balance=value===null?null:sum([value,-paid]);
   return <article key={n} className="rounded-xl bg-teal-50 p-3 break-words">
-   <button className="w-full text-start font-bold text-teal-900" onClick={()=>{selectSupplier(selected?"":n);search("");choose("")}}>{n} · {contracts.length} عقود · {selected?"عرض الكل":"كشف الحساب"}</button>
+   <button className="w-full text-start font-bold text-teal-900" onClick={()=>{selectSupplier(selected?"":n);search("");choose("")}}>{n} · <span>العقود</span> {contracts.length} · {selected?"عرض الكل":"كشف الحساب"}</button>
    <p>قيمة العقود {value===null?"غير مكتملة":fmt(value)} · المدفوع {fmt(paid)}</p>
    {balance!==null&&<p>{balance<0?"زيادة مدفوعة ":"المتبقي "}{fmt(Math.abs(balance))}</p>}
    {overdue.length>0&&<p className="font-bold text-red-800">دفعات متأخرة ({overdue.length}) · {fmt(sum(overdue.map(i=>itemPlannedBase(i,cur)-(itemActualBase(i,cur)??0))))}</p>}

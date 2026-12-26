@@ -420,9 +420,9 @@ export function ParticipantsManager({
                   )}
                 </div>
                 </div>
-                <div className="mt-2.5 flex items-center justify-between gap-3 ps-[3.25rem]">
+                <div className="mt-2.5 flex items-center justify-between gap-2 ps-[3.25rem]">
                 <div className="flex items-center gap-1.5" aria-label="الحصص">
-                  <span className="me-1 text-xs font-semibold text-ink-700">{event.type==="project"?(p.weight?"حصة مالية":"خارج التقسيم"):"الحصة"}</span>
+                  <span className="me-1 whitespace-nowrap text-xs font-semibold text-ink-700">{event.type==="project"?(p.weight?"حصة مالية":"خارج التقسيم"):"الحصة"}</span>
                   <button
                     className="grid h-8 w-8 place-items-center rounded-lg bg-sand-100 font-bold disabled:opacity-40"
                     onClick={() => changeWeight(p, Math.max(0, Math.round((p.weight - 0.5) * 2) / 2))}
@@ -442,7 +442,7 @@ export function ParticipantsManager({
                   </button>
                 </div>
                 {!isOwner && !locked && !readOnly && (
-                  <button onClick={() => remove(p)} className="-me-2 min-h-10 px-3 text-xs text-over-600 hover:underline" aria-label={`${monthKey ? "إخراج" : "حذف"} ${p.displayName}`}>
+                  <button onClick={() => remove(p)} className="-me-2 min-h-10 shrink-0 whitespace-nowrap px-2 text-xs text-over-600 hover:underline" aria-label={`${monthKey ? "إخراج" : "حذف"} ${p.displayName}`}>
                     {monthKey ? "إخراج" : "حذف"}
                   </button>
                 )}
@@ -482,7 +482,7 @@ function GuestPhone({
     return (
       <p className="text-xs text-ink-500">
         ضيف بالاسم، ما يقدر يدخل الحدث بنفسه.{" "}
-        <button type="button" onClick={() => setOpen(true)} className="font-semibold text-teal-700 hover:underline">
+        <button type="button" onClick={() => setOpen(true)} className="min-h-9 font-semibold text-teal-700 hover:underline">
           أضف رقم جواله
         </button>
       </p>

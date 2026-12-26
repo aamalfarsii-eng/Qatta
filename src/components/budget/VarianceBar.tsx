@@ -17,7 +17,7 @@ export function VarianceBar({ totals, currency, contingencyPercent, className, s
   return (
     <div data-budget={state} className={cx(sticky && "sticky top-0 z-30", "event-head", className)}>
       {/* ثلاثة أرقام فقط بلا هللات، والتفاصيل (الاحتياطي ونصيب الحصة) في تبويباتها */}
-      <div className="mx-auto grid max-w-5xl grid-cols-3 gap-x-4 px-5 pb-4 pt-3 sm:grid-cols-4">
+      <div className="mx-auto grid max-w-[var(--bar-w,64rem)] grid-cols-3 gap-x-4 px-5 pb-4 pt-3 sm:grid-cols-4">
         <Stat label={contingencyPercent > 0 ? "مع الاحتياطي" : "المخطط"} value={totals.plannedWithContingency} currency={currency} />
         <Stat label="المدفوع" value={totals.actualTotal} currency={currency} tone={totals.actualTotal <= 0.004 ? undefined : over ? "over" : "up"} />
         <div className="hidden min-w-0 sm:block">
@@ -37,7 +37,7 @@ export function VarianceBar({ totals, currency, contingencyPercent, className, s
         <Stat label={"المتبقي"} value={totals.remainingBudget} currency={currency} tone={totals.remainingBudget < -0.004 ? "over" : totals.remainingBudget > 0.004 ? "up" : undefined} />
       </div>
       {/* شريط التقدم داخل الكتلة، رفيع وبحواف دائرية، لا يمتد للأطراف فلا يبدو خطاً فاصلاً */}
-      <div className="mx-auto max-w-5xl px-5 pb-4">
+      <div className="mx-auto max-w-[var(--bar-w,64rem)] px-5 pb-4">
         <div className="h-1 overflow-hidden rounded-full bg-white/10" role="progressbar" aria-valuenow={Math.round(pct)} aria-valuemin={0} aria-valuemax={100} aria-label="نسبة المدفوع من المخطط">
           <div className={cx("bar-fill h-full rounded-full", pct > 0 && "bar-grow", over ? "head-fill-over" : near ? "head-fill-near" : "head-fill")} style={{ width: `${pct}%` }} />
         </div>

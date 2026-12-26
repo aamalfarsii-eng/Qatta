@@ -247,7 +247,6 @@ export function ItemForm({
             setAmount(value == null ? null : Math.abs(value));
             setAmountError(false);
           }} nullable placeholder="0" className="h-12 text-xl font-bold" />
-          {amountError && <span role="alert" className="block text-sm text-red-700 dark:text-red-300">{refund ? "أدخل المبلغ المسترجع." : "أدخل مبلغًا. للبند المجاني اكتب اسمه وأدخل صفرًا."}</span>}
         </Field>
         <button
           type="button"
@@ -259,6 +258,7 @@ export function ItemForm({
         >
           {paid ? "✓ مدفوع" : "لم يُدفع بعد"}
         </button>
+        {amountError && <span role="alert" className="basis-full text-sm text-red-700 dark:text-red-300">{refund ? "أدخل المبلغ المسترجع." : "أدخل مبلغًا. للبند المجاني اكتب اسمه وأدخل صفرًا."}</span>}
       </div>
 
       {paid && (

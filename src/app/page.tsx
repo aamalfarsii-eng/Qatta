@@ -385,6 +385,39 @@ export default function Home() {
     }
   }
 
+  // حدث مفتوح أضاف فيه غيري: يتحدث عند الرجوع للتطبيق، وكل دقيقة ما دام ظاهرًا. لا نلمس الشاشة أثناء تعديل لم يُحفظ
+  const openId = bundle?.event.id;
+  const shared = !!bundle && bundle.participants.length > 1;
+  useEffect(() => {
+    if (!openId || storage.mode !== "cloud") return;
+    let live = true, last = Date.now(), busy = false;
+    const refresh = async () => {
+      const idle = () => live && !pending.current && inFlight.current === 0 && !readBox()[openId];
+      if (busy || document.visibilityState !== "visible" || !navigator.onLine || Date.now() - last < 10_000 || !idle()) return;
+      busy = true;
+      last = Date.now();
+      try {
+        const b = await storage.getBundle(openId);
+        if (!idle()) return;
+        if (!b) { setBundle(null); notify("لم يعد هذا الحدث متاحًا لك."); return; }
+        const seen = synced.current.get(openId);
+        if (seen && !bundleChanged(seen, b)) return;
+        synced.current.set(openId, b);
+        setBundle((cur) => (cur?.event.id === openId ? b : cur));
+      } catch { /* تحديث هادئ: المحاولة التالية تكفي */ } finally { busy = false; }
+    };
+    const wake = () => void refresh();
+    document.addEventListener("visibilitychange", wake);
+    window.addEventListener("focus", wake);
+    const timer = shared ? setInterval(wake, 60_000) : undefined;
+    return () => {
+      live = false;
+      document.removeEventListener("visibilitychange", wake);
+      window.removeEventListener("focus", wake);
+      clearInterval(timer);
+    };
+  }, [openId, shared, storage, readBox, notify]);
+
   // الضغط على إشعار والتطبيق مفتوح: نحفظ ما بيد المستخدم ثم نفتح الحدث دون إعادة تحميل
   const openPush = useRef<(url: string) => void>(() => undefined);
   openPush.current = (url) => {

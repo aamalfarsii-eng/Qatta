@@ -4,6 +4,7 @@ import { useState } from "react";
 import { buildYearClose, isYearClosed, pocketBalance, pocketOfKind, reopenYear, yearClosePreview, yearSummary } from "@/lib/plan";
 import { formatMonth } from "@/lib/monthly";
 import { AmountInput, Badge, Button, Card, Field, cx } from "../ui";
+import { Chevron } from "../FocusCard";
 import type { PlanCtx } from "./PlanHome";
 import { dateLocale, getLang, t } from "@/lib/i18n";
 import { downloadText, printHtml, tableCsv, tablePrintHtml } from "@/lib/tableExport";
@@ -19,11 +20,11 @@ export function YearView({ ctx }: { ctx: PlanCtx }) {
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <button className="press grid size-9 place-items-center rounded-full bg-sand-100 text-lg" aria-label="السنة السابقة" onClick={() => setYear(year - 1)}>
-          ›
+          <Chevron to="start" />
         </button>
         <p className="num font-display text-2xl font-bold text-teal-900">{year}</p>
         <button className="press grid size-9 place-items-center rounded-full bg-sand-100 text-lg" aria-label="السنة التالية" onClick={() => setYear(year + 1)}>
-          ‹
+          <Chevron to="end" />
         </button>
       </div>
 
@@ -33,7 +34,7 @@ export function YearView({ ctx }: { ctx: PlanCtx }) {
           ["المصروف", y.spent, "text-ink-900"],
           ["للفائض", y.saved, "text-save-600"],
         ].map(([label, v, cls]) => (
-          <Card key={label as string} className="p-3 text-center">
+          <Card key={label as string} className="!px-1 py-3 text-center">
             <p className="text-xs text-ink-500">{label}</p>
             <p className={cx("num mt-0.5 text-sm font-bold", cls as string)}>{money(v as number)}</p>
           </Card>

@@ -132,7 +132,7 @@ html { background: var(--color-sand-50); color-scheme: light; transition: backgr
   --color-teal-800: #5a3826; --color-teal-900: #42291c; --color-teal-950: #2a1911;
   --color-saffron-100: #e8f1d6; --color-saffron-500: #8fae3f; --color-saffron-800: #44561a;
   --color-sand-50: #fbf7f1; --color-sand-100: #f3ebdf; --color-sand-200: #e6d8c3; --color-sand-300: #d2bd9f;
-  --color-ink-900: #221a14; --color-ink-700: #4a3d33; --color-ink-500: #7a6b5f;
+  --color-ink-900: #221a14; --color-ink-700: #4a3d33; --color-ink-500: #6f6156;
   --hero-1: #9a6644; --hero-2: #42291c; --hero-3: #22140c;
   --btn-1: #8a5a3c; --btn-2: #5a3826;
   --blob: #b07a52;
@@ -339,6 +339,9 @@ body::before {
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .07 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E"),
     linear-gradient(180deg, var(--color-sand-50), var(--color-sand-100) 70%, color-mix(in srgb, var(--color-sand-200) 70%, var(--color-sand-100)));
 }
+/* درجات teal تفتح في المظهر الليلي لأنها ألوان نص. خلفية تحمل نصًا أبيض تحتاج درجة غامقة */
+[data-theme="night"] :is(.bg-teal-700, .bg-teal-800, .bg-teal-900).text-white { background-color: #1b6a63; }
+
 [data-theme="night"] body::before {
   background:
     radial-gradient(70vmax 46vmax at 50% -12%, rgb(120 190 200 / 0.10), transparent 62%),
@@ -734,6 +737,7 @@ h1, h2, h3, h4, p, li, figcaption { text-wrap: pretty; }
 .bill-book section {background:var(--color-sand-50)}
 .bill-book button,.bill-book summary,.bill-book a {cursor:pointer;min-height:44px;padding:.6rem .8rem;border-radius:.8rem;font-weight:600;background:var(--color-teal-50);color:var(--color-teal-900)}
 .bill-book button.main,.bill-book button[aria-pressed=true]{background:var(--color-teal-800);color:white}
+[data-theme="night"] .bill-book :is(button.main,button[aria-pressed=true]){background:#1b6a63}
 .bill-book button:disabled{opacity:.55}
 .bill-book .bill-item {width:100%;text-align:start;gap:.3rem;font-weight:400;color:inherit}
 .bill-book .bill-item b {font-weight:600}
@@ -976,7 +980,10 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { box-shadow: 
 html:not([lang="en"]) .en-only { display: none; }
 
 /* ملخصات details: بدل مثلث المتصفح (يظهر سهمًا غريبًا داخل المربع في أندرويد مع RTL) سهم هادئ في نهاية السطر يدور عند الفتح */
-summary:not(.list-none) { list-style: none; }
+summary:not(.list-none) { list-style: none; position: relative; }
+/* السطر القابل للطي نصه قصير: مساحة اللمس تمتد فوقه وتحته دون أن تكبّر الشكل، ولا تنزل على المحتوى وهو مفتوح */
+summary:not(.list-none)::before { content: ""; position: absolute; inset: -0.7rem 0; }
+details[open] > summary:not(.list-none)::before { inset-block-end: 0; }
 summary:not(.list-none)::-webkit-details-marker { display: none; }
 summary:not(.list-none)::after {
   content: ""; display: inline-block; inline-size: .42em; block-size: .42em; margin-inline-start: .6em;

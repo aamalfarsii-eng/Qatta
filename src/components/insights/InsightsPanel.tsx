@@ -14,7 +14,7 @@ import { MascotLoader } from "../art/Mascot";
 const TONE: Record<InsightTone, { icon: IconName; cls: string; label: string }> = {
   good: { icon: "tick", cls: "bg-teal-50 text-teal-800", label: "ماشي صح" },
   warn: { icon: "alert", cls: "bg-saffron-100 text-saffron-800", label: "انتبه" },
-  tip: { icon: "bulb", cls: "bg-sand-100 text-ink-800", label: "اقتراح" },
+  tip: { icon: "bulb", cls: "bg-sand-100 text-ink-900", label: "اقتراح" },
 };
 
 type Saved = { at: string; result: InsightResult };
@@ -132,7 +132,7 @@ export function InsightsPanel({ profile, cloud, events, loadBundle }: { profile:
             {([[counts.events, "حدث ومشروع"], [counts.months, "شهر من مصروف البيت"], [counts.bills, "فاتورة"]] as const).map(([n, label]) => (
               <li key={label} className="rounded-xl bg-sand-100 px-2 py-2">
                 <b className="num block text-lg text-ink-900">{n}</b>
-                <span className="block text-xs text-ink-600">{label}</span>
+                <span className="block text-xs text-ink-700">{label}</span>
               </li>
             ))}
           </ul>
@@ -147,7 +147,7 @@ export function InsightsPanel({ profile, cloud, events, loadBundle }: { profile:
             <Icon name="spark" size={16} /> {busy ? "جارٍ التحليل…" : saved ? "حلّل من جديد" : "حلّل مصاريفي"}
           </Button>
         )}
-        {error && <p role="alert" className="text-sm font-semibold text-over-700">{error}</p>}
+        {error && <p role="alert" className="text-sm font-semibold text-over-600">{error}</p>}
       </Card>
       {busy && <MascotLoader compact label="أقارن بين حساباتك…" />}
       {saved && !busy && (
