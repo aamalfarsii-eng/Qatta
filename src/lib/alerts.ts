@@ -70,3 +70,10 @@ export function warrantyAlerts(bills: { id: string; vendor: string; products: { 
     .filter((a) => Number.isFinite(a.days) && a.days >= 0 && a.days <= WARRANTY_WINDOW_DAYS)
     .sort((a, b) => a.days - b.days);
 }
+
+/** تنبيهات كل حدث معًا، لتظهر داخل سطره في القائمة */
+export function alertsByEvent(alerts: Alert[]): Map<string, Alert[]> {
+  const out = new Map<string, Alert[]>();
+  for (const a of alerts) out.set(a.eventId, [...(out.get(a.eventId) ?? []), a]);
+  return out;
+}

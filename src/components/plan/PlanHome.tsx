@@ -14,16 +14,17 @@ import { readPlanSnapshot, writePlanSnapshot } from "@/lib/planCache";
 import { getPlanStore, type PlanStore } from "@/lib/planStorage";
 import { isManager, memberFor, monthTotals, planMonthKeys, roleOf, canEdit as canEditRole, isClosed } from "@/lib/plan";
 import { addMonths, formatMonth, monthKeyOf } from "@/lib/monthly";
-import { formatMoney } from "@/lib/format";
-import { GlassTabs } from "../GlassTabs";
-import { Badge, Button, Card, EmptyState, Sheet } from "../ui";
-import { ChipRow, SummaryCard } from "./SummaryCard";
+import { formatAmount, formatMoney } from "@/lib/format";
+import { Badge, Button, Card, EmptyState, Sheet, cx } from "../ui";
+import { FocusCard, InHeader, SubTabs } from "../FocusCard";
 import { MonthBoard } from "./MonthBoard";
 import { PocketsView } from "./PocketsView";
 import { FamilyView } from "./FamilyView";
 import { YearView } from "./YearView";
 import { SettingsForm, SetupForm, type SetupResult } from "./PlanForms";
-import { IconChip } from "../Icon";
+import { Icon, IconChip } from "../Icon";
+
+const HOUSE_TILES = ["الدخل", "المخطط", "المصروف"];
 
 export type PlanTab = "month" | "pockets" | "family" | "year";
 
@@ -94,6 +95,7 @@ export function PlanHome({
     window.addEventListener(PLAN_ADD_EVENT, on);
     return () => window.removeEventListener(PLAN_ADD_EVENT, on);
   }, []);
+  const [housesOpen, setHousesOpen] = useState(false);
   const [setupOpen, setSetupOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [seen, setSeen] = useState<string>(() =>
@@ -245,11 +247,18 @@ export function PlanHome({
     }
   };
 
-  if (loading) return <Card className="p-6 text-center text-sm text-ink-500">جارٍ تحميل مصروف البيت…</Card>;
+  if (loading)
+    return (
+      <>
+        <InHeader><FocusCard title={formatMonth(monthKey)} label="المتبقي الآن" value="…" pct={0} tiles={HOUSE_TILES.map((label) => ({ label, value: "…" }))} /></InHeader>
+        <Card className="p-6 text-center text-sm text-ink-500">جارٍ تحميل مصروف البيت…</Card>
+      </>
+    );
 
   if (!plan) {
     return (
       <>
+        <InHeader><FocusCard title={formatMonth(monthKey)} label="المتبقي الآن" value="—" pct={0} tiles={HOUSE_TILES.map((label) => ({ label, value: "—" }))} /></InHeader>
         <Card className="overflow-hidden">
           <EmptyState art={<Mascot mood="hello" size={150} className="mx-auto" />} title="مصروف البيت، شهراً بشهر">
             دخلك ومصاريفك الثابتة والمتغيرة، وكم تدّخر للطوارئ والاستثمار. وفي آخر الشهر يروح المتبقي للخزينة، وتشاركها عائلتك إذا حبيت.
@@ -325,16 +334,7 @@ export function PlanHome({
   };
 
   return (
-    <div className="space-y-4">
-      <ChipRow
-        label="البيوت"
-        chips={households.map((h) => ({ key: h.id, label: h.name }))}
-        value={plan.household.id}
-        onChange={switchTo}
-        addLabel="بيت جديد"
-        onAdd={() => setSetupOpen(true)}
-      />
-
+    <div className="space-y-3">
       {news && (
         <Card className="flex items-center gap-3 border-saffron-500/40 p-3">
           <IconChip name="moon" size={18} className="sm" />
@@ -347,41 +347,32 @@ export function PlanHome({
         </Card>
       )}
 
-      {/* بطاقة الشهر: المبدّل والأرقام الأربعة */}
-      <SummaryCard
-        title={formatMonth(monthKey)}
-        subtitle={closed ? "شهر مقفل" : monthKey === monthKeyOf() ? "الشهر الحالي" : "شهر مفتوح"}
-        before={
-          <button aria-label="الشهر السابق" className="press grid size-9 place-items-center rounded-full bg-white/10 text-lg hover:bg-white/20" onClick={() => setMonthKey(addMonths(monthKey, -1))}>
-            ›
-          </button>
-        }
-        after={
-          <button aria-label="الشهر التالي" className="press grid size-9 place-items-center rounded-full bg-white/10 text-lg hover:bg-white/20" onClick={() => setMonthKey(addMonths(monthKey, 1))}>
-            ‹
-          </button>
-        }
-        label={closed ? "أُقفل والمتبقي توزّع" : "المتبقي الآن"}
-        value={money(t.remaining)}
-        negative={t.remaining < 0}
-        note={!closed && t.income.actual <= 0 && t.income.planned > 0 && (
-          <>
-            المتوقع بعد وصول الدخل <span className="num font-bold">{money(t.remaining + t.income.planned)}</span> · سجّل وصول الراتب من «الدخل»
-          </>
-        )}
-        pct={spentPct}
-        tiles={[
-          { label: "الدخل", value: money(t.income.actual > 0 ? t.income.actual : t.income.planned), hint: t.income.actual > 0 ? "وصل" : "متوقع" },
-          { label: "المخطط", value: money(plannedOut), hint: "مصاريف وادخار" },
-          { label: "المصروف", value: money(t.spent), hint: "حتى الآن" },
-        ]}
-        footer={t.prevCarry !== 0 && (
-          <>
-            {t.prevCarry > 0 ? "فيه فائض مرحّل من الشهر اللي قبل: " : "فيه عجز مرحّل من الشهر اللي قبل: "}
-            <span className="num font-bold">{money(Math.abs(t.prevCarry))}</span>
-          </>
-        )}
-      />
+      {/* بطاقة الشهر في رأس الصفحة، بنفس شكل بطاقة الأحداث والمشاريع */}
+      <InHeader>
+        <FocusCard
+          title={formatMonth(monthKey)}
+          sub={
+            <button type="button" onClick={() => setHousesOpen(true)} aria-haspopup="dialog" className="press relative inline-flex max-w-full items-center gap-1 rounded-full bg-white/10 px-3 py-0.5 text-xs font-semibold text-white after:absolute after:-inset-2.5 after:content-['']">
+              <span translate="no" className="truncate">{plan.household.name}</span>
+              {closed && <span>· شهر مقفل</span>}
+              <svg aria-hidden width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="m6 9 6 6 6-6" /></svg>
+            </button>
+          }
+          prevLabel="الشهر السابق"
+          nextLabel="الشهر التالي"
+          onPrev={() => setMonthKey(addMonths(monthKey, -1))}
+          onNext={() => setMonthKey(addMonths(monthKey, 1))}
+          label={closed ? "أُقفل والمتبقي توزّع" : "المتبقي الآن"}
+          value={money(t.remaining)}
+          over={t.remaining < 0}
+          pct={spentPct}
+          tiles={[
+            { label: t.income.actual > 0 ? HOUSE_TILES[0] : "الدخل المتوقع", value: formatAmount(t.income.actual > 0 ? t.income.actual : t.income.planned, cur) },
+            { label: HOUSE_TILES[1], value: formatAmount(plannedOut, cur) },
+            { label: HOUSE_TILES[2], value: formatAmount(t.spent, cur) },
+          ]}
+        />
+      </InHeader>
 
       {pending > 0 && tab !== "pockets" && (
         <button onClick={() => setTab("pockets")} className="press flex w-full items-center justify-between rounded-2xl bg-saffron-100 px-4 py-3 text-sm font-semibold text-saffron-800">
@@ -390,7 +381,7 @@ export function PlanHome({
         </button>
       )}
 
-      <GlassTabs
+      <SubTabs
         label="أقسام مصروف البيت"
         tabs={[
           { key: "month", label: "الشهر" },
@@ -401,6 +392,18 @@ export function PlanHome({
         value={tab}
         onChange={setTab}
       />
+
+      {!closed && t.income.actual <= 0 && t.income.planned > 0 && (
+        <p className="px-1 text-xs text-ink-500">
+          المتوقع بعد وصول الدخل <span className="num font-bold text-ink-900">{money(t.remaining + t.income.planned)}</span> · سجّل وصول الراتب من «الدخل»
+        </p>
+      )}
+      {t.prevCarry !== 0 && (
+        <p className="px-1 text-xs text-ink-500">
+          {t.prevCarry > 0 ? "فيه فائض مرحّل من الشهر اللي قبل: " : "فيه عجز مرحّل من الشهر اللي قبل: "}
+          <span className="num font-bold text-ink-900">{money(Math.abs(t.prevCarry))}</span>
+        </p>
+      )}
 
       {tab === "month" && <MonthBoard ctx={ctx} lastKnown={lastKnown} addAsk={addAsk} />}
       {tab === "pockets" && <PocketsView ctx={ctx} />}
@@ -416,6 +419,19 @@ export function PlanHome({
         {!manager && <Badge tone="teal">{role === "viewer" ? "تشاهد الخطة فقط" : "عضو في ميزانية " + plan.household.name}</Badge>}
       </div>
 
+      <Sheet open={housesOpen} onClose={() => setHousesOpen(false)} title="البيوت">
+        <div className="space-y-2">
+          {households.map((h) => (
+            <button key={h.id} type="button" aria-current={h.id === plan.household.id ? "true" : undefined} onClick={() => { setHousesOpen(false); if (h.id !== plan.household.id) switchTo(h.id); }} className={cx("press flex min-h-12 w-full items-center justify-between gap-3 rounded-2xl px-4 py-3 text-start font-semibold", h.id === plan.household.id ? "bg-teal-900 text-white" : "bg-sand-100 text-ink-900 hover:bg-sand-200")}>
+              <span translate="no" className="min-w-0 truncate">{h.name}</span>
+              {h.id === plan.household.id && <Icon name="check" size={18} />}
+            </button>
+          ))}
+          <Button variant="secondary" className="w-full" onClick={() => { setHousesOpen(false); setSetupOpen(true); }}>
+            <Icon name="plus" size={16} /> بيت جديد
+          </Button>
+        </div>
+      </Sheet>
       <Sheet open={settingsOpen} onClose={() => setSettingsOpen(false)} title="إعدادات البيت">
         <SettingsForm
           household={plan.household}
