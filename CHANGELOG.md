@@ -1,3 +1,6 @@
+## 26 ديسمبر 2026 | Q03: distinguish gross balance and planning headroom
+Q03 تثبيت أرقام الشريط وإظهار الاحتياطي والمتاح للتخطيط بصورة منفصلة.
+
 ## 26 ديسمبر 2026 | Q03: display final dashboard spend without animated rounding
 Q03 أزيل عداد 900 مللي ثانية وتقريب المصروف إلى ريال صحيح من HeroPulse في الأحداث والمشاريع.
 

@@ -1,3 +1,6 @@
+## 26 ديسمبر 2026 | Q03: distinguish gross balance and planning headroom
+فحص مصدر فقط للعرض. الحساب مغطى باختبار planner-reserve. لم يُختبر RTL أو الترجمة الجديدة أو البناء.
+
 ## 26 ديسمبر 2026 | Q03: display final dashboard spend without animated rounding
 فحص نصي يؤكد تمرير s.spent.amount مباشرة إلى formatAmount. يلزم تحقق بصري من الانتقال والكسور.
 
