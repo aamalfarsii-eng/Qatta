@@ -34,7 +34,7 @@ import { myRole, seesAll, canLead } from "@/lib/project";
 import { Glyph, Icon, type IconName } from "../Icon";
 import { NavBar } from "../NavBar";
 
-type Tab = "work" | "budget" | "talk" | "people" | "qatta" | "import" | "planner" | "share";
+type Tab = "work" | "budget" | "talk" | "people" | "qatta" | "import" | "planner" | "share" | "settings";
 
 const TABS: { key: Tab; label: string; icon: IconName }[] = [
   { key: "work", label: "المراحل", icon: "steps" },
@@ -43,7 +43,8 @@ const TABS: { key: Tab; label: string; icon: IconName }[] = [
   { key: "people", label: "المشاركون", icon: "users" },
   { key: "qatta", label: "القطة", icon: "swap" },
   { key: "planner", label: "المساعد", icon: "compass" },
-  { key: "share", label: "مشاركة وإعدادات", icon: "link" },
+  { key: "share", label: "مشاركة", icon: "link" },
+  { key: "settings", label: "الإعدادات", icon: "gear" },
 ];
 
 import type {Bill} from "@/lib/bills";
@@ -75,6 +76,7 @@ export function EventWorkspace({ taskFocus,onTaskSaved, openBills,incoming,clear
   const [initialTask,setInitialTask]=useState(taskFocus);
   useEffect(()=>{setInitialTask(undefined)},[]);
   const [tab, setTab] = useState<Tab>(incoming?"import":full.event.type === "project" ? "work" : "budget");
+  useEffect(() => { window.scrollTo({ top: 0, behavior: "instant" }); }, [tab, full.event.id]);
   // «import» لم يعد تبويبًا: هو شاشة مراجعة الفاتورة القادمة فقط، تفتح معها وتُغلق بعدها
   useEffect(() => {
     if (incoming) setTab("import");
@@ -120,20 +122,20 @@ export function EventWorkspace({ taskFocus,onTaskSaved, openBills,incoming,clear
       (entry.key !== "planner" || event.type === "trip") &&
       (entry.key !== "work" || project) &&
       (!limited || entry.key === "work" || entry.key === "talk") &&
-      (!projectReadOnly || (entry.key !== "import" && entry.key !== "share")) &&
-      (!viewOnlyAccess || (entry.key !== "import" && entry.key !== "share" && entry.key !== "planner")),
+      (!projectReadOnly || (entry.key !== "import" && entry.key !== "share" && entry.key !== "settings")) &&
+      (!viewOnlyAccess || (entry.key !== "import" && entry.key !== "share" && entry.key !== "settings" && entry.key !== "planner")),
   );
   // الشريط السفلي لصفحات المحتوى كلها ظاهرة (بدون «المزيد»)، والأدوات العامة (المحادثة، المشاركة والإعدادات) أيقونات أعلى الصفحة
   const [moreOpen, setMoreOpen] = useState(false);
   // زر + يفتح طرق الإضافة كلها في مكان واحد (يدوي، تصوير، ملف، من فواتيري، لصق رسالة)
   const [adding, setAdding] = useState(false);
   const [pasting, setPasting] = useState(false);
-  const HEADER_KEYS: Tab[] = ["talk", "share"];
+  const HEADER_KEYS: Tab[] = ["talk", "share", "settings"];
   const headerTabs = tabs.filter((t) => HEADER_KEYS.includes(t.key));
   const navTabs = tabs.filter((t) => !HEADER_KEYS.includes(t.key) && t.key !== "import");
   const primaryTabs = navTabs.length <= 4 ? navTabs : navTabs.slice(0, 3);
   const moreTabs = navTabs.filter((t) => !primaryTabs.includes(t));
-  const tabLabel = (t: (typeof tabs)[number]) => (project && t.key === "qatta" ? "التسوية" : t.key === "share" ? "الإعدادات" : t.label);
+  const tabLabel = (t: (typeof tabs)[number]) => (project && t.key === "qatta" ? "التسوية" : t.label);
 
   // القطة الشهرية: كل شهر يُعرض وحده (بنوده وتسويته ورصيده المنقول) ثم تُدمج تعديلاته في الحدث كاملاً
   const [pickedMonth, setPickedMonth] = useState<string | null>(null);
@@ -177,11 +179,11 @@ export function EventWorkspace({ taskFocus,onTaskSaved, openBills,incoming,clear
   return (
     <div className="screen-in min-h-dvh">
       <header className="safe-top event-head px-5 pt-7">
-        <div className="mx-auto flex max-w-5xl items-center gap-3 pb-2">
+        <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-3 pb-2">
           <button onClick={onBack} className="press grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white/8 hover:bg-white/15" aria-label="رجوع">
             <Icon name="back" size={18} />
           </button>
-          <div className="min-w-0 flex-1">
+          <div className="min-w-24 flex-1">
             <h1 className="head-title truncate text-2xl">{event.name}</h1>
             <p className="head-muted truncate text-xs">
               <Glyph e={EVENT_TYPE_ICONS[event.type]} size={14} /> {EVENT_TYPE_LABELS[event.type]}
@@ -201,7 +203,7 @@ export function EventWorkspace({ taskFocus,onTaskSaved, openBills,incoming,clear
               </button>
             ))}
             {!limited && !viewOnly && (
-              <button onClick={() => setBudgetSettings(true)} aria-label="تعديل الخطة" title="تعديل الخطة" className="press grid h-10 w-10 place-items-center rounded-full bg-white/8 hover:bg-white/15">
+              <button onClick={() => setBudgetSettings(true)} aria-label="تعديل الميزانية" title="تعديل الميزانية" className="press grid h-10 w-10 place-items-center rounded-full bg-white/8 hover:bg-white/15">
                 <Icon name="pen" size={18} />
               </button>
             )}
@@ -334,11 +336,11 @@ export function EventWorkspace({ taskFocus,onTaskSaved, openBills,incoming,clear
           />
           </div>
         )}
-        {tab === "share" && (
-          <>
+        {tab === "share" && tabs.some(t => t.key === "share") && (
             <SharePanel bundle={full} mode={storage.mode} onChange={onFullChange} notify={notify} />
+        )}
+        {tab === "settings" && tabs.some(t => t.key === "settings") && (
             <EventSettings bundle={full} canDelete={event.ownerId === profile.id} onChange={onChange} onDelete={onDelete} />
-          </>
         )}
       </main>
 
@@ -386,8 +388,8 @@ export function EventWorkspace({ taskFocus,onTaskSaved, openBills,incoming,clear
         </div>
       </Sheet>
 
-      {/* تعديل الخطة: النمط يُختار صراحة، ولا يتغير من تلقاء نفسه */}
-      <Sheet open={budgetSettings} onClose={() => setBudgetSettings(false)} title="تعديل الخطة">
+      {/* تعديل الميزانية: النمط يُختار صراحة، ولا يتغير من تلقاء نفسه */}
+      <Sheet open={budgetSettings} onClose={() => setBudgetSettings(false)} title="تعديل الميزانية">
         <div className="space-y-4">
           <Field group label="طريقة حساب المخطط">
             <Segmented

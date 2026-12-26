@@ -346,7 +346,7 @@ export default function Home() {
   const inEvent = !!bundle;
   useEffect(() => {
     if (!inEvent) return;
-    eventBack.current = pushBack(() => { eventBack.current = null; closeRef.current(); });
+    eventBack.current = pushBack(() => { eventBack.current = null; closeRef.current(); }, true);
     return () => { const r = eventBack.current; eventBack.current = null; r?.(); };
   }, [inEvent]);
 

@@ -15,7 +15,7 @@ function onPop() {
 }
 
 /** يسجّل نافذة مفتوحة. يرجّع دالة تُستدعى لما تنقفل النافذة من زرها (تشيل خطوتها من التاريخ) */
-export function pushBack(close: () => void): () => void {
+export function pushBack(close: () => void, eventPage = false): () => void {
   if (typeof window === "undefined") return () => {};
   if (!listening) {
     window.addEventListener("popstate", onPop);
@@ -27,7 +27,13 @@ export function pushBack(close: () => void): () => void {
   const timer = setTimeout(() => {
     pushed = true;
     stack.push(entry);
-    history.pushState({ ...(history.state ?? {}), hasbaBack: entry.id }, "");
+    const current = eventPage ? window.location.href : undefined;
+    if (current) {
+      const list = new URL(current);
+      list.searchParams.delete("event");
+      history.replaceState(history.state, "", list.href);
+    }
+    history.pushState({ ...(history.state ?? {}), hasbaBack: entry.id }, "", current);
   }, 0);
   return () => {
     if (!pushed) return clearTimeout(timer);
