@@ -7,7 +7,9 @@ export interface MailConfig {
 
 /** إعداد الإرسال من الخادم، أو null قبل ضبطه. يُستخرج المفتاح ولو لُصق معه اسم المتغير أو مسافات أو علامات */
 export function mailConfig(env: Record<string, string | undefined>): MailConfig | null {
-  const key = env.RESEND_API_KEY?.match(/re_[A-Za-z0-9_-]{8,}/)?.[0];
+  // شكل مفاتيح Resend المعروف أولًا، فيسقط حرف زائد لُصق في آخره
+  const raw = env.RESEND_API_KEY;
+  const key = (raw?.match(/re_[A-Za-z0-9]{8}_[A-Za-z0-9]{24}/) ?? raw?.match(/re_[A-Za-z0-9_-]{8,}/))?.[0];
   return key ? { key, from: env.MAIL_FROM?.trim() || "hello@allinlingo.com" } : null;
 }
 

@@ -7,6 +7,8 @@ test("الإرسال معطل دون مفتاح Resend، والمفتاح يُس
   for (const v of [undefined, "", "  ", "qatta"]) assert.equal(mailConfig({ RESEND_API_KEY: v }), null);
   for (const v of ["re_abcd1234_XYZ", ' "re_abcd1234_XYZ"\n', "RESEND_API_KEY=re_abcd1234_XYZ"])
     assert.deepEqual(mailConfig({ RESEND_API_KEY: v }), { key: "re_abcd1234_XYZ", from: "hello@allinlingo.com" });
+  const key = "re_abcd1234_" + "x".repeat(24);
+  assert.equal(mailConfig({ RESEND_API_KEY: key + "z" })?.key, key);
   assert.ok(!keyShape("re_abcd1234_XYZ").includes("abcd"));
 });
 
