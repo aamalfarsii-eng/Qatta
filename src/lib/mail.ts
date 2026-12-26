@@ -11,14 +11,15 @@ export interface MailConfig {
 
 const clean = (v: string | undefined) => (v ?? "").trim().replace(/^["'`]+|["'`]+$/g, "");
 
-/** إعداد الإرسال من الخادم (Brevo ما لم يُذكر غيره)، أو null قبل ضبطه (عندها لا تظهر الاستعادة بالبريد) */
+/** إعداد الإرسال من الخادم، أو null قبل ضبطه (عندها لا تظهر الاستعادة بالبريد). RESEND_API_KEY وحده يكفي، وMAIL_* لأي خادم SMTP آخر */
 export function mailConfig(env: Record<string, string | undefined>): MailConfig | null {
-  const user = clean(env.MAIL_USER);
-  const host = clean(env.MAIL_HOST) || "smtp-relay.brevo.com";
-  const pass = clean(env.MAIL_PASS);
-  if (!user || !pass) return null;
+  const from = clean(env.MAIL_FROM) || "hello@allinlingo.com";
+  const key = clean(env.RESEND_API_KEY);
+  if (key) return { host: "smtp.resend.com", port: 465, secure: true, user: "resend", pass: key, from };
+  const [host, user, pass] = [clean(env.MAIL_HOST), clean(env.MAIL_USER), clean(env.MAIL_PASS)];
+  if (!host || !user || !pass) return null;
   const port = Number(clean(env.MAIL_PORT)) || 587;
-  return { host, port, secure: port === 465, user, pass, from: clean(env.MAIL_FROM) || "hello@allinlingo.com" };
+  return { host, port, secure: port === 465, user, pass, from };
 }
 
 export type MailPurpose = "add" | "reset";
