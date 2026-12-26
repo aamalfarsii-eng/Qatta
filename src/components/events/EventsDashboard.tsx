@@ -312,6 +312,7 @@ export function EventsDashboard({ openBills,
         {account === "password" && (
           <ChangePasswordForm
             onSubmit={onChangePassword}
+            otp={otp}
             onDone={() => {
               setAccount(null);
               onPasswordChanged?.();

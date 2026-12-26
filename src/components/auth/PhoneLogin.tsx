@@ -250,7 +250,7 @@ export function PhoneLogin({ storage, onSignedIn, onRegistered, onDemo, initialM
               <summary className="cursor-pointer py-3 font-semibold text-teal-700">نسيت الرمز السري؟</summary>
               {recovery.kind === "sms" ? (
                 <>
-                  <p>إذا كان رقمك السعودي مربوطًا بحسابك، يمكنك الدخول برسالة تحقق دون تغيير الرمز السري. لن تُرسل رسالة حتى تطلبها.</p>
+                  <p>إذا كان رقمك السعودي مربوطًا بحسابك، ادخل برسالة تحقق ثم اكتب رمزًا جديدًا من «حسابي» ← «الرمز السري». لن تُرسل رسالة حتى تطلبها.</p>
                   <button type="button" disabled={busy} className="min-h-11 font-bold text-teal-700 underline"
                     onClick={() => {
                       setPassword("");
