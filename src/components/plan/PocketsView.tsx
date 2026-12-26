@@ -1,10 +1,10 @@
 "use client";
 
 import { Mascot } from "@/components/art/Mascot";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { MoneyTransfer, Pocket } from "@/types/plan";
 import { POCKET_KIND_LABELS } from "@/types/plan";
-import { emergencyGoalHint, makeTransfer, pocketBalance, pocketHistory } from "@/lib/plan";
+import { emergencyGoalHint, isClosed, makeTransfer, pocketBalance, pocketHistory, requestIssue } from "@/lib/plan";
 import { formatMonth } from "@/lib/monthly";
 import { AmountInput, Badge, Button, Card, Field, Segmented, Select, Sheet, TextInput, cx } from "../ui";
 import type { PlanCtx } from "./PlanHome";
@@ -182,10 +182,11 @@ function describe(ctx: PlanCtx, t: MoneyTransfer, pocketId: string): { label: st
 
 function History({ ctx, pocket }: { ctx: PlanCtx; pocket: Pocket }) {
   const items = pocketHistory(ctx.plan, pocket.id);
+  const [all, setAll] = useState(false);
   if (!items.length) return <p className="px-4 pb-4 text-center text-xs text-ink-500">ما فيه حركات بعد.</p>;
   return (
     <ul className="divide-y divide-teal-900/[0.06] border-t border-teal-900/[0.06] bg-sand-50/50">
-      {items.slice(0, 30).map((t) => {
+      {(all ? items : items.slice(0, 30)).map((t) => {
         const d = describe(ctx, t, pocket.id);
         return (
           <li key={t.id} className={cx("flex items-start justify-between gap-3 px-4 py-2.5 text-sm", t.status !== "done" && "opacity-60")}>
@@ -205,6 +206,13 @@ function History({ ctx, pocket }: { ctx: PlanCtx; pocket: Pocket }) {
           </li>
         );
       })}
+      {!all && items.length > 30 && (
+        <li>
+          <button type="button" className="min-h-11 w-full px-4 text-sm font-bold text-teal-800" onClick={() => setAll(true)}>
+            {`عرض الكل (${items.length})`}
+          </button>
+        </li>
+      )}
     </ul>
   );
 }
@@ -213,8 +221,17 @@ function RequestRow({ ctx, r, pocketName }: { ctx: PlanCtx; r: MoneyTransfer; po
   const [amount, setAmount] = useState<number | null>(r.amount);
   const who = ctx.plan.members.find((m) => m.profileId === r.createdBy)?.displayName ?? "فرد";
   const mineRequest = r.createdBy === ctx.profile.id;
-  const decide = (status: "done" | "rejected") =>
-    ctx.saveTransfers([{ ...r, status, amount: amount ?? r.amount, suggested: r.suggested ?? r.amount, decidedBy: ctx.profile.id, decidedAt: new Date().toISOString() }], status === "done" ? "تمت الموافقة" : "رُفض الطلب");
+  const [busy, setBusy] = useState(false);
+  const lock = useRef(false); // نقرتان قبل إعادة الرسم لا تسجلان الحركة مرتين
+  const issue = requestIssue(ctx.plan, r, amount);
+  const decide = async (status: "done" | "rejected") => {
+    if (lock.current) return;
+    lock.current = true;
+    setBusy(true);
+    await ctx.saveTransfers([{ ...r, status, amount: status === "done" ? (amount ?? r.amount) : r.amount, suggested: r.suggested ?? r.amount, decidedBy: ctx.profile.id, decidedAt: new Date().toISOString() }], status === "done" ? "تمت الموافقة" : "رُفض الطلب");
+    lock.current = false;
+    setBusy(false);
+  };
   return (
     <div className="rounded-2xl bg-sand-100/70 p-3">
       <p className="text-sm">
@@ -222,14 +239,19 @@ function RequestRow({ ctx, r, pocketName }: { ctx: PlanCtx; r: MoneyTransfer; po
         {r.note ? `: ${r.note}` : ""}
       </p>
       {ctx.manager ? (
-        <div className="mt-2 flex items-center gap-2">
+        <div className="mt-2 flex flex-wrap items-center gap-2">
           <AmountInput value={amount} onCommit={setAmount} nullable ariaLabel="المبلغ الموافق عليه" className="h-9 w-28" />
-          <Button size="sm" onClick={() => decide("done")}>
+          <Button size="sm" disabled={busy || !!issue} onClick={() => decide("done")}>
             وافق
           </Button>
-          <Button size="sm" variant="ghost" onClick={() => decide("rejected")}>
+          <Button size="sm" variant="ghost" disabled={busy} onClick={() => decide("rejected")}>
             ارفض
           </Button>
+          {(issue === "balance" || issue === "closed") && (
+            <p role="status" className="basis-full text-xs font-semibold text-over-600">
+              {issue === "balance" ? `أكبر من الرصيد. المتاح ${ctx.money(pocketBalance(ctx.plan, r.fromRef ?? ""))}` : "الشهر مقفل. افتحه أولًا أو ارفض الطلب."}
+            </p>
+          )}
         </div>
       ) : (
         mineRequest && (
@@ -256,9 +278,13 @@ function MoveForm({ ctx, move, onDone }: { ctx: PlanCtx; move: Move; onDone: () 
   const [eventRef, setEventRef] = useState(events[0]?.id ?? "");
   const needsApproval = dir === "out" && !pocket.ownerId && !ctx.manager;
   const tooMuch = dir === "out" && (amount ?? 0) > balance;
+  // حركة على شهر مقفل تغيّر متبقيه بعد ما ترحّل، فيختل رصيد الخزينة والشهر التالي
+  const monthClosed = other === "month" && isClosed(plan, ctx.monthKey);
+  const [busy, setBusy] = useState(false);
+  const lock = useRef(false); // نقرتان قبل إعادة الرسم لا تسجلان الحركة مرتين
 
   const submit = async () => {
-    if (!amount || amount <= 0) return;
+    if (lock.current || monthClosed || !amount || amount <= 0) return;
     if (other === "event" && !eventRef) return ctx.notify("اختر الحدث");
     if (other === "pocket" && !pocketRef) return ctx.notify("اختر الفائض");
     const ref = other === "month" ? ctx.monthKey : other === "pocket" ? pocketRef : other === "event" ? eventRef : null;
@@ -274,7 +300,12 @@ function MoveForm({ ctx, move, onDone }: { ctx: PlanCtx; move: Move; onDone: () 
       monthKey: other === "month" ? ctx.monthKey : null,
       status: needsApproval ? "requested" : "done",
     });
-    if (await ctx.saveTransfers([t], needsApproval ? "أُرسل الطلب لمدير الميزانية" : "تم")) onDone();
+    lock.current = true;
+    setBusy(true);
+    const ok = await ctx.saveTransfers([t], needsApproval ? "أُرسل الطلب لمدير الميزانية" : "تم");
+    lock.current = false;
+    setBusy(false);
+    if (ok) onDone();
   };
 
   return (
@@ -294,7 +325,8 @@ function MoveForm({ ctx, move, onDone }: { ctx: PlanCtx; move: Move; onDone: () 
           ]}
         />
       </Field>
-      {other === "month" && <p className="text-xs text-ink-500">{dir === "out" ? `يدخل لمتبقي ${formatMonth(ctx.monthKey)}.` : `يُخصم من متبقي ${formatMonth(ctx.monthKey)}.`}</p>}
+      {monthClosed && <p role="status" className="text-xs font-semibold text-over-600">{formatMonth(ctx.monthKey)} مقفل. اختر جهة أخرى أو افتح الشهر أولًا.</p>}
+      {other === "month" && !monthClosed && <p className="text-xs text-ink-500">{dir === "out" ? `يدخل لمتبقي ${formatMonth(ctx.monthKey)}.` : `يُخصم من متبقي ${formatMonth(ctx.monthKey)}.`}</p>}
       {other === "pocket" &&
         (targets.length ? (
           <Select value={pocketRef} onChange={(e) => setPocketRef(e.target.value)} aria-label="الفائض">
@@ -328,7 +360,7 @@ function MoveForm({ ctx, move, onDone }: { ctx: PlanCtx; move: Move; onDone: () 
       <Field label="ملاحظة" hint={other === "external" ? "اكتب وش السبب، يظهر في السجل" : "اختياري"}>
         <TextInput value={note} onChange={(e) => setNote(e.target.value)} />
       </Field>
-      <Button size="lg" className="w-full" disabled={!amount || amount <= 0 || tooMuch} onClick={submit}>
+      <Button size="lg" className="w-full" disabled={busy || monthClosed || !amount || amount <= 0 || tooMuch} onClick={submit}>
         {needsApproval ? "أرسل الطلب" : dir === "out" ? "سحب" : "إيداع"}
       </Button>
       {needsApproval && <p className="text-center text-xs text-ink-500">السحب من الفائض المشترك يحتاج موافقة مدير الميزانية.</p>}

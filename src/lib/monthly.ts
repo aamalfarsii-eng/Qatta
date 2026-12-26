@@ -185,8 +185,28 @@ export interface RecurringSuggestion {
 export function recurringSuggestions(bundle: EventBundle, today: Date = new Date()): RecurringSuggestion[] {
   const last = latestMonthKey(bundle, today);
   return bundle.items
-    .filter((i) => i.recurring && itemMonthKey(i, last) === last)
+    // المسترجع ليس مصروفًا متكررًا، ومبلغه السالب لا يصلح مخططًا للشهر الجديد
+    .filter((i) => i.recurring && itemMonthKey(i, last) === last && !((i.actualAmount ?? 0) < 0))
     .map((item) => ({ item, amount: item.actualAmount ?? item.plannedAmount }));
+}
+
+/** المبالغ المحددة لكل شخص تتبع مبلغ الشهر الجديد بنفس النسبة، وإلا يصير البند غير صالح ويمنع إقفال الشهر */
+function scaleShares(item: ExpenseItem, amount: number): ExpenseItem["splitRule"] {
+  const rule = item.splitRule;
+  if (!rule || rule.mode !== "amount") return rule;
+  const { toCents, fromCents } = money(item.currency);
+  const entries = Object.entries(rule.shares).filter(([, v]) => Number(v) > 0);
+  const total = entries.reduce((a, [, v]) => a + toCents(Number(v)), 0);
+  if (!total || total === toCents(amount)) return rule;
+  let left = toCents(amount);
+  const shares = Object.fromEntries(
+    entries.map(([id, v], i) => {
+      const units = i === entries.length - 1 ? left : Math.round((toCents(amount) * toCents(Number(v))) / total);
+      left -= units;
+      return [id, fromCents(units)];
+    }),
+  );
+  return { ...rule, shares };
 }
 
 /**
@@ -207,6 +227,8 @@ export function startNextMonth(bundle: EventBundle, picks: RecurringSuggestion[]
     plannedAmount: amount,
     actualAmount: null,
     paidByParticipantId: null,
+    payers: null,
+    splitRule: scaleShares(item, amount),
     dueDate: null,
     excludedParticipantIds: item.excludedParticipantIds.filter((id) => active.has(id)),
     createdAt: ts,
@@ -246,7 +268,7 @@ function hasHistoryBefore(bundle: EventBundle, p: Participant, key: string, toda
   return (
     bundle.items.some((i) => {
       const k = monthOf(i);
-      return k < key && (i.paidByParticipantId === p.id || (isActiveIn(p, k) && !i.excludedParticipantIds.includes(p.id)));
+      return k < key && (i.paidByParticipantId === p.id || (i.payers ?? []).some((x) => x.participantId === p.id) || (isActiveIn(p, k) && !i.excludedParticipantIds.includes(p.id)));
     }) ||
     bundle.settlements.some((s) => monthOf(s) < key && (s.fromParticipantId === p.id || s.toParticipantId === p.id))
   );

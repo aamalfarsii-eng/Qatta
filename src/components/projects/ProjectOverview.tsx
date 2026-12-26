@@ -3,9 +3,12 @@ import {t as tr} from "@/lib/i18n";
 import {ProjectRecords,type SaveTask} from "./ProjectRecords";
 import {projectDates} from "@/lib/projectDates";
 import {ProjectPrint,Analysis} from "./ProjectExtras";
-import {useMemo,useState} from "react";
+import {useEffect,useMemo,useState} from "react";
+import {getSupabase} from "@/lib/supabase";
+import {WARRANTY_WINDOW_DAYS} from "@/lib/alerts";
 import type {EventBundle,ExpenseItem} from "@/types/budget";
 import {projectReport,vendorKey} from "@/lib/projectReport";
+import {today} from "@/lib/project";
 import {VendorDirectory} from "./VendorDirectory";
 import {Icon,type IconName} from "../Icon";
 import {GlassTabs} from "../GlassTabs";
@@ -16,6 +19,17 @@ export function ProjectOverview({updateItems,add,bundle,edit,openTask,openPhase,
  const [seed,setSeed]=useState("");
  const [files,setFiles]=useState<string[]>([]);
  const [question,setQuestion]=useState(0);
+ // ضمانات العقود محفوظة في ملف المشروع المطوي، فنجلب القريب منها وحده ليظهر دون فتحه
+ const [warranties,setWarranties]=useState<{id:string;title:string;contractor:string|null;warranty:string}[]>([]);
+ const lead=!!edit,eventId=bundle.event.id;
+ useEffect(()=>{
+  const db=getSupabase();
+  if(!db||!lead)return;
+  let live=true;
+  const from=today(),to=new Date(Date.parse(from)+WARRANTY_WINDOW_DAYS*86400000).toISOString().slice(0,10);
+  void db.from("project_records").select("id,title,contractor,warranty").eq("event_id",eventId).in("kind",["contract","proof"]).gte("warranty",from).lte("warranty",to).order("warranty").then(({data})=>{if(live)setWarranties(data??[])},()=>{});
+  return ()=>{live=false};
+ },[eventId,lead]);
  const r=useMemo(()=>projectReport(bundle),[bundle]);
  const dates=projectDates(r.timeline,r.day);
  const money=(n:number)=>formatMoney(n,bundle.event.baseCurrency);
@@ -60,6 +74,8 @@ export function ProjectOverview({updateItems,add,bundle,edit,openTask,openPhase,
  {r.gap>0&&<p className="n-down mt-2">تجاوز متوقع للميزانية بمقدار {money(r.gap)}</p>}
  {!!r.latePayments.length&&<button className={row} onClick={()=>setTab(2)}>دفعات تجاوزت موعدها ({r.latePayments.length})<bdi className="n-down">{money(r.lateAmount)}</bdi></button>}
  {r.timeline.some(p=>p.late)&&<button className={row} onClick={()=>setTab(1)}>مراحل تجاوزت موعدها <b>{r.timeline.filter(p=>p.late).length}</b></button>}
+ {warranties.length>0&&<div className="border-b border-sand-100 py-3"><strong>ضمانات تنتهي خلال 30 يومًا ({warranties.length})</strong>
+ {warranties.map(w=><p key={w.id} className="mt-1 break-words text-xs text-ink-700"><bdi>{w.title}</bdi>{w.contractor&&<> · <bdi>{w.contractor}</bdi></>} · <bdi>{formatDate(w.warranty)}</bdi></p>)}</div>}
  {[...r.lateTasks,...r.review].map(t=><button className={row} key={t.id} onClick={()=>openTask(t.id)}><span className="min-w-0 break-words">{t.title}</span><small className="shrink-0">{t.status==="review"?"بانتظار الاعتماد":"متأخرة · "+formatDate(t.dueDate)}</small></button>)}
  <details className="mt-3 rounded-2xl bg-sand-100 p-3">
  <summary className="cursor-pointer font-bold">مساعد المشروع</summary>
@@ -67,8 +83,9 @@ export function ProjectOverview({updateItems,add,bundle,edit,openTask,openPhase,
  <p aria-live="polite">{advice[question]}</p>{edit&&<><button className="py-2 font-bold text-teal-800" onClick={()=>setSeed(advice[question])}>مراجعة وحفظ الاقتراح</button><Analysis keep={setSeed} bundle={bundle} r={r} topic={question}/></>}</details>
  {edit&&<div className="mt-3"><ProjectRecords updateItems={updateItems} editItem={edit} bundle={bundle} add={add} seed={seed} clear={()=>setSeed("")}/></div>}</>}
  {tab===1&&<>
- {dates?<div className="my-3 rounded-2xl bg-sand-100 p-3">
- <strong>الجدول الزمني</strong>
+ {/* قائمة المراحل نفسها في ProjectBoard تحت هذا القسم، وهنا الجدول الزمني فقط حتى لا تتكرر */}
+ {dates?<details className="my-3 rounded-2xl bg-sand-100 p-3">
+ <summary className="cursor-pointer font-bold">الجدول الزمني</summary>
  <div className="my-2 flex justify-between text-xs"><bdi>{formatDate(dates.start)}</bdi><bdi>{formatDate(dates.end)}</bdi></div>
  {dates.rows.map(p=><button className="block w-full py-1 text-start text-xs" key={p.id} onClick={()=>openPhase(p.id)}>
  {p.title} · {p.progress}٪ {p.late?"· متأخرة":""}
@@ -76,14 +93,7 @@ export function ProjectOverview({updateItems,add,bundle,edit,openTask,openPhase,
  <span style={{right:p.offset+"%",width:p.width+"%"}} className="absolute inset-y-0 min-w-px overflow-hidden rounded-full bg-teal-100"><span style={{width:p.progress+"%"}} className="block h-full bg-teal-700"/></span>
  {dates.marker!==null&&<span className="absolute inset-y-0 w-0.5 bg-orange-600" style={{right:dates.marker+"%"}}/>}</span></button>)}
  <p className="text-xs">الفاتح مدة المرحلة والداكن نسبة الإنجاز{dates.marker!==null?" والخط البرتقالي يمثل اليوم":""}.</p>
- {dates.rows.length<r.timeline.length&&<p>توجد مراحل تحتاج لتاريخ بداية ونهاية صحيحين.</p>}</div>:<p className="pt-3">حدّد بداية ونهاية مرحلة لعرض الجدول الزمني.</p>}
- {!r.timeline.length&&<p className="py-4">أضف مرحلة من قسم المراحل أدناه.</p>}
- {r.timeline.map(p=><button key={p.id} className="block w-full border-b border-sand-100 py-4 text-start" onClick={()=>openPhase(p.id)}>
- <span className="flex justify-between gap-2 font-bold"><span>{p.title}</span><b>{p.progress}٪</b></span>
- <span className="text-xs">{p.startDate?formatDate(p.startDate):"بداية غير محددة"} — {p.endDate?formatDate(p.endDate):"نهاية غير محددة"} {p.late?" · متأخرة":""}</span>
- <span className="mt-2 block h-1.5 overflow-hidden rounded-full bg-sand-100"><span className="block h-full bg-teal-700" style={{width:p.progress+"%"}}/></span>
- {breakdown(p)}{p.spent>p.planned&&<span className="n-down text-xs">فوق المخطط بمقدار {money(p.spent-p.planned)}</span>}
- {p.budget?<span className={"block text-xs "+(Math.max(p.planned,p.spent)>p.budget?"n-down":"text-ink-500")}>ميزانية المرحلة {money(p.budget)}{Math.max(p.planned,p.spent)>p.budget?` · تجاوز بـ ${money(Math.max(p.planned,p.spent)-p.budget)}`:` · متاح ${money(p.budget-Math.max(p.planned,p.spent))}`}</span>:null}</button>)}
+ {dates.rows.length<r.timeline.length&&<p>توجد مراحل تحتاج لتاريخ بداية ونهاية صحيحين.</p>}</details>:<p className="pt-3">حدّد بداية ونهاية مرحلة لعرض الجدول الزمني.</p>}
  {r.unassigned&&<div className="pt-3">بنود بدون مرحلة{breakdown(r.unassigned)}</div>}</>}
  {tab===2&&<div className="pt-3">{edit&&<button className={link} onClick={()=>edit()}>+ دفعة مجدولة</button>}
  {!r.payments.length&&<p className="py-4">لا توجد دفعات مفتوحة بمبلغ متبقٍ.</p>}{r.payments.map(payment)}</div>}

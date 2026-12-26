@@ -37,7 +37,7 @@ import { NavBar } from "../NavBar";
 type Tab = "work" | "budget" | "talk" | "people" | "qatta" | "import" | "planner" | "share" | "settings";
 
 const TABS: { key: Tab; label: string; icon: IconName }[] = [
-  { key: "work", label: "المراحل", icon: "steps" },
+  { key: "work", label: "المشروع", icon: "steps" },
   { key: "budget", label: "الميزانية", icon: "receipt" },
   { key: "talk", label: "المحادثة", icon: "chat" },
   { key: "people", label: "المشاركون", icon: "users" },

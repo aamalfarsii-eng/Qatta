@@ -5,7 +5,7 @@ export const metadata: Metadata = { title: "شروط الاستخدام — حس
 
 export default function TermsPage() {
   return (
-    <LegalPage title="شروط الاستخدام" updated="17 ديسمبر 2026">
+    <LegalPage title="شروط الاستخدام" updated="26 ديسمبر 2026">
       <p>باستخدامك حسبة فأنت توافق على هذه الشروط. إذا لم توافق عليها فلا تستخدم الخدمة.</p>
       <h2>الحساب</h2>
       <ul>
@@ -32,6 +32,11 @@ export default function TermsPage() {
       </p>
       <h2>التعديلات</h2>
       <p>قد نحدّث هذه الشروط، ونوضح تاريخ آخر تحديث أعلى الصفحة.</p>
+      <h2>التواصل</h2>
+      <p>
+        لأي سؤال عن هذه الشروط راسلنا على البريد:{" "}
+        <a href="mailto:hello@allinlingo.com" dir="ltr" className="font-semibold text-teal-700 underline">hello@allinlingo.com</a>
+      </p>
     </LegalPage>
   );
 }
