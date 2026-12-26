@@ -1136,7 +1136,7 @@ function DevicePush() {
     try {
       const r = await testPush(db, langHeaders(), getLang());
       setNote("");
-      if (r === "shown") setNote("وصل الإشعار لهذا الجهاز. اسحب شريط الإشعارات من أعلى الشاشة لتراه. إن لم تجده، فافتح إعدادات الجوال ← التطبيقات ← المتصفح ← الإشعارات، وفعّلها.");
+      if (r === "shown") setNote("وصل الإشعار، وهو الآن في قائمة إشعارات جهازك.");
       else if (r === "blocked") setErr("وصل الإشعار، لكن المتصفح منع عرضه. فعّل إشعاراته من إعدادات الجوال ← التطبيقات ← المتصفح ← الإشعارات.");
       else if (r === "lost") setErr("أُرسل الإشعار ولم يصل لهذا الجهاز، فجدّدنا اشتراكه. انتظر عشر ثوانٍ وجرّب مرة ثانية. إن تكرر، فتأكد من الإنترنت ومن أن توفير البطارية لا يوقف المتصفح.");
       else if (r === "wait") setNote("انتظر عشر ثوانٍ ثم جرّب مرة ثانية.");
@@ -1162,6 +1162,17 @@ function DevicePush() {
         </div>
       )}
       {note && <p role="status" className="rounded-xl bg-sand-100 p-3 text-sm leading-relaxed text-ink-900">{note}</p>}
+      {state === "on" && /Android/i.test(navigator.userAgent) && (
+        <details className="text-sm text-ink-700">
+          <summary className="flex min-h-11 cursor-pointer items-center font-semibold text-teal-700">لا يظهر الإشعار فوق الشاشة؟</summary>
+          <p className="text-xs leading-relaxed">أندرويد يضع إشعارات المواقع في القائمة فقط، فاسحب من أعلى الشاشة لتراها. لتظهر فوق الشاشة:</p>
+          <ol className="mt-1 list-decimal space-y-1 ps-5 text-xs leading-relaxed">
+            <li>افتح إعدادات الجوال، ثم الإشعارات، ثم المتصفح.</li>
+            <li>اضغط «فئات الإشعارات» (Notification categories)، ثم اختر <bdi dir="ltr" translate="no">qatta.allinlingo.com</bdi></li>
+            <li>اختر التنبيه بصوت، وفعّل «العرض كنافذة منبثقة» (Show as pop-up).</li>
+          </ol>
+        </details>
+      )}
       {state === "denied" && <p className="text-xs text-over-600">الإشعارات محظورة لهذا الموقع. فعّلها من إعدادات المتصفح ثم ارجع هنا.</p>}
       {state === "unsupported" && <p className="text-xs text-ink-500">هذا المتصفح لا يدعم الإشعارات. في آيفون: أضف حسبة للشاشة الرئيسية ثم افتحها من الأيقونة.</p>}
       {err && <p role="alert" className="rounded-xl bg-over-600/10 p-3 text-sm leading-relaxed text-over-600">{err}</p>}
