@@ -1,7 +1,9 @@
 "use client";
 import {Icon} from "../Icon";
 import { ask } from "@/lib/dialog";
-import {contractTotals} from "@/lib/contract";
+import {contractTotals,withChanges} from "@/lib/contract";
+import {CHANGE_STATES,changeState,changesOf,contractOf,isChange,readChange,writeChange} from "@/lib/changeOrders";
+import {vendorKey} from "@/lib/projectReport";
 import {money,itemPlannedBase,itemActualBase} from "@/lib/accounting";
 import {ContractPanel} from "./ContractPanel";
 import type {ExpenseItem} from "@/types/budget";
@@ -35,7 +37,7 @@ export function ProjectRecords({updateItems,editItem,bundle,seed,clear,add}:{upd
   if(!open||!db)return;
   let live=true;setReady(false);
   async function load(){
-   const q=tab==="history"?db!.from("project_history").select("*").eq("event_id",event_id).order("created_at",{ascending:false}).limit(100):db!.from("project_records").select("*").eq("event_id",event_id).eq("kind",tab).order("updated_at",{ascending:false});
+   const q=tab==="history"?db!.from("project_history").select("*").eq("event_id",event_id).order("created_at",{ascending:false}).limit(100):db!.from("project_records").select("*").eq("event_id",event_id).in("kind",tab==="contract"||tab==="proof"?["contract","proof"]:[tab]).order("updated_at",{ascending:false});
    const {data,error}=await q;
    if(!live)return;
    if(error){say("تعذر تحميل السجل. أعد المحاولة.");return}
@@ -90,6 +92,8 @@ export function ProjectRecords({updateItems,editItem,bundle,seed,clear,add}:{upd
   const key=JSON.stringify([r.phase,norm(r.title)]);
   groups.set(key,[...(groups.get(key)??[]),r]);
  }
+ // أمر تغيير لمقاول له أكثر من عقد ولم يُحدد عقده: نعرضه بدل ما يضيع أو يُحسب على كل عقوده
+ const loose=records.filter(r=>isChange(r)&&!!r.amount&&changeState(r.body)!=="مرفوض"&&!contractOf(r,records));
  const list=records.filter(r=>(!selected||r.contractor?.trim()===selected)&&r.kind===tab&&norm([r.title,r.contractor,r.body,bundle.event.phases?.find(p=>p.id===r.phase)?.title].join(" ")).includes(norm(query))&&
   (tab!=="contract"||!filter||(filter==="expired"?!!r.warranty&&r.warranty<day:!!r.warranty&&r.warranty>=day&&r.warranty<=soon)));
  return <details id="project-files" className="scroll-mt-24 rounded-2xl border border-sand-200 bg-surface p-3 text-sm" open={open} onToggle={e=>show(e.currentTarget.open)}>
@@ -108,7 +112,7 @@ export function ProjectRecords({updateItems,editItem,bundle,seed,clear,add}:{upd
  {[...suppliers.keys()].sort((a,b)=>a.localeCompare(b,"ar")).map(n=><option key={n}>{n}</option>)}
  </select></label>
  {(selected?[selected]:[...suppliers.keys()]).map(n=>{
-  const contracts=suppliers.get(n)!;
+  const contracts=suppliers.get(n)!.map(c=>({...c,...withChanges(c,changesOf(c,records).approved)}));
   const totals=contracts.map(c=>contractTotals(bundle,c));
   const paid=sum(totals.map(t=>t.paid));
   const value=contracts.every(c=>c.amount!=null)?sum(contracts.map(c=>c.amount!)):null;
@@ -128,6 +132,9 @@ export function ProjectRecords({updateItems,editItem,bundle,seed,clear,add}:{upd
   </article>
  })}
  </section>}
+ {ready&&!draft&&tab==="contract"&&loose.length>0&&<div className="my-3 rounded-xl border border-saffron-500 p-3 text-xs"><b className="block">أوامر تغيير غير مرتبطة بعقد ({loose.length})</b>
+ {loose.map(r=><p key={r.id}>{r.title} · {r.contractor||"بدون جهة"} · <bdi>{fmt(r.amount!)}</bdi></p>)}
+ <p className="mt-1">افتحها من قسم التوثيق وحدّد العقد المرتبط.</p></div>}
  {!draft&&<div className="my-3 space-y-2">
  <input type="search" className={field} aria-label="بحث في القسم" placeholder="ابحث بالعنوان أو التفاصيل أو المرحلة" value={query} onChange={e=>search(e.target.value)}/>
  {tab==="contract"&&<select className={field} aria-label="تصفية الضمان" value={filter} onChange={e=>choose(e.target.value)}><option value="">كل العقود</option><option value="soon">ضمان ينتهي خلال 30 يومًا</option><option value="expired">ضمان منتهٍ</option></select>}
@@ -154,8 +161,12 @@ export function ProjectRecords({updateItems,editItem,bundle,seed,clear,add}:{upd
  <label className="block">التفاصيل<textarea rows={4} className={field} maxLength={8000} value={draft.body} onChange={e=>patch({body:e.target.value})}/></label>
  <label className="block">المرحلة<select className={field} value={draft.phase||""} onChange={e=>patch({phase:e.target.value||null})}><option value="">بدون مرحلة</option>{bundle.event.phases?.map(p=><option key={p.id} value={p.id}>{p.title}</option>)}</select></label>
  {tab==="proof"&&draft.title.startsWith(quote)&&<p>اترك «عرض سعر · » في بداية العنوان واكتب بعدها اسم العمل نفسه لكل مورد. تُقارن العروض حسب اسم العمل والمرحلة. وحّد نطاق العمل والضريبة قبل المقارنة.</p>}
- {(tab==="contract"||tab==="proof")&&<><label className="block">المقاول أو المورد<input className={field} list="contractors-list" placeholder="الاسم فقط، لا يلزم حساب" maxLength={160} value={draft.contractor??""} onChange={e=>patch({contractor:e.target.value})}/><datalist id="contractors-list">{Array.from(new Set([...records.map(r=>r.contractor),...bundle.participants.filter(p=>p.projectRole==="contractor").map(p=>p.displayName)].filter(Boolean))).map(n=><option key={n} value={n!}/>)}</datalist></label><label className="block">{tab==="contract"?"قيمة العقد":"المبلغ للتوثيق فقط"} ({bundle.event.baseCurrency})<input className={field} type="number" min="0" step="any" value={draft.amount??""} onChange={e=>patch({amount:e.target.value?Number(e.target.value):null})}/></label>
+ {(tab==="contract"||tab==="proof")&&<><label className="block">المقاول أو المورد<input className={field} list="contractors-list" placeholder="الاسم فقط، لا يلزم حساب" maxLength={160} value={draft.contractor??""} onChange={e=>patch({contractor:e.target.value})}/><datalist id="contractors-list">{Array.from(new Set([...records.map(r=>r.contractor),...bundle.participants.filter(p=>p.projectRole==="contractor").map(p=>p.displayName)].filter(Boolean))).map(n=><option key={n} value={n!}/>)}</datalist></label><label className="block">{tab==="contract"?"قيمة العقد":isChange(draft)?"قيمة العمل الإضافي":"المبلغ للتوثيق فقط"} ({bundle.event.baseCurrency})<input className={field} type="number" min="0" step="any" value={draft.amount??""} onChange={e=>patch({amount:e.target.value?Number(e.target.value):null})}/></label>
  <label className="block">انتهاء الضمان<input className={field} type="date" value={draft.warranty||""} onChange={e=>patch({warranty:e.target.value||null})}/></label></>}
+ {isChange(draft)&&<>
+ <label className="block">العقد المرتبط<select className={field} value={readChange(draft.body,"contract")} onChange={e=>patch({body:writeChange(draft.body,"contract",e.target.value)})}><option value="">تلقائي، إذا كان للمقاول عقد واحد</option>{records.filter(r=>r.kind==="contract"&&(!draft.contractor?.trim()||vendorKey(r.contractor)===vendorKey(draft.contractor))).map(r=><option key={r.id} value={r.title.trim()}>{r.title}</option>)}</select></label>
+ <label className="block">حالة الموافقة<select className={field} value={changeState(draft.body)} onChange={e=>patch({body:writeChange(draft.body,"state",e.target.value)})}>{CHANGE_STATES.map(s=><option key={s} value={s}>{s}</option>)}</select></label>
+ <p className="text-xs text-ink-500">المعتمد وحده يرفع قيمة العقد. لا تعتمده قبل موافقة مالك المشروع.</p></>}
  {draft.attachment&&<p>المرفق محفوظ في التخزين. لا حاجة لإعادة رفعه.</p>}
  {!draft.attachment&&<label className="block">صورة أو PDF حتى 10 ميجابايت<input className={field} type="file" accept="image/jpeg,image/png,image/webp,application/pdf" onChange={e=>setFile(e.target.files?.[0]||null)}/></label>}
  <button className={btn} disabled={tab==="proof"&&draft.title.startsWith(quote)&&(!draft.contractor?.trim()||!draft.title.slice(quote.length).trim()||draft.amount==null)||!draft.title.trim()||(draft.amount??0)<0} onClick={()=>void save()}>{busy?"جارٍ الحفظ…":"حفظ"}</button>
@@ -164,9 +175,9 @@ export function ProjectRecords({updateItems,editItem,bundle,seed,clear,add}:{upd
  {ready&&!list.length&&!draft&&<p className="py-2">{query||filter?"لا توجد نتائج مطابقة.":"لا توجد سجلات في هذا القسم."}</p>}
  {ready&&list.map(x=><div key={x.id} className="space-y-2 break-words border-t border-sand-200 py-3">
  <b>{x.title}</b> {bundle.event.phases?.find(p=>p.id===x.phase)?.title}
- {x.kind==="contract"&&<ContractPanel b={bundle} contract={x} update={updateItems} edit={editItem} changes={records.filter(r=>r.kind==="proof"&&r.title.startsWith("عمل إضافي")&&!!x.contractor?.trim()&&r.contractor?.trim()===x.contractor.trim())}/>}
+ {x.kind==="contract"&&<ContractPanel b={bundle} contract={x} update={updateItems} edit={editItem} changes={changesOf(x,records).approved} pending={changesOf(x,records).pending}/>}
  {x.kind!=="contract"&&x.amount!=null&&<p>{formatMoney(x.amount,bundle.event.baseCurrency)}</p>}
- {x.warranty&&<p>الضمان · {formatDate(x.warranty)} {"· "+status(x.warranty)}</p>}
+ {x.warranty&&<p>الضمان · {formatDate(x.warranty)} · <span>{status(x.warranty)}</span></p>}
  <p className="whitespace-pre-wrap">{x.body}</p>
  <div className="flex flex-wrap gap-1">
  {x.attachment&&<ProjectAttachment key={x.attachment} eventId={event_id} path={x.attachment} title={x.title}/>}

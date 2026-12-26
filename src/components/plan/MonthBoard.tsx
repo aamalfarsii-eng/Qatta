@@ -18,12 +18,13 @@ import {
   monthTotals,
   newLine,
   reopen,
+  reopenIssue,
   savingStatus,
   startMonth,
   isYearClosed,
 } from "@/lib/plan";
 import { participantSummary } from "@/lib/accounting";
-import { formatMonth, monthView, prevMonthKey } from "@/lib/monthly";
+import { addMonths, formatMonth, monthView, prevMonthKey } from "@/lib/monthly";
 import { WaveRule } from "../art/SeaArt";
 import { AmountInput, Badge, Button, canAutoFocus, Card, EmptyState, Field, Segmented, Select, Sheet, TextInput, Toggle, cx } from "../ui";
 import type { PlanCtx } from "./PlanHome";
@@ -712,6 +713,8 @@ function SavingForm({ ctx, kind, onDone }: { ctx: PlanCtx; kind: "emergency" | "
   const s = savingStatus(ctx.plan, ctx.monthKey, kind);
   const suggested = Math.max(0, Math.round((s.suggested - s.done) * 100) / 100);
   const [amount, setAmount] = useState<number | null>(suggested);
+  const [sending, setSending] = useState(false);
+  const lock = useRef(false);
   if (!s.pocket) return null;
   return (
     <div className="space-y-4">
@@ -724,8 +727,10 @@ function SavingForm({ ctx, kind, onDone }: { ctx: PlanCtx; kind: "emergency" | "
       <Button
         size="lg"
         className="w-full"
-        disabled={!amount || amount <= 0}
+        disabled={sending || !amount || amount <= 0}
         onClick={async () => {
+          if (lock.current) return;
+          lock.current = true;
           const tr = makeTransfer(ctx.plan, ctx.profile.id, {
             fromKind: "month",
             fromRef: ctx.monthKey,
@@ -736,7 +741,11 @@ function SavingForm({ ctx, kind, onDone }: { ctx: PlanCtx; kind: "emergency" | "
             reason: "saving",
             monthKey: ctx.monthKey,
           });
-          if (await ctx.saveTransfers([tr], "تم التحويل")) onDone();
+          setSending(true);
+          const ok = await ctx.saveTransfers([tr], "تم التحويل");
+          lock.current = false;
+          setSending(false);
+          if (ok) onDone();
         }}
       >
         ✓ تم التحويل
@@ -815,6 +824,7 @@ function ClosedCard({ ctx }: { ctx: PlanCtx }) {
   const m = monthOf(plan, key);
   const ts = closeTransfersOf(plan, key);
   const [confirm, setConfirm] = useState(false);
+  const issue = reopenIssue(plan, key);
   const label = (r: string, note: string | null) => (r === "close" ? "للخزينة" : r === "withdraw" ? "من الخزينة لسد العجز" : note === "عجز مرحّل" ? "عجز مرحّل للشهر الجاي" : "مرحّل للشهر الجاي");
   return (
     <Card className="p-4">
@@ -838,7 +848,11 @@ function ClosedCard({ ctx }: { ctx: PlanCtx }) {
         <p className="mt-3 text-xs text-ink-500">سنة {key.slice(0, 4)} مقفلة. افتحها من تبويب السنة لو تبي تعدّل هذا الشهر.</p>
       )}
       {ctx.manager && !isYearClosed(plan, key.slice(0, 4)) &&
-        (confirm ? (
+        (issue ? (
+          <p className="mt-3 text-xs text-ink-500">
+            {issue === "next" ? `الشهر التالي مقفل ومبني على متبقي هذا الشهر. افتح ${formatMonth(addMonths(key, 1))} أولًا.` : "متبقي هذا الشهر صُرف من الخزينة. أودع فيها ما يغطيه قبل إعادة الفتح."}
+          </p>
+        ) : confirm ? (
           <div className="mt-3 flex gap-2">
             <Button
               variant="secondary"

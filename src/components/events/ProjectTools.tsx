@@ -60,7 +60,7 @@ export function ProjectTools({ bundle, onChange }: { bundle: EventBundle; onChan
           <Button type="submit" disabled={!categoryName.trim()}>إضافة</Button>
         </form>
       </details>
-      <p className="text-xs text-ink-500">المراحل والمهام صارت في تبويب «المراحل».</p>
+      <p className="text-xs text-ink-500">المراحل والمهام صارت في تبويب «المشروع».</p>
     </Card>
   );
 }

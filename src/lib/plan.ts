@@ -334,6 +334,25 @@ export function reopen(plan: PlanBundle, key: string, actorId: string): MoneyMon
   return { ...monthOf(plan, key), status: "open", reopenedAt: nowIso(), reopenedBy: actorId };
 }
 
+/** ما يمنع الموافقة على طلب سحب بهذا المبلغ، أو null */
+export function requestIssue(plan: PlanBundle, r: MoneyTransfer, amount: number | null): "amount" | "balance" | "closed" | null {
+  if (!amount || amount <= 0) return "amount";
+  if (r.fromKind === "pocket" && r.fromRef && toCents(amount) > toCents(pocketBalance(plan, r.fromRef))) return "balance";
+  if ([[r.fromKind, r.fromRef], [r.toKind, r.toRef]].some(([k, ref]) => k === "month" && !!ref && isClosed(plan, ref))) return "closed";
+  return null;
+}
+
+/** ما يمنع إعادة فتح الشهر: إلغاء إقفاله يغيّر رصيد شهر تالٍ مقفل، أو يسحب من الخزينة مبلغًا صُرف منها */
+export function reopenIssue(plan: PlanBundle, key: string): "next" | "treasury" | null {
+  const ts = closeTransfersOf(plan, key).filter((t) => t.status === "done");
+  const next = addMonths(key, 1);
+  if (isClosed(plan, next) && ts.some((t) => t.reason === "rollover")) return "next";
+  const treasury = pocketOfKind(plan, "treasury");
+  const ids = new Set(ts.map((t) => t.id));
+  if (treasury && ts.some((t) => t.reason === "close") && pocketBalance({ transfers: plan.transfers.filter((t) => !ids.has(t.id)) }, treasury.id) < 0) return "treasury";
+  return null;
+}
+
 /** إعادة فتح الشهر تلغي تحويلات إقفاله حتى يُقفل من جديد بأرقامه الجديدة */
 export function closeTransfersOf(plan: PlanBundle, key: string): MoneyTransfer[] {
   return plan.transfers.filter(

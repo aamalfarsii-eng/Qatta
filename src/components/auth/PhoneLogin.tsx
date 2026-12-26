@@ -1,10 +1,11 @@
 "use client";
 
 import { clearEarlyPhone, earlyPhone } from "@/lib/boot";
+import { firstLoginError, loginErrors, type LoginErrors, type LoginField } from "@/lib/loginErrors";
 import { recoveryRoute } from "@/lib/recovery";
 import { Mascot } from "@/components/art/Mascot";
 import { BrandSignature } from "@/components/brand/BrandMark";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Profile } from "@/types/budget";
 import { COUNTRY_OPTIONS, DEFAULT_COUNTRY_CODE, formatPhoneDisplay, guessCountryCode, isValidPhone, normalizePhone, phoneProblem, toLatinDigits } from "@/lib/phone";
 import { MIN_PASSWORD_LENGTH, type StorageAdapter } from "@/lib/storage";
@@ -29,11 +30,16 @@ export function PhoneLogin({ storage, onSignedIn, onRegistered, onDemo, initialM
   const sms = !!storage.otp && smsLoginEnabled();
   const [method, setMethod] = useState<"sms" | "password">(sms ? "sms" : "password");
   const [error, setError] = useState<string | null>(null);
-  /** الحقل الذي يخصه الخطأ، حتى تظهر الرسالة تحته مرة واحدة */
-  const [errorField, setErrorField] = useState<"name" | "phone" | "password" | null>(null);
-  const fail = (field: "name" | "phone" | "password" | null, msg: string) => {
-    setErrorField(field);
-    setError(msg);
+  /** خطأ كل حقل يظهر تحته، وكلها معًا */
+  const [fieldErrors, setFieldErrors] = useState<LoginErrors>({});
+  const form = useRef<HTMLFormElement>(null);
+  const clearErrors = () => {
+    setError(null);
+    setFieldErrors({});
+  };
+  const clearField = (field: LoginField) => {
+    setError(null);
+    setFieldErrors((e) => ({ ...e, [field]: undefined }));
   };
 
   useEffect(() => setCountry(guessCountryCode()), []);
@@ -48,8 +54,7 @@ export function PhoneLogin({ storage, onSignedIn, onRegistered, onDemo, initialM
     // الأرقام العربية بين مسافات تُعرض معكوسة حتى في حقل LTR (قاعدة اتجاه النص)، فنحوّلها للاتينية أثناء الكتابة
     const v = toLatinDigits(raw);
     setPhone(v);
-    setError(null);
-    setErrorField(null);
+    clearField("phone");
     const n = normalizePhone(v, country);
     if (n && isValidPhone(n)) {
       const d = n.slice(1);
@@ -65,20 +70,21 @@ export function PhoneLogin({ storage, onSignedIn, onRegistered, onDemo, initialM
   }, []);
 
   const submit = async () => {
-    // نتحقق من الحقول بالترتيب الظاهر، ونعرض الخطأ تحت الحقل نفسه
-    if (mode === "signup" && !name.trim()) return fail("name", "اكتب اسمك ليظهر للمشاركين");
-    if (!normalized || !valid) return fail("phone", problem ?? "اكتب رقم الجوال");
-    if (password.length < (mode === "signup" ? MIN_PASSWORD_LENGTH : 1)) {
-      return fail("password", mode === "signup" ? `الرمز السري لازم يكون ${MIN_PASSWORD_LENGTH} خانات أو أكثر` : "اكتب الرمز السري");
+    const found = loginErrors(mode, { name, phone, country, password }, MIN_PASSWORD_LENGTH);
+    const first = firstLoginError(found);
+    if (first || !normalized) {
+      setError(null);
+      setFieldErrors(found);
+      form.current?.querySelector<HTMLInputElement>(`[data-login-field="${first}"]`)?.focus();
+      return;
     }
     setBusy(true);
-    setError(null);
-    setErrorField(null);
+    clearErrors();
     try {
       (mode === "signup" ? onRegistered ?? onSignedIn : onSignedIn)(mode === "signup" ? await storage.signUp(normalized, password, name) : await storage.signIn(normalized, password));
     } catch (e) {
       const msg = e instanceof Error ? e.message : "حدث خطأ";
-      fail(null, msg);
+      setError(msg);
       if (mode === "signup" && msg.includes("مسجّل")) setMode("signin");
     } finally {
       setBusy(false);
@@ -120,7 +126,7 @@ export function PhoneLogin({ storage, onSignedIn, onRegistered, onDemo, initialM
             value={mode}
             onChange={(m) => {
               setMode(m);
-              setError(null);
+              clearErrors();
             }}
             options={[
               { value: "signup", label: "حساب جديد" },
@@ -154,6 +160,8 @@ export function PhoneLogin({ storage, onSignedIn, onRegistered, onDemo, initialM
             </>
           ) : (
         <form
+          ref={form}
+          noValidate
           className="space-y-4"
           onSubmit={(e) => {
             e.preventDefault();
@@ -161,24 +169,25 @@ export function PhoneLogin({ storage, onSignedIn, onRegistered, onDemo, initialM
           }}
         >
           {mode === "signup" && (
-            <Field label="اسمك" error={errorField === "name" ? error : null} errorId="name-error">
+            <Field label="اسمك" error={fieldErrors.name} errorId="name-error">
               <TextInput
                 value={name}
                 onChange={(e) => {
                   setName(e.target.value);
-                  if (errorField === "name") fail(null, "");
+                  clearField("name");
                 }}
                 placeholder="مثال: محمد"
                 autoComplete="name"
-                aria-invalid={errorField === "name"}
-                aria-describedby={errorField === "name" ? "name-error" : undefined}
+                data-login-field="name"
+                aria-invalid={!!fieldErrors.name}
+                aria-describedby={fieldErrors.name ? "name-error" : undefined}
               />
             </Field>
           )}
           <Field
             group
             label="رقم الجوال"
-            error={errorField === "phone" ? error : null}
+            error={fieldErrors.phone}
             errorId="phone-error"
             hint={normalized && valid ? <>✓ <bdi dir="ltr">{formatPhoneDisplay(normalized)}</bdi></> : phone.trim() && problem ? problem : "اختر الدولة ثم اكتب رقمك"}
           >
@@ -198,26 +207,27 @@ export function PhoneLogin({ storage, onSignedIn, onRegistered, onDemo, initialM
                 name="username"
                 placeholder={country === "966" ? "05x xxx xxxx" : "رقم الجوال"}
                 aria-label="رقم الجوال"
-                aria-invalid={errorField === "phone"}
-                aria-describedby={errorField === "phone" ? "phone-error" : undefined}
+                data-login-field="phone"
+                aria-invalid={!!fieldErrors.phone}
+                aria-describedby={fieldErrors.phone ? "phone-error" : undefined}
                 dir="ltr"
                 type="tel"
                 className="min-w-0 flex-1 text-left text-base tracking-wide"
               />
             </div>
           </Field>
-          <Field group label="الرمز السري" error={errorField === "password" ? error : null} errorId="password-error" hint={mode === "signup" ? `الحد الأدنى ${MIN_PASSWORD_LENGTH} خانات — احفظه، تحتاجه كل مرة تدخل` : undefined}>
+          <Field group label="الرمز السري" error={fieldErrors.password} errorId="password-error" hint={mode === "signup" ? `الحد الأدنى ${MIN_PASSWORD_LENGTH} خانات — احفظه، تحتاجه كل مرة تدخل` : undefined}>
             <div className="relative">
               <TextInput
                 value={password}
                 onChange={(e) => {
                   setPassword(e.target.value);
-                  setError(null);
-                  setErrorField(null);
+                  clearField("password");
                 }}
                 placeholder={mode === "signup" ? `\u2067الحد الأدنى ${MIN_PASSWORD_LENGTH} خانات\u2069` : undefined}
-                aria-invalid={errorField === "password"}
-                aria-describedby={errorField === "password" ? "password-error" : undefined}
+                data-login-field="password"
+                aria-invalid={!!fieldErrors.password}
+                aria-describedby={fieldErrors.password ? "password-error" : undefined}
                 type={showPassword ? "text" : "password"}
                 name="password"
                 autoComplete={mode === "signup" ? "new-password" : "current-password"}
@@ -245,8 +255,7 @@ export function PhoneLogin({ storage, onSignedIn, onRegistered, onDemo, initialM
                     onClick={() => {
                       setPassword("");
                       setShowPassword(false);
-                      setError(null);
-                      setErrorField(null);
+                      clearErrors();
                       setMethod("sms");
                     }}>متابعة الدخول برسالة SMS</button>
                 </>
@@ -259,7 +268,7 @@ export function PhoneLogin({ storage, onSignedIn, onRegistered, onDemo, initialM
               )}
             </details>
           )}
-          {error && !errorField && (
+          {error && (
             <p role="alert" className="text-sm font-semibold text-over-600">
               {error}
             </p>

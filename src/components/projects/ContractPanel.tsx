@@ -5,7 +5,7 @@ import {getSupabase} from "@/lib/supabase";
 import {uuid} from "@/lib/ids";
 import {CLAIM_STATUS,claimActions,nextClaimNumber,toClaim,type ClaimSnapshot,type ClaimStatus,type SavedClaim} from "@/lib/claims";
 import type {EventBundle,ExpenseItem} from "@/types/budget";
-import {contractProgress,contractTotals,progressClaim,withChanges,type Agreement} from "@/lib/contract";
+import {claimNumberIn,claimPayments,contractProgress,contractTotals,progressClaim,withChanges,type Agreement} from "@/lib/contract";
 import {getLang,t} from "@/lib/i18n";
 import {printHtml,tablePrintHtml} from "@/lib/tableExport";
 import {createItem} from "@/lib/factory";
@@ -14,8 +14,9 @@ import {formatDate,formatMoney} from "@/lib/format";
 import {parseAmountInput} from "@/lib/format";
 const field="w-full min-w-0 rounded-xl border border-sand-200 bg-surface p-2 text-base";
 const btn="rounded-xl bg-teal-800 px-3 py-2 text-white disabled:opacity-50";
-export function ContractPanel({b,contract:base,update,edit,changes=[]}:{b:EventBundle;contract:Agreement;update:(items:ExpenseItem[])=>void;edit:(i:ExpenseItem)=>void;changes?:{id:string;title:string;amount:number|null}[]}){
- // أوامر التغيير (الأعمال الإضافية المسجلة بمبلغ لنفس المقاول) ترفع قيمة العقد
+type Change={id:string;title:string;amount:number|null};
+export function ContractPanel({b,contract:base,update,edit,changes=[],pending=[]}:{b:EventBundle;contract:Agreement;update:(items:ExpenseItem[])=>void;edit:(i:ExpenseItem)=>void;changes?:Change[];pending?:Change[]}){
+ // أوامر التغيير المعتمدة المرتبطة بهذا العقد ترفع قيمته، والمعلّقة تُعرض ولا تُحسب
  const priced=changes.filter(x=>x.amount!=null&&x.amount!==0);
  const c=withChanges(base,priced);
  const currency=b.event.baseCurrency,phases=b.event.phases??[];
@@ -47,7 +48,12 @@ export function ContractPanel({b,contract:base,update,edit,changes=[]}:{b:EventB
   {priced.map(x=><p key={x.id}>{x.title.replace(/^عمل إضافي · /,"")} · <bdi>{fmt(x.amount!)}</bdi></p>)}
   {base.amount!=null&&<p className="mt-1 text-ink-500">القيمة الأصلية <bdi>{fmt(base.amount)}</bdi> · بعد التغييرات <bdi>{fmt(c.amount!)}</bdi></p>}
  </div>}
- <p className={unallocated!=null&&unallocated<0?"n-down":""}>{unallocated==null?"أدخل قيمة العقد قبل التوزيع":(unallocated<0?"تجاوز التوزيع ":"غير موزّع ")+fmt(Math.abs(unallocated))}</p>
+ {pending.length>0&&<div className="my-2 rounded-xl border border-sand-200 p-2 text-xs">
+  <b className="block">أوامر تغيير بانتظار الموافقة ({pending.length})</b>
+  {pending.map(x=><p key={x.id}>{x.title.replace(/^عمل إضافي · /,"")} · <bdi>{fmt(x.amount!)}</bdi></p>)}
+  <p className="mt-1 text-ink-500">لا تدخل في قيمة العقد حتى تُعتمد من قسم التوثيق.</p>
+ </div>}
+ <p className={unallocated!=null&&unallocated<0?"n-down":""}>{unallocated==null?"أدخل قيمة العقد قبل التوزيع":<><span>{unallocated<0?"تجاوز التوزيع":"غير موزّع"}</span> <bdi>{fmt(Math.abs(unallocated))}</bdi></>}</p>
  {contractProgress(b,c).map(({phase,progress,paidPercent,planned,paid,over})=>
  <section key={phase.id} className="my-2 rounded-xl border border-sand-200 p-2 text-sm break-words">
   <strong>{phase.title}</strong>
@@ -92,22 +98,29 @@ function Claim({b,c,vendor,update}:{b:EventBundle;c:Agreement;vendor:string;upda
  const percents=Object.fromEntries(Object.entries({...defaults,...Object.fromEntries(Object.entries(pct).map(([k,v])=>[k,parseAmountInput(v)??0]))}));
  const retention=parseAmountInput(ret)??0;
  const r=progressClaim(b,c,percents,retention);
- const legacy=b.items.filter(i=>i.contractId===c.id&&/مستخلص|claim/i.test(i.title)).length;
+ const legacy=b.items.reduce((m,i)=>i.contractId===c.id?Math.max(m,claimNumberIn(i.title)??0):m,0);
  const label=(row:{title:string})=>row.title||t("بدون مرحلة");
  const store=useClaims(b.event.id,c.id);
  const n=store.ready?nextClaimNumber(store.claims,legacy):legacy+1;
  const snapshot=(number:number):ClaimSnapshot=>({v:1,number,rows:r.rows,retentionPercent:retention,earned:r.earned,retention:r.retention,paid:r.paid,net:r.net});
+ const paidFor=(number:number)=>b.items.some(i=>i.contractId===c.id&&claimNumberIn(i.title)===number);
+ // مستخلص مرفوع أو معتمد لم يُضف دفعة بعد لا يظهر في المدفوع، فمستخلص جديد فوقه يطالب بنفس العمل مرتين
+ const waiting=store.claims.find(x=>x.status==="submitted"||x.status==="approved"&&!paidFor(x.snapshot?.number??0));
  const claimTitle=(number:number)=>t("مستخلص رقم {n}",{n:number});
  const pdf=(s:ClaimSnapshot,stamp?:string)=>printHtml(tablePrintHtml({
    title:claimTitle(s.number)+" · "+vendor, subtitle:b.event.name+" · "+c.title+(stamp?" · "+stamp:""),
    head:[t("المرحلة"),t("المخطط"),t("الإنجاز"),t("المستحق"),t("المدفوع")],
    rows:[...s.rows.map(x=>[label(x),fmt(x.planned),x.percent+"%",fmt(x.earned),fmt(x.paid)]),[t("المحتجز"),"",s.retentionPercent+"%","− "+fmt(s.retention),""]],
    foot:[t("صافي المستخلص"),"","",fmt(s.net),""], lang:getLang()}));
- const addPayment=async(net:number,number:number)=>{
+ const addPayment=async(s:ClaimSnapshot)=>{
+  const {number,net}=s;
+  if(paidFor(number))return;
+  const {items,payments}=claimPayments(b,c,s);
+  if(!payments.length)return;
   if(!(await ask(t("إضافة دفعة مخططة بقيمة {v} باسم «مستخلص رقم {n}»؟",{v:fmt(net),n:number}))))return;
-  update([...b.items,createItem(b.event,{title:c.title+" · "+claimTitle(number),vendor,contractId:c.id,categoryKey:b.categories[0]?.key??"supplies",plannedAmount:net,status:"planned",phaseId:null,dueDate:null})]);
+  const kindOf=(phaseId:string|null)=>b.items.find(i=>i.contractId===c.id&&(i.phaseId??null)===phaseId)?.categoryKey??b.categories[0]?.key??"supplies";
+  update([...items,...payments.map(p=>createItem(b.event,{title:c.title+" · "+claimTitle(number)+(payments.length>1?" · "+(p.title||t("بدون مرحلة")):""),vendor,contractId:c.id,categoryKey:kindOf(p.phaseId),plannedAmount:p.amount,status:"planned",phaseId:p.phaseId,dueDate:null}))]);
  };
- const paidFor=(number:number)=>b.items.some(i=>i.contractId===c.id&&i.title===c.title+" · "+claimTitle(number));
  return <details className="mt-3">
  <summary className="cursor-pointer font-bold text-teal-800">مستخلص (مطالبة دفعة)</summary>
  <div className="mt-2 space-y-2 text-sm">
@@ -121,20 +134,21 @@ function Claim({b,c,vendor,update}:{b:EventBundle;c:Agreement;vendor:string;upda
  <div className="grid grid-cols-2 gap-1 rounded-xl bg-surface p-2 text-xs">
   <span>قيمة الأعمال المنجزة</span><bdi className="text-end font-bold">{fmt(r.earned)}</bdi>
   <span>المحتجز</span><bdi className="text-end">− {fmt(r.retention)}</bdi>
-  <span>المدفوع سابقًا</span><bdi className="text-end">− {fmt(r.paid)}</bdi>
+  <span>المدفوع والمعتمد سابقًا</span><bdi className="text-end">− {fmt(r.paid)}</bdi>
   <span className="font-bold">صافي المستخلص</span><bdi className={"text-end font-bold "+(r.net<0?"n-down":"text-teal-800")}>{fmt(r.net)}</bdi>
  </div>
  {r.net<0&&<p className="n-down text-xs">المدفوع أكثر من المستحق حسب الإنجاز.</p>}
  <div className="grid grid-cols-2 gap-2">
   <button className="rounded-xl border border-teal-800 px-3 py-2 text-teal-800" onClick={()=>pdf(snapshot(n),t("مسودة غير معتمدة"))}>PDF</button>
   {store.ready
-   ?<button className={btn} disabled={r.net<=0||store.busy} onClick={async()=>{
+   ?<button className={btn} disabled={r.net<=0||store.busy||!!waiting} onClick={async()=>{
      if(!(await ask(t("رفع «مستخلص رقم {n}» بقيمة {v} لاعتماد مالك المشروع؟",{n,v:fmt(r.net)}))))return;
      await store.create(claimTitle(n),snapshot(n),"submitted");
     }}>رفع للاعتماد</button>
-   :<button className={btn} disabled={r.net<=0} onClick={()=>addPayment(r.net,n)}>إضافة كدفعة</button>}
+   :<button className={btn} disabled={r.net<=0} onClick={()=>addPayment(snapshot(n))}>إضافة كدفعة</button>}
  </div>
  {store.ready&&<button className="w-full rounded-xl px-3 py-1.5 text-xs text-teal-800 hover:bg-teal-50 disabled:opacity-50" disabled={r.net<=0||store.busy} onClick={()=>store.create(claimTitle(n),snapshot(n),"draft")}>حفظ كمسودة</button>}
+ {waiting&&<p className="text-xs text-saffron-800">{waiting.status==="submitted"?t("«{x}» بانتظار الاعتماد. ارفع التالي بعد البت فيه.",{x:waiting.title}):t("«{x}» معتمد ولم يُضف كدفعة. أضفه أولًا حتى لا يُطالب به مرتين.",{x:waiting.title})}</p>}
  {store.msg&&<p role="status" className="text-xs text-ink-700">{store.msg}</p>}
  {store.ready&&store.claims.length>0&&<div className="space-y-2 pt-1">
   <p className="text-xs font-bold text-ink-700">المستخلصات المحفوظة</p>
@@ -157,7 +171,7 @@ function Claim({b,c,vendor,update}:{b:EventBundle;c:Agreement;vendor:string;upda
      {can.reopen&&<button className="rounded-lg bg-teal-50 px-2.5 py-1 font-bold text-teal-900 disabled:opacity-50" disabled={store.busy} onClick={()=>store.setStatus(cl,"draft")}>إرجاع مسودة للتعديل</button>}
      {can.pay&&(paidFor(cl.snapshot?.number??0)
        ?<span className="px-1 py-1 text-save-600">✓ أُضيف كدفعة</span>
-       :<button className="rounded-lg bg-teal-800 px-2.5 py-1 text-white" onClick={()=>addPayment(cl.net,cl.snapshot?.number??n)}>إضافة كدفعة</button>)}
+       :<button className="rounded-lg bg-teal-800 px-2.5 py-1 text-white" disabled={!cl.snapshot} onClick={()=>addPayment(cl.snapshot!)}>إضافة كدفعة</button>)}
     </div>
    </div>})}
  </div>}

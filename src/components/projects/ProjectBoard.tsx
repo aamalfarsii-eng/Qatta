@@ -14,6 +14,7 @@ import type { StorageAdapter } from "@/lib/storage";
 import { computeTotals, itemActualBase, itemPlannedBase } from "@/lib/accounting";
 import { formatDate, formatMoney } from "@/lib/format";
 import { uuid } from "@/lib/ids";
+import { projectReport } from "@/lib/projectReport";
 import {
   ASSIGNABLE_ROLES,
   PHASE_STATUSES,
@@ -121,7 +122,8 @@ export function ProjectBoard({ paymentAction,taskFocus,onTaskSaved,
   const [newPhase, setNewPhase] = useState("");
   // التبويبات: 0 المتابعة، 1 المراحل، 2 الدفعات، 3 الجهات. المشروع الفاضي يبدأ بالمراحل عشان يختار قالب
   const [tab, setTab] = useState(phases.length ? 0 : 1);
-  const selected = phases.find((p) => p.id === picked) ?? phases.find((p) => p.status === "active") ?? phases[0];
+  const selected = phases.find((p) => p.id === picked) ?? null;
+  const report = useMemo(() => projectReport(bundle), [bundle]);
   const totals = computeTotals(bundle);
   const progress = projectProgress(phases, tasks);
   const left = daysLeft(event.endDate);
@@ -253,11 +255,10 @@ export function ProjectBoard({ paymentAction,taskFocus,onTaskSaved,
 
       <ProjectOverview tab={tab} setTab={setTab} updateItems={items=>onChange({...bundle,items})} key={event.id} add={(title,notes,phaseId)=>commitTask(newTask(event.id,{title,notes,phaseId:phases.some(p=>p.id===phaseId)?phaseId:null},nextSort(tasks)))} bundle={bundle} edit={lead?paymentAction:undefined} openTask={setEditing} openPhase={id=>{
         setPicked(id);
-        requestAnimationFrame(()=>document.getElementById("project-phase-details")?.scrollIntoView({block:"start"}));
+        requestAnimationFrame(()=>document.getElementById(`phase-${id}`)?.scrollIntoView({block:"start"}));
       }}/>
       {tab === 0 && phases.length > 0 && <Snags photos={snagPhotoStore} bundle={bundle} tasks={shown} role={role} actorName={profile.displayName} mine={mine} commit={commitTask} nextSort={nextSort(tasks)} />}
       {tab === 1 && <>
-      <div id="project-phase-details" className="scroll-mt-24"/>
       {/* القوالب لما يكون المشروع فاضي */}
       {phases.length === 0 && (
         <Card className="space-y-4 p-5">
@@ -299,73 +300,79 @@ export function ProjectBoard({ paymentAction,taskFocus,onTaskSaved,
         </Card>
       )}
 
-      {/* المراحل كدوائر متصلة على خط زمني */}
+      {/* قائمة واحدة لكل المراحل، والمرحلة المختارة تنفتح تفاصيلها تحت سطرها */}
       {phases.length > 0 && (
         <Card className="p-4">
-          <div className="mb-2 flex items-center justify-between gap-2">
-            <h2 className="title-md">المراحل</h2>
-            <button className="press rounded-full px-3 py-1.5 text-xs font-semibold text-teal-700 hover:bg-sand-100" onClick={() => setOrder(order === "asc" ? "desc" : "asc")}>
+          <div className="mb-1 flex items-center justify-between gap-2">
+            <h2 className="title-md">كل المراحل</h2>
+            <button className="press min-h-11 rounded-full px-3 text-xs font-semibold text-teal-700 hover:bg-sand-100" onClick={() => setOrder(order === "asc" ? "desc" : "asc")}>
               {order === "asc" ? "↓ من أول مرحلة" : "↑ من الأحدث"}
             </button>
           </div>
-          <div className="scrollbar-none -mx-4 overflow-x-auto px-4 pb-2">
-            <ol className="relative flex min-w-max items-start gap-1">
-              {sortedPhases(phases, order).map((p, i, list) => {
-                const value = phaseProgress(p, tasks);
-                const active = selected?.id === p.id;
-                return (
-                  <li key={p.id} className="flex items-start">
-                    <button onClick={() => setPicked(p.id)} aria-pressed={active} className={cx("press flex w-[84px] flex-col items-center gap-1.5 rounded-2xl px-1 py-2", active && "bg-teal-50")}>
-                      <Ring value={value} size={60} stroke={6} color={RING[p.status]}>
-                        <b className="num text-sm">{pct(value)}</b>
-                      </Ring>
-                      <span className={cx("line-clamp-2 text-center text-xs leading-tight", active ? "font-bold text-ink-900" : "text-ink-700")}>{p.title}</span>
-                    </button>
-                    {i < list.length - 1 && <span aria-hidden className="mt-[38px] h-0.5 w-4 rounded-full bg-sand-200" />}
-                  </li>
-                );
-              })}
-            </ol>
-          </div>
-          <div className="mt-1 flex flex-wrap gap-3 text-xs text-ink-500">
-            {PHASE_STATUSES.map((s) => (
-              <span key={s} className="flex items-center gap-1">
-                <span className="size-2 rounded-full" style={{ background: RING[s] }} />
-                {WORK_STATUS[s]}
-              </span>
-            ))}
-          </div>
+          <ol className="divide-y divide-sand-100">
+            {sortedPhases(phases, order).map((p) => {
+              const open = selected?.id === p.id;
+              const sum = report.timeline.find((x) => x.id === p.id);
+              const cap = p.budget || sum?.planned || 0;
+              const over = sum ? Math.max(0, sum.spent - cap) : 0;
+              return (
+                <li key={p.id} id={`phase-${p.id}`} className="scroll-mt-24">
+                  <button onClick={() => setPicked(open ? null : p.id)} aria-expanded={open} className="press flex w-full items-center gap-3 py-3 text-start">
+                    <Ring value={phaseProgress(p, tasks)} size={48} stroke={5} color={RING[p.status]}>
+                      <b className="num text-2xs">{pct(phaseProgress(p, tasks))}</b>
+                    </Ring>
+                    <span className="min-w-0 flex-1">
+                      <b className="block break-words">{p.title}</b>
+                      <span className="block text-xs text-ink-500">
+                        {WORK_STATUS[p.status]}
+                        {(p.startDate || p.endDate) && <> · {p.startDate ? formatDate(p.startDate) : "بداية غير محددة"} — {p.endDate ? formatDate(p.endDate) : "نهاية غير محددة"}</>}
+                      </span>
+                      {sum && (sum.spent > 0 || cap > 0) && (
+                        <span className="block text-xs text-ink-700">
+                          المصروف <span className="num">{formatMoney(sum.spent, event.baseCurrency)}</span> من <span className="num">{formatMoney(cap, event.baseCurrency)}</span>
+                        </span>
+                      )}
+                      {sum?.late && <span className="block text-xs font-bold text-over-600">تجاوزت موعدها</span>}
+                      {over > 0 && <span className="block text-xs font-bold text-over-600">تجاوز بمقدار {formatMoney(over, event.baseCurrency)}</span>}
+                    </span>
+                    <span className="summary-chev shrink-0 text-ink-500" aria-hidden />
+                  </button>
+                  {open && (
+                    <div className="pb-4">
+                    <PhasePanel
+                      key={p.id}
+                      phase={p}
+                      bundle={bundle}
+                      tasks={tasks}
+                      manage={lead}
+                      role={role}
+                      mine={mine}
+                      onPatch={(patch) => patchPhase(p.id, patch)}
+                      onRemove={async () => {
+                        if (!(await ask(`حذف مرحلة «${p.title}»؟ مهامها ومصاريفها تبقى بدون مرحلة.`))) return;
+                        const next = removePhase(bundle, p.id);
+                        onChange(next);
+                        for (const t of next.tasks ?? []) if (t.phaseId === null && tasks.find((o) => o.id === t.id)?.phaseId === p.id) void storage.saveTask(t).then(saved=>onTaskSaved(saved,false)).catch(()=>notify("تعذّر تحديث ارتباط المهمة بالمرحلة. أعد فتح المشروع."));
+                        setPicked(null);
+                      }}
+                      onMoveEarlier={() => {
+                        const i = phases.findIndex((p) => p.id === p.id);
+                        if (i <= 0) return;
+                        const next = [...phases];
+                        [next[i - 1], next[i]] = [next[i], next[i - 1]];
+                        updatePhases(next);
+                      }}
+                      onAddTask={(title, sectionId) => void commitTask(newTask(event.id, { title, phaseId: p.id, sectionId }, nextSort(tasks)))}
+                      onToggle={toggleDone}
+                      onOpenTask={(t) => setEditing(t.id)}
+                    />
+                    </div>
+                  )}
+                </li>
+              );
+            })}
+          </ol>
         </Card>
-      )}
-
-      {selected && (
-        <PhasePanel
-          key={selected.id}
-          phase={selected}
-          bundle={bundle}
-          tasks={tasks}
-          manage={lead}
-          role={role}
-          mine={mine}
-          onPatch={(patch) => patchPhase(selected.id, patch)}
-          onRemove={async () => {
-            if (!(await ask(`حذف مرحلة «${selected.title}»؟ مهامها ومصاريفها تبقى بدون مرحلة.`))) return;
-            const next = removePhase(bundle, selected.id);
-            onChange(next);
-            for (const t of next.tasks ?? []) if (t.phaseId === null && tasks.find((o) => o.id === t.id)?.phaseId === selected.id) void storage.saveTask(t).then(saved=>onTaskSaved(saved,false)).catch(()=>notify("تعذّر تحديث ارتباط المهمة بالمرحلة. أعد فتح المشروع."));
-            setPicked(null);
-          }}
-          onMoveEarlier={() => {
-            const i = phases.findIndex((p) => p.id === selected.id);
-            if (i <= 0) return;
-            const next = [...phases];
-            [next[i - 1], next[i]] = [next[i], next[i - 1]];
-            updatePhases(next);
-          }}
-          onAddTask={(title, sectionId) => void commitTask(newTask(event.id, { title, phaseId: selected.id, sectionId }, nextSort(tasks)))}
-          onToggle={toggleDone}
-          onOpenTask={(t) => setEditing(t.id)}
-        />
       )}
 
       {phases.length > 0 && lead && (
@@ -455,11 +462,8 @@ function PhasePanel({
   const patchSections = (next: ProjectSection[]) => onPatch({ sections: next });
 
   return (
-    <Card className="space-y-4 p-4 sm:p-5">
+    <div className="space-y-4 rounded-2xl border border-sand-200 p-3 sm:p-4">
       <div className="flex items-start gap-3">
-        <Ring value={phaseProgress(phase, tasks)} size={52} stroke={5} color={RING[phase.status]}>
-          <b className="num text-2xs">{pct(phaseProgress(phase, tasks))}</b>
-        </Ring>
         <div className="min-w-0 flex-1">
           {manage ? (
             <TextInput
@@ -474,7 +478,7 @@ function PhasePanel({
               }}
             />
           ) : (
-            <h3 className="title-md">{phase.title}</h3>
+            null
           )}
           <p className="mt-1 text-xs text-ink-500">
             مصاريفها: المخطط <span className="num">{formatMoney(planned, bundle.event.baseCurrency)}</span>، المدفوع <span className="num">{formatMoney(actual, bundle.event.baseCurrency)}</span>
@@ -590,7 +594,7 @@ function PhasePanel({
           </Button>
         </div>
       )}
-    </Card>
+    </div>
   );
 }
 
