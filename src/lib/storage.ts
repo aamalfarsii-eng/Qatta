@@ -132,6 +132,9 @@ export interface OtpAuth {
   confirmVerify(token: string): Promise<void>;
   /** حساب جديد سجّل بالرمز السري ولم يؤكد رقمه برسالة بعد */
   needsVerify(): Promise<boolean>;
+  /** هل تأكد صاحب الجلسة برسالة قبل قليل؟ عندها يعيّن رمزًا سريًا جديدًا دون الحالي ودون رسالة ثانية */
+  resetReady(): Promise<boolean>;
+  resetPassword(next: string): Promise<void>;
 }
 
 export function summarize(bundle: EventBundle, profile: Profile | null): EventSummary {
@@ -744,6 +747,9 @@ function fail(error: { message: string } | null, context: string): void {
   throw new Error(`${context}: ${error.message}`);
 }
 
+/** مدة صلاحية التأكيد برسالة لتعيين رمز سري جديد. في الذاكرة فقط، وتنتهي بإغلاق الصفحة */
+const RESET_WINDOW_MS = 10 * 60_000;
+
 class SupabaseAdapter implements StorageAdapter {
   readonly mode = "cloud" as const;
   constructor(private sb: SupabaseClient) {}
@@ -822,10 +828,17 @@ class SupabaseAdapter implements StorageAdapter {
   }
 
   async signOut(): Promise<void> {
+    this.smsProof = null;
     this.cache.clear();
     // إشعارات هذا الجهاز تخص الحساب: تُلغى قبل الخروج حتى لا تصل لمن يدخل بعده
     try { const { disablePush } = await import("./push"); if (typeof navigator !== "undefined" && "serviceWorker" in navigator) await disablePush(this.sb); } catch { /* لا تمنع الخروج */ }
     await this.sb.auth.signOut();
+  }
+
+  private smsProof: { user: string; at: number } | null = null;
+  private async provedBySms(): Promise<boolean> {
+    const p = this.smsProof;
+    return !!p && Date.now() - p.at < RESET_WINDOW_MS && p.user === (await this.uid());
   }
 
   readonly otp: OtpAuth = {
@@ -848,7 +861,9 @@ class SupabaseAdapter implements StorageAdapter {
       const { data, error } = await this.sb.auth.verifyOtp({ phone: p, token, type: "sms" });
       if (error || !data.session) throw otpError(error ?? { message: "invalid token" });
       try {
-        return await this.ensureProfile(displayName ?? "");
+        const profile = await this.ensureProfile(displayName ?? "");
+        this.smsProof = { user: data.session.user.id, at: Date.now() };
+        return profile;
       } catch (e) {
         // الرقم محجوز لحساب قديم بالرمز السري: لا نُبقي جلسة على حساب فارغ مكرر
         await this.sb.auth.signOut({ scope: "local" }).catch(() => undefined);
@@ -902,6 +917,20 @@ class SupabaseAdapter implements StorageAdapter {
       if (error) throw otpError(error);
       // الرمز يفتح جلسة لصاحب الرقم: نتأكد أنه نفس الحساب
       if (data.user?.id !== u.id) throw new OtpError("unknown", "الرقم لا يخص هذا الحساب.");
+      this.smsProof = { user: u.id, at: Date.now() };
+    },
+    resetReady: () => this.provedBySms(),
+    resetPassword: async (next) => {
+      requirePassword(next);
+      if (!(await this.provedBySms())) throw new Error("انتهت مهلة التأكيد. اطلب رمز تحقق جديدًا.");
+      const { data } = await this.sb.auth.getUser();
+      if (!data.user?.email) throw new Error("حسابك يدخل برسالة فقط، ولا يستخدم رمزًا سريًا.");
+      const { error } = await this.sb.auth.updateUser({ password: next });
+      if (error) {
+        if (/different|same/i.test(error.message)) throw new Error("الرمز الجديد لازم يختلف عن الحالي");
+        fail(error, "تعذّر تغيير الرمز السري");
+      }
+      this.smsProof = null;
     },
     linkedPhone: async () => {
       const { data } = await this.sb.auth.getUser();
