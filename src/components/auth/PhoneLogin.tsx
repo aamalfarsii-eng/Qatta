@@ -199,7 +199,7 @@ export function PhoneLogin({ storage, onSignedIn, onRegistered, onDemo, initialM
               />
             </div>
           </Field>
-          <Field group label="الرمز السري" error={errorField === "password" ? error : null} errorId="password-error" hint={mode === "signup" ? `${MIN_PASSWORD_LENGTH} خانات أو أكثر — احفظه، تحتاجه كل مرة تدخل` : undefined}>
+          <Field group label="الرمز السري" error={errorField === "password" ? error : null} errorId="password-error" hint={mode === "signup" ? `الحد الأدنى ${MIN_PASSWORD_LENGTH} خانات — احفظه، تحتاجه كل مرة تدخل` : undefined}>
             <div className="relative">
               <TextInput
                 value={password}
@@ -208,7 +208,7 @@ export function PhoneLogin({ storage, onSignedIn, onRegistered, onDemo, initialM
                   setError(null);
                   setErrorField(null);
                 }}
-                placeholder={mode === "signup" ? `${MIN_PASSWORD_LENGTH} خانات أو أكثر` : undefined}
+                placeholder={mode === "signup" ? `\u2067الحد الأدنى ${MIN_PASSWORD_LENGTH} خانات\u2069` : undefined}
                 aria-invalid={errorField === "password"}
                 aria-describedby={errorField === "password" ? "password-error" : undefined}
                 type={showPassword ? "text" : "password"}

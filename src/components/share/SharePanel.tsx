@@ -72,11 +72,11 @@ export function SharePanel({
         />
       </Field>
 
-      <div className="mt-4 grid grid-cols-2 gap-2">
+      <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
         <Button variant="secondary" onClick={async () => notify((await copyText(summary)) ? "تم نسخ الملخص" : "تعذّر النسخ")}>
-          <Icon name="clipboard" size={16} /> نسخ ملخص نصي للواتساب
+          <Icon name="clipboard" size={16} /> نسخ الملخص
         </Button>
-        <a href={whatsappLink(summary)} target="_blank" rel="noopener noreferrer" className="inline-flex h-10 items-center justify-center rounded-xl bg-[#1f9d55] px-4 text-sm font-semibold text-white hover:brightness-105">
+        <a href={whatsappLink(summary)} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center justify-center rounded-xl bg-[#137442] px-4 text-sm font-semibold text-white hover:brightness-105">
           إرسال عبر واتساب
         </a>
       </div>
