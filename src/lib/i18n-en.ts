@@ -14,7 +14,7 @@ export const EN: Record<string, string> = {
   "الاسم": "Name", "(اختياري)": "(optional)", "بند": "Item", "مصروف": "Expense", "يوم": "day", "أيام": "days", "يومًا": "days",
   "أشهر": "months", "على": "on", "عرض أقل": "Show less", "المجموع": "Total", "القائمة": "Menu", "تأكيد": "Confirm",
   "نعم": "Yes", "لا": "No", "موافق": "OK", "متابعة": "Continue", "تعذّر الحفظ": "Couldn't save", "تعذّر الحذف": "Couldn't delete",
-  "تعذّر التعديل": "Couldn't update", "تعذّر البحث": "Search failed", "جارٍ البحث…": "Searching…", "مسجّل": "Registered",
+  "تعذّر التعديل": "Couldn't update", "تعذّر البحث": "Search failed", "تعذّر البحث عن الرقم": "Couldn’t look up the number", "جارٍ البحث…": "Searching…", "مسجّل": "Registered",
 
   // انتظار
   "نجمع الأرقام…": "Gathering the numbers…", "نرتّب الحسابات…": "Sorting the accounts…", "نعدّ الهللات…": "Counting the change…",
@@ -1058,7 +1058,7 @@ export const EN: Record<string, string> = {
   "تم الحفظ": "Saved",
   "يمكنك الإضافة والتعديل": "You can add and edit",
   "بالاسم": "By name",
-  "برقم الجوال": "By phone",
+  "برقم الجوال": "By phone", "اختر اسمك": "Choose your name",
   "نصيبك المخطط": "Your planned share",
   "نصيبك الفعلي": "Your actual share",
   "تم نسخ الملخص — الصقه في واتساب": "Summary copied — paste it in WhatsApp",
@@ -1715,7 +1715,7 @@ export const EN: Record<string, string> = {
   "لا نبيع بياناتك ولا نشاركها مع معلنين.": "We don't sell your data or share it with advertisers.",
   "من يرى بياناتك": "Who sees your data",
   "المشاركون في الحدث أو المشروع يرون بياناته حسب الصلاحية التي يحددها المنظم.": "Participants in an event or project see its data according to the access the organizer sets.",
-  "رابط المشاركة العام يعرض ملخص الحدث لمن يملك الرابط، وتظهر أرقام الجوالات فيه مُقنّعة. تستطيع إيقاف الرابط أو تغييره في أي وقت.": "The public share link shows the event summary to anyone with the link, with phone numbers masked. You can turn off or change the link anytime.",
+  "رابط المشاركة العام يعرض ملخص الحدث لمن يملك الرابط، ولا تظهر فيه أرقام الجوالات. تستطيع إيقاف الرابط أو تغييره في أي وقت.": "The public share link shows the event summary to anyone with the link, without phone numbers. You can turn off or change the link anytime.",
   "الفواتير الخاصة في «فواتيري» لا يراها غيرك ما لم تضفها إلى حدث.": "Private bills in My bills are seen only by you unless you add them to an event.",
   "أين تُحفظ": "Where it's stored",
   "تُحفظ البيانات في قاعدة بيانات سحابية مزودة بقواعد صلاحيات على مستوى الصفوف، والملفات في حاويات تخزين خاصة. في الوضع المحلي تبقى البيانات على جهازك فقط.": "Data is stored in a cloud database with row-level access rules, and files in private storage buckets. In local mode data stays on your device only.",
