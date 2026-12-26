@@ -11,7 +11,7 @@ import { VerifyPhone } from "@/components/auth/VerifyPhone";
 import { smsLoginEnabled } from "@/lib/smsFlag";
 import type { DashboardSection } from "@/components/events/EventsDashboard";
 import type { TalkFocus } from "@/lib/talkCore";
-import { useToast } from "@/components/ui";
+import { Sheet, useToast } from "@/components/ui";
 import { MascotLoader } from "@/components/art/Mascot";
 import { copyEventPlan,createEventBundle, touch, type NewEventInput } from "@/lib/factory";
 import { signupBundle } from "@/lib/signupBundle";
@@ -32,6 +32,7 @@ import {myRole,canLead} from "@/lib/project";
 const Loading=()=> <MascotLoader />;
 const EventsDashboard=dynamic(()=>import("@/components/events/EventsDashboard").then(m=>m.EventsDashboard),{ssr:false,loading:Loading});
 const EventWorkspace=dynamic(()=>import("@/components/events/EventWorkspace").then(m=>m.EventWorkspace),{ssr:false,loading:Loading});
+const DemoPreview = dynamic(() => import("@/components/DemoPreview"), { ssr: false, loading: Loading });
 const PlanHome=dynamic(()=>import("@/components/plan/PlanHome").then(m=>m.PlanHome),{ssr:false,loading:Loading});
 const MyTasks=dynamic(()=>import("@/components/projects/MyTasks").then(m=>m.MyTasks),{ssr:false});
 const Bills=dynamic(()=>import("@/components/bills/Bills"),{ssr:false,loading:Loading});
@@ -69,8 +70,13 @@ export default function Home() {
     label("");
     if(uid&&storage.mode==="cloud")return listenBills(uid,label);
   },[uid,storage]);
+  const [demoBills, setDemoBills] = useState(false);
   function openBills(files?:File[],seed?:Partial<Bill>,long?:boolean){
-    if(demo){notify("الفواتير تحتاج حسابًا. أنشئ حسابًا لحفظ فواتيرك.");return}
+    if (demo) {
+      if (files?.length || seed) notify("لم يتم رفع أي ملف. حفظ الفواتير يتطلب حسابًا.");
+      else setDemoBills(true);
+      return;
+    }
     showArchive({files,seed,long});window.scrollTo(0,0);
   }
   const [sync, setSync] = useState<SyncState>("idle");
@@ -451,6 +457,7 @@ export default function Home() {
       }
     }
     window.sessionStorage.removeItem("qatta-demo");
+    setDemoBills(false);
     exitDemo();
     setLoginMode(next);
     showArchive(null);receive(null);setProfile(null);
@@ -532,6 +539,9 @@ export default function Home() {
         if(b.event.id===review.group.at(-1)?.event.id)window.dispatchEvent(new CustomEvent("bills-sent",{detail:{id:b.event.id,name:b.event.name}}));
         notify("حُفظت البنود في "+b.event.name);
       }}/>}
+      {demo && <Sheet open={demoBills} onClose={() => setDemoBills(false)} title="فواتيري">
+        <DemoPreview kind="bills" />
+      </Sheet>}
       {archive?<div hidden={!!review}><Bills key={profile.id} owner={profile.id} close={()=>showArchive(null)} openEvent={id=>void openEvent(id)} events={events} current={bundle?.event.id} initialFiles={archive.files} long={archive.long} seed={archive.seed} syncLabel={storage.mode==="cloud"?syncLabel||"جارٍ التحقق من المزامنة…":"محفوظ على هذا الجهاز فقط"} send={async(ids,bill)=>{
         await flush();
         const group=await Promise.all(ids.map(async id=>{
@@ -572,7 +582,7 @@ export default function Home() {
             setDashboardSection(s);
             window.localStorage.setItem("qatta-section", s);
           }}
-          home={demo ? <p className="p-6 text-center text-sm">مصروف البيت الشهري يحتاج حسابًا. أنشئ حسابًا من الشريط أعلاه لتجربته.</p> : <PlanHome profile={profile} events={events} storage={storage} notify={notify} />}
+          home={demo ? <DemoPreview kind="home" /> : <PlanHome profile={profile} events={events} storage={storage} notify={notify} />}
           projectsTop={<MyTasks profile={profile} storage={storage} onOpen={(id,taskId)=>void openEvent(id,undefined,taskId)} reloadKey={events} />}
           events={events}
           loadBundle={(id) => storage.getBundle(id)}
