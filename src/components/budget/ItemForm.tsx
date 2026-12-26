@@ -135,7 +135,12 @@ export function ItemForm({
   const categoryName = categories?.find((c) => c.key === categoryKey)?.name ?? CATEGORY_LABELS[categoryKey] ?? "مصروف";
 
   const invalidPartial=paid&&partial&&(!(amount&&amount>0)||(planOverride??keptPlan??0)<=amount);
+  const [amountError, setAmountError] = useState(false);
   const save = () => {
+    if (amount == null || !Number.isFinite(amount) || amount < 0 || (amount === 0 && !title.trim())) {
+      setAmountError(true);
+      return;
+    }
     if(invalidPartial){setDetails(true);return;}
     if (foreign && (!rate || rate <= 0 || !Number.isFinite(rate))) { setDetails(true); return; }
     if (needsPayer) {
@@ -230,7 +235,8 @@ export function ItemForm({
 
       <div className="flex items-end gap-2">
         <Field label={`المبلغ (${currency})`} className="flex-1" hint={foreign && amount && rate && rate>0 ? `≈ ${formatMoney(toBase(amount, rate, event.baseCurrency), event.baseCurrency)}` : undefined}>
-          <AmountInput precision={precision} value={amount} onCommit={setAmount} nullable placeholder="0" className="h-12 text-xl font-bold" />
+          <AmountInput precision={precision} value={amount} onCommit={(value) => { setAmount(value); setAmountError(false); }} nullable placeholder="0" className="h-12 text-xl font-bold" />
+          {amountError && <span role="alert" className="block text-sm text-red-700 dark:text-red-300">أدخل مبلغًا. للبند المجاني اكتب اسمه وأدخل صفرًا.</span>}
         </Field>
         <button
           type="button"

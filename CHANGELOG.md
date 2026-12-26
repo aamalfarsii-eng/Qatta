@@ -1,3 +1,6 @@
+## 26 ديسمبر 2026 | Q02: validate amount before manual item submission
+Q02 أضيف تحقق قبل الحفظ المشترك للزر وEnter. الصفر يحتاج اسمًا صريحًا.
+
 ## 26 ديسمبر 2026 | Q01: stage demo snapshot before leaving for signup
 Q01 جزئي. حفظ مؤقت في التبويب عند بدء التسجيل واستعادة عبر زر التجربة. لا نقل للحساب حتى الآن.
 
