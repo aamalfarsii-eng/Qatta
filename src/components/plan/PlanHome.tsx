@@ -16,13 +16,14 @@ import { isManager, memberFor, monthTotals, planMonthKeys, roleOf, canEdit as ca
 import { addMonths, formatMonth, monthKeyOf } from "@/lib/monthly";
 import { formatMoney } from "@/lib/format";
 import { GlassTabs } from "../GlassTabs";
-import { Badge, Button, Card, EmptyState, Sheet, cx } from "../ui";
+import { Badge, Button, Card, EmptyState, Sheet } from "../ui";
+import { ChipRow, SummaryCard } from "./SummaryCard";
 import { MonthBoard } from "./MonthBoard";
 import { PocketsView } from "./PocketsView";
 import { FamilyView } from "./FamilyView";
 import { YearView } from "./YearView";
 import { SettingsForm, SetupForm, type SetupResult } from "./PlanForms";
-import { Icon, IconChip } from "../Icon";
+import { IconChip } from "../Icon";
 
 export type PlanTab = "month" | "pockets" | "family" | "year";
 
@@ -325,29 +326,14 @@ export function PlanHome({
 
   return (
     <div className="space-y-4">
-      <div className="no-scrollbar -mx-1 flex items-center gap-2 overflow-x-auto px-1 pb-0.5" role="tablist" aria-label="البيوت">
-        {households.map((h) => (
-          <button
-            key={h.id}
-            role="tab"
-            aria-selected={h.id === plan.household.id}
-            onClick={() => h.id !== plan.household.id && switchTo(h.id)}
-            className={cx(
-              "press shrink-0 rounded-full px-4 py-1.5 text-sm font-semibold transition",
-              h.id === plan.household.id ? "bg-teal-900 text-white shadow-sm" : "bg-surface/70 text-ink-700 ring-1 ring-sand-200 hover:bg-surface",
-            )}
-          >
-            {h.name}
-          </button>
-        ))}
-        <button
-          onClick={() => setSetupOpen(true)}
-          className="press inline-flex shrink-0 items-center gap-1 rounded-full px-3 py-1.5 text-sm font-semibold text-teal-800 border border-dashed border-teal-600/40 hover:bg-teal-50"
-        >
-          <Icon name="plus" size={14} />
-          بيت جديد
-        </button>
-      </div>
+      <ChipRow
+        label="البيوت"
+        chips={households.map((h) => ({ key: h.id, label: h.name }))}
+        value={plan.household.id}
+        onChange={switchTo}
+        addLabel="بيت جديد"
+        onAdd={() => setSetupOpen(true)}
+      />
 
       {news && (
         <Card className="flex items-center gap-3 border-saffron-500/40 p-3">
@@ -362,54 +348,40 @@ export function PlanHome({
       )}
 
       {/* بطاقة الشهر: المبدّل والأرقام الأربعة */}
-      <section className="hero-bg relative overflow-hidden rounded-[26px] px-5 pb-5 pt-4 text-white shadow-[0_18px_40px_-22px_rgb(var(--shade-rgb)/0.7)]">
-        <svg aria-hidden viewBox="0 0 200 60" className="pointer-events-none absolute -bottom-2 left-0 h-16 w-full opacity-25" preserveAspectRatio="none">
-          <path d="M0 40 C30 30 60 48 100 40 S170 30 200 38 V60 H0Z" fill="var(--color-sand-50)" />
-        </svg>
-        <div className="relative flex items-center justify-between gap-2">
+      <SummaryCard
+        title={formatMonth(monthKey)}
+        subtitle={closed ? "شهر مقفل" : monthKey === monthKeyOf() ? "الشهر الحالي" : "شهر مفتوح"}
+        before={
           <button aria-label="الشهر السابق" className="press grid size-9 place-items-center rounded-full bg-white/10 text-lg hover:bg-white/20" onClick={() => setMonthKey(addMonths(monthKey, -1))}>
             ›
           </button>
-          <div className="text-center">
-            <p className="font-display text-2xl font-bold leading-tight">{formatMonth(monthKey)}</p>
-            <p className="mt-0.5 text-xs text-white/70">{closed ? "شهر مقفل" : monthKey === monthKeyOf() ? "الشهر الحالي" : "شهر مفتوح"}</p>
-          </div>
+        }
+        after={
           <button aria-label="الشهر التالي" className="press grid size-9 place-items-center rounded-full bg-white/10 text-lg hover:bg-white/20" onClick={() => setMonthKey(addMonths(monthKey, 1))}>
             ‹
           </button>
-        </div>
-        <div className="relative mt-4 text-center">
-          <p className="text-xs text-white/70">{closed ? "أُقفل والمتبقي توزّع" : "المتبقي الآن"}</p>
-          <p className={cx("num mt-0.5 font-display text-4xl font-bold", t.remaining < 0 && "text-[#ffb3a3]")}>{money(t.remaining)}</p>
-          {!closed && t.income.actual <= 0 && t.income.planned > 0 && (
-            <p className="mt-1 text-xs text-white/80">
-              المتوقع بعد وصول الدخل <span className="num font-bold">{money(t.remaining + t.income.planned)}</span> · سجّل وصول الراتب من «الدخل»
-            </p>
-          )}
-          <div className="mx-auto mt-3 h-1.5 max-w-xs overflow-hidden rounded-full bg-white/15">
-            <div className="bar-fill h-full rounded-full bg-saffron-500" style={{ width: `${spentPct}%` }} />
-          </div>
-        </div>
-        <dl className="relative mt-4 grid grid-cols-3 gap-2 text-center">
-          {[
-            ["الدخل", t.income.actual > 0 ? t.income.actual : t.income.planned, t.income.actual > 0 ? "وصل" : "متوقع"],
-            ["المخطط", plannedOut, "مصاريف وادخار"],
-            ["المصروف", t.spent, "حتى الآن"],
-          ].map(([label, v, hint]) => (
-            <div key={label as string} className="rounded-2xl bg-white/[0.08] px-2 py-2.5 shadow-[inset_0_1px_0_rgb(255_255_255/0.12)]">
-              <dt className="text-xs text-white/70">{label}</dt>
-              <dd className="num mt-0.5 text-sm font-bold">{money(v as number)}</dd>
-              <dd className="text-2xs text-white/55">{hint}</dd>
-            </div>
-          ))}
-        </dl>
-        {t.prevCarry !== 0 && (
-          <p className="relative mt-3 text-center text-xs text-white/75">
+        }
+        label={closed ? "أُقفل والمتبقي توزّع" : "المتبقي الآن"}
+        value={money(t.remaining)}
+        negative={t.remaining < 0}
+        note={!closed && t.income.actual <= 0 && t.income.planned > 0 && (
+          <>
+            المتوقع بعد وصول الدخل <span className="num font-bold">{money(t.remaining + t.income.planned)}</span> · سجّل وصول الراتب من «الدخل»
+          </>
+        )}
+        pct={spentPct}
+        tiles={[
+          { label: "الدخل", value: money(t.income.actual > 0 ? t.income.actual : t.income.planned), hint: t.income.actual > 0 ? "وصل" : "متوقع" },
+          { label: "المخطط", value: money(plannedOut), hint: "مصاريف وادخار" },
+          { label: "المصروف", value: money(t.spent), hint: "حتى الآن" },
+        ]}
+        footer={t.prevCarry !== 0 && (
+          <>
             {t.prevCarry > 0 ? "فيه فائض مرحّل من الشهر اللي قبل: " : "فيه عجز مرحّل من الشهر اللي قبل: "}
             <span className="num font-bold">{money(Math.abs(t.prevCarry))}</span>
-          </p>
+          </>
         )}
-      </section>
+      />
 
       {pending > 0 && tab !== "pockets" && (
         <button onClick={() => setTab("pockets")} className="press flex w-full items-center justify-between rounded-2xl bg-saffron-100 px-4 py-3 text-sm font-semibold text-saffron-800">

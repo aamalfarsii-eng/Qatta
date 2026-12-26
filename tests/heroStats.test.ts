@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { daysLabel, heroStats } from "../src/lib/heroStats.ts";
+import { daysLabel, heroStats, sharedTotals } from "../src/lib/heroStats.ts";
 
 const ev = (name: string, startDate: string | null, endDate: string | null, actualTotal = 0, plannedTotal = 0, baseCurrency = "SAR", archivedAt: string | null = null) => ({ name, startDate, endDate, actualTotal, plannedTotal, baseCurrency, archivedAt });
 
@@ -19,4 +19,8 @@ test("صياغة الأيام", () => {
   assert.equal(daysLabel(1), "بكرة");
   assert.equal(daysLabel(7), "بعد 7 أيام");
   assert.equal(daysLabel(20), "بعد 20 يومًا");
+});
+test("مجموع المصاريف المشتركة", () => {
+  assert.deepEqual(sharedTotals([ev("جيران", null, null, 1500, 1500), ev("استراحة", null, null, 300, 200)]), { count: 2, planned: 1700, spent: 1800, currency: "SAR", over: 1 });
+  assert.equal(sharedTotals([ev("أ", null, null, 1, 0, "SAR"), ev("ب", null, null, 1, 0, "USD")]).currency, null);
 });
