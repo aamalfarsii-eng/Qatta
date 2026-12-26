@@ -142,3 +142,12 @@ test("monthly removal is refused while the person has money this month",async()=
  assert.equal(moneyFromMonth(b,bb.id,key),1);
  assert.equal(moneyFromMonth(b,a.id,key),0);
 });
+
+test("a refund (negative amount) is credited to its payer so balances still sum to zero",()=>{
+ const b=trio();const [a]=b.participants;
+ const spend=createItem(b.event,{title:"hotel",categoryKey:"lodging",actualAmount:100,status:"paid",paidByParticipantId:a.id});
+ const refund=createItem(b.event,{title:"refund",categoryKey:"lodging",actualAmount:-10,status:"paid",paidByParticipantId:a.id});
+ b.items=[spend,refund];
+ assert.equal(sumNet(b),0);
+ assert.equal(computeBalances(b)[0].paid,90);
+});

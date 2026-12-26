@@ -133,7 +133,8 @@ export function splitPayerUnits(item: ExpenseItem, units: number): Map<string, n
   const payers = itemPayers(item);
   const merged = new Map<string, number>();
   for (const p of payers) merged.set(p.participantId, (merged.get(p.participantId) ?? 0) + Number(p.amount));
-  return splitCentsByWeight(units, [...merged].map(([id, weight]) => ({ id, weight })));
+  // المبلغ المسترجع (سالب) له دافع أيضًا: الوزن هنا نسبة، وإشارة المبلغ تحملها units
+  return splitCentsByWeight(units, [...merged].map(([id, weight]) => ({ id, weight: Math.abs(weight) })));
 }
 
 /**
