@@ -180,7 +180,7 @@ export function EventWorkspace({ taskFocus,onTaskSaved, openBills,incoming,clear
     <div className="screen-in min-h-dvh">
       <header className="safe-top event-head px-5 pt-7">
         <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-3 pb-2">
-          <button onClick={onBack} className="press grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white/8 hover:bg-white/15" aria-label="رجوع">
+          <button onClick={onBack} className="press grid h-11 w-11 shrink-0 place-items-center rounded-full bg-white/8 hover:bg-white/15" aria-label="رجوع">
             <Icon name="back" size={18} />
           </button>
           <div className="min-w-24 flex-1">
@@ -189,7 +189,7 @@ export function EventWorkspace({ taskFocus,onTaskSaved, openBills,incoming,clear
               <Glyph e={EVENT_TYPE_ICONS[event.type]} size={14} /> {EVENT_TYPE_LABELS[event.type]}
               {monthly && monthKey && `، ${formatMonth(monthKey)}`}
               {event.startDate && `، ${formatDate(event.startDate)}`}
-              {event.endDate && ` إلى ${formatDate(event.endDate)}`}، {memberCount} مشارك
+              {event.endDate && ` إلى ${formatDate(event.endDate)}`}، عدد المشاركين {memberCount}
               {syncState === "saving" && "، جارٍ الحفظ…"}
               {syncState === "error" && <span className="text-[#ff9b85]">، لم يُحفظ</span>}
             </p>
@@ -198,12 +198,12 @@ export function EventWorkspace({ taskFocus,onTaskSaved, openBills,incoming,clear
           <div className="flex shrink-0 items-center gap-1.5">
             {headerTabs.map((t) => (
               <button key={t.key} onClick={() => setTab(t.key)} aria-label={tabLabel(t)} title={tabLabel(t)} aria-current={tab === t.key ? "page" : undefined}
-                className={cx("press grid h-10 w-10 place-items-center rounded-full transition-colors", tab === t.key ? "bg-white text-teal-900" : "bg-white/8 hover:bg-white/15")}>
+                className={cx("press grid h-11 w-11 place-items-center rounded-full transition-colors", tab === t.key ? "bg-white text-teal-900" : "bg-white/8 hover:bg-white/15")}>
                 <Icon name={t.icon} size={19} />
               </button>
             ))}
             {!limited && !viewOnly && (
-              <button onClick={() => setBudgetSettings(true)} aria-label="تعديل الميزانية" title="تعديل الميزانية" className="press grid h-10 w-10 place-items-center rounded-full bg-white/8 hover:bg-white/15">
+              <button onClick={() => setBudgetSettings(true)} aria-label="تعديل الميزانية" title="تعديل الميزانية" className="press grid h-11 w-11 place-items-center rounded-full bg-white/8 hover:bg-white/15">
                 <Icon name="pen" size={18} />
               </button>
             )}
