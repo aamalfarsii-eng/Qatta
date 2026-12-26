@@ -11,8 +11,8 @@ export function mailConfig(env: Record<string, string | undefined>): MailConfig 
   return key ? { key, from: env.MAIL_FROM?.trim() || "hello@allinlingo.com" } : null;
 }
 
-/** وصف المفتاح للسجل دون كشفه */
-export const keyShape = (raw: string | undefined) => `length=${raw?.length ?? 0} re_=${/^re_/.test(raw ?? "")} plain=${/^re_[A-Za-z0-9_-]+$/.test(raw ?? "")}`;
+/** وصف المفتاح للسجل دون كشفه: طوله وأطوال أجزائه بين الشرطات */
+export const keyShape = (raw: string | undefined) => `length=${raw?.length ?? 0} re_=${/^re_/.test(raw ?? "")} plain=${/^re_[A-Za-z0-9_-]+$/.test(raw ?? "")} parts=${(raw ?? "").split("_").map((x) => x.length).join("-")}`;
 
 export type MailPurpose = "add" | "reset";
 
