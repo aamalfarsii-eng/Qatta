@@ -128,16 +128,53 @@ export async function syncPush(db: SupabaseClient, user: string, lang: string): 
   remember(null);
 }
 
-/** يرسل إشعارًا تجريبيًا لهذا الجهاز عبر الخادم */
-export async function testPush(db: SupabaseClient, headers: Record<string, string>): Promise<"sent" | "gone" | "wait"> {
-  const sub = await (await navigator.serviceWorker.getRegistration())?.pushManager.getSubscription();
+/** عامل الخدمة القديم لا يخبر الصفحة بوصول الإشعار، فننتظر الجديد قبل التجربة */
+async function freshWorker(reg: ServiceWorkerRegistration) {
+  await Promise.race([reg.update(), new Promise((r) => setTimeout(r, 4000))]).catch(() => {});
+  const next = reg.installing ?? reg.waiting;
+  if (!next) return;
+  await new Promise<void>((done) => {
+    const check = () => { if (next.state === "activated" || next.state === "redundant") done(); };
+    next.addEventListener("statechange", check);
+    check();
+    setTimeout(done, 5000);
+  });
+}
+
+export type PushTest = "shown" | "blocked" | "lost" | "gone" | "wait";
+
+/**
+ * يرسل إشعارًا تجريبيًا لهذا الجهاز عبر الخادم، وينتظر عامل الخدمة ليؤكد وصوله.
+ * إن قبله خادم الإشعارات ولم يصل («lost») نجدد اشتراك الجهاز، فالاشتراك القديم قد يبقى مقبولًا وهو لا يوصل.
+ */
+export async function testPush(db: SupabaseClient, headers: Record<string, string>, lang: string, patience = 20000): Promise<PushTest> {
+  const reg = await navigator.serviceWorker.getRegistration();
+  const sub = await reg?.pushManager.getSubscription();
   const token = (await db.auth.getSession()).data.session?.access_token;
-  if (!sub || !token) return "gone";
-  const res = await fetch("/api/push-test", { method: "POST", headers: { ...headers, "Content-Type": "application/json", Authorization: "Bearer " + token }, body: JSON.stringify({ endpoint: sub.endpoint }) });
-  if (res.ok) return "sent";
-  if (res.status === 410 || res.status === 404) return "gone";
-  if (res.status === 429) return "wait";
-  throw new Error("push test " + res.status);
+  if (!reg || !sub || !token) return "gone";
+  await freshWorker(reg);
+  let heard: (r: "shown" | "blocked") => void = () => {};
+  const answer = new Promise<"shown" | "blocked">((r) => { heard = r; });
+  const onMessage = (e: MessageEvent) => { if (e.data?.type === "qatta-push-test") heard(e.data.ok ? "shown" : "blocked"); };
+  navigator.serviceWorker.addEventListener("message", onMessage);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const res = await fetch("/api/push-test", { method: "POST", headers: { ...headers, "Content-Type": "application/json", Authorization: "Bearer " + token }, body: JSON.stringify({ endpoint: sub.endpoint }) });
+    if (res.status === 410 || res.status === 404) return "gone";
+    if (res.status === 429) return "wait";
+    if (!res.ok) throw new Error("push test " + res.status);
+    const result = await Promise.race([answer, new Promise<"lost">((r) => { timer = setTimeout(() => r("lost"), patience); })]);
+    if (result === "lost") {
+      await db.from("push_subscriptions").delete().eq("endpoint", sub.endpoint);
+      await sub.unsubscribe().catch(() => {});
+      const { error } = await ensure(db, reg, lang);
+      if (error) throw error;
+    }
+    return result;
+  } finally {
+    clearTimeout(timer);
+    navigator.serviceWorker.removeEventListener("message", onMessage);
+  }
 }
 
 export async function disablePush(db: SupabaseClient): Promise<PushState> {

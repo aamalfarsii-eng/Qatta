@@ -4,7 +4,7 @@ import { createECDH, randomBytes } from "node:crypto";
 import * as webpush from "web-push";
 import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
-import { PUSH_USER_KEY, pushEndpointOk, pushMessage, pushTarget, syncPush, vapidKeyBytes } from "../src/lib/push.ts";
+import { PUSH_USER_KEY, pushEndpointOk, pushMessage, pushTarget, syncPush, testPush, vapidKeyBytes } from "../src/lib/push.ts";
 
 test("نص الإشعار: العربي كما هو، والإنجليزي بعنوان عام، والرابط يفتح الحدث", () => {
   const job = { title: "أحمد في رحلة أبها", body: "وصلت الفاتورة", kind: "message", event_id: "e1" };
@@ -66,13 +66,13 @@ test("اشتراك بقي من حساب سابق على الجهاز يُلغى 
   d = device({ endpoint: "old", saveCode: () => "500" }); await d.run("u1"); assert.deepEqual([d.dropped, d.owner()], [[], undefined]);
 });
 
-function worker(pages: { url: string; replies?: boolean }[], ua = "Chrome AppleWebKit") {
+function worker(pages: { url: string; replies?: boolean }[], ua = "Chrome AppleWebKit", blocked = false) {
   const log: string[] = [], on: Record<string, (e: unknown) => void> = {};
   const list = pages.map((p) => ({ url: p.url, visibilityState: "visible", focused: true,
     focus() { log.push("focus"); return Promise.resolve(this); }, navigate: async (u: string) => { log.push("navigate " + u); },
-    postMessage: (m: { url: string }, ports: { postMessage: (x: string) => void }[]) => { log.push("ask " + m.url); if (p.replies) ports[0].postMessage("ok"); } }));
+    postMessage: (m: { url: string; type: string; ok?: boolean }, ports: { postMessage: (x: string) => void }[]) => { if (m.type === "qatta-push-test") return void log.push("told " + m.ok); log.push("ask " + m.url); if (p.replies) ports[0].postMessage("ok"); } }));
   const self = { location: { origin: "https://q.test" }, navigator: { userAgent: ua }, addEventListener: (k: string, f: (e: unknown) => void) => { on[k] = f; },
-    clients: { matchAll: async () => list, openWindow: async (u: string) => { log.push("open " + u); } }, registration: { showNotification: async (t: string) => { log.push("show " + t); } } };
+    clients: { matchAll: async () => list, openWindow: async (u: string) => { log.push("open " + u); } }, registration: { showNotification: async (t: string) => { if (blocked) throw new Error("no permission"); log.push("show " + t); } } };
   class Channel { port1: { onmessage?: () => void } = {}; port2 = { postMessage: () => this.port1.onmessage?.() }; }
   runInNewContext(readFileSync(new URL("../public/sw.js", import.meta.url), "utf8"), { self, URL, MessageChannel: Channel, setTimeout: (f: () => void) => setTimeout(f, 5), clearTimeout, caches: {} });
   return async (kind: string, extra: object) => { let p: unknown; on[kind]({ waitUntil: (x: unknown) => { p = x; }, ...extra }); await p; return log; };
@@ -88,7 +88,29 @@ test("الضغط على الإشعار: الصفحة المفتوحة تفتح �
 test("عرض الإشعار: لا يظهر والتطبيق أمام المستخدم إلا التجريبي، وفي سفاري يظهر دائمًا", async () => {
   const push = (d: object) => ({ data: { json: () => d } }), open = [{ url: "https://q.test/" }];
   assert.deepEqual(await worker(open)("push", push({ title: "a" })), []);
-  assert.deepEqual(await worker(open)("push", push({ title: "a", always: true })), ["show a"]);
+  assert.deepEqual(await worker(open)("push", push({ title: "a", always: true })), ["show a", "told true"]);
+  assert.deepEqual(await worker(open, undefined, true)("push", push({ title: "a", always: true })), ["told false"]);
   assert.deepEqual(await worker(open, "iPhone AppleWebKit Safari")("push", push({ title: "a" })), ["show a"]);
   assert.deepEqual(await worker([])("push", push({ title: "a" })), ["show a"]);
+});
+
+test("الإشعار التجريبي: لا نقول «وصل» إلا بعد أن يؤكده الجهاز، وما لم يصل نجدد اشتراكه", async () => {
+  process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY = webpush.generateVAPIDKeys().publicKey;
+  const real = globalThis.fetch;
+  const run = async (status: number, reply?: boolean) => {
+    const log: string[] = [], sw = new EventTarget();
+    const make = (endpoint: string) => ({ endpoint, toJSON: () => ({}), unsubscribe: async () => { log.push("drop " + endpoint); sub = null; } });
+    let sub: ReturnType<typeof make> | null = make("old");
+    const reg = { update: async () => {}, pushManager: { getSubscription: async () => sub, subscribe: async () => (sub = make("new")) } };
+    Object.defineProperty(globalThis, "navigator", { value: { serviceWorker: Object.assign(sw, { getRegistration: async () => reg }) }, configurable: true, writable: true });
+    const db = { auth: { getSession: async () => ({ data: { session: { access_token: "t" } } }) }, from: () => ({ delete: () => ({ eq: async (_: string, e: string) => { log.push("forget " + e); } }), upsert: async (r: { endpoint: string }) => { log.push("save " + r.endpoint); return { error: null }; } }) };
+    globalThis.fetch = (async () => { if (reply !== undefined) sw.dispatchEvent(new MessageEvent("message", { data: { type: "qatta-push-test", ok: reply } })); return new Response("{}", { status }); }) as typeof fetch;
+    try { return [await testPush(db as never, {}, "ar", 20).catch(() => "error"), log]; } finally { globalThis.fetch = real; }
+  };
+  assert.deepEqual(await run(200, true), ["shown", []]);
+  assert.deepEqual(await run(200, false), ["blocked", []]);
+  assert.deepEqual(await run(200), ["lost", ["forget old", "drop old", "save new"]]);
+  assert.deepEqual(await run(410), ["gone", []]);
+  assert.deepEqual(await run(429), ["wait", []]);
+  assert.deepEqual(await run(502), ["error", []]);
 });
