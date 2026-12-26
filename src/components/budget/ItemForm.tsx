@@ -233,14 +233,15 @@ export function ItemForm({
         </div>
       )}
 
-      <div className="flex items-end gap-2">
-        <Field label={`المبلغ (${currency})`} className="flex-1" hint={foreign && amount && rate && rate>0 ? `≈ ${formatMoney(toBase(amount, rate, event.baseCurrency), event.baseCurrency)}` : undefined}>
+      <div className="flex flex-wrap items-end gap-2">
+        <Field label={`المبلغ (${currency})`} className="min-w-32 flex-1" hint={foreign && amount && rate && rate>0 ? `≈ ${formatMoney(toBase(amount, rate, event.baseCurrency), event.baseCurrency)}` : undefined}>
           <AmountInput precision={precision} value={amount} onCommit={(value) => { setAmount(value); setAmountError(false); }} nullable placeholder="0" className="h-12 text-xl font-bold" />
           {amountError && <span role="alert" className="block text-sm text-red-700 dark:text-red-300">أدخل مبلغًا. للبند المجاني اكتب اسمه وأدخل صفرًا.</span>}
         </Field>
         <button
           type="button"
           role="switch"
+          aria-label="تم دفع المصروف"
           aria-checked={paid}
           onClick={() => setPaid(!paid)}
           className={cx("press h-12 shrink-0 rounded-[14px] px-4 text-sm font-bold transition", paid ? "btn-primary" : "bg-sand-100 text-ink-700")}
@@ -249,7 +250,12 @@ export function ItemForm({
         </button>
       </div>
 
-      {event.type==="project"&&paid&&<div className="rounded-xl bg-teal-50 p-3 text-sm">
+      {event.type === "trip" && !editing && !startedAlready(event) && (
+        <p role="status" className="text-sm leading-relaxed text-ink-700">
+          {paid ? "سيدخل هذا المصروف في القطة بعد الحفظ." : "دفعت قبل السفر؟ اضغط «لم يُدفع بعد» لتسجيل الدفع وإدخاله في القطة. وإلا يُحفظ ضمن الخطة فقط."}
+        </p>
+      )}
+      {event.type==="project"&&<div className="rounded-xl bg-teal-50 p-3 text-sm">
         <label className="flex items-center gap-2"><input type="checkbox" checked={partial} onChange={e=>{setPartial(e.target.checked);setDetails(true)}}/>سداد جزئي</label>
         {partial&&<p className="mt-1">أدخل إجمالي ما دفعه هذا الدافع حتى الآن، وسجّل كامل قيمة البند في المبلغ المخطط. إذا اختلف الدافع، قسّم التكلفة إلى بنود منفصلة.</p>}
         {invalidPartial&&<p className="n-down">يجب أن يكون المدفوع أكبر من صفر وأقل من المخطط. عند اكتمال الدفع ألغِ السداد الجزئي.</p>}

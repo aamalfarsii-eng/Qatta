@@ -220,7 +220,7 @@ export function EventsDashboard({ openBills,
                   <p className="text-xs font-semibold text-teal-700">{EVENT_TYPE_LABELS[e.type]}</p>
                   <p className="mt-0.5 truncate font-display text-xl font-bold leading-snug text-ink-900">{e.name}</p>
                   <p className="text-xs text-ink-500">
-                    {e.participantCount} مشارك{e.startDate ? `، ${formatDate(e.startDate)}` : ""}
+                    عدد المشاركين {e.participantCount}{e.startDate ? `، ${formatDate(e.startDate)}` : ""}
                   </p>
                 </div>
                 </div>
