@@ -24,23 +24,26 @@ export function SharePanel({
 }) {
   const { event } = bundle;
   const baseLink = `${siteUrl()}/share/${event.shareToken}`;
-  const [link, setLink] = useState(baseLink);
+  const [snapshot, setSnapshot] = useState<{ source: EventBundle; url: string } | null>(null);
+  const link = mode === "cloud" ? baseLink : snapshot?.source === bundle ? snapshot.url : null;
 
   // في الوضع المحلي نضمّن نسخة عامة مضغوطة من البيانات داخل الرابط ليفتح على أي جهاز
   useEffect(() => {
     let cancelled = false;
     if (mode === "cloud") {
-      setLink(baseLink);
+
       return;
     }
     (async () => {
       const code = await encodeBundle(await toPublicBundle(bundle));
-      if (!cancelled) setLink(`${baseLink}#d=${code}`);
-    })();
+      if (!cancelled) setSnapshot({ source: bundle, url: `${baseLink}#d=${code}` });
+    })().catch(() => { if (!cancelled) setSnapshot({ source: bundle, url: "" }); });
     return () => {
       cancelled = true;
     };
   }, [bundle, baseLink, mode]);
+
+  if (!link) return <Card className="p-4"><p role="status">{link === null ? "جارٍ تجهيز رابط المشاركة…" : "تعذّر تجهيز الرابط. أعد فتح المشاركة للمحاولة مجددًا."}</p></Card>;
 
   const summary = buildWhatsAppSummary(bundle, { shareUrl: link });
 
@@ -57,11 +60,11 @@ export function SharePanel({
       </div>
       {mode === "local" && (
         <p className="mt-1.5 text-xs text-ink-500">
-          الوضع المحلي: الرابط يحمل نسخة مضغوطة من البيانات (للقراءة فقط على الأجهزة الأخرى). فعّل Supabase لرابط حي يتحدث تلقائياً.
+          هذا الرابط نسخة ثابتة للقراءة فقط. من يملكه يستطيع عرضها، ولا يمكنك سحب النسخ المرسلة. راجع الملخص قبل المشاركة.
         </p>
       )}
 
-      <Field group label="صلاحية الضيوف" className="mt-4">
+      {mode === "cloud" && <Field group label="صلاحية الضيوف" className="mt-4">
         <Segmented<SharePermission>
           value={event.sharePermission}
           onChange={(v) => onChange({ ...bundle, event: { ...event, sharePermission: v } })}
@@ -70,7 +73,7 @@ export function SharePanel({
             { value: "edit", label: "السماح بإضافة وتعديل المصاريف" },
           ]}
         />
-      </Field>
+      </Field>}
 
       <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
         <Button variant="secondary" onClick={async () => notify((await copyText(summary)) ? "تم نسخ الملخص" : "تعذّر النسخ")}>
@@ -86,7 +89,7 @@ export function SharePanel({
         <pre className="mt-2 whitespace-pre-wrap font-sans leading-relaxed text-ink-700">{summary}</pre>
       </details>
 
-      <button
+      {mode === "cloud" && <button
         className="mt-3 text-xs font-semibold text-over-600 hover:underline"
         onClick={async () => {
           if ((await ask("إلغاء الرابط الحالي وإنشاء رابط جديد؟ لن يعمل الرابط القديم بعد الآن."))) {
@@ -96,7 +99,7 @@ export function SharePanel({
         }}
       >
         إلغاء الرابط وإنشاء رابط جديد
-      </button>
+      </button>}
     </Card>
   );
 }
