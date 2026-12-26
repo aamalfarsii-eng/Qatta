@@ -3,6 +3,7 @@ import { billsCsv, billsPrintHtml } from "@/lib/billExport";
 import { cx } from "@/components/ui";
 import { Mascot } from "@/components/art/Mascot";
 import { ask } from "@/lib/dialog";
+import { t } from "@/lib/i18n";
 
 import {IconChip} from "../Icon";
 import BillReport from "./BillReport";
@@ -15,7 +16,8 @@ import {productLabel} from "@/lib/productLabel";
 import {BarcodeScan} from "./BarcodeScan";
 import {cleanQty,qtyField,qtyOf,rescale,unitPrice} from "@/lib/quantity";
 import { parseBill,unreadableLine } from "@/lib/billParse";
-import { duplicateGroups, backup, restore, openArchive, commit, original, list, numberForBill, paperLabel, nextPaper, normalize, remaining, localDay, expiry, files, limit, type Bill, type Product } from "@/lib/bills";
+import { currencyDecimals } from "@/lib/accounting";
+import { duplicateGroups, fileHash, sameFile, backup, restore, openArchive, commit, original, list, numberForBill, paperLabel, nextPaper, normalize, remaining, localDay, expiry, files, limit, type Bill, type Product } from "@/lib/bills";
 
 function localize(p:Product):Product{
   if(p.printed)return p;
@@ -175,7 +177,7 @@ export default function Bills({owner,close,openEvent,events=[],current,initialFi
       const ps:Product[]=Array.isArray(r.products)?r.products.filter((p:Product)=>p.name).map((p:Product)=>localize({name:p.name,printed:p.printed,sku:p.sku||"",price:p.price||"",qty:qtyField(p.qty),serial:p.serial||"",until:p.until||""})):[];
       change({tax:r.tax!=null&&r.tax>0?String(r.tax):draft.tax,receipt:r.receipt||draft.receipt,vendor:r.vendor||draft.vendor,ref:r.invoiceNumber||(!local&&r.vendor==="مكتبة جرير"&&/^\d{4}$/.test(draft.ref)?"":draft.ref),date:r.date||draft.date,amount:r.amount!=null?String(r.amount):draft.amount,
         currency:SUPPORTED_CURRENCIES.find(c=>c===r.currency)||draft.currency,products:ps.length?ps:draft.products});
-      say(info+" · راجع البيانات وعدد المنتجات مع الأصل قبل الحفظ." + (!r.invoiceNumber?" لم يتضح الرقم الكامل.":"")+ (r.amount==null?" الإجمالي غير واضح.":"")+(!ps.length?" أضف المنتجات يدويًا.":"") + (!r.date?" لم يتضح تاريخ الشراء.":"")+(!r.currency?" لم تتضح العملة.":""));
+      say(t(info)+" · "+[t("راجع البيانات وعدد المنتجات مع الأصل قبل الحفظ."),!r.invoiceNumber&&t("لم يتضح الرقم الكامل."),r.amount==null&&t("الإجمالي غير واضح."),!ps.length&&t("أضف المنتجات يدويًا."),!r.date&&t("لم يتضح تاريخ الشراء."),!r.currency&&t("لم تتضح العملة.")].filter(Boolean).join(" "));
     },"تعذّرت القراءة التلقائية. الأصل ما زال مرفقًا. الصق نص الفاتورة أو أكمل يدويًا.");
   }
   async function save(){
@@ -184,20 +186,22 @@ export default function Bills({owner,close,openEvent,events=[],current,initialFi
     if(/,\d{3}$/.test(raw))return say("هل الفاصلة للآلاف أم للكسور؟ اكتب بدون فاصل آلاف واستخدم نقطة للكسر.");
     const amount=raw.replace(/[٫,]/g,".");
     if(amount&&(!/^\d+(\.\d{1,3})?$/.test(amount)||!Number.isFinite(Number(amount))))return say("اكتب المبلغ بدون فواصل آلاف، مثل 1250.50");
-    const digits=draft.currency==="JPY"?0:["KWD","BHD","OMR"].includes(draft.currency)?3:2;
+    const digits=currencyDecimals(draft.currency);
     if((amount.split(".")[1]?.length||0)>digits)return say("عدد المنازل العشرية المسموح لهذه العملة "+digits);
     const tax=toLatinDigits((draft.tax||"").trim()).replace(/[٫,]/g,".");
     // الضريبة لا تظهر للمستخدم (الأسعار والإجمالي شاملة). نحتفظ بها داخليًا فقط إن كانت سليمة
     const taxOk=!!tax&&/^\d+(\.\d{1,3})?$/.test(tax)&&(tax.split(".")[1]?.length||0)<=digits&&(!amount||Number(tax)<Number(amount));
     if(unreadableLine(draft.vendor))return say("اسم المتجر غير مقروء. اكتب الاسم من أصل الفاتورة قبل الحفظ.");
-    const duplicate=rows.find(r=>r.id!==draft.id&&normalize(r.vendor)===normalize(draft.vendor)&&(
+    // بصمة المرفق (الملف المحفوظ أو المرفق الجديد). تعذّرها لا يمنع الحفظ
+    const hash=file?await fileHash(file).catch(()=>draft.hash):draft.hash;
+    const duplicate=rows.find(r=>r.id!==draft.id&&(sameFile(r,{hash})||normalize(r.vendor)===normalize(draft.vendor)&&(
       (draft.ref.trim()&&normalize(r.ref)===normalize(draft.ref))||
-      (r.date===draft.date&&r.currency===draft.currency&&Number(amount)>0&&Number(r.amount)===Number(amount)&&(!r.ref||!draft.ref||!!draft.receipt&&draft.receipt===r.receipt))));
+      (r.date===draft.date&&r.currency===draft.currency&&Number(amount)>0&&Number(r.amount)===Number(amount)&&(!r.ref||!draft.ref||!!draft.receipt&&draft.receipt===r.receipt)))));
     if(duplicate&&!(await ask("قد تتكرر الفاتورة مع رقم الأرشيف "+paperLabel(duplicate)+" لدى "+duplicate.vendor+". هل تريد المتابعة؟")))return;
     const products=draft.products.filter(p=>p.name.trim()||p.until||p.serial).map(p=>({...p,qty:qtyField(p.qty)}));
     if(draft.products.some(p=>p.qty?.trim()&&cleanQty(p.qty)==null))return say("الكمية لازم تكون رقم أكبر من صفر.");
     if(!draft.vendor.trim()||!draft.currency||!draft.date||products.some(p=>!p.name.trim()||(p.until&&p.until<draft.date)))return say("أكمل المتجر والعملة والتاريخ واسم كل منتج. تأكد أن الضمان لا ينتهي قبل الشراء.");
-    const bill={...draft,amount,tax:taxOk&&Number(tax)>0?tax:undefined,products,updated:Math.max(Date.now(),draft.updated+1)};
+    const bill={...draft,hash,amount,tax:taxOk&&Number(tax)>0?tax:undefined,products,updated:Math.max(Date.now(),draft.updated+1)};
     void run(async()=>{
       if(!personal&&!draft.updated){
         if(!targets.length||!send)return say("اختر وجهة للحفظ");
@@ -261,7 +265,7 @@ export default function Bills({owner,close,openEvent,events=[],current,initialFi
       </div>}
       {!draft&&duplicates.length>0&&<details className="my-3 rounded-2xl border p-3">
         <summary>فواتير قد تكون مكررة · {duplicates.length} مجموعات</summary>
-        <p>تطابق المتجر والرقم والتاريخ والقيمة. راجع النسخ قبل الاعتماد على الإجماليات، فكل نسخة محسوبة.</p>
+        <p>نفس الملف، أو تطابق المتجر والرقم والتاريخ والقيمة. راجع النسخ قبل الاعتماد على الإجماليات، فكل نسخة محسوبة.</p>
         {duplicates.map(group=><div key={group[0].id} className="my-2 border-t py-2 break-words">
           <b>{group[0].vendor} · {group[0].date}</b>
           {group.map(b=><button type="button" key={b.id} className="block w-full p-2 text-start" onClick={()=>open(b)}>مراجعة {paperLabel(b)} · {b.amount} {b.currency} · {b.id}</button>)}

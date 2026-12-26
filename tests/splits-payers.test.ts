@@ -142,3 +142,25 @@ test("monthly removal is refused while the person has money this month",async()=
  assert.equal(moneyFromMonth(b,bb.id,key),1);
  assert.equal(moneyFromMonth(b,a.id,key),0);
 });
+
+test("a refund (negative amount) is credited to its payer so balances still sum to zero",()=>{
+ const b=trio();const [a]=b.participants;
+ const spend=createItem(b.event,{title:"hotel",categoryKey:"lodging",actualAmount:100,status:"paid",paidByParticipantId:a.id});
+ const refund=createItem(b.event,{title:"refund",categoryKey:"lodging",actualAmount:-10,status:"paid",paidByParticipantId:a.id});
+ b.items=[spend,refund];
+ assert.equal(sumNet(b),0);
+ assert.equal(computeBalances(b)[0].paid,90);
+});
+
+test("a refund keeps custom shares and several receivers valid (they hold magnitudes)",()=>{
+ const b=trio();const [a,c]=b.participants;
+ const refund=createItem(b.event,{title:"refund",categoryKey:"lodging",actualAmount:-30,status:"paid",paidByParticipantId:a.id});
+ refund.payers=[{participantId:a.id,amount:20},{participantId:c.id,amount:10}];
+ refund.splitRule={mode:"amount",shares:{[a.id]:15,[c.id]:15}};
+ assert.equal(itemSplitIssue(refund,b.participants),null);
+ b.items=[refund];
+ assert.equal(sumNet(b),0);
+ assert.deepEqual(computeBalances(b).slice(0,2).map(x=>[x.paid,x.owed]),[[-20,-15],[-10,-15]]);
+ refund.payers[1].amount=5;
+ assert.notEqual(itemSplitIssue(refund,b.participants),null);
+});

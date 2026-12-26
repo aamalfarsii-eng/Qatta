@@ -12,7 +12,7 @@ import {uuid} from "@/lib/ids";
 import {today} from "@/lib/project";
 import {formatMoney,formatDate} from "@/lib/format";
 import type {EventBundle} from "@/types/budget";
-import { dateLocale } from "@/lib/i18n";
+import { dateLocale, t } from "@/lib/i18n";
 
 type Kind="contract"|"plan"|"proof";
 type Entry={contractor?:string|null;id:string;kind:Kind;title:string;body:string;amount:number|null;warranty:string|null;phase:string|null;attachment:string|null;updated_at:string};
@@ -135,8 +135,8 @@ export function ProjectRecords({updateItems,editItem,bundle,seed,clear,add}:{upd
  {tab==="proof"&&!draft&&<>
  <div className="mb-3 flex flex-wrap gap-2">
  <button className={btn} onClick={()=>setDraft({...fresh("proof"),title:quote})}>+ عرض سعر</button>
- <button className={btn} onClick={()=>setDraft({...fresh("proof","الأعمال المستلمة —\nالملاحظات والعيوب —\nالمسؤول عن التصحيح —\nموعد المعالجة —\nنتيجة الفحص —"),title:"محضر استلام · "})}>+ محضر استلام</button>
- <button className={btn} onClick={()=>setDraft({...fresh("proof","سبب التغيير —\nالعقد المرتبط —\nأثر التغيير على الموعد —\nحالة الموافقة —"),title:"عمل إضافي · "})}>+ عمل إضافي</button>
+ <button className={btn} onClick={()=>setDraft({...fresh("proof",t("الأعمال المستلمة —\nالملاحظات والعيوب —\nالمسؤول عن التصحيح —\nموعد المعالجة —\nنتيجة الفحص —")),title:"محضر استلام · "})}>+ محضر استلام</button>
+ <button className={btn} onClick={()=>setDraft({...fresh("proof",t("سبب التغيير —\nالعقد المرتبط —\nأثر التغيير على الموعد —\nحالة الموافقة —")),title:"عمل إضافي · "})}>+ عمل إضافي</button>
  </div>
  {ready&&Array.from(groups.entries()).map(([id,offers])=>{
  const sorted=offers.slice().sort((a,b)=>a.amount!-b.amount!);

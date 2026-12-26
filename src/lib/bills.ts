@@ -2,7 +2,7 @@ import { toLatinDigits } from "./phone.ts";
 
 export type Product = { printed?:string; sku?:string; barcode?:string; price?:string; qty?:string; name:string; serial:string; until:string };
 export type Bill = {
-  receipt?:string; paper?:string; tax?:string; id:string; vendor:string; ref:string; date:string; amount:string; currency:string;
+  hash?:string; receipt?:string; paper?:string; tax?:string; id:string; vendor:string; ref:string; date:string; amount:string; currency:string;
   folder:string; notes:string; products:Product[]; filename:string; updated:number;
 };
 export function localDay(d=new Date()) {
@@ -140,7 +140,7 @@ export async function restore(db:IDBDatabase,file:Blob,pass:string,sync?:{id:str
   for(const {bill,size,type} of meta) {
     if(!Number.isSafeInteger(size)||size<0||size>limit||start+size>data.byteLength||!!bill.filename!==!!size||(size&&!files.includes(type))||
       !/^\d{4}-[A-Z0-9]{7}$/.test(bill.id)||(bill.paper!==undefined&&(typeof bill.paper!=="string"||!/^\d{3,10}$/.test(bill.paper)||Number(bill.paper)<1))||!Array.isArray(bill.products)||!Number.isFinite(bill.updated)||
-      ![bill.receipt??"",bill.tax??"",bill.vendor,bill.ref,bill.folder,bill.amount,bill.currency,bill.date,bill.notes,bill.filename,...bill.products.flatMap((p:Product)=>[p.name,p.printed??"",p.serial,p.until,p.price??"",p.sku??"",p.barcode??"",p.qty??""])].every(x=>typeof x==="string")) throw Error();
+      ![bill.hash??"",bill.receipt??"",bill.tax??"",bill.vendor,bill.ref,bill.folder,bill.amount,bill.currency,bill.date,bill.notes,bill.filename,...bill.products.flatMap((p:Product)=>[p.name,p.printed??"",p.serial,p.until,p.price??"",p.sku??"",p.barcode??"",p.qty??""])].every(x=>typeof x==="string")) throw Error();
     if(sync){
       if(meta.length!==1||bill.id!==sync.id||bill.updated!==sync.updated)throw Error("version");
       const prior=existing.get(bill.id);
@@ -158,16 +158,28 @@ export async function restore(db:IDBDatabase,file:Blob,pass:string,sync?:{id:str
   return [rows.length,meta.length-rows.length,changed.join("، ")] as const;
 }
 
+/** بصمة محتوى المرفق: تكشف الملف نفسه حتى لو ما في رقم فاتورة أو قُرئت البيانات بشكل مختلف */
+export async function fileHash(file:Blob){
+ const digest=await crypto.subtle.digest("SHA-256",await file.arrayBuffer());
+ return Array.from(new Uint8Array(digest),v=>v.toString(16).padStart(2,"0")).join("");
+}
+export function sameFile(a:Pick<Bill,"hash">,b:Pick<Bill,"hash">){return !!a.hash&&a.hash===b.hash}
+
 /** Group possible cross-device duplicates for human review, never discard originals. */
 export function duplicateGroups(rows:Bill[]):Bill[][]{
  const groups=new Map<string,Bill[]>();
+ const add=(key:string,row:Bill)=>{const group=groups.get(key);if(group)group.push(row);else groups.set(key,[row])};
  for(const row of rows){
+  if(row.hash)add("file:"+row.hash,row);
   const reference=normalize(row.ref)||normalize(row.receipt||"");
   const merchant=normalize(row.vendor);
   if(!reference||!merchant||!row.date||!row.currency||!(Number(row.amount)>0))continue;
-  const key=JSON.stringify([merchant,reference,row.date,row.currency,Number(row.amount)]);
-  const group=groups.get(key);
-  if(group)group.push(row);else groups.set(key,[row]);
+  add(JSON.stringify([merchant,reference,row.date,row.currency,Number(row.amount)]),row);
  }
- return [...groups.values()].filter(group=>group.length>1);
+ const seen=new Set<string>();
+ return [...groups.values()].filter(group=>{
+  if(group.length<2)return false;
+  const ids=group.map(b=>b.id).sort().join();
+  return !seen.has(ids)&&!!seen.add(ids);
+ });
 }

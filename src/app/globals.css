@@ -999,3 +999,6 @@ html.bio-locked body > *:not(.bio-lock) { visibility: hidden; }
 
 /* Avoid fetching separate display and numeral faces just for the login form. */
 .login-compact .title-md, .login-compact .num { font-family: var(--font-sans); }
+
+/* أول رسم: شاشة الدخول من HTML، أو شاشة الانتظار لمن له جلسة (ENTRY_BOOT) */
+html[data-boot="splash"] .boot-login, html:not([data-boot="splash"]) .boot-splash { display: none; }

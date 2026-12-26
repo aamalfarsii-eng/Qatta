@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { t } from "@/lib/i18n";
 import { formatMoney } from "@/lib/format";
 
 const invoices: { title: string; number: string; lines: [string, number][] }[] = [
@@ -12,7 +13,7 @@ const money = (amount: number) => formatMoney(amount, "SAR");
 export default function DemoPreview({ kind }: { kind: "home" | "bills" }) {
   const [query, setQuery] = useState("");
   const [groceries, setGroceries] = useState(1200);
-  const matches = invoices.filter(i => [i.number, i.title, ...i.lines.map(([name]) => name)].some(s => s.includes(query.trim())));
+  const matches = invoices.filter(i => [i.number, i.title, ...i.lines.map(([name]) => name)].some(s => s.includes(query.trim()) || t(s).toLowerCase().includes(query.trim().toLowerCase())));
   return (
     <section className="space-y-4 rounded-2xl bg-surface p-4 text-ink-900">
       <p className="text-sm text-ink-700">مثال تفاعلي ببيانات افتراضية. لا يُحفظ أي تغيير هنا.</p>

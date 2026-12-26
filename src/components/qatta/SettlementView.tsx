@@ -104,7 +104,7 @@ export function SettlementView({
                     <span className="flex min-w-0 flex-1 flex-col items-center">
                       <span className="num text-xl font-bold text-teal-800">{formatMoney(t.amount, cur)}</span>
                       <span className="money-flow" aria-hidden><i /><i /><i /></span>
-                      <span className="sr-only">يحوّل إلى</span>
+                      <span className="sr-only">تحويل إلى</span>
                     </span>
                     <span className="flex min-w-0 flex-col items-center gap-1">
                       <Avatar name={name(t.toParticipantId)} size={40} />

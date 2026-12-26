@@ -1,4 +1,5 @@
 import { getLang } from "./i18n.ts";
+import { currencyDecimals } from "./accounting.ts";
 
 const dateFormats = new Map<string, Intl.DateTimeFormat>();
 function dateFormat(): Intl.DateTimeFormat {
@@ -43,7 +44,7 @@ export function formatMoney(amount: number, currency = "SAR", opts: { decimals?:
 /** المبلغ بدون رمز العملة وبنفس دقة formatMoney: هللات فقط إذا وُجدت */
 export function formatAmount(amount: number, currency = "SAR", opts: { decimals?: boolean } = {}): string {
   const v = Number.isFinite(amount) ? amount : 0;
-  const precision = currency==="JPY"?0:["KWD","BHD","OMR"].includes(currency)?3:2;
+  const precision = currencyDecimals(currency);
   const scaled = Math.round(v * 10 ** precision) / 10 ** precision;
   const hasFraction = !Number.isInteger(scaled);
   const digits = opts.decimals === false ? 0 : hasFraction ? precision : 0;

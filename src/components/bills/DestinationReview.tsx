@@ -2,13 +2,14 @@
 import { ask } from "@/lib/dialog";
 import {receiptLimit,receiptMarker,sameReceipt} from "@/lib/receiptReview";
 import {useState} from "react";
+import {formatMoney} from "@/lib/format";
 import type {EventBundle} from "@/types/budget";
 import type {Bill} from "@/lib/bills";
 import {ReceiptImport} from "../import/ReceiptImport";
 import {createItem,touch} from "@/lib/factory";
 import {isMonthly,latestMonthKey,activeParticipants} from "@/lib/monthly";
 export default function DestinationReview({bill,group,save,close}:{bill:Bill;group:EventBundle[];save:(b:EventBundle)=>Promise<void>;close:()=>void}){
- const [index,next]=useState(0),[payer,pick]=useState(""),[busy,lock]=useState(false),[error,warn]=useState("");
+ const [index,next]=useState(0),[payer,pick]=useState(""),[busy,lock]=useState(false),[error,warn]=useState(""),[added,setAdded]=useState(0);
 
  const b=group[index],event=b.event;
  const key=isMonthly(b)?latestMonthKey(b):undefined;
@@ -16,6 +17,7 @@ export default function DestinationReview({bill,group,save,close}:{bill:Bill;gro
 
  return <main className="mx-auto max-w-xl space-y-4 p-4 pb-28" dir="rtl">
  <h1 className="text-xl font-bold">{event.name} · {index+1} من {group.length}</h1>
+ {added>0&&<p role="status" className="rounded-xl bg-surface p-3">أُضيف لكل الوجهات: {formatMoney(added,bill.currency)} · إجمالي الفاتورة: {formatMoney(Number(bill.amount)||0,bill.currency)}{added>Number(bill.amount)+0.0005&&<b className="block">المجموع صار أكبر من الفاتورة، فنفس المبلغ محسوب في أكثر من وجهة.</b>}</p>}
  <p>سيضاف المبلغ كاملًا أو البنود التي تختارها لهذه الوجهة فقط. لا يُشارك المرفق.</p>
  {group.length>1&&<button type="button" disabled={busy} className="rounded-xl border p-2" onClick={()=>{if(index+1===group.length)close();else{next(index+1);pick("");warn("");window.scrollTo(0,0)}}}>تخطّي هذه الوجهة</button>}
  <fieldset disabled={busy} key={event.id}>
@@ -33,6 +35,7 @@ export default function DestinationReview({bill,group,save,close}:{bill:Bill;gro
  if(b.items.some(i=>sameReceipt(i.notes,marker))&&!(await ask("أضيفت هذه الفاتورة سابقًا. هل تريد إضافة بنود أخرى؟")))return;
  const items=rows.map(r=>createItem(event,{title:r.title,...(r.phaseId?{phaseId:r.phaseId}:{}),categoryKey:r.categoryKey,vendor:meta.vendor,currency:meta.currency,exchangeRate:meta.rate,plannedAmount:r.amount,actualAmount:r.amount,status:"paid",paidByParticipantId:payer||null,dueDate:meta.date,notes:marker,...(key?{monthKey:key}:{})}));
  await save(touch({...b,items:[...b.items,...items]}));
+ setAdded(v=>v+rows.reduce((sum,r)=>sum+r.amount,0));
  if(index+1===group.length)close();else{next(index+1);pick("");window.scrollTo(0,0)}
  }catch(e){warn(e instanceof Error?e.message:"تعذّر الحفظ في هذه الوجهة")}finally{lock(false)}
  }}/>

@@ -105,7 +105,10 @@ export function PayersEditor({
   currency,
   precision,
   allowMulti = true,
+  refund = false,
 }: {
+  /** المبلغ مسترجع: نسأل عمّن استلم بدل من دفع */
+  refund?: boolean;
   allowMulti?: boolean;
   participants: Participant[];
   meParticipantId?: string | null;
@@ -122,7 +125,7 @@ export function PayersEditor({
   const label = (p: Participant) => p.displayName + (p.id === meParticipantId ? " (أنت)" : "");
   if (!multi) {
     return (
-      <Field label="مين دفع؟">
+      <Field label={refund ? "مين استلم المبلغ؟" : "مين دفع؟"}>
         <div className="flex gap-2">
           <Select value={paidBy} onChange={(e) => setPaidBy(e.target.value)} className="min-w-0 flex-1">
             <option value="">— لم يُحدد —</option>
@@ -134,7 +137,7 @@ export function PayersEditor({
               className="shrink-0 rounded-xl bg-sand-100 px-3 text-xs font-bold text-teal-800"
               onClick={() => setPayers(paidBy ? [{ participantId: paidBy, amount: amount ?? 0 }] : [])}
             >
-              أكثر من دافع
+              {refund ? "أكثر من مستلم" : "أكثر من دافع"}
             </button>
           )}
         </div>
@@ -145,7 +148,7 @@ export function PayersEditor({
   const left = fromCents(toCents(amount ?? 0) - list.reduce((a, p) => a + toCents(p.amount || 0), 0));
   const used = new Set(list.map((p) => p.participantId));
   return (
-    <Field group label="الدافعون" hint="سجّل ما دفعه كل شخص من هذا البند">
+    <Field group label={refund ? "المستلمون" : "الدافعون"} hint={refund ? "سجّل ما استلمه كل شخص من المبلغ المسترجع" : "سجّل ما دفعه كل شخص من هذا البند"}>
       <div className="space-y-1.5">
         {list.map((row, idx) => (
           <div key={idx} className="flex items-center gap-2">
@@ -173,7 +176,7 @@ export function PayersEditor({
                 setPayers([...list, { participantId: next.id, amount: left > 0 ? left : 0 }]);
               }}
             >
-              + دافع آخر
+              {refund ? "+ مستلم آخر" : "+ دافع آخر"}
             </button>
           )}
           <button
@@ -184,11 +187,11 @@ export function PayersEditor({
               setPayers(null);
             }}
           >
-            دافع واحد
+            {refund ? "مستلم واحد" : "دافع واحد"}
           </button>
         </div>
         <p role="status" className={cx("text-xs font-semibold", left === 0 ? "n-up" : "n-down")}>
-          {left === 0 ? "مجموع الدافعين مطابق للمبلغ" : `الفرق ${formatMoney(left, currency)} عن المبلغ`}
+          {left === 0 ? (refund ? "مجموع المستلمين مطابق للمبلغ" : "مجموع الدافعين مطابق للمبلغ") : `الفرق ${formatMoney(left, currency)} عن المبلغ`}
         </p>
       </div>
     </Field>

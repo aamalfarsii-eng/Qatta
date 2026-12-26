@@ -1,5 +1,6 @@
 "use client";
 
+import { clearEarlyPhone, earlyPhone } from "@/lib/boot";
 import { recoveryRoute } from "@/lib/recovery";
 import { Mascot } from "@/components/art/Mascot";
 import { BrandSignature } from "@/components/brand/BrandMark";
@@ -56,6 +57,12 @@ export function PhoneLogin({ storage, onSignedIn, onRegistered, onDemo, initialM
       if (c && c.code !== country) setCountry(c.code);
     }
   };
+
+  useEffect(() => {
+    const typed = earlyPhone();
+    if (typed) onPhone(typed);
+    clearEarlyPhone();
+  }, []);
 
   const submit = async () => {
     // نتحقق من الحقول بالترتيب الظاهر، ونعرض الخطأ تحت الحقل نفسه
@@ -285,7 +292,7 @@ export function PhoneLogin({ storage, onSignedIn, onRegistered, onDemo, initialM
         <div className="space-y-4 pb-6">
           <p>دفع أحمد 300 ريال عن الجميع. الحساب 240 ريالًا للوجبة و60 ريالًا للحلوى.</p>
           <button className="min-h-12 w-full rounded-xl bg-teal-50 text-teal-900" aria-pressed={third} onClick={()=>include(!third)}>{third?"استبعد سارة من الحلوى":"أشرك سارة في الحلوى"}</button>
-          <div aria-live="polite"><p>نصيب أحمد {third?100:110} ريال</p><p>يحوّل خالد لأحمد {third?100:110} ريال</p><p>تحوّل سارة لأحمد {third?100:80} ريال</p></div>
+          <div aria-live="polite"><p>نصيب أحمد {third?100:110} ريال</p><p>من خالد إلى أحمد {third?100:110} ريال</p><p>من سارة إلى أحمد {third?100:80} ريال</p></div>
           <p>{third?"الحلوى موزعة على الثلاثة، 20 ريالًا لكل شخص.":"سارة تشارك في الوجبة فقط. الحلوى على أحمد وخالد بالتساوي."}</p>
           <Button className="w-full" onClick={()=>{example(false);setMode("signup")}}>إنشاء حساب</Button>
         </div>

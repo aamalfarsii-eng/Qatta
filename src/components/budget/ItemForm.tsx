@@ -8,6 +8,7 @@ import { PayersEditor, SplitEditor } from "./SplitEditor";
 import { splitsV2Enabled } from "@/lib/features";
 import {useRate} from "./useRate";
 import { createItem } from "@/lib/factory";
+import { amountRejected, partialAllowed, readEntry, refundPlan, signedAmount } from "@/lib/itemEntry";
 import { formatMoney } from "@/lib/format";
 import { guessCategory } from "@/lib/categoryGuess";
 import { AmountInput, Button, canAutoFocus, Field, Select, TextInput, cx } from "../ui";
@@ -66,7 +67,11 @@ export function ItemForm({
   const [title, setTitle] = useState(initial?.title ?? "");
   const [paid, setPaid] = useState(editing ? wasPaid : initial?.actualAmount != null || (initial?.status!=="planned" && initial?.plannedAmount == null && startedAlready(event)));
   const [partial,setPartial]=useState(event.type==="project" && wasPaid && initial?.status!=="paid");
-  const [amount, setAmount] = useState<number | null>(wasPaid ? initial!.actualAmount! : initial?.plannedAmount ?? null);
+  const entry = readEntry(wasPaid ? initial!.actualAmount : initial?.plannedAmount);
+  const [amount, setAmount] = useState<number | null>(entry.amount);
+  const [refundOn, setRefundOn] = useState(entry.refund);
+  // الاسترجاع مبلغ وصل فعلًا، فلا معنى له في بند غير مدفوع
+  const refund = paid && refundOn;
   // المبلغ المخطط يظهر منفصلاً فقط إن اختلف عن المدفوع
   const [planOverride, setPlanOverride] = useState<number | null>(
     wasPaid && (initial?.plannedAmount ?? 0) > 0 && initial!.plannedAmount !== initial!.actualAmount ? initial!.plannedAmount! : null,
@@ -134,10 +139,11 @@ export function ItemForm({
   const payerName = participants.find((p) => p.id === paidBy)?.displayName;
   const categoryName = categories?.find((c) => c.key === categoryKey)?.name ?? CATEGORY_LABELS[categoryKey] ?? "مصروف";
 
-  const invalidPartial=paid&&partial&&(!(amount&&amount>0)||(planOverride??keptPlan??0)<=amount);
+  const isPartial=partial&&partialAllowed(event.type,paid,refund);
+  const invalidPartial=isPartial&&(!(amount&&amount>0)||(planOverride??keptPlan??0)<=amount);
   const [amountError, setAmountError] = useState(false);
   const save = () => {
-    if (amount == null || !Number.isFinite(amount) || amount < 0 || (amount === 0 && !title.trim())) {
+    if (amountRejected(amount, title, refund)) {
       setAmountError(true);
       return;
     }
@@ -148,8 +154,8 @@ export function ItemForm({
       return;
     }
     const base = editing ? ({ ...(initial as ExpenseItem) } as ExpenseItem) : createItem(event, { title: title || "بند", categoryKey, monthKey });
-    const value = amount ?? 0;
-    const planned = paid ? planOverride ?? keptPlan ?? value : value;
+    const value = signedAmount(amount ?? 0, refund);
+    const planned = refund ? refundPlan(planOverride, keptPlan) : paid ? planOverride ?? keptPlan ?? value : value;
     const multiPayers = paid && payers?.length ? payers.filter((p) => p.amount > 0) : null;
     // نرسل الحقول الجديدة فقط عند استخدامها أو عند مسح قيمة سابقة
     const extra: Partial<ExpenseItem> = {};
@@ -162,7 +168,7 @@ export function ItemForm({
       ...(monthly ? { recurring } : {}),
       vendor: vendor.trim() || null,
       categoryKey,
-      status: paid ? (partial?"booked":"paid") : initial?.status === "booked" ? "booked" : "planned",
+      status: paid ? (isPartial?"booked":"paid") : initial?.status === "booked" ? "booked" : "planned",
       currency,
       exchangeRate: foreign ? rate! : 1,
       plannedAmount: planned,
@@ -235,8 +241,13 @@ export function ItemForm({
 
       <div className="flex flex-wrap items-end gap-2">
         <Field label={`المبلغ (${currency})`} className="min-w-32 flex-1" hint={foreign && amount && rate && rate>0 ? `≈ ${formatMoney(toBase(amount, rate, event.baseCurrency), event.baseCurrency)}` : undefined}>
-          <AmountInput precision={precision} value={amount} onCommit={(value) => { setAmount(value); setAmountError(false); }} nullable placeholder="0" className="h-12 text-xl font-bold" />
-          {amountError && <span role="alert" className="block text-sm text-red-700 dark:text-red-300">أدخل مبلغًا. للبند المجاني اكتب اسمه وأدخل صفرًا.</span>}
+          <AmountInput precision={precision} value={amount} onCommit={(value) => {
+            // من يكتب ناقصًا قبل الرقم يقصد استرجاعًا
+            if (value != null && value < 0) { setPaid(true); setRefundOn(true); }
+            setAmount(value == null ? null : Math.abs(value));
+            setAmountError(false);
+          }} nullable placeholder="0" className="h-12 text-xl font-bold" />
+          {amountError && <span role="alert" className="block text-sm text-red-700 dark:text-red-300">{refund ? "أدخل المبلغ المسترجع." : "أدخل مبلغًا. للبند المجاني اكتب اسمه وأدخل صفرًا."}</span>}
         </Field>
         <button
           type="button"
@@ -250,12 +261,22 @@ export function ItemForm({
         </button>
       </div>
 
+      {paid && (
+        <div className="-mt-1 text-sm">
+          <label className="flex min-h-11 cursor-pointer items-center gap-2 font-semibold text-ink-700">
+            <input type="checkbox" checked={refundOn} onChange={(e) => { setRefundOn(e.target.checked); setAmountError(false); }} className="h-5 w-5 accent-teal-700" />
+            مبلغ مسترجع
+          </label>
+          {refund && <p role="status" className="leading-relaxed text-ink-500">اكتب المبلغ اللي رجع بدون علامة ناقص. ينقص من إجمالي المصروف، ويرجع لكل مشارك نصيبه.</p>}
+        </div>
+      )}
+
       {event.type === "trip" && !editing && !startedAlready(event) && (
         <p role="status" className="text-sm leading-relaxed text-ink-700">
-          {paid ? "سيدخل هذا المصروف في القطة بعد الحفظ." : "دفعت قبل السفر؟ اضغط «لم يُدفع بعد» لتسجيل الدفع وإدخاله في القطة. وإلا يُحفظ ضمن الخطة فقط."}
+          {refund ? "سيُخصم المبلغ المسترجع من القطة بعد الحفظ." : paid ? "سيدخل هذا المصروف في القطة بعد الحفظ." : "دفعت قبل السفر؟ اضغط «لم يُدفع بعد» لتسجيل الدفع وإدخاله في القطة. وإلا يُحفظ ضمن الخطة فقط."}
         </p>
       )}
-      {event.type==="project"&&<div className="rounded-xl bg-teal-50 p-3 text-sm">
+      {partialAllowed(event.type,paid,refund)&&<div className="rounded-xl bg-teal-50 p-3 text-sm">
         <label className="flex items-center gap-2"><input type="checkbox" checked={partial} onChange={e=>{setPartial(e.target.checked);setDetails(true)}}/>سداد جزئي</label>
         {partial&&<p className="mt-1">أدخل إجمالي ما دفعه هذا الدافع حتى الآن، وسجّل كامل قيمة البند في المبلغ المخطط. إذا اختلف الدافع، قسّم التكلفة إلى بنود منفصلة.</p>}
         {invalidPartial&&<p className="n-down">يجب أن يكون المدفوع أكبر من صفر وأقل من المخطط. عند اكتمال الدفع ألغِ السداد الجزئي.</p>}
@@ -280,7 +301,7 @@ export function ItemForm({
       >
         <span className="min-w-0">
           <span className="font-semibold">{categoryName}</span>
-          {paid && <> · {needsPayer ? "حدد من دفع" : payers?.length ? `دفعها ${payers.length} أشخاص` : `دفعها ${paidBy && paidBy === meParticipantId ? "أنت" : payerName ?? "—"}`}</>}
+          {paid && <> · {needsPayer ? (refund ? "حدد من استلم" : "حدد من دفع") : payers?.length ? (refund ? `استلمها ${payers.length} أشخاص` : `دفعها ${payers.length} أشخاص`) : `${refund ? "المستلم:" : "الدافع:"} ${paidBy && paidBy === meParticipantId ? "أنت" : payerName ?? "—"}`}</>}
           {participants.length > 1 && <> · {splitRule ? (splitRule.mode === "percent" ? "بنسب محددة" : "بمبالغ محددة") : excluded.length ? `على ${sharing.length} من ${participants.length}` : "على الكل"}</>}
           {foreign && <> · {currency}</>}
         </span>
@@ -320,6 +341,7 @@ export function ItemForm({
 
           {paid && participants.length > 0 && (
             <PayersEditor
+              refund={refund}
               allowMulti={v2}
               participants={shown}
               meParticipantId={meParticipantId}
@@ -386,7 +408,7 @@ export function ItemForm({
                 <TextInput type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
               </Field>
             )}
-            {paid && (
+            {paid && !refund && (
               <Field label="المبلغ المخطط" hint="اتركه فارغاً إن كان مثل المدفوع">
                 <AmountInput precision={precision} value={planOverride} onCommit={setPlanOverride} nullable placeholder={keptPlan != null ? String(keptPlan) : "—"} />
               </Field>
@@ -396,7 +418,7 @@ export function ItemForm({
                 <TextInput type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
               </Field>
             )}
-            <Field group label={event.type==="project"?"المقاول أو الجهة":"الجهة"} className={paid === foreign ? "col-span-2" : ""}>
+            <Field group label={event.type==="project"?"المقاول أو الجهة":"الجهة"} className={(paid && !refund) === foreign ? "col-span-2" : ""}>
               <VendorCombo label={event.type==="project"?"المقاول أو الجهة":"الجهة"} value={vendor} onChange={setVendor} options={Array.from(new Set([...participants.filter(p=>p.projectRole==="contractor").map(p=>p.displayName),...knownVendors].map(v=>v.trim()).filter(Boolean)))} />
             </Field>
           </div>
@@ -424,7 +446,7 @@ export function ItemForm({
       {foreign&&!details&&<button type="button" onClick={()=>setDetails(true)}>{hint} · تعديل سعر الصرف</button>}
       <div className="flex gap-2 pt-1">
         <Button size="lg" className="h-14 flex-1 text-lg" onClick={save}>
-          {needsPayer ? "حدد من دفع" : "حفظ"}
+          {needsPayer ? (refund ? "حدد من استلم" : "حدد من دفع") : "حفظ"}
         </Button>
         {onDelete && (
           <Button size="lg" variant="danger" className="h-14" onClick={onDelete}>

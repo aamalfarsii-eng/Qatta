@@ -9,6 +9,8 @@ import { getLang, translate } from "@/lib/i18n";
 
 const ATTRS = ["placeholder", "title", "aria-label"];
 const SKIP = new Set(["SCRIPT", "STYLE", "TEXTAREA", "INPUT", "CODE", "PRE"]);
+/** حقول الكتابة: لا نلمس ما كتبه المستخدم، لكن التلميح واسم الحقل من الواجهة فيُترجمان */
+const FIELDS = new Set(["TEXTAREA", "INPUT"]);
 
 export function LiveTranslate() {
   useEffect(() => {
@@ -34,10 +36,17 @@ export function LiveTranslate() {
       if (root.nodeType === Node.TEXT_NODE) return fixText(root as Text);
       if (root.nodeType !== Node.ELEMENT_NODE) return;
       const el = root as Element;
+      if (FIELDS.has(el.tagName) && !el.closest("[translate=no]")) return fixEl(el);
       if (skip(el) || el.closest("[translate=no]")) return;
       fixEl(el);
       const tw = document.createTreeWalker(el, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, {
-        acceptNode: (n) => (n.nodeType === Node.ELEMENT_NODE && skip(n as Element) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT),
+        acceptNode: (n) => {
+          if (n.nodeType !== Node.ELEMENT_NODE) return NodeFilter.FILTER_ACCEPT;
+          const e = n as Element;
+          if (!skip(e)) return NodeFilter.FILTER_ACCEPT;
+          if (FIELDS.has(e.tagName) && e.getAttribute("translate") !== "no") fixEl(e);
+          return NodeFilter.FILTER_REJECT;
+        },
       });
       for (let n = tw.nextNode(); n; n = tw.nextNode()) {
         if (n.nodeType === Node.TEXT_NODE) fixText(n as Text);

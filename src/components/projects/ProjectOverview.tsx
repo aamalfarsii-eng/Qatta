@@ -1,4 +1,5 @@
 "use client";
+import {t as tr} from "@/lib/i18n";
 import {ProjectRecords,type SaveTask} from "./ProjectRecords";
 import {projectDates} from "@/lib/projectDates";
 import {ProjectPrint,Analysis} from "./ProjectExtras";
@@ -38,14 +39,14 @@ export function ProjectOverview({updateItems,add,bundle,edit,openTask,openPhase,
  <span className="min-w-0 break-words">{i.title}<small className="block text-ink-500">{i.vendor} · {i.dueDate?formatDate(i.dueDate):"بدون موعد"}</small></span>
  <span className="shrink-0 text-end"><bdi>{money(r.due(i)||r.spent(i))}</bdi><small className="block">{i.status==="paid"?"مدفوع":i.dueDate&&i.dueDate<r.day?"تجاوز الموعد":"مخطط"}{edit?" · تعديل":""}</small></span></button>;
  function download(){
-  const lines=[bundle.event.name,r.day,"الميزانية "+money(r.totals.plannedWithContingency),"الفعلي "+money(r.totals.actualTotal),"المتبقي المخطط "+money(r.remaining),"التكلفة المتوقعة "+money(r.forecast),
-  "المرحلة | الإنجاز | البداية | النهاية | المخطط | الفعلي | المتبقي للدفع",
+  const lines=[bundle.event.name,r.day,tr("الميزانية")+" "+money(r.totals.plannedWithContingency),tr("الفعلي")+" "+money(r.totals.actualTotal),tr("المتبقي المخطط")+" "+money(r.remaining),tr("التكلفة المتوقعة")+" "+money(r.forecast),
+  tr("المرحلة | الإنجاز | البداية | النهاية | المخطط | الفعلي | المتبقي للدفع"),
   ...r.timeline.map(p=>[p.title,p.progress+"٪",p.startDate||"—",p.endDate||"—",money(p.planned),money(p.spent),money(p.due)].join(" | ")),
-  ...(r.unassigned?[["بدون مرحلة",money(r.unassigned.planned),money(r.unassigned.spent),money(r.unassigned.due)].join(" | ")]:[]),
-  "مهام متأخرة",...r.lateTasks.map(t=>t.title+" · "+t.dueDate),"بانتظار الاعتماد",...r.review.map(t=>t.title),
-  "الجهات والدفعات",...r.vendors.flatMap(v=>[v.name||"بدون جهة",...v.items.map(i=>[i.title,i.dueDate||"—","الفعلي "+money(r.spent(i)),"المتبقي "+money(r.due(i))].join(" | "))])];
+  ...(r.unassigned?[[tr("بدون مرحلة"),money(r.unassigned.planned),money(r.unassigned.spent),money(r.unassigned.due)].join(" | ")]:[]),
+  tr("مهام متأخرة"),...r.lateTasks.map(t=>t.title+" · "+t.dueDate),tr("بانتظار الاعتماد"),...r.review.map(t=>t.title),
+  tr("الجهات والدفعات"),...r.vendors.flatMap(v=>[v.name||tr("بدون جهة"),...v.items.map(i=>[i.title,i.dueDate||"—",tr("الفعلي")+" "+money(r.spent(i)),tr("المتبقي")+" "+money(r.due(i))].join(" | "))])];
   const url=URL.createObjectURL(new Blob(["\uFEFF"+lines.join("\n")],{type:"text/plain;charset=utf-8"}));
-  const a=document.createElement("a");a.href=url;a.download="تقرير المشروع "+r.day+".txt";a.click();setTimeout(()=>URL.revokeObjectURL(url),3000);
+  const a=document.createElement("a");a.href=url;a.download=tr("تقرير المشروع")+" "+r.day+".txt";a.click();setTimeout(()=>URL.revokeObjectURL(url),3000);
  }
  return <section className="min-w-0 rounded-3xl border border-sand-200 bg-surface p-3 text-sm text-ink-900">
  <div className="mb-3 space-y-2">
