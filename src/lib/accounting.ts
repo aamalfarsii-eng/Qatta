@@ -672,6 +672,31 @@ export function plannerRoom(bundle: EventBundle): number {
   return Math.max(0, round2(totals.plannedBase - Math.max(totals.itemsPlanned, committed)));
 }
 
+export interface BudgetParts {
+  paid: number;
+  booked: number;
+  planned: number;
+  /** نفس plannerRoom: المتاح لبنود جديدة دون الاحتياطي */
+  free: number;
+  /** موجب: وفر من بنود دُفعت بأقل من المخطط. سالب: زيادة عن الميزانية */
+  rest: number;
+  reserve: number;
+  /** مجموع الأجزاء كلها */
+  total: number;
+}
+
+/** يقسم الميزانية إلى أجزاء مجموعها يساوي الإجمالي تمامًا */
+export function budgetParts(bundle: EventBundle): BudgetParts {
+  const cur = bundle.event.baseCurrency;
+  const { sum, round2 } = money(cur);
+  const t = computeTotals(bundle);
+  const left = (i: ExpenseItem) => (i.status === "paid" && i.actualAmount != null ? 0 : Math.max(0, round2(itemPlannedBase(i, cur) - (itemActualBase(i, cur) ?? 0))));
+  const booked = sum(bundle.items.filter((i) => i.status !== "planned").map(left));
+  const planned = sum(bundle.items.filter((i) => i.status === "planned").map(left));
+  const free = plannerRoom(bundle);
+  return { paid: t.actualTotal, booked, planned, free, rest: round2(t.plannedBase - t.actualTotal - booked - planned - free), reserve: t.contingencyAmount, total: t.plannedWithContingency };
+}
+
 export function fitsPlannerRoom(bundle: EventBundle, rows: ExpenseItem[]): boolean {
   if (bundle.event.budgetMode !== "top_down" || !bundle.event.totalBudget) return true;
   const cur = bundle.event.baseCurrency;

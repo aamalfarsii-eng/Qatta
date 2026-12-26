@@ -6,7 +6,7 @@ import type { HouseholdMember, MemberRole } from "@/types/plan";
 import { ROLE_HINTS, ROLE_LABELS } from "@/types/plan";
 import { memberShares } from "@/lib/plan";
 import { activityText, formatMonth } from "@/lib/monthly";
-import { DEFAULT_COUNTRY_CODE, formatPhoneDisplay, isValidPhone, normalizePhone } from "@/lib/phone";
+import { homeCountry, formatPhoneDisplay, isValidPhone, normalizePhone } from "@/lib/phone";
 import { Badge, Button, canAutoFocus, Card, EmptyState, Field, Segmented, Sheet, TextInput, cx } from "../ui";
 import type { PlanCtx } from "./PlanHome";
 import { dateLocale } from "@/lib/i18n";
@@ -148,7 +148,7 @@ function MemberForm({ ctx, member, onDone }: { ctx: PlanCtx; member: HouseholdMe
   const [phone, setPhone] = useState(member?.phoneNormalized ?? "");
   const [role, setRole] = useState<MemberRole>(member?.role ?? "member");
   const [confirm, setConfirm] = useState(false);
-  const normalized = phone.trim() ? normalizePhone(phone, DEFAULT_COUNTRY_CODE) : null;
+  const normalized = phone.trim() ? normalizePhone(phone, homeCountry()) : null;
   const phoneBad = !!phone.trim() && !isValidPhone(normalized);
   const hasLines = member ? ctx.plan.lines.some((l) => l.ownerId === member.id) : false;
 
@@ -158,7 +158,7 @@ function MemberForm({ ctx, member, onDone }: { ctx: PlanCtx; member: HouseholdMe
         <TextInput value={name} onChange={(e) => setName(e.target.value)} placeholder="أم محمد، سارة…" autoFocus={!member && canAutoFocus()} />
       </Field>
       <Field label="رقم الجوال" hint={phoneBad ? "الرقم غير صحيح" : "يرتبط بحسابه في حسبة ويشوف الخطة متى سجّل بنفس الرقم"}>
-        <TextInput dir="ltr" inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="05xxxxxxxx" />
+        <TextInput dir="ltr" inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder={homeCountry() === "966" ? "05xxxxxxxx" : "رقم الجوال"} />
       </Field>
       <Field label="الدور" group>
         <Segmented

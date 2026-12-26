@@ -7,7 +7,7 @@ import { Mascot } from "@/components/art/Mascot";
 import { BrandSignature } from "@/components/brand/BrandMark";
 import { useEffect, useRef, useState } from "react";
 import type { Profile } from "@/types/budget";
-import { COUNTRY_OPTIONS, DEFAULT_COUNTRY_CODE, formatPhoneDisplay, guessCountryCode, isValidPhone, normalizePhone, phoneProblem, toLatinDigits } from "@/lib/phone";
+import { COUNTRY_OPTIONS, DEFAULT_COUNTRY_CODE, formatPhoneDisplay, guessCountryCode, countryCodeOf, moreCountryOptions, isValidPhone, normalizePhone, phoneProblem, toLatinDigits } from "@/lib/phone";
 import { MIN_PASSWORD_LENGTH, type StorageAdapter } from "@/lib/storage";
 import { Button, Field, Segmented, Select, Sheet, TextInput } from "../ui";
 import { ThemePicker } from "../theme/ThemePicker";
@@ -15,6 +15,7 @@ import { WaveRule } from "../art/SeaArt";
 import { EmailReset } from "./EmailRecovery";
 import { SmsCode } from "./SmsCode";
 import { LangSwitch } from "../LangSwitch";
+import { getLang } from "@/lib/i18n";
 import { smsLoginEnabled } from "@/lib/smsFlag";
 
 export function PhoneLogin({ storage, onSignedIn, onRegistered, onDemo, initialMode = "signin" }: { storage: StorageAdapter; onSignedIn: (p: Profile) => void; onRegistered?: (p: Profile) => void; onDemo?: () => void; initialMode?: "signin" | "signup" }) {
@@ -44,7 +45,15 @@ export function PhoneLogin({ storage, onSignedIn, onRegistered, onDemo, initialM
     setFieldErrors((e) => ({ ...e, [field]: undefined }));
   };
 
-  useEffect(() => setCountry(guessCountryCode()), []);
+  // بقية دول العالم تُضاف بعد فتح الصفحة، فلا تثقل أول ظهور
+  const [more, setMore] = useState<ReturnType<typeof moreCountryOptions>>([]);
+  useEffect(() => {
+    const here = guessCountryCode();
+    setCountry(here);
+    setMore(moreCountryOptions(getLang()));
+    // رسالة SMS للأرقام السعودية فقط، فمن خارجها يبدأ بالرمز السري
+    if (here !== DEFAULT_COUNTRY_CODE) setMethod("password");
+  }, []);
 
   const normalized = normalizePhone(phone, country);
   const valid = isValidPhone(normalized);
@@ -59,9 +68,8 @@ export function PhoneLogin({ storage, onSignedIn, onRegistered, onDemo, initialM
     clearField("phone");
     const n = normalizePhone(v, country);
     if (n && isValidPhone(n)) {
-      const d = n.slice(1);
-      const c = [...COUNTRY_OPTIONS].sort((a, b) => b.code.length - a.code.length).find((x) => d.startsWith(x.code));
-      if (c && c.code !== country) setCountry(c.code);
+      const c = countryCodeOf(n);
+      if (c && c !== country) setCountry(c);
     }
   };
 
@@ -197,9 +205,14 @@ export function PhoneLogin({ storage, onSignedIn, onRegistered, onDemo, initialM
               <Select value={country} onChange={(e) => setCountry(e.target.value)} className="shrink-0 !px-1" style={{ width: "6.4rem", flex: "0 0 6.4rem" }} aria-label="رمز الدولة">
                 {COUNTRY_OPTIONS.map((c) => (
                   <option key={c.code} value={c.code} title={c.name}>
-                    {c.flag} +{c.code}
+                    {c.flag} +{c.code}{c.code === country ? "" : ` ${c.name}`}
                   </option>
                 ))}
+                {more.length > 0 && <optgroup label="دول أخرى">
+                  {more.map((c) => (
+                    <option key={c.code} value={c.code} translate="no" title={c.name}>{c.flag} +{c.code}{c.code === country ? "" : ` ${c.name}`}</option>
+                  ))}
+                </optgroup>}
               </Select>
               <TextInput
                 value={phone}

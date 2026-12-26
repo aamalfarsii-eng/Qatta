@@ -29,6 +29,7 @@ import { AddChooser } from "./AddChooser";
 import { computeTransfers,invalidSettlementItems } from "@/lib/accounting";
 import { ProjectTools } from "./ProjectTools";
 import { ProjectBoard } from "../projects/ProjectBoard";
+import { BudgetBreakdown } from "../budget/BudgetBreakdown";
 import { SuggestedItems } from "../planner/SuggestedItems";
 import { cancelSuggested } from "@/lib/suggested";
 import { ChatThread, EventSettings, EventTalk, ReceiptImport, SharePanel, SmartImport, SmartPlanner, TravelAssistant, prefetchEventTools } from "./lazyTools";
@@ -225,12 +226,7 @@ export function EventWorkspace({ taskFocus,onTaskSaved, openBills,incoming,clear
       )}
 
       <main key={tab} className="pb-nav settle mx-auto max-w-5xl space-y-4 px-4 pt-4">
-        {!limited && event.budgetMode === "top_down" && totals.contingencyAmount > 0 && (tab === "budget" || tab === "planner") && (
-          <p className="text-sm leading-relaxed text-ink-700">
-            الرصيد الكلي يشمل الاحتياطي المخصص ({formatMoney(totals.contingencyAmount, event.baseCurrency)}) قبل خصم الالتزامات.
-            {" "}المتاح لتخطيط بنود جديدة دون الاحتياطي <strong>{formatMoney(plannerRoom(bundle), event.baseCurrency)}</strong>
-          </p>
-        )}
+        {!limited && (tab === "budget" || tab === "planner") && <BudgetBreakdown bundle={bundle} />}
         {viewOnlyAccess && tab !== "talk" && (
           <p className="rounded-xl bg-sand-100 px-3 py-2 text-xs text-ink-700"><Icon name="eye" size={14} /> صلاحيتك هنا مشاهدة فقط. تقدر تتكلم في المحادثة وترسل اقتراح لصاحب الحدث.</p>
         )}
