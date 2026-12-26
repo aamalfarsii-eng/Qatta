@@ -16,11 +16,19 @@ export async function POST(req: Request) {
   const priv = cleanEnvValue(process.env.VAPID_PRIVATE_KEY);
   if (!pub || !priv) return fail(503);
   try {
-    const { endpoint } = JSON.parse((await req.text()).slice(0, 1500));
-    if (typeof endpoint !== "string" || !pushEndpointOk(endpoint)) return fail(400);
+    const { endpoint, seen, way, device } = JSON.parse((await req.text()).slice(0, 1500));
+    const report = typeof seen === "boolean";
+    if (!report && (typeof endpoint !== "string" || !pushEndpointOk(endpoint))) return fail(400);
     const db = createClient(cleanEnvValue(process.env.NEXT_PUBLIC_SUPABASE_URL), cleanEnvValue(process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY), { auth: { persistSession: false, autoRefreshToken: false }, global: { headers: { Authorization: "Bearer " + token } } });
     const user = (await db.auth.getUser(token)).data.user;
     if (!user) return fail(401);
+    if (report) {
+      // هل ظهر الإشعار؟ نوع المتصفح والإذن فقط، بلا هوية ولا عنوان جهاز
+      const d = (device ?? {}) as Record<string, unknown>;
+      const word = (v: unknown) => String(v ?? "").replace(/[^\w/.-]/g, "").slice(0, 40);
+      console.warn("push-seen", `seen=${seen}`, `way=${word(way)}`, `permission=${word(d.permission)}`, `installed=${word(d.installed)}`, `standalone=${word(d.standalone)}`, `browser=${word(d.browser)}`);
+      return Response.json({ ok: 1 }, { headers: { "Cache-Control": "no-store" } });
+    }
     const now = Date.now();
     for (const [k, v] of recent) if (v <= now) recent.delete(k);
     if (recent.has(user.id)) return fail(429);

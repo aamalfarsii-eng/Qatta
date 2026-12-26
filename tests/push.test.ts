@@ -4,7 +4,7 @@ import { createECDH, randomBytes } from "node:crypto";
 import * as webpush from "web-push";
 import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
-import { PUSH_USER_KEY, pushEndpointOk, pushMessage, pushTarget, syncPush, testPush, vapidKeyBytes } from "../src/lib/push.ts";
+import { PUSH_RETURN_KEY, PUSH_USER_KEY, pushEndpointOk, pushMessage, pushTarget, syncPush, testPush, vapidKeyBytes } from "../src/lib/push.ts";
 
 test("نص الإشعار: العربي كما هو، والإنجليزي بعنوان عام، والرابط يفتح الحدث", () => {
   const job = { title: "أحمد في رحلة أبها", body: "وصلت الفاتورة", kind: "message", event_id: "e1" };
@@ -36,12 +36,13 @@ test("رابط الإشعار يفتح المحادثة أو الاقتراحا�
   for (const bad of ["http://fcm.googleapis.com/a", "https://169.254.169.254/a", "https://fcm.googleapis.com.evil.test/a", "https://localhost/a", "https://fcm.googleapis.com:8443/a", "x"]) assert.ok(!pushEndpointOk(bad), bad);
 });
 
-function device(opts: { owner?: string; endpoint?: string; key?: string; saveCode?: (endpoint: string) => string | undefined }) {
+function device(opts: { owner?: string; back?: string; endpoint?: string; key?: string; saveCode?: (endpoint: string) => string | undefined }) {
   const keys = webpush.generateVAPIDKeys();
   process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY = keys.publicKey;
   let n = 0;
   const saved: string[] = [], dropped: string[] = [], disk = new Map<string, string>(opts.owner ? [[PUSH_USER_KEY, opts.owner]] : []);
   const make = (endpoint: string, key: string) => ({ endpoint, options: { applicationServerKey: vapidKeyBytes(key).buffer }, toJSON: () => ({ keys: { p256dh: "p", auth: "a" } }), unsubscribe: async () => { dropped.push(endpoint); sub = null; return true; } });
+  if (opts.back) disk.set(PUSH_RETURN_KEY, opts.back);
   let sub: ReturnType<typeof make> | null = opts.endpoint ? make(opts.endpoint, opts.key ?? keys.publicKey) : null;
   const reg = { pushManager: { getSubscription: async () => sub, subscribe: async () => (sub = make("new" + ++n, keys.publicKey)) } };
   const store = { getItem: (k: string) => disk.get(k) ?? null, setItem: (k: string, v: string) => void disk.set(k, v), removeItem: (k: string) => void disk.delete(k) };
@@ -57,6 +58,11 @@ test("عند الفتح: اشتراك سقط أو تغيّر مفتاحه يتج
   d = device({ owner: "u1", endpoint: "old" }); await d.run("u1"); assert.deepEqual([d.saved, d.dropped], [["old"], []]);
   d = device({ owner: "u1", endpoint: "old", key: webpush.generateVAPIDKeys().publicKey }); await d.run("u1"); assert.deepEqual([d.saved, d.dropped], [["new1"], ["old"]]);
   d = device({}); await d.run("u1"); assert.deepEqual([d.saved, d.owner()], [[], undefined]);
+});
+
+test("من خرج والإشعارات مفعّلة ترجع له وحدها عند دخوله، ولا تتفعّل لحساب غيره", async () => {
+  let d = device({ back: "u1" }); await d.run("u1"); assert.deepEqual([d.saved, d.owner()], [["new1"], "u1"]);
+  d = device({ back: "u1" }); await d.run("u2"); assert.deepEqual([d.saved, d.owner()], [[], undefined]);
 });
 
 test("اشتراك بقي من حساب سابق على الجهاز يُلغى ولا يُنقل للحساب الجديد", async () => {

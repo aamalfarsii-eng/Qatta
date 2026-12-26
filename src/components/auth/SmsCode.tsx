@@ -24,6 +24,7 @@ export function SmsCode({
   onLinked,
   onConfirmed,
   onUsePassword,
+  onPhone,
 }: {
   otp: OtpAuth;
   purpose: "login" | "link" | "confirm";
@@ -32,6 +33,8 @@ export function SmsCode({
   onLinked?: () => void;
   onConfirmed?: () => void;
   onUsePassword?: () => void;
+  /** الرقم المكتوب، ليبقى عند الانتقال إلى الدخول بالرمز السري */
+  onPhone?: (raw: string) => void;
 }) {
   const [phone, setPhone] = useState(initialPhone.replace(/^\+966/, "0"));
   const [step, setStep] = useState<"phone" | "code" | "no_account">("phone");
@@ -130,32 +133,39 @@ export function SmsCode({
   if (step === "no_account") {
     return (
       <div className="space-y-3 text-sm">
-        <p className="rounded-xl bg-saffron-100 px-3 py-2 font-semibold text-saffron-800">
-          الرقم <bdi dir="ltr">{normalized ? formatPhoneDisplay(normalized) : phone}</bdi> غير مربوط بحساب للدخول برسالة.
-        </p>
-        <p className="leading-relaxed text-ink-700">إذا عندك حساب بالرمز السري، ادخل به مرة واحدة ثم اربط رقمك من «حسابي» حتى لا تضيع بياناتك.</p>
+        <div role="alert" className="rounded-xl bg-saffron-100 px-3 py-3 text-center text-saffron-800">
+          <p className="font-semibold">ما لقينا حسابًا بهذا الرقم</p>
+          <p dir="ltr" className="mt-1 text-xl font-bold tabular-nums">{normalized ? formatPhoneDisplay(normalized) : phone}</p>
+          <p className="mt-1">راجع آخر الأرقام، فقد يكون فيه رقم مكتوب بالغلط.</p>
+        </div>
+        <Button size="lg" className="w-full" onClick={() => { setError(null); setCreating(false); setStep("phone"); }}>
+          صحّح الرقم
+        </Button>
         {onUsePassword && (
           <Button variant="secondary" className="w-full" onClick={onUsePassword}>
-            عندي حساب، أدخل بالرمز السري
+            أدخل بالرمز السري
           </Button>
         )}
-        <Field label="أو أنشئ حسابًا جديدًا. اسمك" error={error?.field === "name" ? error.text : null} errorId="sms-name-error">
-          <TextInput value={name} onChange={(e) => setName(e.target.value)} placeholder="مثال: محمد" autoComplete="name" aria-invalid={error?.field === "name"} />
-        </Field>
-        <Button
-          className="w-full"
-          disabled={busy}
-          onClick={() => {
-            setCreating(true);
-            void send(true);
-          }}
-        >
-          {busy ? "لحظة…" : "حساب جديد وأرسل الرمز"}
-        </Button>
-        {error && error.field !== "name" && <p role="alert" className="font-semibold text-over-600">{error.text}</p>}
-        <button type="button" className="min-h-11 w-full text-xs font-semibold text-teal-700" onClick={() => setStep("phone")}>
-          غيّر الرقم
-        </button>
+        <details className="border-t border-sand-200 pt-1">
+          <summary className="flex min-h-11 cursor-pointer items-center justify-center font-semibold text-teal-700">الرقم صحيح وما عندي حساب</summary>
+          <div className="space-y-3 pt-1">
+            <Field label="اسمك" error={error?.field === "name" ? error.text : null} errorId="sms-name-error">
+              <TextInput value={name} onChange={(e) => setName(e.target.value)} placeholder="مثال: محمد" autoComplete="name" aria-invalid={error?.field === "name"} aria-describedby={error?.field === "name" ? "sms-name-error" : undefined} />
+            </Field>
+            <Button
+              variant="secondary"
+              className="w-full"
+              disabled={busy}
+              onClick={() => {
+                setCreating(true);
+                void send(true);
+              }}
+            >
+              {busy ? "لحظة…" : "أنشئ حسابًا جديدًا بهذا الرقم"}
+            </Button>
+            {error && error.field !== "name" && <p role="alert" className="font-semibold text-over-600">{error.text}</p>}
+          </div>
+        </details>
       </div>
     );
   }
@@ -226,7 +236,9 @@ export function SmsCode({
           <TextInput
             value={phone}
             onChange={(e) => {
-              setPhone(toLatinDigits(e.target.value));
+              const v = toLatinDigits(e.target.value);
+              setPhone(v);
+              onPhone?.(v);
               setError(null);
             }}
             type="tel"

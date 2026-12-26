@@ -59,6 +59,8 @@ export async function pushState(): Promise<PushState> {
 
 /** الحساب الذي فعّل الإشعارات على هذا الجهاز */
 export const PUSH_USER_KEY = "qatta:push-user";
+/** من خرج من حسابه وهي مفعّلة: ترجع وحدها إذا دخل بنفس الحساب */
+export const PUSH_RETURN_KEY = "qatta:push-return";
 const remember = (user: string | null) => { try { if (user) localStorage.setItem(PUSH_USER_KEY, user); else localStorage.removeItem(PUSH_USER_KEY); } catch { /* التخزين ممنوع */ } };
 
 const sameKey = (sub: PushSubscription) => {
@@ -117,7 +119,13 @@ export async function syncPush(db: SupabaseClient, user: string, lang: string): 
   try { owner = localStorage.getItem(PUSH_USER_KEY); } catch { /* التخزين ممنوع */ }
   if (owner === user) { await ensure(db, reg, lang); return; }
   const sub = await reg.pushManager.getSubscription();
-  if (!sub) { if (owner) remember(null); return; }
+  if (!sub) {
+    if (owner) remember(null);
+    let back: string | null = null;
+    try { back = localStorage.getItem(PUSH_RETURN_KEY); localStorage.removeItem(PUSH_RETURN_KEY); } catch { /* التخزين ممنوع */ }
+    if (back === user && !(await ensure(db, reg, lang)).error) remember(user);
+    return;
+  }
   if (!owner) {
     // مشترك من قبل حفظ صاحب الاشتراك على الجهاز
     const error = await save(db, sub, lang);
@@ -139,6 +147,36 @@ async function freshWorker(reg: ServiceWorkerRegistration) {
     check();
     setTimeout(done, 5000);
   });
+}
+
+export interface PushDevice { permission: string; installed: boolean | null; standalone: boolean; browser: string }
+
+/**
+ * ما يعرفه المتصفح عن عرض الإشعارات على هذا الجهاز، دون أي بيانات شخصية.
+ * إن كانت حسبة مثبتة، يسلّم كروم الإشعار للتطبيق المثبت، وإذا كانت إشعارات التطبيق مقفلة اختفى دون أي خطأ.
+ */
+export async function pushDevice(): Promise<PushDevice> {
+  const nav = navigator as Navigator & { getInstalledRelatedApps?: () => Promise<unknown[]> };
+  const apps = nav.getInstalledRelatedApps ? await nav.getInstalledRelatedApps().catch(() => null) : null;
+  return {
+    permission: Notification.permission,
+    installed: apps ? apps.length > 0 : null,
+    standalone: matchMedia("(display-mode: standalone)").matches,
+    browser: navigator.userAgent.match(/(?:SamsungBrowser|EdgA?|Chrome|Firefox|Version)\/\d+/)?.[0] ?? "",
+  };
+}
+
+/** يسجّل عند الخادم هل ظهر الإشعار لصاحب الجهاز، لنعرف السبب دون أن نسأله عن إعداداته */
+export async function reportPush(db: SupabaseClient, seen: boolean, way: "push" | "plain"): Promise<PushDevice> {
+  const device = await pushDevice();
+  const token = (await db.auth.getSession()).data.session?.access_token;
+  if (token) await fetch("/api/push-test", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + token }, body: JSON.stringify({ seen, way, device }) }).catch(() => {});
+  return device;
+}
+
+/** إشعار من الجهاز نفسه بلا صورة ولا تجميع: يفرّق بين مشكلة في شكل إشعارنا ومنع كامل للعرض */
+export async function plainNotification(title: string, body: string): Promise<void> {
+  await (await navigator.serviceWorker.getRegistration())?.showNotification(title, { body });
 }
 
 export type PushTest = "shown" | "blocked" | "lost" | "gone" | "wait";
@@ -177,10 +215,15 @@ export async function testPush(db: SupabaseClient, headers: Record<string, strin
   }
 }
 
-export async function disablePush(db: SupabaseClient): Promise<PushState> {
+/** leaving: خروج من الحساب لا إيقاف للإشعارات، فنتذكر أنها كانت مفعّلة */
+export async function disablePush(db: SupabaseClient, leaving = false): Promise<PushState> {
   remember(null);
   const reg = await navigator.serviceWorker.getRegistration();
   const sub = await reg?.pushManager.getSubscription();
+  try {
+    const user = leaving && sub ? (await db.auth.getSession()).data.session?.user.id : null;
+    if (user) localStorage.setItem(PUSH_RETURN_KEY, user); else localStorage.removeItem(PUSH_RETURN_KEY);
+  } catch { /* التخزين ممنوع */ }
   if (sub) {
     await db.from("push_subscriptions").delete().eq("endpoint", sub.endpoint);
     await sub.unsubscribe().catch(() => {});

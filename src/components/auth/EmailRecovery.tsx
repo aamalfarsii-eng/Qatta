@@ -101,6 +101,7 @@ export function EmailReset({ recovery, phone, signIn, onSignedIn }: { recovery: 
 /** «حسابي»: إضافة بريد الاستعادة أو تغييره أو إزالته. كلها تطلب الرمز السري الحالي */
 export function RecoveryEmail({ recovery }: { recovery: EmailRecovery }) {
   const [current, setCurrent] = useState<string | null | undefined>(undefined);
+  const [ready, setReady] = useState<boolean | null>(null);
   const [step, setStep] = useState<"view" | "edit" | "code" | "remove">("view");
   const [email, setEmail] = useState("");
   const [pin, setPin] = useState("");
@@ -110,6 +111,7 @@ export function RecoveryEmail({ recovery }: { recovery: EmailRecovery }) {
   const resend = useResend();
   useEffect(() => {
     let live = true;
+    void recovery.ready().then((r) => { if (live) setReady(r); });
     recovery.current().then((e) => { if (live) { setCurrent(e); if (!e) setStep("edit"); } }, (e: Error) => { if (live) { setCurrent(null); setError(e.message); } });
     return () => { live = false; };
   }, [recovery]);
@@ -136,7 +138,15 @@ export function RecoveryEmail({ recovery }: { recovery: EmailRecovery }) {
     setStep("code");
   });
 
-  if (current === undefined) return <p className="text-sm text-ink-500">لحظة…</p>;
+  if (current === undefined || ready === null) return <p className="text-sm text-ink-500">لحظة…</p>;
+  if (!ready)
+    return (
+      <div className="space-y-3 text-sm leading-relaxed">
+        {current && <p className="rounded-xl bg-save-50 px-3 py-3 font-semibold text-save-600">بريد الاستعادة: <bdi dir="ltr" className="break-all">{current}</bdi></p>}
+        <p role="status">خدمة البريد غير متاحة الآن. حاول بعد قليل.</p>
+        <Button variant="secondary" className="w-full" onClick={() => { setReady(null); void recovery.ready().then(setReady); }}>حاول مرة ثانية</Button>
+      </div>
+    );
   const pinField = (
     <Field label="الرمز السري الحالي">
       <TextInput type="password" value={pin} onChange={(e) => { setPin(e.target.value); setError(null); }} autoComplete="current-password" dir="ltr" className="text-left" />

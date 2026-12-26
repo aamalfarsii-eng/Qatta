@@ -397,7 +397,7 @@ export function Segmented<T extends string>({ value, options, onChange, classNam
             onChange(o.value);
           }}
           className={cx(
-            "min-h-11 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors duration-300",
+            "min-h-11 grow rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors duration-300",
             value === o.value ? cx("text-teal-900", !thumb && "bg-surface shadow-sm") : "text-ink-500 hover:text-ink-900",
           )}
         >
