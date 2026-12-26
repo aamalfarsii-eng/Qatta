@@ -6,11 +6,11 @@
 import { PLAN_ADD_EVENT } from "./planEvents";
 import { Mascot } from "@/components/art/Mascot";
 import { pruneHouseholdMarks } from "@/lib/housekeeping";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { EventSummary, Profile } from "@/types/budget";
 import type { Household, HouseholdMember, MoneyLine, MoneyMonth, MoneyTransfer, PlanBundle, Pocket } from "@/types/plan";
 import type { StorageAdapter } from "@/lib/storage";
-import { readPlanSnapshot, writePlanSnapshot } from "@/lib/planCache";
+import { expirePlan, markPlanServed, planServedRecently, planWarming, readPlanSnapshot, writePlanSnapshot } from "@/lib/planCache";
 import { getPlanStore, type PlanStore } from "@/lib/planStorage";
 import { isManager, memberFor, monthTotals, planMonthKeys, roleOf, canEdit as canEditRole, isClosed } from "@/lib/plan";
 import { activityText, addMonths, formatMonth, monthKeyOf } from "@/lib/monthly";
@@ -86,6 +86,12 @@ export function PlanHome({
   const [snap] = useState(() => readPlanSnapshot(profile.id));
   const [loading, setLoading] = useState(!snap?.plan);
   const [fresh, setFresh] = useState(false);
+  // تعذّر التحديث: المعروض آخر نسخة محفوظة
+  const [stale, setStale] = useState(false);
+  // عمليات الحفظ: نسخة الخادم التي طُلبت قبل تعديل أحدث لا تُعرض فوقه، وإلا اختفى التعديل ثم رجع
+  const edits = useRef(0);
+  const saving = useRef(0);
+  const later = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [households, setHouseholds] = useState<Household[]>(() => snap?.households ?? []);
   const [activeId, setActiveId] = useState<string | null>(() => snap?.plan?.household.id ?? null);
   const [plan, setPlan] = useState<PlanBundle | null>(() => snap?.plan ?? null);
@@ -107,19 +113,38 @@ export function PlanHome({
   const load = useCallback(
     async (id: string, quiet = false) => {
       if (!quiet) setLoading(true);
+      const before = edits.current;
       try {
         const p = await store.loadPlan(id);
+        // عدّل المستخدم أثناء التحميل: تحديث آخر يأتي بعد حفظ التعديل
+        if (quiet && (before !== edits.current || saving.current > 0)) return;
         setPlan(p);
         setFresh(true);
+        setStale(false);
+        markPlanServed(profile.id, p?.household.id ?? null);
         if (p && typeof window !== "undefined") setSeen(window.localStorage.getItem(`qatta-plan-seen-${p.household.id}`) ?? "");
       } catch (e) {
+        setStale(true);
         if (!quiet) notify(e instanceof Error ? e.message : "تعذّر تحميل الميزانية");
       } finally {
         if (!quiet) setLoading(false);
       }
     },
-    [store, notify],
+    [store, notify, profile.id],
   );
+
+  /** تحديث هادئ واحد بعد آخر حفظ، بدل تحديث كامل بعد كل حفظ */
+  const refreshSoon = useCallback(
+    (id: string) => {
+      if (later.current) clearTimeout(later.current);
+      later.current = setTimeout(() => {
+        later.current = null;
+        if (!saving.current) void load(id, true);
+      }, 700);
+    },
+    [load],
+  );
+  useEffect(() => () => { if (later.current) clearTimeout(later.current); }, []);
 
   // أول تحميل: قائمة البيوت وخطة البيت المختار يطلبون مع بعض، مو واحد بعد الثاني
   useEffect(() => {
@@ -127,6 +152,21 @@ export function PlanHome({
     const quiet = !!snap?.plan;
     (async () => {
       const saved = typeof window !== "undefined" ? window.localStorage.getItem("qatta-plan-active") : null;
+      // التحميل المسبق يجلب نفس البيانات: ننتظره إن كان جاريًا، ونكتفي به إن انتهى قبل ثوانٍ
+      await planWarming(profile.id);
+      if (!alive) return;
+      const warm = readPlanSnapshot(profile.id);
+      if (warm && planServedRecently(profile.id, warm.plan?.household.id ?? null)) {
+        if (edits.current) return;
+        setHouseholds(warm.households);
+        setActiveId(warm.plan?.household.id ?? null);
+        setPlan(warm.plan);
+        if (warm.plan) setSeen(window.localStorage.getItem(`qatta-plan-seen-${warm.plan.household.id}`) ?? "");
+        setFresh(true);
+        setLoading(false);
+        return;
+      }
+      const before = edits.current;
       const early = saved ? store.loadPlan(saved).catch(() => null) : null;
       try {
         const hs = await store.listHouseholds(profile);
@@ -142,14 +182,19 @@ export function PlanHome({
         }
         const p = pick.id === saved && early ? await early : null;
         if (!alive) return;
-        if (p) {
+        if (p && before !== edits.current) {
+          refreshSoon(p.household.id);
+        } else if (p) {
           setPlan(p);
           setFresh(true);
+          setStale(false);
+          markPlanServed(profile.id, p.household.id);
           setSeen(window.localStorage.getItem(`qatta-plan-seen-${p.household.id}`) ?? "");
           setLoading(false);
         } else await load(pick.id, quiet);
       } catch (e) {
         if (!alive) return;
+        setStale(true);
         if (!quiet) notify(e instanceof Error ? e.message : "تعذّر تحميل مصروف البيت");
         setLoading(false);
       }
@@ -168,20 +213,25 @@ export function PlanHome({
   // حفظ متفائل: نحدّث الشاشة فوراً ثم نحفظ، ولو فشل نعيد التحميل من المصدر
   const mutate = useCallback(
     async (f: (p: PlanBundle) => PlanBundle, persist: () => Promise<void>, ok?: string): Promise<boolean> => {
+      edits.current += 1;
+      saving.current += 1;
+      expirePlan();
       setPlan((p) => (p ? f(p) : p));
+      let saved = false;
       try {
         await persist();
+        saved = true;
         if (ok) notify(ok);
-        // السحابي: نحدّث السجل ومجاميع الأسطر الخاصة بهدوء
-        if (store.mode === "cloud" && activeId) void load(activeId, true);
-        return true;
       } catch (e) {
         notify(e instanceof Error ? e.message : "تعذّر الحفظ");
-        if (activeId) void load(activeId, true);
-        return false;
+      } finally {
+        saving.current -= 1;
       }
+      // نجح: نحدّث السجل ومجاميع الأسطر الخاصة بهدوء (السحابي). فشل: نرجع لنسخة المصدر
+      if (activeId && (!saved || store.mode === "cloud")) refreshSoon(activeId);
+      return saved;
     },
-    [store, notify, load, activeId],
+    [store, notify, refreshSoon, activeId],
   );
 
   const reread = useCallback(async (): Promise<PlanBundle | null> => {
@@ -199,6 +249,9 @@ export function PlanHome({
 
   const switchTo = (id: string) => {
     window.localStorage.setItem("qatta-plan-active", id);
+    // تحديث هادئ للبيت السابق لا يُعرض فوق البيت الجديد
+    if (later.current) clearTimeout(later.current);
+    edits.current += 1;
     setActiveId(id);
     setMonthKey(monthKeyOf());
     setTab("month");
@@ -378,7 +431,7 @@ export function PlanHome({
           nextLabel="الشهر التالي"
           onPrev={() => setMonthKey(addMonths(monthKey, -1))}
           onNext={() => setMonthKey(addMonths(monthKey, 1))}
-          label={closed ? "أُقفل والمتبقي توزّع" : "المتبقي الآن"}
+          label={store.mode === "cloud" && !fresh ? (stale ? "المتبقي · آخر نسخة محفوظة" : "المتبقي · جارٍ التحديث") : closed ? "أُقفل والمتبقي توزّع" : "المتبقي الآن"}
           value={money(t.remaining)}
           over={t.remaining < 0}
           pct={spentPct}

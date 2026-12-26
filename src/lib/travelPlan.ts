@@ -5,6 +5,7 @@ import type { BudgetEvent, CategoryKey, ExpenseItem } from "../types/budget.ts";
 import { CATEGORY_KEYS } from "../types/budget.ts";
 import { round2 } from "./accounting.ts";
 import { createItem } from "./factory.ts";
+import { TRAVEL_NOTE } from "./suggested.ts";
 
 export interface TravelRequest {
   destination: string;
@@ -179,7 +180,7 @@ export function mapsLink(place: PlanPlace, destination: string): string {
 
 /** ملاحظة البند: المصدر وتاريخ قراءة السعر */
 export function itemNote(it: PlanItem, plan: TravelPlan, dayLabel?: string): string {
-  const parts = ["من مساعد السفر"];
+  const parts = [TRAVEL_NOTE];
   if (dayLabel) parts.push(dayLabel);
   if (it.sourceName || it.sourceUrl) parts.push(`المصدر: ${it.sourceName ?? ""}${it.sourceUrl ? ` ${it.sourceUrl}` : ""}`.trim());
   parts.push(`السعر قُرئ ${plan.checkedOn}`);
@@ -210,6 +211,13 @@ export function planItemsToExpenses(event: BudgetEvent, plan: TravelPlan, ids: s
   plan.fixed.forEach((it) => push(it));
   plan.days.forEach((d) => d.items.forEach((it) => push(it, `اليوم ${d.day}`)));
   return out;
+}
+
+/** يربط كل بند من الخطة بالبند الذي نشأ عنه في الميزانية (بنفس ترتيب planItemsToExpenses) */
+export function linkAdded(plan: TravelPlan, ids: string[], rows: ExpenseItem[]): Record<string, string> {
+  const want = new Set(ids);
+  const from = allItems(plan).filter((i) => want.has(i.id) && i.amount > 0);
+  return Object.fromEntries(from.map((i, n) => [i.id, rows[n]?.id]).filter(([, id]) => id));
 }
 
 /** تاريخ اليوم بتوقيت الرياض */

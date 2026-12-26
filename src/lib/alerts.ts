@@ -71,6 +71,25 @@ export function warrantyAlerts(bills: { id: string; vendor: string; products: { 
     .sort((a, b) => a.days - b.days);
 }
 
+export interface ContractWarranty {
+  id: string;
+  eventId: string;
+  title: string;
+  contractor: string | null;
+  until: string;
+  days: number;
+}
+
+/** ضمانات العقود والتوثيق في المشاريع الحالية، الأقرب انتهاءً أولًا */
+export function contractWarranties(rows: { id: string; event_id: string; title: string; contractor: string | null; warranty: string | null }[], liveIds: Set<string>, today: string): ContractWarranty[] {
+  const t = Date.parse(today);
+  return rows
+    .filter((r) => r.warranty && liveIds.has(r.event_id))
+    .map((r) => ({ id: r.id, eventId: r.event_id, title: r.title, contractor: r.contractor, until: r.warranty!, days: Math.round((Date.parse(r.warranty!) - t) / 86400000) }))
+    .filter((w) => Number.isFinite(w.days) && w.days >= 0 && w.days <= WARRANTY_WINDOW_DAYS)
+    .sort((a, b) => a.days - b.days);
+}
+
 /** تنبيهات كل حدث معًا، لتظهر داخل سطره في القائمة */
 export function alertsByEvent(alerts: Alert[]): Map<string, Alert[]> {
   const out = new Map<string, Alert[]>();

@@ -21,6 +21,7 @@ import { DEMO_KEY, type DemoDb } from "@/lib/demo";
 import { exitDemo, getDemoStorage, getStorage, summarize } from "@/lib/storage";
 import { runHousekeeping } from "@/lib/housekeeping";
 import { clearPlanSnapshot, warmPlan } from "@/lib/planCache";
+import { clearEventsSnapshot, isFresh, putSummary, readEventsSnapshot, writeEventsSnapshot } from "@/lib/eventsCache";
 import { getPlanStore } from "@/lib/planStorage";
 import { prefetchEventTools } from "@/components/events/lazyTools";
 
@@ -62,7 +63,11 @@ export default function Home() {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [taskFocus,setTaskFocus]=useState<string>();
   const [events, setEvents] = useState<EventSummary[]>([]);
-  const [loadingEvents, setLoadingEvents] = useState(false);
+  // حالة القائمة: لا شيء بعد، نسخة محفوظة تُحدَّث الآن، محدّثة، أو تعذّر تحديثها
+  const [listState, setListState] = useState<"empty" | "saved" | "fresh" | "stale" | "failed">("empty");
+  const listFor = useRef<string | null>(null);
+  const listSeq = useRef(0);
+  const listAt = useRef<number | undefined>(undefined);
   const [bundle, setBundle] = useState<EventBundle | null>(null);
   const [archive,showArchive]=useState<{files?:File[],seed?:Partial<Bill>,long?:boolean}|null>(null);
   const [review,reviewBill]=useState<{bill:Bill;group:EventBundle[]}|null>(null);
@@ -114,13 +119,26 @@ export default function Home() {
 
   const refreshEvents = useCallback(
     async (p: Profile) => {
-      setLoadingEvents(true);
+      const seq = ++listSeq.current;
+      const cloud = storage.mode === "cloud";
+      // حساب جديد على الشاشة: نعرض آخر قائمة محفوظة له فورًا، ثم نحدّثها دون إخفائها
+      if (listFor.current !== p.id) {
+        const snap = cloud ? readEventsSnapshot(p.id) : null;
+        listFor.current = p.id;
+        listAt.current = undefined;
+        setEvents(snap ?? []);
+        setListState(snap ? "saved" : "empty");
+      } else setListState((s) => (s === "failed" ? "empty" : s));
       try {
-        setEvents(await storage.listEvents(p));
+        const list = await storage.listEvents(p);
+        if (seq !== listSeq.current || listFor.current !== p.id) return;
+        listAt.current = Date.now();
+        setEvents(list);
+        setListState("fresh");
       } catch (e) {
+        if (seq !== listSeq.current || listFor.current !== p.id) return;
+        setListState((s) => (s === "empty" ? "failed" : "stale"));
         notify(e instanceof Error ? e.message : "تعذّر تحميل الأحداث");
-      } finally {
-        setLoadingEvents(false);
       }
     },
     [storage, notify],
@@ -141,6 +159,17 @@ export default function Home() {
       else setTimeout(warm, 1500);
     }
   }, [profile, refreshEvents]);
+
+  // القائمة المحدّثة تُحفظ على الجهاز للفتحة القادمة
+  useEffect(() => {
+    if (uid && storage.mode === "cloud" && listState === "fresh" && listFor.current === uid) writeEventsSnapshot(uid, events);
+  }, [uid, storage, events, listState]);
+
+  /** يحدّث ملخص حدث واحد في القائمة دون طلب القائمة كلها */
+  const noteEvent = useCallback((b: EventBundle, p: Profile) => {
+    listSeq.current += 1; // قائمة طُلبت قبل هذا التعديل لا تُعرض فوقه
+    setEvents((xs) => putSummary(xs, summarize(b, p)));
+  }, []);
 
   useEffect(() => {
     if (!profile) return setIsAdmin(false);
@@ -323,6 +352,8 @@ export default function Home() {
     };
     const queued = readBox()[id]?.mine ?? null;
     const cached = queued ?? storage.peekBundle?.(id) ?? null;
+    // وصلت كاملة مع القائمة قبل ثوانٍ: لا نطلبها ثانية. القادم من إشعار يُطلب دائمًا، فقد يكون فيه جديد
+    const recent = !!cached && !queued && !to && !taskId && isFresh(storage.bundleLoadedAt?.(id));
     if (queued) setSync("offline");
     // المعروض من الذاكرة هو أساس أي تعديل يسبق وصول نسخة الخادم، وبدونه يُحفظ فوق تعديلات الآخرين
     if (cached && !queued && !pending.current && inFlight.current === 0) synced.current.set(id, cached);
@@ -330,6 +361,7 @@ export default function Home() {
       show(cached);
       window.scrollTo(0, 0);
     }
+    if (recent) return;
     try {
       const b = await storage.getBundle(id);
       if (seq !== openSeq.current) return; // فتح حدثاً آخر في الأثناء
@@ -385,7 +417,7 @@ export default function Home() {
     if (!profile) return;
     const b = createEventBundle(profile, input);
     if (demo) sessionStorage.setItem("qatta-created:" + b.event.id, profile.id);
-    setEvents((xs) => [summarize(b, profile), ...xs]);
+    noteEvent(b, profile);
     setBundle(b);
     window.history.replaceState(window.history.state, "", `?event=${b.event.id}`);
     window.scrollTo(0, 0);
@@ -395,9 +427,21 @@ export default function Home() {
   // الرجوع للقائمة فوراً، والحفظ الأخير وتحديث القائمة يكملون بالخلفية
   const closeEvent = () => {
     receive(null);const saved = flush();
+    // الأرقام الجديدة تظهر في القائمة مع الرجوع، لا بعد تحميلها من جديد
+    if (bundle && profile) noteEvent(bundle, profile);
+    const id = bundle?.event.id;
     setBundle(null);
     window.history.replaceState(window.history.state, "", window.location.pathname);
-    void saved.then(() => profile && refreshEvents(profile));
+    void saved.then(() => {
+      if (!profile || listFor.current !== profile.id) return;
+      // القائمة وصلت قبل ثوانٍ: يكفي ملخص الحدث بعد الحفظ (قد تندمج معه تعديلات الآخرين)
+      const latest = id ? storage.peekBundle?.(id) : null;
+      if (storage.mode === "cloud" && isFresh(listAt.current)) {
+        if (latest && !readBox()[latest.event.id]) noteEvent(latest, profile);
+        return;
+      }
+      return refreshEvents(profile);
+    });
   };
 
   // زر الرجوع في الجوال وهو داخل حدث: يرجع للقائمة بدل ما يطلع من التطبيق
@@ -418,6 +462,7 @@ export default function Home() {
     await saveChain.current;
     try {
       await storage.deleteEvent(bundle.event.id);
+      setEvents((xs) => xs.filter((e) => e.id !== bundle.event.id));
       setBundle(null);
       window.history.replaceState(window.history.state, "", window.location.pathname);
       notify("حُذف الحدث");
@@ -432,6 +477,7 @@ export default function Home() {
     try {
       await storage.setArchived(id, archived);
       setEvents((xs) => xs.map((e) => (e.id === id ? { ...e, archivedAt: archived ? new Date().toISOString() : null } : e)));
+      if (profile && !isFresh(listAt.current)) void refreshEvents(profile);
       notify(archived ? "انتقل للأرشيف" : "رجع من الأرشيف");
     } catch (e) {
       notify(e instanceof Error ? e.message : "تعذّر التعديل");
@@ -441,6 +487,7 @@ export default function Home() {
     try {
       await storage.deleteEvent(id);
       setEvents((xs) => xs.filter((e) => e.id !== id));
+      if (profile && !isFresh(listAt.current)) void refreshEvents(profile);
       notify("حُذف نهائياً");
     } catch (e) {
       notify(e instanceof Error ? e.message : "تعذّر الحذف");
@@ -515,6 +562,8 @@ export default function Home() {
     setDemoBills(false);
     exitDemo();
     setLoginMode(next);
+    listFor.current = null;
+    setListState("empty");
     showArchive(null);receive(null);setProfile(null);
     setEvents([]);
     setBundle(null);
@@ -527,6 +576,9 @@ export default function Home() {
     await flush();
     await storage.signOut();
     clearPlanSnapshot();
+    clearEventsSnapshot();
+    listFor.current = null;
+    setListState("empty");
     showArchive(null);receive(null);setProfile(null);
     setEvents([]);
     setBundle(null);
@@ -640,7 +692,10 @@ export default function Home() {
           projectsTop={<MyTasks profile={profile} storage={storage} onOpen={(id,taskId)=>void openEvent(id,undefined,taskId)} reloadKey={events} />}
           events={events}
           loadBundle={(id) => storage.getBundle(id)}
-          loading={loadingEvents}
+          loading={listState === "empty"}
+          failed={listState === "failed"}
+          updating={listState === "saved" ? "now" : listState === "stale" ? "failed" : undefined}
+          onRetry={() => void refreshEvents(profile)}
           mode={storage.mode}
           onOpen={openEvent}
           onArchive={archiveEvent}
@@ -652,7 +707,7 @@ export default function Home() {
               if(!source)throw Error("تعذر فتح الحدث الأصلي");
               const copy=copyEventPlan(profile,source,name);
               await storage.saveBundle(copy);
-              setEvents(xs=>[summarize(copy,profile),...xs]);
+              noteEvent(copy,profile);
               setTaskFocus(undefined);setBundle(copy);
               window.history.replaceState(window.history.state,"","?event="+copy.event.id);
               window.scrollTo(0,0);
@@ -668,7 +723,7 @@ export default function Home() {
           onPasswordChanged={() => notify("تم تغيير الرمز السري")}
           onDeleteAccount={storage.mode === "cloud" && storage.deleteAccount ? async () => {
             await storage.deleteAccount!();
-            clearPlanSnapshot();
+            clearPlanSnapshot();clearEventsSnapshot();listFor.current=null;setListState("empty");
             showArchive(null);receive(null);setProfile(null);setEvents([]);setBundle(null);
             notify("حُذف حسابك. شكرًا لاستخدامك حسبة.");
           } : undefined}

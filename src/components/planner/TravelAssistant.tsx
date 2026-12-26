@@ -1,5 +1,5 @@
 "use client";
-import { tell } from "@/lib/dialog";
+import { ask, tell } from "@/lib/dialog";
 
 import {PlanEditor} from "./PlanEditor";
 import { useEffect, useState } from "react";
@@ -10,6 +10,7 @@ import { formatMoney } from "@/lib/format";
 import { getSupabase } from "@/lib/supabase";
 import {
   allItems,
+  linkAdded,
   dayTotal,
   mapsLink,
   planItemsToExpenses,
@@ -21,6 +22,7 @@ import {
 import { AmountInput, Button, Card, Field, SectionTitle, TextInput, cx } from "../ui";
 import { Glyph, Icon, IconChip } from "../Icon";
 import { langHeaders } from "@/lib/i18n";
+import { canCancelSuggested } from "@/lib/suggested";
 
 type Status = { enabled: boolean; map: boolean } | null;
 
@@ -33,7 +35,7 @@ const hostOf = (url: string): string => {
 };
 
 /** مساعد سفر حقيقي: يبحث أسعار وأماكن حالية ويبني خطة يوم بيوم */
-export function TravelAssistant({ owner,bundle, onAdd }: { owner:string;bundle: EventBundle; onAdd: (items: ExpenseItem[]) => void }) {
+export function TravelAssistant({ owner,bundle, onAdd, onCancel }: { owner:string;bundle: EventBundle; onAdd: (items: ExpenseItem[]) => void; onCancel: (ids: string[]) => void }) {
   const { event, items, participants } = bundle;
   const cur = event.baseCurrency;
   const totals = computeTotals(bundle);
@@ -55,7 +57,10 @@ export function TravelAssistant({ owner,bundle, onAdd }: { owner:string;bundle: 
   const [note, setNote] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [plan, setPlan] = useState<TravelPlan | null>(null);
-  const [added, setAdded] = useState<Set<string>>(new Set());
+  const [marked, setMarked] = useState<Set<string>>(new Set());
+  // بند الخطة ← بند الميزانية الذي نشأ عنه. إذا أُلغي من الميزانية رجع البند متاحًا للإضافة
+  const [links, setLinks] = useState<Record<string, string>>({});
+  const added = new Set([...marked].filter((id) => !links[id] || items.some((i) => i.id === links[id])));
 
   useEffect(() => {
     fetch("/api/travel-assistant")
@@ -64,7 +69,7 @@ export function TravelAssistant({ owner,bundle, onAdd }: { owner:string;bundle: 
       .catch(() => setStatus(null));
   }, []);
 
-  type RecordPlan={id:string;revision:string;payload:{plan:TravelPlan;destination:string;startDate:string;endDate:string;travelers:number|null;budget:number|null;notes:string;added:string[];updated:number}};
+  type RecordPlan={id:string;revision:string;payload:{plan:TravelPlan;destination:string;startDate:string;endDate:string;travelers:number|null;budget:number|null;notes:string;added:string[];links?:Record<string,string>;deleted?:boolean;updated:number}};
   const [saved,store]=useState<RecordPlan[]>([]),[active,choose]=useState<RecordPlan|null>(null);
   const [editing,edit]=useState(false),[saving,lock]=useState(false),[message,say]=useState("");
   const db=getSupabase(),local="hasba-trips:"+owner+":"+event.id;
@@ -74,15 +79,15 @@ export function TravelAssistant({ owner,bundle, onAdd }: { owner:string;bundle: 
       if(!db){store(JSON.parse(localStorage.getItem(local)||"[]"));return}
       const {data,error}=await db.from("trip_notebooks").select("id,revision,payload").eq("owner",owner).eq("trip",event.id);
       if(error)throw error;
-      if(!off)store((data as RecordPlan[]).sort((a,b)=>b.payload.updated-a.payload.updated));
+      if(!off)store((data as RecordPlan[]).filter(r=>!r.payload.deleted).sort((a,b)=>b.payload.updated-a.payload.updated));
     })().catch(()=>say("تعذّر تحميل الخطط. أعد فتح المساعد عند عودة الاتصال."));
     return ()=>{off=true}
   },[owner,event.id,db,local]);
-  async function keep(p:TravelPlan,copy=false,marked=added){
+  async function keep(p:TravelPlan,copy=false,done=added,linked=links){
     if(allItems(p).some(x=>!x.title.trim()||x.amount<0||!Number.isFinite(x.amount)))return say("راجع أسماء البنود ومبالغها.");
     lock(true);say("");
     const old=copy?null:active;
-    const row:RecordPlan={id:old?.id||crypto.randomUUID(),revision:crypto.randomUUID(),payload:{plan:p,destination,startDate,endDate,travelers,budget,notes,added:[...marked],updated:Date.now()}};
+    const row:RecordPlan={id:old?.id||crypto.randomUUID(),revision:crypto.randomUUID(),payload:{plan:p,destination,startDate,endDate,travelers,budget,notes,added:[...done],links:linked,updated:Date.now()}};
     const next=[row,...saved.filter(r=>r.id!==row.id)];
     try{
       if(db){
@@ -98,9 +103,28 @@ export function TravelAssistant({ owner,bundle, onAdd }: { owner:string;bundle: 
   function openPlan(r:RecordPlan){
     const x=r.payload;
     
-    choose(r);setDestination(x.destination);setStartDate(x.startDate);setEndDate(x.endDate);setTravelers(x.travelers);setBudget(x.budget);setNotes(x.notes);setPlan(x.plan);setAdded(new Set(x.added));edit(false);say("");setError(null);
+    choose(r);setDestination(x.destination);setStartDate(x.startDate);setEndDate(x.endDate);setTravelers(x.travelers);setBudget(x.budget);setNotes(x.notes);setPlan(x.plan);setMarked(new Set(x.added));setLinks(x.links??{});edit(false);say("");setError(null);
     requestAnimationFrame(()=>document.getElementById("approved-trip")?.scrollIntoView({block:"start"}));
   }
+  async function removePlan(r:RecordPlan){
+    if(!(await ask("حذف هذه الخطة المحفوظة؟ البنود التي أضفتها منها للميزانية تبقى كما هي.",{ok:"حذف الخطة",cancel:"رجوع",danger:true})))return;
+    lock(true);say("");
+    try{
+      const next=saved.filter(x=>x.id!==r.id);
+      if(db){
+        // الجدول لا يسمح بحذف الصف: نفرّغ محتواه ونعلّمه محذوفًا فلا يظهر ثانية
+        const payload={...r.payload,plan:{...r.payload.plan,summary:"",fixed:[],days:[],tips:[],mapImage:null},destination:"",notes:"",added:[],links:{},deleted:true,updated:Date.now()};
+        const {error}=await db.from("trip_notebooks").update({payload,revision:crypto.randomUUID()}).eq("owner",owner).eq("trip",event.id).eq("id",r.id).eq("revision",r.revision).select("id").single();
+        if(error)throw error;
+      }else localStorage.setItem(local,JSON.stringify(next));
+      store(next);
+      if(active?.id===r.id){choose(null);setPlan(null)}
+      say("حُذفت الخطة المحفوظة");
+    }catch{say("لم تُحذف الخطة. تحقق من الاتصال وأعد المحاولة.")}
+    finally{lock(false)}
+  }
+  /** معرّف بند الميزانية إن كان إلغاؤه ممكنًا */
+  const undoId=(id:string)=>{const it=items.find(i=>i.id===links[id]);return it&&canCancelSuggested(bundle,it)?it.id:null};
   const run = async () => {
     if(editing||saving)return;
     choose(null);say("");
@@ -109,7 +133,8 @@ export function TravelAssistant({ owner,bundle, onAdd }: { owner:string;bundle: 
     setPlan(null);
     setSearches([]);
     setNote(null);
-    setAdded(new Set());
+    setMarked(new Set());
+    setLinks({});
     try {
       const token = (await getSupabase()?.auth.getSession())?.data.session?.access_token;
       const res = await fetch("/api/travel-assistant", {
@@ -173,7 +198,8 @@ export function TravelAssistant({ owner,bundle, onAdd }: { owner:string;bundle: 
     if (!rows.length) return;
     if (!fitsPlannerRoom(bundle, rows)) { void tell("المبلغ يتجاوز المتاح دون الاحتياطي. عدّل الخطة أو الميزانية أولًا."); return; }
     onAdd(rows);
-    const marked=new Set([...added,...fresh]);setAdded(marked);if(active)void keep(plan,false,marked);
+    const done=new Set([...added,...fresh]),linked={...links,...linkAdded(plan,fresh,rows)};
+    setMarked(done);setLinks(linked);if(active)void keep(plan,false,done,linked);
   };
 
   const total = plan ? planTotal(plan) : 0;
@@ -237,10 +263,11 @@ export function TravelAssistant({ owner,bundle, onAdd }: { owner:string;bundle: 
       </fieldset>
       <div id="approved-trip" className="scroll-mt-20">
       {plan&&<Card className="space-y-3 p-4">
-      <p>حفظ الخطة مستقل عن الميزانية. البنود المضافة سابقًا تعدّلها من الميزانية.</p>
+      <p>حفظ الخطة مستقل عن الميزانية. البنود المضافة تعدّلها أو تلغيها من قائمة «أضافها المساعد لميزانيتك».</p>
       {editing?<PlanEditor busy={saving} plan={plan} cancel={()=>{edit(false);say("")}} save={p=>void keep(p)}/>:<div className="flex flex-wrap gap-2">
       <Button disabled={saving} onClick={()=>void keep(plan,!!active)}>{active?"حفظ نسخة جديدة":"اعتماد وحفظ الخطة"}</Button>
-      <Button disabled={saving} variant="secondary" onClick={()=>{say("");edit(true)}}>تعديل الخطة</Button></div>}
+      <Button disabled={saving} variant="secondary" onClick={()=>{say("");edit(true)}}>تعديل الخطة</Button>
+      {active&&<Button disabled={saving} variant="danger" onClick={()=>void removePlan(active)}>حذف الخطة المحفوظة</Button>}</div>}
       </Card>}
       <p role="status">{saving?"جارٍ الحفظ…":message}</p></div>
       {plan && !editing && (
@@ -288,7 +315,7 @@ export function TravelAssistant({ owner,bundle, onAdd }: { owner:string;bundle: 
           {plan.fixed.length > 0 && (
             <Card className="p-4">
               <p className="mb-2 font-display font-bold text-teal-900">حجوزات الرحلة</p>
-              <ItemList items={plan.fixed} cur={displayCurrency} destination={destination} added={added} onAdd={(id) => add([id])} />
+              <ItemList items={plan.fixed} cur={displayCurrency} destination={destination} added={added} onAdd={(id) => add([id])} undoId={undoId} onUndo={(id) => onCancel([id])} />
             </Card>
           )}
 
@@ -300,7 +327,7 @@ export function TravelAssistant({ owner,bundle, onAdd }: { owner:string;bundle: 
                 </p>
                 <span className="num text-sm text-ink-700">{formatMoney(dayTotal(d), displayCurrency)}</span>
               </div>
-              <ItemList items={d.items} cur={displayCurrency} destination={destination} added={added} onAdd={(id) => add([id])} />
+              <ItemList items={d.items} cur={displayCurrency} destination={destination} added={added} onAdd={(id) => add([id])} undoId={undoId} onUndo={(id) => onCancel([id])} />
             </Card>
           ))}
 
@@ -328,17 +355,22 @@ function ItemList({
   destination,
   added,
   onAdd,
+  undoId,
+  onUndo,
 }: {
   items: PlanItem[];
   cur: string;
   destination: string;
   added: Set<string>;
   onAdd: (id: string) => void;
+  undoId: (id: string) => string | null;
+  onUndo: (itemId: string) => void;
 }) {
   return (
     <ul className="divide-y divide-sand-100">
       {items.map((it) => {
         const done = added.has(it.id);
+        const undo = done ? undoId(it.id) : null;
         return (
           <li key={it.id} className="flex items-start gap-3 py-2.5">
             <Glyph e={CATEGORY_ICONS[it.categoryKey]} size={18} />
@@ -366,6 +398,7 @@ function ItemList({
                 (done ? (
                   <span className="stamp inline-flex items-center gap-1 text-xs text-ink-500">
                     <Icon name="tick" size={13} /> أُضيف
+                    {undo && <button type="button" className="min-h-11 px-1 font-semibold text-over-600 underline underline-offset-4" onClick={() => onUndo(undo)}>إلغاء الإضافة</button>}
                   </span>
                 ) : (
                   <Button size="sm" variant="secondary" onClick={() => onAdd(it.id)}>

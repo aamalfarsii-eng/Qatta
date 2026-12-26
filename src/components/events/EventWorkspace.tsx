@@ -29,6 +29,8 @@ import { AddChooser } from "./AddChooser";
 import { computeTransfers,invalidSettlementItems } from "@/lib/accounting";
 import { ProjectTools } from "./ProjectTools";
 import { ProjectBoard } from "../projects/ProjectBoard";
+import { SuggestedItems } from "../planner/SuggestedItems";
+import { cancelSuggested } from "@/lib/suggested";
 import { ChatThread, EventSettings, EventTalk, ReceiptImport, SharePanel, SmartImport, SmartPlanner, TravelAssistant, prefetchEventTools } from "./lazyTools";
 import { myRole, seesAll, canLead } from "@/lib/project";
 import { Glyph, Icon, type IconName } from "../Icon";
@@ -168,6 +170,12 @@ export function EventWorkspace({ taskFocus,onTaskSaved, openBills,incoming,clear
       void row.offsetWidth;
       row.classList.add("row-saved");
     }, 280);
+  };
+  const cancelPlanned = (ids: string[]) => {
+    const { bundle: next, removed } = cancelSuggested(bundle, ids);
+    if (!removed) return;
+    onChange(next);
+    notify(removed === 1 ? "أُلغي البند المقترح" : `أُلغي ${removed} بنود مقترحة`);
   };
   const deleteItem = (id: string) => onChange({ ...bundle, items: bundle.items.filter((i) => i.id !== id) });
   const openNew = (categoryKey?: CategoryKey, draft: ItemDraft = {}) =>
@@ -327,6 +335,12 @@ export function EventWorkspace({ taskFocus,onTaskSaved, openBills,incoming,clear
               onChange({ ...bundle, items: [...bundle.items, ...items] });
               notify(items.length === 1 ? "أُضيف البند للميزانية" : `أُضيف ${items.length} بنود مخططة`);
             }}
+            onCancel={cancelPlanned}
+          />}
+          {!ro && <SuggestedItems
+            bundle={bundle}
+            onEdit={(item) => setEditing({ draft: item, isNew: false })}
+            onCancel={cancelPlanned}
           />}
           <SmartPlanner
             bundle={bundle}

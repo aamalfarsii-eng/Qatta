@@ -30,7 +30,8 @@ import { toLatinDigits } from "@/lib/phone";
 import type { OtpAuth } from "@/lib/storage";
 import { SmsCode } from "../auth/SmsCode";
 import { smsLoginEnabled } from "@/lib/smsFlag";
-import { alertsByEvent, dashboardAlerts, warrantyAlerts, type Alert, type WarrantyAlert } from "@/lib/alerts";
+import { alertsByEvent, contractWarranties, dashboardAlerts, warrantyAlerts, WARRANTY_WINDOW_DAYS, type Alert, type ContractWarranty, type WarrantyAlert } from "@/lib/alerts";
+import { isFresh } from "@/lib/eventsCache";
 import { getStorage } from "@/lib/storage";
 import { LEGACY_LOCAL_KEY, legacyExport, legacySummary, type LegacySummary } from "@/lib/legacyLocal";
 import { LangSwitch } from "../LangSwitch";
@@ -60,6 +61,9 @@ export function EventsDashboard({ openBills,
   onSectionChange,
   events,
   loading,
+  failed = false,
+  updating,
+  onRetry,
   mode,
   onOpen,
   onArchive,
@@ -90,6 +94,11 @@ export function EventsDashboard({ openBills,
   projectsTop?: ReactNode;
   events: EventSummary[];
   loading: boolean;
+  /** تعذّر التحميل ولا نسخة محفوظة: نقول ذلك بدل «لا توجد أحداث» */
+  failed?: boolean;
+  /** المعروض آخر نسخة محفوظة: تُحدَّث الآن، أو تعذّر تحديثها */
+  updating?: "now" | "failed";
+  onRetry?: () => void;
   mode: "cloud" | "local";
   onOpen: (id: string, focus?: TalkFocus) => void;
   /** أرشفة أو إرجاع (للمالك) */
@@ -179,7 +188,7 @@ export function EventsDashboard({ openBills,
         {showList && !loading && pool.length > 0 && (
           <EventFocus e={pool[at]} today={today} place={{ at, of: pool.length }} onOpen={() => openOne(pool[at].id)} onStep={pool.length > 1 ? step : undefined} />
         )}
-        {showList && !loading && !pool.length && (
+        {showList && !loading && !failed && !pool.length && (
           <p className="lede relative max-w-[34ch] px-5 pt-6 text-teal-100">
             {isHome
               ? "مصروف بيتك ومصاريفك المشتركة مع أهلك وربعك، شهراً بشهر."
@@ -211,8 +220,14 @@ export function EventsDashboard({ openBills,
         {shared && !loading && visibleEvents.length > 0 && (
           <SubTabs label="قائمة المصاريف المشتركة" tabs={archiveTabs} value={showArchive ? "archive" : "live"} onChange={(k) => setShowArchive(k === "archive")} />
         )}
-        {showList && !loading && !showArchive && <WarrantyCard owner={profile.id} openBills={openBills} />}
-        {showList && !loading && listed.length === 0 && !showArchive && (
+        {showList && !loading && !showArchive && <WarrantyCard owner={profile.id} openBills={openBills} projects={mode === "cloud" && projects ? live : NO_PROJECTS} onOpen={onOpen} />}
+        {showList && failed && (
+          <EmptyState art={<Mascot mood="hello" size={150} className="mx-auto" />} title="تعذّر تحميل القائمة">
+            <p>بياناتك محفوظة. تحقق من الاتصال ثم أعد المحاولة.</p>
+            <Button className="mx-auto mt-4 flex" onClick={onRetry}>إعادة المحاولة</Button>
+          </EmptyState>
+        )}
+        {showList && !loading && !failed && listed.length === 0 && !showArchive && (
           <EmptyState art={<Mascot mood="hello" size={150} className="mx-auto" />} title={EMPTY[listKind].title}>
             <p>{EMPTY[listKind].body}</p>
             <Button className="mx-auto mt-4 flex" onClick={() => setCreating(listKind)}>
@@ -225,6 +240,11 @@ export function EventsDashboard({ openBills,
           <section aria-label={LIST_TITLE[listKind]}>
             <h2 className="mb-2 flex items-baseline gap-1.5 px-1 font-display text-lg font-bold text-teal-900">
               {showArchive ? "الأرشيف" : LIST_TITLE[listKind]} <span className="num text-sm font-semibold text-ink-500">{listed.length}</span>
+              {updating && (
+                <span role="status" className="ms-auto font-sans text-xs font-semibold text-ink-500">
+                  {updating === "now" ? "جارٍ تحديث الأرقام…" : <button type="button" className="underline underline-offset-4" onClick={onRetry}>آخر نسخة محفوظة. تحديث</button>}
+                </span>
+              )}
             </h2>
             <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
               {listed.map((e, i) => (
@@ -1201,10 +1221,40 @@ function useWarranties(owner: string): WarrantyAlert[] {
   return list;
 }
 
-/** ضمانات قريبة الانتهاء: من الفواتير، فليس لها سطر في القائمة */
-function WarrantyCard({ owner, openBills }: { owner: string; openBills: () => void }) {
+const NO_PROJECTS: EventSummary[] = [];
+// ضمانات العقود تتغير نادرًا: طلب واحد يكفي عشر دقائق
+let contractRows: { owner: string; at: number; rows: Parameters<typeof contractWarranties>[0] } | null = null;
+
+/** ضمانات العقود المسجلة في ملفات المشاريع وتنتهي قريبًا */
+function useContractWarranties(owner: string, projects: EventSummary[]): ContractWarranty[] {
+  const [rows, setRows] = useState(() => (contractRows?.owner === owner ? contractRows.rows : []));
+  const any = projects.length > 0;
+  useEffect(() => {
+    const db = getSupabase();
+    if (!any || !db || (contractRows?.owner === owner && isFresh(contractRows.at, Date.now(), 600_000))) return;
+    let live = true;
+    const from = isoLocal(new Date());
+    const to = isoLocal(new Date(Date.now() + WARRANTY_WINDOW_DAYS * 86400000));
+    void db.from("project_records").select("id,event_id,title,contractor,warranty").in("kind", ["contract", "proof"]).gte("warranty", from).lte("warranty", to).order("warranty").limit(50).then(({ data }) => {
+      if (!data) return;
+      contractRows = { owner, at: Date.now(), rows: data };
+      if (live) setRows(data);
+    }, () => undefined);
+    return () => {
+      live = false;
+    };
+  }, [owner, any]);
+  return contractWarranties(rows, new Set(projects.map((p) => p.id)), isoLocal(new Date()));
+}
+
+/** ضمانات قريبة الانتهاء: من الفواتير في كل الأقسام، ومن عقود المشاريع في قسم المشاريع */
+function WarrantyCard({ owner, openBills, projects, onOpen }: { owner: string; openBills: () => void; projects: EventSummary[]; onOpen: (id: string) => void }) {
   const prefs = useAlertPrefs();
-  const warranties = useWarranties(owner).filter(() => prefs.warranty);
+  const contracts = useContractWarranties(owner, projects);
+  const warranties = [
+    ...contracts.map((c) => ({ key: c.id, days: c.days, until: c.until, name: c.title, by: [c.contractor, projects.find((p) => p.id === c.eventId)?.name].filter(Boolean).join(" · "), open: () => onOpen(c.eventId) })),
+    ...useWarranties(owner).map((w) => ({ key: w.billId + w.product + w.until, days: w.days, until: w.until, name: w.product, by: w.vendor, open: openBills })),
+  ].filter(() => prefs.warranty).sort((a, b) => a.days - b.days);
   if (!warranties.length) return null;
   const wShown = warranties.slice(0, 4);
   return (
@@ -1214,11 +1264,11 @@ function WarrantyCard({ owner, openBills }: { owner: string; openBills: () => vo
       </h2>
       <ul className="divide-y divide-saffron-500/20">
         {wShown.map((w) => (
-          <li key={w.billId + w.product + w.until}>
-            <button type="button" onClick={() => { openBills(); window.scrollTo(0, 0); }} className="press flex min-h-11 w-full items-center justify-between gap-3 py-2 text-start text-sm">
+          <li key={w.key}>
+            <button type="button" onClick={() => { w.open(); window.scrollTo(0, 0); }} className="press flex min-h-11 w-full items-center justify-between gap-3 py-2 text-start text-sm">
               <span className="min-w-0">
                 <b className="block text-saffron-800">{w.days === 0 ? "ينتهي الضمان اليوم" : `ينتهي الضمان بعد ${w.days} ${w.days === 1 ? "يوم" : w.days <= 10 ? "أيام" : "يومًا"}`}</b>
-                <span className="block truncate text-xs text-ink-700">{w.product}{w.vendor ? " · " + w.vendor : ""}</span>
+                <span className="block truncate text-xs text-ink-700">{w.name}{w.by ? " · " + w.by : ""}</span>
               </span>
               <bdi className="num shrink-0 text-xs text-ink-700">{w.until}</bdi>
             </button>
