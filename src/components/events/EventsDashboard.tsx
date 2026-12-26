@@ -8,6 +8,8 @@ import type { EventBundle, EventSummary, EventType, Profile } from "@/types/budg
 import { EVENT_TYPE_ICONS, EVENT_TYPE_LABELS, SUPPORTED_CURRENCIES } from "@/types/budget";
 import type { NewEventInput } from "@/lib/factory";
 import { ChangePasswordForm } from "../auth/ChangePassword";
+import { RecoveryEmail } from "../auth/EmailRecovery";
+import type { EmailRecovery } from "@/lib/emailRecovery";
 import { ThemePicker } from "../theme/ThemePicker";
 import { BiometricSettings } from "../auth/BiometricSettings";
 import { formatAmount, formatDate, formatMoney, parseAmountInput } from "@/lib/format";
@@ -67,6 +69,7 @@ export function EventsDashboard({ openBills,
   isAdmin = false,
   onChangePassword,
   otp,
+  recovery,
   onPasswordChanged,
   onRename,
   onExport,
@@ -100,6 +103,8 @@ export function EventsDashboard({ openBills,
   onChangePassword: (current: string, next: string) => Promise<void>;
   /** الدخول برسالة: ربط الرقم بالحساب الحالي */
   otp?: OtpAuth;
+  /** بريد استعادة الرمز السري */
+  recovery?: EmailRecovery;
   onPasswordChanged?: () => void;
   onRename: (name: string) => Promise<void>;
   /** تنزيل نسخة JSON من كل الأحداث والمشاريع التي يراها المستخدم */
@@ -297,6 +302,7 @@ export function EventsDashboard({ openBills,
             isAdmin={isAdmin}
             canFeedback={mode === "cloud"}
             canSms={!!otp && smsLoginEnabled()}
+            recovery={recovery}
             onPick={setAccount}
             onSignOut={() => {
               setAccount(null);
@@ -319,6 +325,7 @@ export function EventsDashboard({ openBills,
             }}
           />
         )}
+        {account === "email" && recovery && <RecoveryEmail recovery={recovery} />}
         {account === "sms" && otp && <SmsLink otp={otp} phone={profile.phoneNormalized} />}
         {account === "delete" && otp && onDeleteAccount && <DeleteAccount otp={otp} phone={profile.phoneNormalized} onDelete={onDeleteAccount} />}
         {account === "name" && <RenameForm current={profile.displayName} onSubmit={onRename} onDone={() => setAccount("menu")} />}
@@ -776,7 +783,7 @@ function NewEventForm({ onSubmit, kind }: { kind: NewKind; onSubmit: (input: New
   );
 }
 
-type AccountView = "menu" | "theme" | "password" | "name" | "feedback" | "sms" | "delete" | "alerts" | "insights" | "bio";
+type AccountView = "menu" | "email" | "theme" | "password" | "name" | "feedback" | "sms" | "delete" | "alerts" | "insights" | "bio";
 
 /** ربط رقم الجوال بالحساب حتى يصير الدخول برسالة إلى نفس البيانات */
 function SmsLink({ otp, phone }: { otp: OtpAuth; phone: string }) {
@@ -871,11 +878,15 @@ function DeleteAccount({ otp, phone, onDelete }: { otp: OtpAuth; phone: string; 
     </div>
   );
 }
-const ACCOUNT_TITLES: Record<AccountView, string> = { menu: "حسابي", theme: "المظهر", password: "تغيير الرمز السري", name: "تعديل الاسم", feedback: "اقترح علينا", sms: "الدخول برسالة SMS", delete: "حذف الحساب", alerts: "التنبيهات", insights: "التحليل الذكي", bio: "القفل بالبصمة" };
+const ACCOUNT_TITLES: Record<AccountView, string> = { menu: "حسابي", theme: "المظهر", password: "تغيير الرمز السري", name: "تعديل الاسم", feedback: "اقترح علينا", sms: "الدخول برسالة SMS", email: "بريد الاستعادة", delete: "حذف الحساب", alerts: "التنبيهات", insights: "التحليل الذكي", bio: "القفل بالبصمة" };
 
-function AccountMenu({ profile, isAdmin, canFeedback, canSms, onPick, onSignOut, onExport, onDeleteAccount }: { profile: Profile; isAdmin: boolean; canFeedback: boolean; canSms: boolean; onPick: (v: AccountView) => void; onSignOut: () => void; onExport?: () => Promise<void>; onDeleteAccount?: () => Promise<void> }) {
+function AccountMenu({ profile, isAdmin, canFeedback, canSms, recovery, onPick, onSignOut, onExport, onDeleteAccount }: { profile: Profile; isAdmin: boolean; canFeedback: boolean; canSms: boolean; recovery?: EmailRecovery; onPick: (v: AccountView) => void; onSignOut: () => void; onExport?: () => Promise<void>; onDeleteAccount?: () => Promise<void> }) {
   const row = "press flex w-full items-center gap-3 px-4 py-3.5 text-start text-sm font-semibold hover:bg-surface/60";
   const [exporting, setExporting] = useState(false);
+  const [canEmail, setCanEmail] = useState(false);
+  useEffect(() => {
+    void recovery?.ready().then(setCanEmail);
+  }, [recovery]);
   return (
     <div className="space-y-4">
       <div className="hero-bg flex items-center gap-3 rounded-[20px] p-4 text-white">
@@ -927,6 +938,12 @@ function AccountMenu({ profile, isAdmin, canFeedback, canSms, onPick, onSignOut,
           <button className={row} onClick={() => onPick("sms")}>
             <IconChip name="key" size={18} className="sm" />
             <span className="flex-1">الدخول برسالة SMS</span>
+          </button>
+        )}
+        {canEmail && (
+          <button className={row} onClick={() => onPick("email")}>
+            <IconChip name="key" size={18} className="sm" />
+            <span className="flex-1">بريد الاستعادة</span>
           </button>
         )}
         {canFeedback && (

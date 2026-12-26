@@ -27,6 +27,7 @@ import { myTasksFromBundles,visibleTasks,myRole,seesAll,projectProgress,isOverdu
 import { latestMonthKey, activeParticipants, itemMonthKey } from "./monthly.ts";
 import { nowIso, uuid } from "./ids.ts";
 import { looksLikePhone, normalizePhone } from "./phone.ts";
+import { emailRecovery, type EmailRecovery } from "./emailRecovery.ts";
 import { saveDiff } from "./merge.ts";
 import { toPublicBundle } from "./privacy.ts";
 import { OtpError, isAlreadyRegistered, otpError, saudiMobile } from "./otp.ts";
@@ -119,6 +120,8 @@ export interface StorageAdapter {
   sharedDeleteItem(token: string, itemId: string): Promise<void>;
   /** الدخول برمز SMS (السحابة فقط) */
   otp?: OtpAuth;
+  /** استعادة الرمز السري بالبريد (السحابة فقط) */
+  recovery?: EmailRecovery;
 }
 
 export interface OtpAuth {
@@ -848,6 +851,8 @@ class SupabaseAdapter implements StorageAdapter {
     const p = this.smsProof;
     return !!p && Date.now() - p.at < RESET_WINDOW_MS && p.user === (await this.uid());
   }
+
+  readonly recovery = emailRecovery(this.sb);
 
   readonly otp: OtpAuth = {
     send: async (phone, create, displayName) => {

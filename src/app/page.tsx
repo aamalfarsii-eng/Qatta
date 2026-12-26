@@ -664,6 +664,7 @@ export default function Home() {
           isAdmin={isAdmin}
           onChangePassword={(cur, next) => storage.changePassword(cur, next)}
           otp={storage.otp}
+          recovery={storage.recovery}
           onPasswordChanged={() => notify("تم تغيير الرمز السري")}
           onDeleteAccount={storage.mode === "cloud" && storage.deleteAccount ? async () => {
             await storage.deleteAccount!();
