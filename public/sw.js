@@ -50,13 +50,17 @@ self.addEventListener("fetch", (e) => {
   }
 });
 
-// إشعارات الجهاز: تُعرض ما لم يكن التطبيق مفتوحًا أمام المستخدم، والضغط يفتح الحدث
+// إشعارات الجهاز: تُعرض ما لم يكن التطبيق مفتوحًا أمام المستخدم، والضغط يفتح الحدث.
+// سفاري يسحب الإذن إذا وصل إشعار ولم يُعرض، فنعرضه فيه دائمًا.
+const SAFARI = /AppleWebKit/.test(self.navigator?.userAgent || "") && !/Chrome|Chromium|Edg/.test(self.navigator.userAgent);
+const appWindow = (list) => list.find((c) => { const u = new URL(c.url); return u.origin === self.location.origin && u.pathname === "/"; });
+
 self.addEventListener("push", (e) => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch { d = { body: e.data ? e.data.text() : "" }; }
   e.waitUntil(
     self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((list) => {
-      if (list.some((c) => c.visibilityState === "visible" && c.focused)) return;
+      if (!SAFARI && !d.always && list.some((c) => c.visibilityState === "visible" && c.focused)) return;
       return self.registration.showNotification(d.title || "حسبة", {
         body: d.body || "", tag: d.tag || undefined, renotify: !!d.tag, icon: "/icon-192.png", badge: "/icon-192.png",
         dir: "auto", data: { url: d.url || "/" },
@@ -65,14 +69,30 @@ self.addEventListener("push", (e) => {
   );
 });
 
+// نطلب من الصفحة المفتوحة فتح الحدث بنفسها حتى تحفظ ما بيد المستخدم. وإن لم ترد (نسخة قديمة) ننقلها
+const askPage = (client, url) => new Promise((done) => {
+  const ch = new MessageChannel();
+  const timer = setTimeout(() => done(false), 1500);
+  ch.port1.onmessage = () => { clearTimeout(timer); done(true); };
+  client.postMessage({ type: "qatta-open", url }, [ch.port2]);
+});
+
 self.addEventListener("notificationclick", (e) => {
   e.notification.close();
   const url = new URL((e.notification.data && e.notification.data.url) || "/", self.location.origin).href;
   e.waitUntil(
-    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((list) => {
-      const same = list.find((c) => new URL(c.url).origin === self.location.origin);
-      if (same) return same.navigate(url).then((c) => (c || same).focus()).catch(() => same.focus());
-      return self.clients.openWindow(url);
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(async (list) => {
+      const same = appWindow(list);
+      if (!same) return self.clients.openWindow(url);
+      const client = (await same.focus().catch(() => null)) || same;
+      if (url === new URL("/", self.location.origin).href || (await askPage(client, url))) return;
+      return client.navigate(url).catch(() => {});
     }),
   );
+});
+
+// المتصفح جدّد الاشتراك: نشترك بنفس المفتاح، والتطبيق يحفظ العنوان الجديد عند أول فتح
+self.addEventListener("pushsubscriptionchange", (e) => {
+  const key = e.oldSubscription?.options?.applicationServerKey;
+  if (!e.newSubscription && key) e.waitUntil(self.registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key }).catch(() => {}));
 });

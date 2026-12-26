@@ -15,6 +15,7 @@ export const PROTECTED_KEYS = new Set([
   "qatta-fx-cache", // آخر أسعار صرف لاستخدامها دون إنترنت
   "qatta:lang", // لغة الواجهة
   "qatta:alert-prefs", // إعدادات التنبيهات
+  "qatta:push-user", // الحساب الذي فعّل إشعارات هذا الجهاز
 ]);
 
 const SEEN_PREFIX = "qatta-plan-seen-";

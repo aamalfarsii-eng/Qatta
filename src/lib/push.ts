@@ -7,11 +7,32 @@ const EN_KIND: Record<string, string> = {
   suggestion: "New suggestion", suggestion_status: "Suggestion update", feedback_status: "Feedback update",
 };
 
+/** ما يفتحه الضغط: المحادثة أو الاقتراحات داخل الحدث، كما يفعل جرس التنبيهات */
+const TALK: Record<string, "chat" | "ideas" | "dm"> = {
+  message: "chat", mention: "chat", announcement: "chat", comment: "chat", dm: "dm", suggestion: "ideas", suggestion_status: "ideas",
+};
+export function pushTarget(url: string): { event: string; talk?: "chat" | "ideas" | "dm" } | null {
+  const q = new URL(url, "https://x.invalid").searchParams;
+  const event = q.get("event"), talk = q.get("talk");
+  if (!event) return null;
+  return talk === "chat" || talk === "ideas" || talk === "dm" ? { event, talk } : { event };
+}
+
+/** خوادم إشعارات المتصفحات المعروفة فقط: العنوان يأتي من جهاز المستخدم، فلا نرسل طلبًا لأي مكان آخر */
+const PUSH_HOSTS = [".googleapis.com", ".google.com", ".push.apple.com", ".notify.windows.com", ".mozilla.com"];
+export function pushEndpointOk(endpoint: string): boolean {
+  try {
+    const u = new URL(endpoint);
+    return u.protocol === "https:" && !u.port && PUSH_HOSTS.some((h) => u.hostname.endsWith(h));
+  } catch { return false; }
+}
+
 /** نص الإشعار: عنوان التنبيه كما كتبته قاعدة البيانات، وللجهاز الإنجليزي عنوان عام حسب النوع ثم النص العربي */
 export function pushMessage(job: PushJob, lang: string) {
   const title = (lang === "en" ? EN_KIND[job.kind] ?? "Hisba" : job.title || "حسبة").slice(0, 120);
   const body = (lang === "en" ? [job.title, job.body].filter(Boolean).join(" · ") : job.body).slice(0, 240);
-  return { title, body, url: job.event_id ? `/?event=${job.event_id}` : "/", tag: job.event_id ?? job.kind };
+  const talk = TALK[job.kind];
+  return { title, body, url: job.event_id ? `/?event=${job.event_id}${talk ? "&talk=" + talk : ""}` : "/", tag: job.event_id ?? job.kind };
 }
 
 /** مفتاح VAPID العام بصيغة base64url إلى بايتات */
@@ -36,33 +57,91 @@ export async function pushState(): Promise<PushState> {
   return sub ? "on" : "off";
 }
 
+/** الحساب الذي فعّل الإشعارات على هذا الجهاز */
+export const PUSH_USER_KEY = "qatta:push-user";
+const remember = (user: string | null) => { try { if (user) localStorage.setItem(PUSH_USER_KEY, user); else localStorage.removeItem(PUSH_USER_KEY); } catch { /* التخزين ممنوع */ } };
+
+const sameKey = (sub: PushSubscription) => {
+  const have = sub.options?.applicationServerKey;
+  if (!have) return true;
+  const a = new Uint8Array(have), b = vapidKeyBytes(pushPublicKey());
+  return a.length === b.length && a.every((x, i) => x === b[i]);
+};
+const subscribe = (reg: ServiceWorkerRegistration) => reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: vapidKeyBytes(pushPublicKey()) });
+const save = async (db: SupabaseClient, sub: PushSubscription, lang: string) => {
+  const j = sub.toJSON();
+  return (await db.from("push_subscriptions").upsert(
+    { endpoint: sub.endpoint, p256dh: j.keys?.p256dh, auth: j.keys?.auth, lang: lang === "en" ? "en" : "ar" },
+    { onConflict: "endpoint" },
+  )).error;
+};
+
+/** يضمن اشتراكًا صالحًا بالمفتاح الحالي ومحفوظًا لهذا الحساب */
+async function ensure(db: SupabaseClient, reg: ServiceWorkerRegistration, lang: string) {
+  let sub = await reg.pushManager.getSubscription();
+  if (sub && !sameKey(sub)) { await sub.unsubscribe().catch(() => {}); sub = null; }
+  sub ??= await subscribe(reg);
+  let error = await save(db, sub, lang);
+  if (error?.code === "42501") {
+    // الاشتراك القديم لحساب آخر على نفس الجهاز: اشتراك جديد بعنوان جديد
+    await sub.unsubscribe().catch(() => {});
+    sub = await subscribe(reg);
+    error = await save(db, sub, lang);
+  }
+  return { sub, error };
+}
+
 /** يطلب الإذن ويشترك ويحفظ الجهاز في الحساب */
 export async function enablePush(db: SupabaseClient, lang: string): Promise<PushState> {
   const perm = await Notification.requestPermission();
   if (perm !== "granted") return perm === "denied" ? "denied" : "off";
-  const reg = (await navigator.serviceWorker.getRegistration()) ?? (await navigator.serviceWorker.register("/sw.js"));
-  await navigator.serviceWorker.ready;
-  const subscribe = () => reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: vapidKeyBytes(pushPublicKey()) });
-  const save = (sub: PushSubscription) => {
-    const j = sub.toJSON();
-    return db.from("push_subscriptions").upsert(
-      { endpoint: sub.endpoint, p256dh: j.keys?.p256dh, auth: j.keys?.auth, lang: lang === "en" ? "en" : "ar" },
-      { onConflict: "endpoint" },
-    );
-  };
-  let sub = (await reg.pushManager.getSubscription()) ?? (await subscribe());
-  let { error } = await save(sub);
-  if (error) {
-    // الاشتراك القديم لحساب آخر على نفس الجهاز: اشتراك جديد بعنوان جديد
-    await sub.unsubscribe().catch(() => {});
-    sub = await subscribe();
-    ({ error } = await save(sub));
-  }
+  if (!(await navigator.serviceWorker.getRegistration())) await navigator.serviceWorker.register("/sw.js");
+  const { sub, error } = await ensure(db, await navigator.serviceWorker.ready, lang);
   if (error) { await sub.unsubscribe().catch(() => {}); throw error; }
+  const { data } = await db.auth.getSession();
+  remember(data.session?.user.id ?? null);
   return "on";
 }
 
+/**
+ * عند كل فتح: المتصفح قد يجدد الاشتراك أو يسقطه، والخادم قد يحذفه، فتتوقف الإشعارات والواجهة تقول «مفعّلة».
+ * نعيد حفظه لصاحبه بصمت. وإن كان لحساب سابق على الجهاز نلغيه، حتى لا تصل رسائله لغيره.
+ */
+export async function syncPush(db: SupabaseClient, user: string, lang: string): Promise<void> {
+  const state = await pushState();
+  if (state !== "on" && state !== "off") return;
+  if (Notification.permission !== "granted") return;
+  const reg = await navigator.serviceWorker.getRegistration();
+  if (!reg) return;
+  let owner: string | null = null;
+  try { owner = localStorage.getItem(PUSH_USER_KEY); } catch { /* التخزين ممنوع */ }
+  if (owner === user) { await ensure(db, reg, lang); return; }
+  const sub = await reg.pushManager.getSubscription();
+  if (!sub) { if (owner) remember(null); return; }
+  if (!owner) {
+    // مشترك من قبل حفظ صاحب الاشتراك على الجهاز
+    const error = await save(db, sub, lang);
+    if (!error) return remember(user);
+    if (error.code !== "42501") return;
+  }
+  await sub.unsubscribe().catch(() => {});
+  remember(null);
+}
+
+/** يرسل إشعارًا تجريبيًا لهذا الجهاز عبر الخادم */
+export async function testPush(db: SupabaseClient, headers: Record<string, string>): Promise<"sent" | "gone" | "wait"> {
+  const sub = await (await navigator.serviceWorker.getRegistration())?.pushManager.getSubscription();
+  const token = (await db.auth.getSession()).data.session?.access_token;
+  if (!sub || !token) return "gone";
+  const res = await fetch("/api/push-test", { method: "POST", headers: { ...headers, "Content-Type": "application/json", Authorization: "Bearer " + token }, body: JSON.stringify({ endpoint: sub.endpoint }) });
+  if (res.ok) return "sent";
+  if (res.status === 410 || res.status === 404) return "gone";
+  if (res.status === 429) return "wait";
+  throw new Error("push test " + res.status);
+}
+
 export async function disablePush(db: SupabaseClient): Promise<PushState> {
+  remember(null);
   const reg = await navigator.serviceWorker.getRegistration();
   const sub = await reg?.pushManager.getSubscription();
   if (sub) {

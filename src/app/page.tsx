@@ -15,7 +15,7 @@ import { Sheet, useToast } from "@/components/ui";
 import { MascotLoader } from "@/components/art/Mascot";
 import { copyEventPlan,createEventBundle, touch, type NewEventInput } from "@/lib/factory";
 import { hasStoredSession, showSplash } from "@/lib/boot";
-import { signupBundle } from "@/lib/signupBundle";
+import { signupBundle, transferBundle } from "@/lib/signupBundle";
 import { shareToken } from "@/lib/ids";
 import { DEMO_KEY, type DemoDb } from "@/lib/demo";
 import { exitDemo, getDemoStorage, getStorage, summarize } from "@/lib/storage";
@@ -42,6 +42,9 @@ import {watchAutoTheme} from "@/lib/theme";
 import {outboxKey,acknowledgeOutbox,enqueue,isNetworkError,parseOutbox,type Outbox} from "@/lib/outbox";
 import {bundleChanged,mergeBundles} from "@/lib/merge";
 import {pushBack} from "@/lib/backStack";
+import {getSupabase} from "@/lib/supabase";
+import {getLang} from "@/lib/i18n";
+import {pushTarget,syncPush} from "@/lib/push";
 const DestinationReview=dynamic(()=>import("@/components/bills/DestinationReview"),{ssr:false});
 type SyncState = "idle" | "saving" | "saved" | "error" | "offline";
 
@@ -148,7 +151,8 @@ export default function Home() {
   useEffect(() => {
     if (!profile) return;
     const id = new URLSearchParams(window.location.search).get("event");
-    if (id) openEvent(id);
+    const to = pushTarget(window.location.search);
+    if (id) openEvent(id, to?.talk ? { view: to.talk } : undefined);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [profile]);
 
@@ -345,6 +349,37 @@ export default function Home() {
     }
   }
 
+  // الضغط على إشعار والتطبيق مفتوح: نحفظ ما بيد المستخدم ثم نفتح الحدث دون إعادة تحميل
+  const openPush = useRef<(url: string) => void>(() => undefined);
+  openPush.current = (url) => {
+    const to = pushTarget(url);
+    if (!to) return;
+    if (!profile || demo) {
+      if (!demo) window.history.replaceState(window.history.state, "", new URL(url).search);
+      return;
+    }
+    void flush().then(() => { showArchive(null); reviewBill(null); return openEvent(to.event, to.talk ? { view: to.talk } : undefined); });
+  };
+  useEffect(() => {
+    const sw = navigator.serviceWorker;
+    if (!sw) return;
+    const on = (e: MessageEvent) => {
+      if (e.data?.type !== "qatta-open" || typeof e.data.url !== "string") return;
+      e.ports[0]?.postMessage("ok");
+      openPush.current(e.data.url);
+    };
+    sw.addEventListener("message", on);
+    return () => sw.removeEventListener("message", on);
+  }, []);
+
+  // تجديد اشتراك الإشعارات بصمت لصاحب الحساب، وإلغاؤه إن بقي من حساب سابق على الجهاز
+  useEffect(() => {
+    const db = getSupabase();
+    if (!uid || storage.mode !== "cloud" || !db) return;
+    const t = setTimeout(() => void syncPush(db, uid, getLang()).catch(() => undefined), 3000);
+    return () => clearTimeout(t);
+  }, [uid, storage]);
+
   // الحدث الجديد يظهر مباشرة، والحفظ يكمل بالخلفية
   const createEvent = async (input: NewEventInput) => {
     if (!profile) return;
@@ -433,11 +468,10 @@ export default function Home() {
         notify("تحقق من الحساب وبيانات التجربة قبل النقل.");
         return;
       }
-      if (await storage.getBundle(id)) {
+      if (!(await transferBundle(storage, copy))) {
         notify("يوجد حدث بنفس المعرّف. لم نستبدل بياناته.");
         return;
       }
-      await storage.saveBundle(copy);
       sessionStorage.removeItem("qatta-created:" + id);
       if (!draftsFor(account).length) {
         sessionStorage.removeItem(draftKey);
@@ -446,7 +480,7 @@ export default function Home() {
       redrawDraft(n => n + 1);
       await refreshEvents(account);
       notify("تم نقل الحدث إلى حسابك.");
-    } catch { notify("تعذّر إكمال النقل. احتفظ بهذا التبويب وتحقق من قائمة الأحداث."); }
+    } catch { notify("لم يكتمل النقل. بياناتك محفوظة في هذا التبويب، فاضغط زر النقل مرة ثانية لإكماله."); }
     finally { setImporting(false); }
   }
   const enterDemo = () => {
