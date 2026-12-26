@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import type { CategoryKey, EventBundle, ExpenseItem, ScenarioKey } from "@/types/budget";
 import { CATEGORY_ICONS, CATEGORY_KEYS, CATEGORY_LABELS } from "@/types/budget";
-import { computeTotals, eventDays, unallocatedBudget } from "@/lib/accounting";
+import { computeTotals, eventDays, plannerRoom, fitsPlannerRoom } from "@/lib/accounting";
 import { formatMoney } from "@/lib/format";
 import { generateScenarios, scenarioToItems } from "@/lib/planner";
 import { AmountInput, Button, Card, Field, SectionTitle, cx } from "../ui";
@@ -19,7 +19,8 @@ export function SmartPlanner({ bundle, onApply }: { bundle: EventBundle; onApply
   const { event, items } = bundle;
   const cur = event.baseCurrency;
   const totals = computeTotals(bundle);
-  const suggested = event.budgetMode === "top_down" ? unallocatedBudget(bundle) : Math.max(0, totals.remainingBudget);
+  const [exceeded, setExceeded] = useState(false);
+  const suggested = event.budgetMode === "top_down" ? plannerRoom(bundle) : Math.max(0, totals.plannedBase - totals.actualTotal);
 
   const [budget, setBudget] = useState<number | null>(suggested || null);
   const [days, setDays] = useState<number | null>(eventDays(event.startDate, event.endDate));
@@ -38,8 +39,8 @@ export function SmartPlanner({ bundle, onApply }: { bundle: EventBundle; onApply
       <Card className="p-4">
         <SectionTitle hint="بدون إنترنت: نوزّع الميزانية المتبقية على الأيام ونقترح 3 سيناريوهات تتحول لبنود مخططة بضغطة واحدة">المساعد السريع</SectionTitle>
         <div className="grid grid-cols-2 gap-3">
-          <Field label={`الميزانية المتاحة (${cur})`} hint={event.budgetMode === "top_down" ? "غير الموزّع على بنود" : "المتبقي من المخطط"}>
-            <AmountInput value={budget} onCommit={setBudget} nullable placeholder="0" />
+          <Field label={`الميزانية المتاحة (${cur})`} hint={event.budgetMode === "top_down" ? "المتاح للتخطيط دون الاحتياطي" : "المتبقي من المخطط"}>
+            <AmountInput value={budget} onCommit={v => { setBudget(v); setExceeded(false); }} nullable placeholder="0" />
           </Field>
           <Field label="عدد الأيام">
             <AmountInput value={days} onCommit={(v) => setDays(v == null ? null : Math.max(1, Math.round(v)))} nullable placeholder="1" />
@@ -65,6 +66,7 @@ export function SmartPlanner({ bundle, onApply }: { bundle: EventBundle; onApply
         </div>
       </Card>
 
+      {exceeded && <p role="alert">المبلغ يتجاوز المتاح دون الاحتياطي. عدّل الميزانية أولًا.</p>}
       {(budget ?? 0) <= 0 ? (
         <p className="rounded-xl bg-sand-100 p-4 text-center text-sm text-ink-500">أدخل الميزانية المتاحة لعرض السيناريوهات.</p>
       ) : (
@@ -96,7 +98,7 @@ export function SmartPlanner({ bundle, onApply }: { bundle: EventBundle; onApply
                   </li>
                 ))}
               </ul>
-              <Button className="mt-4 w-full" variant={s.key === "balanced" ? "primary" : "secondary"} onClick={() => onApply(scenarioToItems(event, s))}>
+              <Button className="mt-4 w-full" variant={s.key === "balanced" ? "primary" : "secondary"} onClick={() => { const rows = scenarioToItems(event, s); if (fitsPlannerRoom(bundle, rows)) onApply(rows); else setExceeded(true); }}>
                 اعتماد كبنود مخططة
               </Button>
             </Card>

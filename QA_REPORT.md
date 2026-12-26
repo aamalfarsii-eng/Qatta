@@ -1,3 +1,6 @@
+## 26 ديسمبر 2026 | Q03: exclude emergency reserve from both trip planners
+Q03 نجح node --test tests/planner-reserve.test.ts في Node 24 على محرك الحساب الفعلي. ستة تحققات منها 690 مقبول و690.01 و1290 مرفوضان. لم يختبر العرض أو البناء.
+
 ## 26 ديسمبر 2026 | Q01: offer account-bound opt-in import of user-created demo events
 Q01 سبعة تحققات Node معزولة لتبديل المالك وتجديد رمز المشاركة وثبات الضيف والأصل ورفض حدث مفقود أو حساب آخر. لم يُختبر التسجيل الفعلي أو الحفظ الجزئي أو البناء.
 

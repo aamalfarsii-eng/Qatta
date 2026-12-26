@@ -655,3 +655,17 @@ export function settleParticipantShare(bundle: EventBundle, participantId: strin
   const { toCents, fromCents } = money(bundle.event.baseCurrency);
   return { ...r, amount: fromCents(transfers.reduce((a, t) => a + toCents(t.amount), 0)) };
 }
+
+/** Budget still available for new plans, excluding the emergency reserve. */
+export function plannerRoom(bundle: EventBundle): number {
+  const cur = bundle.event.baseCurrency;
+  const {sum,round2} = money(cur);
+  const allocated = sum(bundle.items.map(i => Math.max(itemPlannedBase(i,cur), itemActualBase(i,cur) ?? 0)));
+  return Math.max(0, round2(computeTotals(bundle).plannedBase - allocated));
+}
+
+export function fitsPlannerRoom(bundle: EventBundle, rows: ExpenseItem[]): boolean {
+  if (bundle.event.budgetMode !== "top_down" || !bundle.event.totalBudget) return true;
+  const cur = bundle.event.baseCurrency;
+  return money(cur).sum(rows.map(i => Math.max(itemPlannedBase(i,cur),itemActualBase(i,cur) ?? 0))) <= plannerRoom(bundle);
+}
