@@ -17,6 +17,7 @@ import { ReportHost } from "@/components/ReportHost";
 import { Interactions } from "@/components/motion";
 import { LiveTranslate } from "@/components/LiveTranslate";
 import { LANG_BOOT } from "@/lib/i18n";
+import { ENTRY_BOOT } from "@/lib/boot";
 
 // العناوين بخط المسيري (خط فني بروح المعارض)، والنص بـ IBM Plex Sans Arabic (مرتب ومتماسك)، والأرقام بـ Readex Pro
 
@@ -63,6 +64,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_BOOT }} />
         <script dangerouslySetInnerHTML={{ __html: LANG_BOOT }} />
+        <script dangerouslySetInnerHTML={{ __html: ENTRY_BOOT }} />
         <script dangerouslySetInnerHTML={{ __html: BIO_BOOT }} />
       </head>
       <body className="min-h-dvh antialiased">

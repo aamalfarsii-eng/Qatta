@@ -1,6 +1,7 @@
 // عميل Supabase — يُفعّل تلقائياً عند توفر مفاتيح البيئة، وإلا يعمل التطبيق محلياً.
 
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { AUTH_KEY } from "./boot.ts";
 
 /** تنظيف قيمة لُصقت في إعدادات الاستضافة: مسافات، أسطر، علامات تنصيص، أو "NAME=" ملصوق معها */
 export function cleanEnvValue(v: string | undefined): string {
@@ -28,7 +29,7 @@ export function getSupabase(): SupabaseClient | null {
   if (!isCloudEnabled()) return null;
   if (!client) {
     client = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
-      auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, storageKey: "qatta-auth" },
+      auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, storageKey: AUTH_KEY },
     });
   }
   return client;

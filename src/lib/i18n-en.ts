@@ -2503,6 +2503,7 @@ export const EN: Record<string, string> = {
   "المدن تتحدث من المسارات فوق.": "Cities update from the legs above.",
 
   // الاسترجاع وإدخال البند (26 ديسمبر)
+  "{0} (أنت)": "{0} (you)",
   "مبلغ مسترجع": "Refund",
   "مسترجع": "Refund",
   "المبلغ المسترجع": "Refund amount",
@@ -2566,13 +2567,13 @@ export const EN: Record<string, string> = {
   // الدخول
   "الحد الأدنى {0} خانات — احفظه، تحتاجه كل مرة تدخل": "At least {0} characters. Keep it safe, you need it every time you sign in",
   "\u2067الحد الأدنى {0} خانات\u2069": "At least {0} characters",
-  "نسيت الرمز السري؟": "Forgot your PIN?",
-  "إذا كان رقمك السعودي مربوطًا بحسابك، يمكنك الدخول برسالة تحقق دون تغيير الرمز السري. لن تُرسل رسالة حتى تطلبها.": "If your Saudi number is linked to your account, you can sign in with a text message without changing your PIN. No message is sent until you ask for it.",
+  "نسيت الرمز السري؟": "Forgot your password?",
+  "إذا كان رقمك السعودي مربوطًا بحسابك، يمكنك الدخول برسالة تحقق دون تغيير الرمز السري. لن تُرسل رسالة حتى تطلبها.": "If your Saudi number is linked to your account, you can sign in with a text message without changing your password. No message is sent until you ask for it.",
   "متابعة الدخول برسالة SMS": "Continue with a text message",
   "الحساب محلي ولا يدعم الاستعادة برسالة. لا تمسح بيانات المتصفح.": "This account lives on this device and can't be recovered by text message. Don't clear your browser data.",
   "الدخول برسالة متاح للأرقام السعودية المرتبطة فقط. لا تتوفر استعادة ذاتية لهذا الرقم حاليًا.": "Text message sign-in works for linked Saudi numbers only. Self-service recovery isn't available for this number yet.",
   "الدخول برسالة غير متاح حاليًا.": "Text message sign-in isn't available right now.",
-  "إذا حفظت الرمز في مدير كلمات المرور، ابحث عن حِسبة فيه. لا تشارك الرمز مع أحد.": "If you saved your PIN in a password manager, look for Hasba there. Don't share your PIN with anyone.",
+  "إذا حفظت الرمز في مدير كلمات المرور، ابحث عن حِسبة فيه. لا تشارك الرمز مع أحد.": "If you saved your password in a password manager, look for Hasba there. Don't share your password with anyone.",
   "فعّل القفل": "Turn on the lock",
   "حِسبة": "Hasba",
 

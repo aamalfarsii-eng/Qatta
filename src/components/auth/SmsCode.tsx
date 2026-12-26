@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { OtpAuth } from "@/lib/storage";
 import type { Profile } from "@/types/budget";
+import { earlyPhone } from "@/lib/boot";
 import { OTP_LENGTH, OtpError, cleanCode, clock, noteSend, noteSuccess, noteWrong, readLedger, saudiMobile, sendWait, type KeyValue } from "@/lib/otp";
 import { formatPhoneDisplay, toLatinDigits } from "@/lib/phone";
 import { Button, Field, TextInput } from "../ui";
@@ -49,6 +50,11 @@ export function SmsCode({
     const t = window.setInterval(() => setNow(Date.now()), 1000);
     return () => window.clearInterval(t);
   }, [wait]);
+
+  useEffect(() => {
+    const typed = earlyPhone();
+    if (typed && purpose === "login") setPhone(toLatinDigits(typed));
+  }, [purpose]);
 
   useEffect(() => {
     if (step === "code") codeRef.current?.focus();

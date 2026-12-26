@@ -14,6 +14,7 @@ import type { TalkFocus } from "@/lib/talkCore";
 import { Sheet, useToast } from "@/components/ui";
 import { MascotLoader } from "@/components/art/Mascot";
 import { copyEventPlan,createEventBundle, touch, type NewEventInput } from "@/lib/factory";
+import { hasStoredSession, showSplash } from "@/lib/boot";
 import { signupBundle } from "@/lib/signupBundle";
 import { shareToken } from "@/lib/ids";
 import { DEMO_KEY, type DemoDb } from "@/lib/demo";
@@ -92,7 +93,7 @@ export default function Home() {
   useEffect(() => {
     // مستخدم سبق له الدخول على هذا الجهاز: نبدأ تنزيل اللوحة بالتوازي مع استعادة الجلسة
     try {
-      if (Object.keys(window.localStorage).some(k => k.startsWith("sb-") || k === "qatta:v1:db")) {
+      if (hasStoredSession(window.localStorage)) {
         void import("@/components/events/EventsDashboard");
       }
     } catch {}
@@ -444,6 +445,7 @@ export default function Home() {
     }
     window.sessionStorage.setItem("qatta-demo", "1");
     setDashboardSection("events");
+    showSplash();
     setBooting(true);
     setStorage(getDemoStorage());
   };
@@ -496,15 +498,13 @@ export default function Home() {
     };
   }, [profile, demo, storage]);
 
-  if (booting) {
-    return (
-      <div className="hero-bg grid min-h-dvh place-items-center">
-        <BrandMark size={56} className="animate-pulse rounded-2xl" />
-      </div>
-    );
-  }
-
-  if (!profile) return <PhoneLogin key={loginMode} initialMode={loginMode} storage={storage} onSignedIn={setProfile} onRegistered={account => {
+  // شاشة الدخول جزء من HTML الأول. ENTRY_BOOT يقرر قبل الرسم: هي أو شاشة الانتظار (انظر lib/boot)
+  // أثناء التشغيل نمرر التخزين الأساسي حتى يطابق المتصفح ما جهّزه الخادم
+  if (booting || !profile) return <>
+    {booting && <div className="boot-splash hero-bg grid min-h-dvh place-items-center">
+      <BrandMark size={56} className="animate-pulse rounded-2xl" />
+    </div>}
+    <div className={booting ? "boot-login" : undefined}><PhoneLogin key={loginMode} initialMode={loginMode} storage={booting ? getStorage() : storage} onSignedIn={setProfile} onRegistered={account => {
     if (loginMode === "signup" && sessionStorage.getItem(draftKey) && !sessionStorage.getItem(ownerKey)) {
       sessionStorage.setItem(ownerKey, account.id);
       if (!draftsFor(account).length) {
@@ -513,7 +513,8 @@ export default function Home() {
       }
     }
     setProfile(account);
-  }} onDemo={enterDemo} />;
+  }} onDemo={enterDemo} /></div>
+  </>;
   if (verifyPhone && storage.otp) return <VerifyPhone otp={storage.otp} profile={profile} onVerified={() => setVerifyPhone(false)} onSignOut={() => void signOut()} />;
 
   return (

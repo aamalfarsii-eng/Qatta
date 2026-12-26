@@ -1,5 +1,6 @@
 "use client";
 
+import { clearEarlyPhone, earlyPhone } from "@/lib/boot";
 import { recoveryRoute } from "@/lib/recovery";
 import { Mascot } from "@/components/art/Mascot";
 import { BrandSignature } from "@/components/brand/BrandMark";
@@ -56,6 +57,12 @@ export function PhoneLogin({ storage, onSignedIn, onRegistered, onDemo, initialM
       if (c && c.code !== country) setCountry(c.code);
     }
   };
+
+  useEffect(() => {
+    const typed = earlyPhone();
+    if (typed) onPhone(typed);
+    clearEarlyPhone();
+  }, []);
 
   const submit = async () => {
     // نتحقق من الحقول بالترتيب الظاهر، ونعرض الخطأ تحت الحقل نفسه

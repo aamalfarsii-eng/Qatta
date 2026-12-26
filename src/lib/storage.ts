@@ -6,6 +6,7 @@
 // ============================================================
 
 import { dueInfo } from "./alerts.ts";
+import { LOCAL_DB_KEY } from "./boot.ts";
 import { DEMO_KEY, clearDemo, seedDemo } from "./demo.ts";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type {
@@ -194,7 +195,7 @@ interface LocalDb {
   secrets?: Record<string, { salt: string; hash: string }>;
 }
 
-const LOCAL_KEY = "qatta:v1:db";
+const LOCAL_KEY = LOCAL_DB_KEY;
 
 class LocalAdapter implements StorageAdapter {
   readonly mode = "local" as const;
