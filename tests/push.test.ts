@@ -4,7 +4,7 @@ import { createECDH, randomBytes } from "node:crypto";
 import * as webpush from "web-push";
 import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
-import { PUSH_RETURN_KEY, PUSH_USER_KEY, pushEndpointOk, pushMessage, pushTarget, syncPush, testPush, vapidKeyBytes } from "../src/lib/push.ts";
+import { PUSH_RETURN_KEY, PUSH_USER_KEY, pushEndpointOk, pushMessage, pushTarget, pushTrail, stepLine, syncPush, testPush, vapidKeyBytes } from "../src/lib/push.ts";
 
 test("نص الإشعار: العربي كما هو، والإنجليزي بعنوان عام، والرابط يفتح الحدث", () => {
   const job = { title: "أحمد في رحلة أبها", body: "وصلت الفاتورة", kind: "message", event_id: "e1" };
@@ -120,4 +120,16 @@ test("الإشعار التجريبي: لا نقول «وصل» إلا بعد أ
   assert.deepEqual(await run(410), ["gone", []]);
   assert.deepEqual(await run(429), ["wait", []]);
   assert.deepEqual(await run(502), ["error", []]);
+});
+
+test("سجل التجربة: آخر خمس خطوات قصيرة، ولا يُحفظ من المتصفح نص حر", () => {
+  const at = new Date("2026-12-27T01:02:03.456Z");
+  assert.deepEqual(pushTrail(undefined, "sent:201", at), ["2026-12-27T01:02:03 sent:201"]);
+  assert.deepEqual(pushTrail("x", "a", at), ["2026-12-27T01:02:03 a"]);
+  let t: string[] = []; for (let i = 0; i < 9; i++) t = pushTrail(t, "s" + i, at);
+  assert.deepEqual(t.map((x) => x.slice(20)), ["s4", "s5", "s6", "s7", "s8"]);
+  const line = stepLine("push:no", { permission: "granted", installed: true, standalone: false, browser: "Chrome/159", os: "Android/16.0.0", build: "abc", phone: "0500000000" });
+  assert.equal(line, "push:no perm=granted app=true standalone=false Chrome/159 Android/16.0.0 v=abc");
+  assert.ok(stepLine("<b>".repeat(99), { browser: "x y\n".repeat(999) }).length < 200);
+  assert.ok(stepLine("push:no", null).startsWith("push:no perm= "));
 });

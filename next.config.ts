@@ -4,6 +4,7 @@ const nextConfig: NextConfig = {
   reactStrictMode: true,
   serverExternalPackages:["tesseract.js"],
   poweredByHeader: false,
+  env: { NEXT_PUBLIC_BUILD: (process.env.VERCEL_GIT_COMMIT_SHA ?? process.env.NEXT_PUBLIC_BUILD ?? "").slice(0, 12) },
   // ترويسات أمان: منع تضمين الصفحات في إطارات خارجية، ومنع تخمين نوع الملفات، وتقليل المُرسَل في Referer
   async headers() {
     return [
