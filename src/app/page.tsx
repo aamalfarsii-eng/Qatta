@@ -14,6 +14,7 @@ import type { TalkFocus } from "@/lib/talkCore";
 import { useToast } from "@/components/ui";
 import { MascotLoader } from "@/components/art/Mascot";
 import { copyEventPlan,createEventBundle, touch, type NewEventInput } from "@/lib/factory";
+import { DEMO_KEY } from "@/lib/demo";
 import { exitDemo, getDemoStorage, getStorage, summarize } from "@/lib/storage";
 import { runHousekeeping } from "@/lib/housekeeping";
 import { clearPlanSnapshot, warmPlan } from "@/lib/planCache";
@@ -382,14 +383,34 @@ export default function Home() {
     }
   };
 
+  const draftKey = "qatta-demo-signup-draft";
   const enterDemo = () => {
+    const draft = sessionStorage.getItem(draftKey);
+    if (draft && !localStorage.getItem(DEMO_KEY)) {
+      localStorage.setItem(DEMO_KEY, draft);
+      sessionStorage.removeItem(draftKey);
+    }
     window.sessionStorage.setItem("qatta-demo", "1");
     setDashboardSection("events");
     setBooting(true);
     setStorage(getDemoStorage());
   };
 
-  const leaveDemo = (next: "signin" | "signup") => {
+  const leaveDemo = async (next: "signin" | "signup") => {
+    await flush();
+    if (next === "signup") {
+      try {
+        const raw = localStorage.getItem(DEMO_KEY);
+        if (!raw || sessionStorage.getItem(draftKey)) {
+          notify("تعذر حفظ التجربة مؤقتًا. بقيت بياناتك هنا.");
+          return;
+        }
+        sessionStorage.setItem(draftKey, raw);
+      } catch {
+        notify("لا توجد مساحة لحفظ التجربة مؤقتًا. بقيت بياناتك هنا.");
+        return;
+      }
+    }
     window.sessionStorage.removeItem("qatta-demo");
     exitDemo();
     setLoginMode(next);
@@ -437,8 +458,8 @@ export default function Home() {
     <>
       {demo && (
         <div role="status" className="sticky top-0 z-40 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 bg-saffron-100 px-4 py-2 text-center text-sm text-saffron-800" style={{ paddingTop: "max(env(safe-area-inset-top), 0.5rem)" }}>
-          <span>هذه بيانات تجريبية على جهازك فقط، وتُمسح عند الخروج.</span>
-          <button type="button" className="min-h-11 rounded-full bg-teal-700 px-4 font-semibold text-white" onClick={() => leaveDemo("signup")}>أنشئ حسابًا لحفظ بياناتك</button>
+          <span>عند التسجيل تبقى التجربة مؤقتًا في هذا التبويب فقط. ارجع عبر زر التجربة. الخروج يمسح التجربة.</span>
+          <button type="button" className="min-h-11 rounded-full bg-teal-700 px-4 font-semibold text-white" onClick={() => leaveDemo("signup")}>أنشئ حسابًا</button>
           <button type="button" className="min-h-11 px-2 font-semibold underline" onClick={() => leaveDemo("signin")}>خروج من التجربة</button>
         </div>
       )}
