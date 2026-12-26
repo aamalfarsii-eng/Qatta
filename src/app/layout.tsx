@@ -14,6 +14,7 @@ import { BiometricLock } from "@/components/auth/BiometricLock";
 import { BIO_BOOT } from "@/lib/biometric";
 import { DialogHost } from "@/components/DialogHost";
 import { ReportHost } from "@/components/ReportHost";
+import { FreshVersion } from "@/components/FreshVersion";
 import { Interactions } from "@/components/motion";
 import { LiveTranslate } from "@/components/LiveTranslate";
 import { LANG_BOOT } from "@/lib/i18n";
@@ -74,6 +75,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <DialogHost />
         <ReportHost />
         <Interactions />
+        <FreshVersion />
         <LiveTranslate />
         <BiometricLock />
       </body>

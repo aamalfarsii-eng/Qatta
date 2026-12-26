@@ -2,7 +2,7 @@ import * as webpush from "web-push";
 import { createClient } from "@supabase/supabase-js";
 import { cleanEnvValue } from "@/lib/supabase";
 import { LANG_HEADER } from "@/lib/i18n";
-import { pushEndpointOk } from "@/lib/push";
+import { pushEndpointOk, pushTrail, stepLine } from "@/lib/push";
 
 export const runtime = "nodejs";
 const recent = new Map<string, number>();
@@ -16,18 +16,25 @@ export async function POST(req: Request) {
   const priv = cleanEnvValue(process.env.VAPID_PRIVATE_KEY);
   if (!pub || !priv) return fail(503);
   try {
-    const { endpoint, seen, way, device } = JSON.parse((await req.text()).slice(0, 1500));
-    const report = typeof seen === "boolean";
+    const { endpoint, step, device } = JSON.parse((await req.text()).slice(0, 1500));
+    const report = typeof step === "string";
     if (!report && (typeof endpoint !== "string" || !pushEndpointOk(endpoint))) return fail(400);
-    const db = createClient(cleanEnvValue(process.env.NEXT_PUBLIC_SUPABASE_URL), cleanEnvValue(process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY), { auth: { persistSession: false, autoRefreshToken: false }, global: { headers: { Authorization: "Bearer " + token } } });
+    const anon = cleanEnvValue(process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY);
+    const db = createClient(cleanEnvValue(process.env.NEXT_PUBLIC_SUPABASE_URL), anon, { auth: { persistSession: false, autoRefreshToken: false }, global: { headers: { Authorization: "Bearer " + token } } });
     const user = (await db.auth.getUser(token)).data.user;
     if (!user) return fail(401);
+    // آخر خطوات التجربة تبقى في حساب صاحبها نفسه وبصلاحيته: نوع المتصفح والإذن فقط، بلا عنوان الجهاز
+    const keep = async (what: string) => {
+      const res = await fetch(cleanEnvValue(process.env.NEXT_PUBLIC_SUPABASE_URL) + "/auth/v1/user", {
+        method: "PUT", signal: AbortSignal.timeout(5000),
+        headers: { "Content-Type": "application/json", apikey: anon, Authorization: "Bearer " + token },
+        body: JSON.stringify({ data: { push_test: pushTrail(user.user_metadata?.push_test, what, new Date()) } }),
+      }).catch(() => null);
+      if (!res?.ok) console.error("push-trail", res?.status ?? "network");
+      return !!res?.ok;
+    };
     if (report) {
-      // هل ظهر الإشعار؟ نوع المتصفح والإذن فقط، بلا هوية ولا عنوان جهاز
-      const d = (device ?? {}) as Record<string, unknown>;
-      const word = (v: unknown) => String(v ?? "").replace(/[^\w/.-]/g, "").slice(0, 40);
-      console.warn("push-seen", `seen=${seen}`, `way=${word(way)}`, `permission=${word(d.permission)}`, `installed=${word(d.installed)}`, `standalone=${word(d.standalone)}`, `browser=${word(d.browser)}`);
-      return Response.json({ ok: 1 }, { headers: { "Cache-Control": "no-store" } });
+      return (await keep(stepLine(step, device))) ? Response.json({ ok: 1 }, { headers: { "Cache-Control": "no-store" } }) : fail(503);
     }
     const now = Date.now();
     for (const [k, v] of recent) if (v <= now) recent.delete(k);
@@ -40,10 +47,12 @@ export async function POST(req: Request) {
     const en = req.headers.get(LANG_HEADER) === "en";
     const message = { title: en ? "Hisba" : "حسبة", body: en ? "Notifications work on this device." : "الإشعارات تعمل على هذا الجهاز.", url: "/", tag: "test", always: true };
     try {
-      await webpush.sendNotification({ endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } }, JSON.stringify(message), { TTL: 600, urgency: "high", timeout: 8000 });
+      const sent = await webpush.sendNotification({ endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } }, JSON.stringify(message), { TTL: 600, urgency: "high", timeout: 8000 });
+      await keep("sent:" + sent.statusCode);
     } catch (e) {
       const code = (e as { statusCode?: number }).statusCode;
       console.error("push-test", code ?? (e as Error).name);
+      await keep("sent:" + (code ?? "failed"));
       return fail(code === 404 || code === 410 ? 410 : 502);
     }
     return Response.json({ sent: 1 }, { headers: { "Cache-Control": "no-store" } });

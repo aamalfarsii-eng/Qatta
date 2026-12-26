@@ -1,5 +1,6 @@
 // إشعارات الجهاز: نص الإشعار (يُستخدم في الخادم) واشتراك المتصفح (في الواجهة)
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { BUILD } from "./appVersion.ts";
 
 export interface PushJob { title: string; body: string; kind: string; event_id: string | null }
 const EN_KIND: Record<string, string> = {
@@ -149,28 +150,46 @@ async function freshWorker(reg: ServiceWorkerRegistration) {
   });
 }
 
-export interface PushDevice { permission: string; installed: boolean | null; standalone: boolean; browser: string }
+export interface PushDevice { permission: string; installed: boolean | null; standalone: boolean; browser: string; os: string; build: string }
 
 /**
  * ما يعرفه المتصفح عن عرض الإشعارات على هذا الجهاز، دون أي بيانات شخصية.
  * إن كانت حسبة مثبتة، يسلّم كروم الإشعار للتطبيق المثبت، وإذا كانت إشعارات التطبيق مقفلة اختفى دون أي خطأ.
  */
 export async function pushDevice(): Promise<PushDevice> {
-  const nav = navigator as Navigator & { getInstalledRelatedApps?: () => Promise<unknown[]> };
+  const nav = navigator as Navigator & { getInstalledRelatedApps?: () => Promise<unknown[]>; userAgentData?: { getHighEntropyValues(k: string[]): Promise<{ platform?: string; platformVersion?: string }> } };
   const apps = nav.getInstalledRelatedApps ? await nav.getInstalledRelatedApps().catch(() => null) : null;
+  const os = await nav.userAgentData?.getHighEntropyValues(["platformVersion"]).catch(() => null);
   return {
     permission: Notification.permission,
     installed: apps ? apps.length > 0 : null,
     standalone: matchMedia("(display-mode: standalone)").matches,
     browser: navigator.userAgent.match(/(?:SamsungBrowser|EdgA?|Chrome|Firefox|Version)\/\d+/)?.[0] ?? "",
+    os: os ? `${os.platform ?? ""}/${os.platformVersion ?? ""}` : "",
+    build: BUILD,
   };
 }
 
-/** يسجّل عند الخادم هل ظهر الإشعار لصاحب الجهاز، لنعرف السبب دون أن نسأله عن إعداداته */
-export async function reportPush(db: SupabaseClient, seen: boolean, way: "push" | "plain"): Promise<PushDevice> {
+const word = (v: unknown) => String(v ?? "").replace(/[^\w/.:-]/g, "").slice(0, 24);
+/** سطر الخطوة كما يُحفظ. الجواب يأتي من المتصفح، فلا يُحفظ منه إلا كلمات قصيرة */
+export function stepLine(step: string, device: unknown): string {
+  const d = (device && typeof device === "object" ? device : {}) as Record<string, unknown>;
+  return [word(step), "perm=" + word(d.permission), "app=" + word(d.installed), "standalone=" + word(d.standalone), word(d.browser), word(d.os), "v=" + word(d.build)].join(" ");
+}
+/** آخر خطوات التجربة. هذه البيانات تُحمل مع جلسة الدخول، فنبقيها قصيرة */
+export function pushTrail(old: unknown, what: string, at: Date): string[] {
+  const kept = Array.isArray(old) ? old.filter((x): x is string => typeof x === "string") : [];
+  return [...kept, at.toISOString().slice(0, 19) + " " + what].slice(-5).map((x) => x.slice(0, 200));
+}
+
+/** خطوة من التجربة: ما أكده الجهاز وحده، ثم جواب صاحبه عن الإشعار وعن المبسّط */
+export type PushStep = "device:shown" | "device:blocked" | "device:lost" | "push:yes" | "push:no" | "plain:yes" | "plain:no";
+
+/** يحفظ خطوة التجربة في حساب صاحبها، لنعرف السبب دون أن نسأله عن إعداداته. تعذّر الحفظ لا يوقف التجربة */
+export async function reportPush(db: SupabaseClient, step: PushStep): Promise<PushDevice> {
   const device = await pushDevice();
   const token = (await db.auth.getSession()).data.session?.access_token;
-  if (token) await fetch("/api/push-test", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + token }, body: JSON.stringify({ seen, way, device }) }).catch(() => {});
+  if (token) await fetch("/api/push-test", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + token }, body: JSON.stringify({ step, device }) }).catch(() => {});
   return device;
 }
 

@@ -1134,6 +1134,8 @@ function DevicePush() {
     setBusy(true); setErr(""); setAsk(null); setNote("نرسل الإشعار وننتظر وصوله لجوالك…");
     try {
       const r = await testPush(db, langHeaders(), getLang());
+      // قبل السؤال: يبقى عندنا ما أكده الجهاز حتى لو لم يجب صاحبه
+      if (r === "shown" || r === "blocked" || r === "lost") await reportPush(db, `device:${r}`);
       setNote("");
       if (r === "shown" && android) setAsk("push");
       else if (r === "shown") setNote("وصل الإشعار، وهو الآن في قائمة إشعارات جهازك.");
@@ -1148,10 +1150,10 @@ function DevicePush() {
     const way = ask!;
     setBusy(true); setAsk(null);
     try {
-      const device = await reportPush(db, seen, way);
+      const device = await reportPush(db, `${way}:${seen ? "yes" : "no"}`);
       if (seen) setNote(way === "push" ? "ممتاز، الإشعارات شغالة على هذا الجهاز." : "ظهر الإشعار المبسّط. سجّلنا ذلك، ونعدّل إشعارات حسبة لتظهر مثله.");
-      else if (device.installed) setErr("حسبة مثبتة كتطبيق على هذا الجوال، والمتصفح يسلّمه الإشعارات بدل أن يعرضها. افتح إعدادات الجوال ← التطبيقات ← حسبة ← الإشعارات، وفعّلها، ثم جرّب مرة ثانية.");
       else if (way === "push") { await plainNotification("حسبة", "إشعار مبسّط للتجربة."); setAsk("plain"); }
+      else if (device.installed) setErr("حسبة مثبتة كتطبيق على هذا الجوال، والمتصفح يسلّمه الإشعارات بدل أن يعرضها. افتح إعدادات الجوال ← التطبيقات ← حسبة ← الإشعارات، وفعّلها، ثم جرّب مرة ثانية.");
       else setErr("متصفحك يستلم الإشعار ولا يعرضه. سجّلنا تفاصيل المتصفح لنبحث عن السبب، ولا تحتاج لتغيير شيء الآن.");
     } catch { setErr("متصفحك رفض عرض الإشعار. تأكد أن الإشعارات مسموحة لهذا الموقع."); }
     finally { setBusy(false); }
