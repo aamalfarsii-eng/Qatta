@@ -1,14 +1,39 @@
-import nodemailer from "nodemailer";
 import { createClient } from "@supabase/supabase-js";
-import { codeMail, mailConfig, type MailPurpose } from "@/lib/mail";
+import { codeMail, keyShape, mailConfig, type MailConfig, type MailPurpose } from "@/lib/mail";
 import { cleanEnvValue } from "@/lib/supabase";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-/** هل صندوق الإرسال مضبوط؟ الواجهة لا تعرض الاستعادة بالبريد قبله */
-export function GET() {
-  return Response.json({ ready: !!mailConfig(process.env) });
+async function resend(cfg: MailConfig, body: unknown): Promise<{ ok: boolean; status: number; why: string }> {
+  const res = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${cfg.key}`, "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(10000),
+  });
+  const data = (await res.json().catch(() => null)) as { name?: string; message?: string } | null;
+  // نص الخطأ للسجل، بلا أي عنوان بريد
+  return { ok: res.ok, status: res.status, why: `${data?.name ?? ""}: ${(data?.message ?? "").replace(/\S+@\S+/g, "[email]").slice(0, 160)}` };
+}
+
+let checked: { ready: boolean; at: number } | null = null;
+
+/** هل المفتاح مضبوط ويقبله Resend؟ طلب ناقص لا يرسل شيئًا: المفتاح السليم يُرد عليه بنقص الحقول. الواجهة لا تعرض الاستعادة قبل ذلك */
+export async function GET() {
+  const cfg = mailConfig(process.env);
+  if (!cfg) return Response.json({ ready: false });
+  if (!checked || Date.now() - checked.at > (checked.ready ? 600_000 : 60_000)) {
+    try {
+      const r = await resend(cfg, {});
+      const ready = r.status === 429 || ((r.status === 422 || r.status === 400) && !/api.?key/i.test(r.why));
+      if (!ready) console.error("mail-hook check", r.status, r.why, keyShape(process.env.RESEND_API_KEY));
+      checked = { ready, at: Date.now() };
+    } catch {
+      checked = { ready: false, at: Date.now() };
+    }
+  }
+  return Response.json({ ready: checked.ready });
 }
 
 /** تستدعيه قاعدة البيانات عند إنشاء رمز. عنوان المستلم يُقرأ من القاعدة بالسرّ، ولا يأتي في الطلب */
@@ -26,13 +51,16 @@ export async function POST(req: Request) {
     if (error) return fail(error.code === "42501" ? 403 : 503);
     if (!job) return Response.json({ sent: 0 });
     const { to, purpose } = job as { to: string; purpose: MailPurpose };
-    const mailer = nodemailer.createTransport({ host: cfg.host, port: cfg.port, secure: cfg.secure, requireTLS: !cfg.secure, auth: { user: cfg.user, pass: cfg.pass }, connectionTimeout: 8000, socketTimeout: 10000 });
-    await mailer.sendMail({ from: { name: "حسبة", address: cfg.from }, to: { name: "", address: to }, ...codeMail(code, purpose) });
+    const sent = await resend(cfg, { from: `حسبة <${cfg.from}>`, to: [to], ...codeMail(code, purpose) });
+    if (!sent.ok) {
+      // السبب فقط في السجل، دون عنوان المستلم أو الرمز
+      console.error("mail-hook send", sent.status, sent.why, keyShape(process.env.RESEND_API_KEY));
+      return fail(502);
+    }
     return Response.json({ sent: 1 });
   } catch (e) {
     if (e instanceof SyntaxError) return fail(400);
-    // السبب فقط في السجل، دون عنوان المستلم أو الرمز
-    console.error("mail-hook", (e as { code?: string }).code ?? "error");
+    console.error("mail-hook", (e as Error).name);
     return fail(503);
   }
 }

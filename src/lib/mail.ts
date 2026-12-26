@@ -1,26 +1,18 @@
-// رسائل بريد الاستعادة: قراءة إعداد الإرسال ونص الرسالة. الإرسال نفسه في /api/mail-hook.
+// رسائل بريد الاستعادة عبر Resend: قراءة المفتاح ونص الرسالة. الإرسال نفسه في /api/mail-hook.
 
 export interface MailConfig {
-  host: string;
-  port: number;
-  secure: boolean;
-  user: string;
-  pass: string;
+  key: string;
   from: string;
 }
 
-const clean = (v: string | undefined) => (v ?? "").trim().replace(/^["'`]+|["'`]+$/g, "");
-
-/** إعداد الإرسال من الخادم، أو null قبل ضبطه (عندها لا تظهر الاستعادة بالبريد). RESEND_API_KEY وحده يكفي، وMAIL_* لأي خادم SMTP آخر */
+/** إعداد الإرسال من الخادم، أو null قبل ضبطه. يُستخرج المفتاح ولو لُصق معه اسم المتغير أو مسافات أو علامات */
 export function mailConfig(env: Record<string, string | undefined>): MailConfig | null {
-  const from = clean(env.MAIL_FROM) || "hello@allinlingo.com";
-  const key = clean(env.RESEND_API_KEY);
-  if (key) return { host: "smtp.resend.com", port: 465, secure: true, user: "resend", pass: key, from };
-  const [host, user, pass] = [clean(env.MAIL_HOST), clean(env.MAIL_USER), clean(env.MAIL_PASS)];
-  if (!host || !user || !pass) return null;
-  const port = Number(clean(env.MAIL_PORT)) || 587;
-  return { host, port, secure: port === 465, user, pass, from };
+  const key = env.RESEND_API_KEY?.match(/re_[A-Za-z0-9_-]{8,}/)?.[0];
+  return key ? { key, from: env.MAIL_FROM?.trim() || "hello@allinlingo.com" } : null;
 }
+
+/** وصف المفتاح للسجل دون كشفه */
+export const keyShape = (raw: string | undefined) => `length=${raw?.length ?? 0} re_=${/^re_/.test(raw ?? "")} plain=${/^re_[A-Za-z0-9_-]+$/.test(raw ?? "")}`;
 
 export type MailPurpose = "add" | "reset";
 
