@@ -40,6 +40,17 @@ export function otpError(raw: { message?: string; code?: string; status?: number
   return new OtpError("unknown", "تعذّر إكمال الطلب. حاول مرة ثانية.");
 }
 
+/** هل فُتحت هذه الجلسة برمز رسالة؟ (amr داخل رمز الجلسة، والخادم يتحقق منه مرة ثانية) */
+export function openedBySms(token: string): boolean {
+  try {
+    const part = token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+    const amr = JSON.parse(atob(part)).amr;
+    return Array.isArray(amr) && amr.some((m) => m?.method === "otp");
+  } catch {
+    return false;
+  }
+}
+
 /** الرقم مربوط بحساب آخر في Supabase (حساب رسالة مكرر فارغ غالباً) */
 export function isAlreadyRegistered(raw: { message?: string; code?: string } | null | undefined): boolean {
   return /already|registered|exists/i.test(`${raw?.code ?? ""} ${raw?.message ?? ""}`);

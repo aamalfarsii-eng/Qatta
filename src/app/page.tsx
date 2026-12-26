@@ -8,6 +8,7 @@ import { useCallback, useEffect, useRef, useState, useMemo } from "react";
 import type { EventBundle, EventSummary, Profile } from "@/types/budget";
 import { PhoneLogin } from "@/components/auth/PhoneLogin";
 import { VerifyPhone } from "@/components/auth/VerifyPhone";
+import { FirstSmsEntry } from "@/components/auth/FirstSmsEntry";
 import { smsLoginEnabled } from "@/lib/smsFlag";
 import type { DashboardSection } from "@/components/events/EventsDashboard";
 import type { TalkFocus } from "@/lib/talkCore";
@@ -589,11 +590,15 @@ export default function Home() {
 
   // حساب جديد لم يؤكد رقمه برسالة: نطلب التأكيد قبل اللوحة
   const [verifyPhone, setVerifyPhone] = useState(false);
+  // أول دخول برسالة لحساب قديم بالرمز السري: يختار صاحبه رمزًا جديدًا أو يبقي القديم
+  const [pinChoice, setPinChoice] = useState(false);
   useEffect(() => {
     setVerifyPhone(false);
+    setPinChoice(false);
     if (!profile || demo || !storage.otp || !smsLoginEnabled()) return;
     let live = true;
     storage.otp.needsVerify().then((v) => live && setVerifyPhone(v)).catch(() => undefined);
+    storage.otp.needsPinChoice().then((v) => live && setPinChoice(v)).catch(() => undefined);
     return () => {
       live = false;
     };
@@ -617,6 +622,7 @@ export default function Home() {
   }} onDemo={enterDemo} /></div>
   </>;
   if (verifyPhone && storage.otp) return <VerifyPhone otp={storage.otp} profile={profile} onVerified={() => setVerifyPhone(false)} onSignOut={() => void signOut()} />;
+  if (pinChoice && storage.otp) return <FirstSmsEntry otp={storage.otp} onDone={() => setPinChoice(false)} />;
 
   return (
     <>

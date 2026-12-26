@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {cleanCode,clock,isAlreadyRegistered,noteSend,noteSuccess,noteWrong,otpError,readLedger,saudiMobile,sendWait,MAX_SENDS_PER_HOUR,RESEND_SECONDS} from "../src/lib/otp.ts";
+import {cleanCode,clock,isAlreadyRegistered,noteSend,noteSuccess,noteWrong,openedBySms,otpError,readLedger,saudiMobile,sendWait,MAX_SENDS_PER_HOUR,RESEND_SECONDS} from "../src/lib/otp.ts";
 
 const mem=()=>{const m=new Map<string,string>();return{getItem:(k:string)=>m.get(k)??null,setItem:(k:string,v:string)=>{m.set(k,v)}}};
 
@@ -54,4 +54,11 @@ test("already-registered phone is detected for duplicate release",()=>{
 test("code cleaning and clock",()=>{
  assert.equal(cleanCode("١٢٣ 456x7"),"123456");
  assert.equal(clock(65),"1:05");
+});
+
+test("only a session opened by an SMS code may settle the old password",()=>{
+ const jwt=(p:object)=>"h."+Buffer.from(JSON.stringify(p)).toString("base64url")+".s";
+ assert.equal(openedBySms(jwt({amr:[{method:"otp",timestamp:1}]})),true);
+ assert.equal(openedBySms(jwt({amr:[{method:"password",timestamp:1}]})),false);
+ for(const t of [jwt({}),"","a.b.c"])assert.equal(openedBySms(t),false);
 });
