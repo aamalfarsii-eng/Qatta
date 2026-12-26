@@ -140,6 +140,7 @@ export function splitPayerUnits(item: ExpenseItem, units: number): Map<string, n
 /**
  * سبب عدم صلاحية البند للتسوية، أو null.
  * المبالغ المخصصة والدافعون المتعددون يجب أن يطابق مجموعهم المبلغ بعملة البند.
+ * في الاسترجاع (مبلغ سالب) تبقى الأنصبة والمبالغ موجبة، والإشارة يحملها مبلغ البند.
  */
 export function itemSplitIssue(item: ExpenseItem, participants: Participant[]): string | null {
   const ids = new Set(participants.map((p) => p.id));
@@ -150,7 +151,7 @@ export function itemSplitIssue(item: ExpenseItem, participants: Participant[]): 
     if (payers.length) {
       if (payers.some((p) => !ids.has(p.participantId))) return "أحد الدافعين لم يعد مشاركاً";
       const paid = payers.reduce((a, p) => a + toCents(Number(p.amount)), 0);
-      if (paid !== toCents(actual)) return "مجموع ما دفعه الدافعون لا يساوي المبلغ الفعلي";
+      if (paid !== Math.abs(toCents(actual))) return "مجموع ما دفعه الدافعون لا يساوي المبلغ الفعلي";
     } else if (item.paidByParticipantId && !ids.has(item.paidByParticipantId)) return "الدافع لم يعد مشاركاً";
   }
   const rule = item.splitRule;
@@ -164,7 +165,7 @@ export function itemSplitIssue(item: ExpenseItem, participants: Participant[]): 
     } else {
       const target = actual ?? item.plannedAmount;
       const total = weights.reduce((a, w) => a + toCents(w.weight), 0);
-      if (total !== toCents(target || 0)) return "مجموع المبالغ المحددة لا يساوي مبلغ البند";
+      if (total !== Math.abs(toCents(target || 0))) return "مجموع المبالغ المحددة لا يساوي مبلغ البند";
     }
   } else if (!includedParticipants(item, participants).length && (actual || item.plannedAmount)) return "كل المشاركين مستبعدون";
   return null;

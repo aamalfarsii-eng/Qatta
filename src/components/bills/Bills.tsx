@@ -3,6 +3,7 @@ import { billsCsv, billsPrintHtml } from "@/lib/billExport";
 import { cx } from "@/components/ui";
 import { Mascot } from "@/components/art/Mascot";
 import { ask } from "@/lib/dialog";
+import { t } from "@/lib/i18n";
 
 import {IconChip} from "../Icon";
 import BillReport from "./BillReport";
@@ -176,7 +177,7 @@ export default function Bills({owner,close,openEvent,events=[],current,initialFi
       const ps:Product[]=Array.isArray(r.products)?r.products.filter((p:Product)=>p.name).map((p:Product)=>localize({name:p.name,printed:p.printed,sku:p.sku||"",price:p.price||"",qty:qtyField(p.qty),serial:p.serial||"",until:p.until||""})):[];
       change({tax:r.tax!=null&&r.tax>0?String(r.tax):draft.tax,receipt:r.receipt||draft.receipt,vendor:r.vendor||draft.vendor,ref:r.invoiceNumber||(!local&&r.vendor==="مكتبة جرير"&&/^\d{4}$/.test(draft.ref)?"":draft.ref),date:r.date||draft.date,amount:r.amount!=null?String(r.amount):draft.amount,
         currency:SUPPORTED_CURRENCIES.find(c=>c===r.currency)||draft.currency,products:ps.length?ps:draft.products});
-      say(info+" · راجع البيانات وعدد المنتجات مع الأصل قبل الحفظ." + (!r.invoiceNumber?" لم يتضح الرقم الكامل.":"")+ (r.amount==null?" الإجمالي غير واضح.":"")+(!ps.length?" أضف المنتجات يدويًا.":"") + (!r.date?" لم يتضح تاريخ الشراء.":"")+(!r.currency?" لم تتضح العملة.":""));
+      say(t(info)+" · "+[t("راجع البيانات وعدد المنتجات مع الأصل قبل الحفظ."),!r.invoiceNumber&&t("لم يتضح الرقم الكامل."),r.amount==null&&t("الإجمالي غير واضح."),!ps.length&&t("أضف المنتجات يدويًا."),!r.date&&t("لم يتضح تاريخ الشراء."),!r.currency&&t("لم تتضح العملة.")].filter(Boolean).join(" "));
     },"تعذّرت القراءة التلقائية. الأصل ما زال مرفقًا. الصق نص الفاتورة أو أكمل يدويًا.");
   }
   async function save(){

@@ -7,6 +7,7 @@ import type { CategoryKey, EventBundle, ExpenseItem, ItemStatus } from "@/types/
 import { CATEGORY_ICONS, STATUS_LABELS } from "@/types/budget";
 import { computeCategoryBreakdown, computeItemSplits, itemActualBase, itemPlannedBase, toggleExclusion } from "@/lib/accounting";
 import { formatDate, formatMoney } from "@/lib/format";
+import { readEntry, refundPlan, signedAmount } from "@/lib/itemEntry";
 import { AmountInput, Badge, Button, Card, EmptyState, Field, Select, Sheet, cx } from "../ui";
 import { Glyph, Icon } from "../Icon";
 
@@ -131,7 +132,9 @@ function PayForm({
 }) {
   const participants = bundle.participants;
   const wasPaid = item.actualAmount != null;
-  const [amount, setAmount] = useState<number | null>(item.actualAmount ?? item.plannedAmount);
+  const entry = readEntry(item.actualAmount ?? item.plannedAmount);
+  const refund = entry.refund;
+  const [amount, setAmount] = useState<number | null>(entry.amount);
   const defaultPayer =
     item.paidByParticipantId ??
     (meParticipantId && participants.some((p) => p.id === meParticipantId) ? meParticipantId : participants.length === 1 ? participants[0].id : "");
@@ -143,14 +146,14 @@ function PayForm({
     <div className="space-y-4">
       <p className="font-semibold">{item.title}</p>
       <Field
-        label={`المبلغ المدفوع (${item.currency})`}
-        hint={item.plannedAmount > 0 && amount !== item.plannedAmount ? `المخطط ${formatMoney(item.plannedAmount, item.currency)}، والفرق يظهر في الميزانية.` : "نفس المبلغ المخطط. عدّله إذا اختلف."}
+        label={refund ? `المبلغ المسترجع (${item.currency})` : `المبلغ المدفوع (${item.currency})`}
+        hint={refund ? "اكتبه بدون علامة ناقص. يُخصم من إجمالي المصروف." : item.plannedAmount > 0 && amount !== item.plannedAmount ? `المخطط ${formatMoney(item.plannedAmount, item.currency)}، والفرق يظهر في الميزانية.` : "نفس المبلغ المخطط. عدّله إذا اختلف."}
       >
-        <AmountInput precision={digitsFor(item.currency)} value={amount} onCommit={setAmount} nullable ariaLabel="المبلغ المدفوع" className="h-12 text-lg" />
+        <AmountInput precision={digitsFor(item.currency)} value={amount} onCommit={setAmount} nullable ariaLabel={refund ? "المبلغ المسترجع" : "المبلغ المدفوع"} className="h-12 text-lg" />
       </Field>
       {participants.length > 0 && (
-        <Field label="مين دفع؟" hint="المبلغ والدافع يتحدثان في القطة والأرصدة عند الكل.">
-          <Select value={payer} onChange={(e) => setPayer(e.target.value)} aria-label="مين دفع">
+        <Field label={refund ? "مين استلم المبلغ؟" : "مين دفع؟"} hint={refund ? "المبلغ والمستلم يتحدثان في القطة والأرصدة عند الكل." : "المبلغ والدافع يتحدثان في القطة والأرصدة عند الكل."}>
+          <Select value={payer} onChange={(e) => setPayer(e.target.value)} aria-label={refund ? "مين استلم المبلغ" : "مين دفع"}>
             <option value="">اختر</option>
             {participants.map((p) => (
               <option key={p.id} value={p.id}>
@@ -167,11 +170,11 @@ function PayForm({
         onClick={() =>
           onSave({
             ...item,
-            actualAmount: amount,
+            actualAmount: amount == null ? null : signedAmount(amount, refund),
             status: "paid",
             paidByParticipantId: payer || null,
             // بند بلا خطة: المدفوع يصير هو المخطط حتى لا يظهر فرق وهمي
-            plannedAmount: item.plannedAmount > 0 ? item.plannedAmount : amount ?? 0,
+            plannedAmount: refund ? refundPlan(item.plannedAmount, null) : item.plannedAmount > 0 ? item.plannedAmount : amount ?? 0,
             updatedAt: stamp(),
           })
         }
@@ -235,7 +238,7 @@ function LedgerRow({
           <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-ink-500">
             {item.vendor && <span>{item.vendor}</span>}
             {phase && <span>· {phase.title}</span>}
-            {payer && item.actualAmount == null && <span>· دفعها {payer.displayName}</span>}
+            {payer && item.actualAmount == null && <span>· الدافع: {payer.displayName}</span>}
             {item.dueDate && <span className={overdue ? "font-medium text-over-600" : ""}>· استحقاق {formatDate(item.dueDate)}</span>}
             {excludedCount > 0 && <span>· مستبعد {excludedCount}</span>}
             {foreign && <span className="num">· 1 {item.currency} = {item.exchangeRate} {cur}</span>}
@@ -281,7 +284,7 @@ function LedgerRow({
             <PaidBox
               as={readOnly ? "div" : "button"}
               onClick={readOnly ? undefined : () => onPay?.(item)}
-              label={payer ? `دفعها ${payer.displayName}` : "المدفوع"}
+              label={item.actualAmount < 0 ? (payer ? `المستلم: ${payer.displayName}` : "مسترجع") : payer ? `الدافع: ${payer.displayName}` : "المدفوع"}
             >
               <span className={cx("num text-sm font-medium", itemVar != null && (itemVar > 0.0004 ? "n-down" : "n-up"))}>{formatMoney(item.actualAmount, item.currency)}</span>
               {itemVar != null && Math.abs(itemVar) > 0.0004 && (
@@ -307,7 +310,7 @@ function LedgerRow({
               value={item.actualAmount}
               nullable
               placeholder="—"
-              onCommit={(v) => update({ actualAmount: v, ...(v != null && item.status === "planned" ? { status: v >= item.plannedAmount ? ("paid" as const) : ("booked" as const) } : {}) })}
+              onCommit={(v) => update({ actualAmount: v, ...(v != null && item.status === "planned" ? { status: v < 0 || v >= item.plannedAmount ? ("paid" as const) : ("booked" as const) } : {}) })}
               className="h-9"
             />
           </div>

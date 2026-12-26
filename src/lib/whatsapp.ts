@@ -62,7 +62,7 @@ export function buildWhatsAppSummary(full: EventBundle, opts: { shareUrl?: strin
       const anyPaid = computeBalances(bundle).some((b) => b.paid > 0);
       lines.push(tr(anyPaid ? "✅ الحسابات مصفّاة" : "لا توجد مدفوعات مسجلة بعد"));
     } else {
-      for (const x of transfers) lines.push(tr("• {from} ← يحوّل {v} إلى {to}", { from: name(x.fromParticipantId), v: formatMoney(x.amount, cur), to: name(x.toParticipantId) }));
+      for (const x of transfers) lines.push(tr("• من {from} إلى {to}: {v}", { from: name(x.fromParticipantId), v: formatMoney(x.amount, cur), to: name(x.toParticipantId) }));
     }
   }
 

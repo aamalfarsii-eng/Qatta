@@ -51,7 +51,7 @@ export function MyBalanceCard({ bundle, meId, onOpenSettlement }: { bundle: Even
           ))}
           {inn.map((t) => (
             <li key={t.fromParticipantId}>
-              <b>{name(t.fromParticipantId)}</b> يحوّل لك <span className="num n-up font-bold">{formatMoney(t.amount, cur)}</span>
+              لك عند <b>{name(t.fromParticipantId)}</b> <span className="num n-up font-bold">{formatMoney(t.amount, cur)}</span>
             </li>
           ))}
         </ul>
