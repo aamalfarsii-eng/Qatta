@@ -34,3 +34,9 @@ export function isNetworkError(e: unknown, online = true): boolean {
   const msg = e instanceof Error ? e.message : String(e ?? "");
   return /failed to fetch|networkerror|load failed|network request failed|fetch failed|timeout|ERR_INTERNET|ERR_NETWORK/i.test(msg);
 }
+
+/** Do not acknowledge edits queued in another tab while the request was in flight. */
+export function acknowledgeOutbox(box: Outbox, id: string, sent: OutboxEntry | undefined): Outbox {
+  if (!sent || !box[id] || JSON.stringify(box[id]) !== JSON.stringify(sent)) return box;
+  return dequeue(box, id);
+}
