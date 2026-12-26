@@ -1,3 +1,6 @@
+## 26 ديسمبر 2026 | Q03: display final dashboard spend without animated rounding
+فحص نصي يؤكد تمرير s.spent.amount مباشرة إلى formatAmount. يلزم تحقق بصري من الانتقال والكسور.
+
 ## 26 ديسمبر 2026 | Q03: exclude emergency reserve from both trip planners
 Q03 نجح node --test tests/planner-reserve.test.ts في Node 24 على محرك الحساب الفعلي. ستة تحققات منها 690 مقبول و690.01 و1290 مرفوضان. لم يختبر العرض أو البناء.
 

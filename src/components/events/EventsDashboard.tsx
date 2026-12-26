@@ -15,7 +15,6 @@ import { DEFAULT_COUNTRY_CODE, formatPhoneDisplay, isValidPhone, normalizePhone 
 import { STUCK_PICK, contactsSupported, isNativeApp, parsePastedPeople, pickContacts, pickProblem, type PickedContact } from "@/lib/contacts";
 import { Mascot, MascotLoader } from "../art/Mascot";
 import { daysLabel, heroStats, sharedTotals } from "@/lib/heroStats";
-import { useCountUp } from "../motion";
 import { Badge, Button, canAutoFocus, Card, EmptyState, Field, Segmented, Select, Sheet, TextInput, cx } from "../ui";
 import { isoLocal } from "@/lib/quickDates";
 import { NotificationsBell } from "../talk/NotificationsBell";
@@ -1177,7 +1176,6 @@ function SharedSummary({ events }: { events: EventSummary[] }) {
 /** الرأس الحي: أرقام القائمة نفسها بدل صورة ثابتة، تعدّ عند الظهور */
 function HeroPulse({ events }: { events: EventSummary[] }) {
   const s = heroStats(events, isoLocal(new Date()));
-  const [spent] = useCountUp(s.spent?.amount ?? 0, 900);
   const chips: { k: string; label: ReactNode; tone?: "warn" | "live" }[] = [];
   if (s.ongoing) chips.push({ k: "on", label: <>الآن: <b className="font-semibold">{s.ongoing}</b></>, tone: "live" });
   else if (s.next) chips.push({ k: "next", label: <><b className="font-semibold">{s.next.name}</b> {daysLabel(s.next.days)}</> });
@@ -1193,7 +1191,7 @@ function HeroPulse({ events }: { events: EventSummary[] }) {
           <div className="min-w-0">
             <p className="text-xs text-white/70">مصروف حتى الآن</p>
             <p className="num truncate text-3xl font-semibold leading-none">
-              {formatAmount(Math.round(spent), s.spent.currency)}
+              {formatAmount(s.spent.amount, s.spent.currency)}
               <span className="ms-1 text-xs text-white/70">{currencySymbol(s.spent.currency)}</span>
             </p>
           </div>

@@ -1,3 +1,6 @@
+## 26 ديسمبر 2026 | Q03: display final dashboard spend without animated rounding
+Q03 أزيل عداد 900 مللي ثانية وتقريب المصروف إلى ريال صحيح من HeroPulse في الأحداث والمشاريع.
+
 ## 26 ديسمبر 2026 | Q03: exclude emergency reserve from both trip planners
 Q03 جزئي. المساعدان يستبعدان الاحتياطي ويتحققان قبل إضافة البنود في الميزانية الكلية المحددة. تخصم تجاوزات البنود الفعلية.
 
