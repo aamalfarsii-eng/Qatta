@@ -66,13 +66,13 @@ test("اشتراك بقي من حساب سابق على الجهاز يُلغى 
   d = device({ endpoint: "old", saveCode: () => "500" }); await d.run("u1"); assert.deepEqual([d.dropped, d.owner()], [[], undefined]);
 });
 
-function worker(pages: { url: string; replies?: boolean }[], ua = "Chrome AppleWebKit", blocked = false) {
+function worker(pages: { url: string; replies?: boolean }[], ua = "Chrome AppleWebKit", blocked = false, listed = 1) {
   const log: string[] = [], on: Record<string, (e: unknown) => void> = {};
   const list = pages.map((p) => ({ url: p.url, visibilityState: "visible", focused: true,
     focus() { log.push("focus"); return Promise.resolve(this); }, navigate: async (u: string) => { log.push("navigate " + u); },
     postMessage: (m: { url: string; type: string; ok?: boolean }, ports: { postMessage: (x: string) => void }[]) => { if (m.type === "qatta-push-test") return void log.push("told " + m.ok); log.push("ask " + m.url); if (p.replies) ports[0].postMessage("ok"); } }));
   const self = { location: { origin: "https://q.test" }, navigator: { userAgent: ua }, addEventListener: (k: string, f: (e: unknown) => void) => { on[k] = f; },
-    clients: { matchAll: async () => list, openWindow: async (u: string) => { log.push("open " + u); } }, registration: { showNotification: async (t: string) => { if (blocked) throw new Error("no permission"); log.push("show " + t); } } };
+    clients: { matchAll: async () => list, openWindow: async (u: string) => { log.push("open " + u); } }, registration: { showNotification: async (t: string) => { if (blocked) throw new Error("no permission"); log.push("show " + t); }, getNotifications: async () => Array(listed) } };
   class Channel { port1: { onmessage?: () => void } = {}; port2 = { postMessage: () => this.port1.onmessage?.() }; }
   runInNewContext(readFileSync(new URL("../public/sw.js", import.meta.url), "utf8"), { self, URL, MessageChannel: Channel, setTimeout: (f: () => void) => setTimeout(f, 5), clearTimeout, caches: {} });
   return async (kind: string, extra: object) => { let p: unknown; on[kind]({ waitUntil: (x: unknown) => { p = x; }, ...extra }); await p; return log; };
@@ -90,6 +90,7 @@ test("عرض الإشعار: لا يظهر والتطبيق أمام المست�
   assert.deepEqual(await worker(open)("push", push({ title: "a" })), []);
   assert.deepEqual(await worker(open)("push", push({ title: "a", always: true })), ["show a", "told true"]);
   assert.deepEqual(await worker(open, undefined, true)("push", push({ title: "a", always: true })), ["told false"]);
+  assert.deepEqual(await worker(open, undefined, false, 0)("push", push({ title: "a", always: true })), ["show a", "told false"], "قُبل ولم يظهر");
   assert.deepEqual(await worker(open, "iPhone AppleWebKit Safari")("push", push({ title: "a" })), ["show a"]);
   assert.deepEqual(await worker([])("push", push({ title: "a" })), ["show a"]);
 });

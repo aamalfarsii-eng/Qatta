@@ -68,7 +68,12 @@ self.addEventListener("push", (e) => {
       if (!d.always) return shown;
       // الإشعار التجريبي: نخبر الصفحة هل وصل وعُرض، فيعرف صاحبها أين المشكلة
       const tell = (ok) => list.forEach((c) => c.postMessage({ type: "qatta-push-test", ok }));
-      return shown.then(() => tell(true), () => tell(false));
+      // قبول المتصفح للإشعار لا يعني ظهوره: نتأكد أنه موجود فعلًا بين إشعارات الجهاز
+      const listed = async () => {
+        await new Promise((r) => setTimeout(r, 1000));
+        return SAFARI || (await self.registration.getNotifications({ tag: d.tag })).length > 0;
+      };
+      return shown.then(listed).then(tell, () => tell(false));
     }),
   );
 });
