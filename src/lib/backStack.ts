@@ -4,10 +4,13 @@
 type Entry = { id: string; close: () => void };
 const stack: Entry[] = [];
 let listening = false;
+// خطوات انقفلت نوافذها وفوقها خطوة أحدث: تبقى في تاريخ المتصفح فنتخطاها عند الوصول إليها
+const dead = new Set<string>();
 
 function onPop() {
   // الخطوة الحالية بعد الرجوع: كل نافذة فوقها انقفلت
   const here = (history.state as { hasbaBack?: string } | null)?.hasbaBack;
+  if (here && dead.delete(here)) return history.back();
   while (stack.length && stack[stack.length - 1].id !== here) {
     const top = stack.pop()!;
     try { top.close(); } catch { /* النافذة انقفلت أصلًا */ }
@@ -41,8 +44,17 @@ export function pushBack(close: () => void, eventPage = false): () => void {
     if (i < 0) return; // انقفلت بزر الرجوع
     stack.splice(i, 1);
     if ((history.state as { hasbaBack?: string } | null)?.hasbaBack === entry.id) history.back();
+    else dead.add(entry.id);
   };
 }
+
+/** ينتظر حتى يهدأ رجوع النوافذ التي انقفلت للتو، قبل فتح صفحة تسجّل خطوة جديدة */
+export const afterBack = () => new Promise<void>((resolve) => {
+  const finish = () => { window.removeEventListener("popstate", again); resolve(); };
+  let timer = setTimeout(finish, 200);
+  const again = () => { clearTimeout(timer); timer = setTimeout(finish, 50); };
+  window.addEventListener("popstate", again);
+});
 
 /** عدد النوافذ المسجّلة (للاختبار) */
 export const backDepth = () => stack.length;
