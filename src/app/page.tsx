@@ -6,6 +6,7 @@
 import { SHARE_IN_EVENT, takePendingShare } from "@/lib/native";
 import { parseExpenseText } from "@/lib/parseExpense";
 import { decodeZatcaQr } from "@/lib/zatcaQr";
+import { clearWidget } from "@/lib/widget";
 import { BrandMark } from "@/components/brand/BrandMark";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useMemo } from "react";
 import type { EventBundle, EventSummary, Profile } from "@/types/budget";
@@ -49,7 +50,7 @@ import {outboxKey,acknowledgeOutbox,enqueue,isNetworkError,parseOutbox,type Outb
 import {bundleChanged,mergeBundles} from "@/lib/merge";
 import {afterBack,pushBack} from "@/lib/backStack";
 import {getSupabase} from "@/lib/supabase";
-import {getLang} from "@/lib/i18n";
+import {getLang, t} from "@/lib/i18n";
 import {pushTarget,syncPush} from "@/lib/push";
 const DestinationReview=dynamic(()=>import("@/components/bills/DestinationReview"),{ssr:false});
 type SyncState = "idle" | "saving" | "saved" | "error" | "offline";
@@ -639,6 +640,7 @@ export default function Home() {
     listFor.current = null;
     setListState("empty");
     showArchive(null);receive(null);setProfile(null);
+    clearWidget(t("افتح حسبة لعرض ميزانيتك"), t("قطة سريعة"), t("امسح رمز"), getLang() !== "en");
     setEvents([]);
     setBundle(null);
     window.history.replaceState(window.history.state, "", "/");

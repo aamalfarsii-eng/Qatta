@@ -41,7 +41,8 @@ import { LEGACY_LOCAL_KEY, legacyExport, legacySummary, type LegacySummary } fro
 import { LangSwitch } from "../LangSwitch";
 import { disablePush, enablePush, plainNotification, pushState, reportPush, testPush, type PushState } from "@/lib/push";
 import { getSupabase } from "@/lib/supabase";
-import { getLang, langHeaders } from "@/lib/i18n";
+import { getLang, langHeaders, t as tr } from "@/lib/i18n";
+import { pushWidget } from "@/lib/widget";
 import { PLAN_ADD_EVENT } from "@/components/plan/planEvents";
 import { InsightsPanel } from "../insights/InsightsPanel";
 import { ALERT_KINDS, readAlertPrefs, writeAlertPrefs, type AlertPrefs } from "@/lib/alertPrefs";
@@ -411,6 +412,14 @@ function EventFocus({ e, today, place, onOpen, onStep }: { e: EventSummary; toda
   const st = e.projectStats;
   const f = focusFigure(e);
   const amount = (v: number) => formatAmount(v, e.baseCurrency);
+  // الودجت في أندرويد يعرض آخر حدث شفته هنا
+  const label = st?.restricted ? "إنجاز مهامي" : f.kind === "over" ? "فوق الميزانية" : f.kind === "left" ? "المتبقي من الميزانية" : "المصروف حتى الآن";
+  const shown = st?.restricted ? `${st.progress}٪` : formatMoney(f.amount, e.baseCurrency);
+  const pct = st?.restricted ? st.progress : f.pct;
+  const caption = st?.restricted || !e.plannedTotal ? tr(EVENT_TYPE_LABELS[e.type]) : tr("صرفتوا {a} من {b}", { a: amount(e.actualTotal), b: amount(e.plannedTotal) });
+  useEffect(() => {
+    pushWidget({ eventId: e.id, title: e.name, label: tr(label), amount: shown, caption, pct, over: f.kind === "over", rtl: getLang() !== "en", quick: tr("قطة سريعة"), scan: tr("امسح رمز"), empty: tr("افتح حسبة لعرض ميزانيتك") });
+  }, [e.id, e.name, label, shown, caption, pct, f.kind]);
   const common = {
     title: <span translate="no">{e.name}</span>,
     sub: <><span>{EVENT_TYPE_LABELS[e.type]}</span>{when && <><span aria-hidden>·</span><span>{when}</span></>}</>,
@@ -428,8 +437,8 @@ function EventFocus({ e, today, place, onOpen, onStep }: { e: EventSummary; toda
   return (
     <FocusCard
       {...common}
-      label={f.kind === "over" ? "فوق الميزانية" : f.kind === "left" ? "المتبقي من الميزانية" : "المصروف حتى الآن"}
-      value={formatMoney(f.amount, e.baseCurrency)}
+      label={label}
+      value={shown}
       over={f.kind === "over"}
       pct={f.pct}
       tiles={[

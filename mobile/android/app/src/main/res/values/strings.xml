@@ -14,4 +14,6 @@
     <string name="shortcut_quick_long">قسّم مبلغ بسرعة</string>
     <string name="shortcut_scan_short">امسح رمز</string>
     <string name="shortcut_scan_long">امسح رمز QR</string>
+    <string name="widget_empty">افتح حسبة لعرض ميزانيتك</string>
+    <string name="widget_description">المتبقي من ميزانية آخر حدث، وأزرار القطة السريعة والمسح</string>
 </resources>
