@@ -4,4 +4,10 @@
     <string name="title_activity_main">حسبة</string>
     <string name="package_name">com.allinlingo.hisba</string>
     <string name="custom_url_scheme">com.allinlingo.hisba</string>
+    <string name="shortcut_event_short">حدث جديد</string>
+    <string name="shortcut_event_long">رحلة أو مناسبة جديدة</string>
+    <string name="shortcut_project_short">مشروع جديد</string>
+    <string name="shortcut_project_long">مشروع جديد بمراحله</string>
+    <string name="shortcut_monthly_short">ميزانية الشهر</string>
+    <string name="shortcut_monthly_long">ميزانية شهرية جديدة</string>
 </resources>

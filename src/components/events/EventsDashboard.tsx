@@ -148,6 +148,16 @@ export function EventsDashboard({ openBills,
   // النوع اللي ننشئه الحين، و«اختيار» لما يكون الزر في الشهري (مصروف البيت)
   const [creating, setCreating] = useState<NewKind | "pick" | null>(null);
   const [account, setAccount] = useState<AccountView | null>(null);
+  // اختصارات أيقونة التطبيق: ?new=event|project|monthly يفتح نموذج الإنشاء مباشرة
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search);
+    const k = q.get("new");
+    if (k !== "event" && k !== "project" && k !== "monthly") return;
+    q.delete("new");
+    const rest = q.toString();
+    history.replaceState(history.state, "", window.location.pathname + (rest ? "?" + rest : "") + window.location.hash);
+    setCreating(k);
+  }, []);
   // البطاقة العلوية تعرض عنصرًا واحدًا. الأرشيف الفارغ لا يفرّغ الرأس
   const today = isoLocal(new Date());
   const pool = listed.length ? listed : live;

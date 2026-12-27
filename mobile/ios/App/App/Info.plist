@@ -50,6 +50,10 @@
 	<string>حسبة تستخدم Face ID لقفل التطبيق وفتحه لك أنت بس.</string>
 	<key>NSContactsUsageDescription</key>
 	<string>حسبة تقرأ جهات الاتصال عشان تختار المشاركين بسرعة.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>حسبة تستخدم الكاميرا لتصوير الفواتير والإيصالات.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>حسبة تختار صور الفواتير من ألبوم الصور.</string>
 	<key>UIViewControllerBasedStatusBarAppearance</key>
 	<true/>
 </dict>

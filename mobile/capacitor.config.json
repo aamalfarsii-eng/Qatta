@@ -13,6 +13,16 @@
   "plugins": {
     "SystemBars": {
       "style": "DARK"
+    },
+    "SplashScreen": {
+      "launchShowDuration": 1200,
+      "launchAutoHide": true,
+      "backgroundColor": "#112e52",
+      "showSpinner": false,
+      "androidScaleType": "CENTER_CROP"
     }
+  },
+  "ios": {
+    "backgroundColor": "#112e52"
   }
 }
