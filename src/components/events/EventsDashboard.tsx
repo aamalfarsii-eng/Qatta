@@ -1154,7 +1154,7 @@ function DevicePush() {
       if (seen) setNote(way === "push" ? "ممتاز، الإشعارات شغالة على هذا الجهاز." : "ظهر الإشعار المبسّط. سجّلنا ذلك، ونعدّل إشعارات حسبة لتظهر مثله.");
       else if (way === "push") { await plainNotification("حسبة", "إشعار مبسّط للتجربة."); setAsk("plain"); }
       else if (device.installed) setErr("حسبة مثبتة كتطبيق على هذا الجوال، والمتصفح يسلّمه الإشعارات بدل أن يعرضها. افتح إعدادات الجوال ← التطبيقات ← حسبة ← الإشعارات، وفعّلها، ثم جرّب مرة ثانية.");
-      else setErr("متصفحك يستلم الإشعار ولا يعرضه. سجّلنا تفاصيل المتصفح لنبحث عن السبب، ولا تحتاج لتغيير شيء الآن.");
+      else setErr("وصل الإشعار لجوالك، لكن الجوال أخفاه. افتح إعدادات الجوال ← الإشعارات ← المتصفح ← «فئات الإشعارات» (Notification categories)، وشغّل «المواقع» (Sites) وموقع حسبة تحتها، ثم جرّب مرة ثانية.");
     } catch { setErr("متصفحك رفض عرض الإشعار. تأكد أن الإشعارات مسموحة لهذا الموقع."); }
     finally { setBusy(false); }
   };
@@ -1187,12 +1187,12 @@ function DevicePush() {
       )}
       {state === "on" && android && (
         <details className="text-sm text-ink-700">
-          <summary className="flex min-h-11 cursor-pointer items-center font-semibold text-teal-700">لا يظهر الإشعار فوق الشاشة؟</summary>
-          <p className="text-xs leading-relaxed">أندرويد يضع إشعارات المواقع في القائمة فقط، فاسحب من أعلى الشاشة لتراها. لتظهر فوق الشاشة:</p>
+          <summary className="flex min-h-11 cursor-pointer items-center font-semibold text-teal-700">لا يظهر الإشعار؟</summary>
+          <p className="text-xs leading-relaxed">اسحب من أعلى الشاشة، فأندرويد يضع إشعارات المواقع في القائمة. إن لم تجده فيها:</p>
           <ol className="mt-1 list-decimal space-y-1 ps-5 text-xs leading-relaxed">
             <li>افتح إعدادات الجوال، ثم الإشعارات، ثم المتصفح.</li>
-            <li>اضغط «فئات الإشعارات» (Notification categories)، ثم اختر <bdi dir="ltr" translate="no">qatta.allinlingo.com</bdi></li>
-            <li>اختر التنبيه بصوت، وفعّل «العرض كنافذة منبثقة» (Show as pop-up).</li>
+            <li>اضغط «فئات الإشعارات» (Notification categories)، وشغّل «المواقع» (Sites) وتحتها <bdi dir="ltr" translate="no">qatta.allinlingo.com</bdi></li>
+            <li>ليظهر فوق الشاشة أيضًا، اضغط اسم الموقع وفعّل «العرض كنافذة منبثقة» (Show as pop-up).</li>
           </ol>
         </details>
       )}
