@@ -5,6 +5,7 @@ import type { EventBundle, Profile } from "../types/budget.ts";
 import { getLang } from "./i18n.ts";
 import { createEventBundle, createItem, createParticipant } from "./factory.ts";
 import { nowIso, uuid } from "./ids.ts";
+import { newTask } from "./project.ts";
 
 export const DEMO_KEY = "qatta:demo:db";
 
@@ -52,16 +53,30 @@ export function buildDemoDb(): DemoDb {
   ];
 
   // مشروع صغير بمراحل ودفعات
-  const project = createEventBundle(me, { name: L("ملحق البيت (تجربة)", "Home extension (sample)"), type: "project", baseCurrency: "SAR", budgetMode: "top_down", totalBudget: 85000 });
+  const project = createEventBundle(me, { name: L("ملحق البيت (تجربة)", "Home extension (sample)"), type: "project", baseCurrency: "SAR", startDate: isoDay(-40), endDate: isoDay(50), budgetMode: "top_down", totalBudget: 85000 });
   const phase = (title: string, status: "pending" | "active" | "done") => ({ id: uuid(), title, status });
   const phases = [phase(L("الأساسات", "Foundations"), "done"), phase(L("العظم", "Structure"), "active"), phase(L("التشطيب", "Finishing"), "pending")];
   project.event.phases = phases;
   const pk = project.categories[0].key;
   const owner = project.participants[0];
+  const builder = createParticipant(project.event.id, { displayName: L("أبو فهد (المقاول)", "Abu Fahd (contractor)") });
+  builder.projectRole = "contractor";
+  project.participants.push(builder);
+  const task = (title: string, at: number, status: "pending" | "active" | "review" | "done", due: number, by?: string) =>
+    newTask(project.event.id, { title, phaseId: phases[at].id, status, dueDate: isoDay(due), assigneeId: by ?? null, doneAt: status === "done" ? nowIso() : null });
+  project.tasks = [
+    task(L("الحفر وصب القواعد", "Dig and pour footings"), 0, "done", -30, builder.id),
+    task(L("العزل المائي", "Waterproofing"), 0, "done", -22, builder.id),
+    task(L("الأعمدة والجسور", "Columns and beams"), 1, "done", -8, builder.id),
+    task(L("صب السقف", "Pour the roof slab"), 1, "review", 2, builder.id),
+    task(L("تمديدات الكهرباء", "Electrical wiring"), 1, "active", 9),
+    task(L("البلاط", "Tiling"), 2, "pending", 25),
+    task(L("الدهان", "Painting"), 2, "pending", 38),
+  ];
   project.items = [
     createItem(project.event, { title: L("دفعة المقاول الأولى", "Contractor payment 1"), categoryKey: pk, phaseId: phases[0].id, plannedAmount: 20000, actualAmount: 20000, status: "paid", paidByParticipantId: owner.id, vendor: L("مؤسسة البناء (مثال)", "Build Co. (example)") }),
-    createItem(project.event, { title: L("حديد وخرسانة", "Steel and concrete"), categoryKey: pk, phaseId: phases[1].id, plannedAmount: 18000, actualAmount: 19350, status: "paid", paidByParticipantId: owner.id }),
-    createItem(project.event, { title: L("دفعة المقاول الثانية", "Contractor payment 2"), categoryKey: pk, phaseId: phases[1].id, plannedAmount: 20000, actualAmount: null, status: "booked", dueDate: isoDay(5) }),
+    createItem(project.event, { title: L("حديد وخرسانة", "Steel and concrete"), categoryKey: pk, phaseId: phases[1].id, plannedAmount: 18000, actualAmount: 19350, status: "paid", paidByParticipantId: owner.id, vendor: L("مصنع الخرسانة (مثال)", "Concrete plant (example)") }),
+    createItem(project.event, { title: L("دفعة المقاول الثانية", "Contractor payment 2"), categoryKey: pk, phaseId: phases[1].id, plannedAmount: 20000, actualAmount: null, status: "booked", dueDate: isoDay(5), vendor: L("مؤسسة البناء (مثال)", "Build Co. (example)") }),
     createItem(project.event, { title: L("بلاط ودهان", "Tiles and paint"), categoryKey: pk, phaseId: phases[2].id, plannedAmount: 15000, actualAmount: null, status: "planned" }),
   ];
 
