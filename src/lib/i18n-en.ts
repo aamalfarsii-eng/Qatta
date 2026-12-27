@@ -2883,6 +2883,16 @@ export const EN: Record<string, string> = {
   "أكثر": "More", "إكرامية": "Tip", "قرّب للريال": "Round up", "على كل واحد": "Each pays",
   "يزيد {v} بسبب التقريب": "{v} extra from rounding", "أرسلها في واتساب": "Send on WhatsApp",
   "تلميح: هز الجوال في أي وقت يفتح القطة السريعة": "Tip: shake your phone anytime to open Quick split",
+
+  // ملخص الرحلة المتحرك
+  "{n} أيام": "{n} days", "{n} أشخاص": "{n} people", "{n} مصروف": "{n} expenses", "صرفتوا مع بعض": "You spent together",
+  "يعني {v} في اليوم": "That's {v} a day", "استخدمتوا {p}٪ من الميزانية": "You used {p}% of the budget",
+  "أكثر شي صرفتوا عليه": "What you spent most on", "{p}٪ من المصروف · {v}": "{p}% of spending · {v}", "أغلى بند": "Priciest item",
+  "ممول الرحلة": "Top payer", "دفع {v}": "Paid {v}", "حسبة وفّرت عليكم {n} تحويلات": "Hisba saved you {n} transfers",
+  "أكثر شي": "Top category", "تحويلات التسوية": "Settlement transfers", "حسبة · قسّم بالعدل": "Hisba · split it fair",
+  "ملخص الرحلة": "Trip recap", "رحلة موفقة!": "Great trip!", "شاركوا الملخص كصورة في القروب أو الاستوري": "Share the recap as an image in your group or story",
+  "شارك الصورة": "Share image", "شوفها من البداية": "Watch again", "ملخص الرحلة المتحرك": "Animated trip recap",
+  "أرقامكم في قصة قصيرة، وصورة تشاركونها": "Your numbers in a short story, plus an image to share",
 };
 
 /** نصوص فيها أرقام أو أسماء متغيرة */

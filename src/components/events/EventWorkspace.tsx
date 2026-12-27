@@ -1,4 +1,5 @@
 "use client";
+import { RecapButton } from "../native/RecapStory";
 import { photoStore } from "@/lib/photoStore";
 import { ask } from "@/lib/dialog";
 import {receiptLimit,receiptMarker,sameReceipt} from "@/lib/receiptReview";
@@ -255,6 +256,7 @@ export function EventWorkspace({ taskFocus,onTaskSaved, openBills,incoming,clear
         {tab === "work" && project && <ProjectBoard paymentAction={ro?undefined:(item,vendor)=>item?setEditing({draft:item,isNew:false}):openNew(undefined,{vendor:vendor??null,status:"planned"})} taskFocus={initialTask} onTaskSaved={onTaskSaved} bundle={full} profile={profile} storage={storage} onChange={onFullChange} notify={notify} />}
         {tab === "budget" && (
           <>
+            {!project&&!monthly&&<RecapButton bundle={bundle}/>}
             {!project&&!monthly&&<EventSummaryPanel bundle={bundle}/>}
             {event.type === "trip" && <TripBookings bundle={bundle} readOnly={ro} mode={storage.mode} onChange={onChange} />}
             <MyBalanceCard bundle={bundle} meId={me?.id} onOpenSettlement={() => setTab("qatta")} />
