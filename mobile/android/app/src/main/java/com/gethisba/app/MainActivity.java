@@ -1,4 +1,4 @@
-package com.allinlingo.hisba;
+package com.gethisba.app;
 
 import android.os.Bundle;
 import androidx.activity.EdgeToEdge;

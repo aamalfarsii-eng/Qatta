@@ -83,11 +83,14 @@ interface AppPlugin {
   getLaunchUrl(): Promise<{ url?: string } | undefined>;
 }
 
+export const OLD_HOST = "qatta.allinlingo.com";
+
 /** رابط من حسبة (رابط مشاركة أو حدث) انفتح في التطبيق: نرجّع المسار داخل الموقع، أو null لو من موقع ثاني */
 export function inAppPath(url: string, host: string): string | null {
   try {
     const u = new URL(url);
-    if (u.protocol !== "https:" || u.host !== host) return null;
+    // الدومين القديم يبقى يفتح التطبيق، فروابط المشاركة القديمة ما تضيع
+    if (u.protocol !== "https:" || (u.host !== host && u.host !== OLD_HOST)) return null;
     return u.pathname + u.search + u.hash;
   } catch {
     return null;

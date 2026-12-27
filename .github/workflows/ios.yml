@@ -45,4 +45,4 @@ jobs:
           APP="$(ls -d "$RUNNER_TEMP"/dd/Build/Products/Release-iphonesimulator/*.app | head -1)"
           echo "$APP"
           /usr/libexec/PlistBuddy -c "Print :NSFaceIDUsageDescription" "$APP/Info.plist"
-          grep -q "qatta.allinlingo.com" "$APP/capacitor.config.json"
+          grep -q "gethisba.com" "$APP/capacitor.config.json"

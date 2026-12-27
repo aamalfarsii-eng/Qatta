@@ -1,7 +1,7 @@
 import type { MetadataRoute } from "next";
 import { PUBLIC_PAGES, siteIndexable } from "@/lib/seo";
 
-const site = process.env.NEXT_PUBLIC_SITE_URL || "https://qatta.allinlingo.com";
+const site = process.env.NEXT_PUBLIC_SITE_URL || "https://gethisba.com";
 
 export default function sitemap(): MetadataRoute.Sitemap {
   if (!siteIndexable()) return [];

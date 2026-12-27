@@ -1,5 +1,5 @@
 // صفحة المشاركة العامة: تفتح في أي متصفح بدون تسجيل دخول أو تحميل التطبيق
-// مثال: qatta.allinlingo.com/share/xxxx
+// مثال: gethisba.com/share/xxxx
 
 import type { Metadata } from "next";
 import { SharedEventView } from "@/components/share/SharedEventView";

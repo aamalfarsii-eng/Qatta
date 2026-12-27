@@ -154,7 +154,7 @@ function ResetPassword({ user, onReset }: { user: AdminUserRow; onReset: (pw: st
   const [done, setDone] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
-  const message = `أهلاً ${user.displayName}، رمزك المؤقت في حسبة: ${pw}\nادخل من qatta.allinlingo.com وغيّره من «الرمز السري».`;
+  const message = `أهلاً ${user.displayName}، رمزك المؤقت في حسبة: ${pw}\nادخل من gethisba.com وغيّره من «الرمز السري».`;
 
   if (done) {
     return (

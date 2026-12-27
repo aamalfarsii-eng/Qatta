@@ -16,3 +16,8 @@ test("اسم الملف يشيل الرموز الممنوعة ويبقى الع
   assert.equal(safeFileName('تقرير: رحلة/دبي*2026?.xlsx'), "تقرير- رحلة-دبي-2026-.xlsx");
   assert.equal(safeFileName("   "), "hasba");
 });
+
+test("روابط الدومين القديم تفتح داخل التطبيق بعد الانتقال", () => {
+  assert.equal(inAppPath("https://qatta.allinlingo.com/share/abc", "gethisba.com"), "/share/abc");
+  assert.equal(inAppPath("https://gethisba.com/?event=1", "gethisba.com"), "/?event=1");
+});

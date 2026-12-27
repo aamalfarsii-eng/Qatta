@@ -11,7 +11,7 @@ export function classifyScan(raw: string, host: string): ScanResult {
   const text = raw.trim();
   try {
     const u = new URL(text);
-    if (u.protocol === "https:" && (u.host === host || u.host === "qatta.allinlingo.com")) return { kind: "link", path: u.pathname + u.search + u.hash };
+    if (u.protocol === "https:" && (u.host === host || u.host === "gethisba.com" || u.host === "qatta.allinlingo.com")) return { kind: "link", path: u.pathname + u.search + u.hash };
     if (u.protocol === "https:" || u.protocol === "http:") return { kind: "url", url: u.href };
   } catch {
     /* مو رابط */

@@ -45,7 +45,7 @@ function reminder(b:Bill,p:Product,index:number) {
   const day=p.until.replaceAll("-","");
   const summary=("انتهاء ضمان "+p.name+" · "+paperLabel(b)).replace(/[\r\n,;\\]/g," ");
   const stamp=new Date().toISOString().replace(/[-:]/g,"").split(".")[0]+"Z";
-  const data=["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//Hasba//Bills//AR","BEGIN:VEVENT","UID:"+b.id+"-"+index+"@qatta.allinlingo.com","DTSTAMP:"+stamp,"DTSTART;VALUE=DATE:"+day,"SUMMARY:"+summary,"BEGIN:VALARM","TRIGGER:-P7D","ACTION:DISPLAY","DESCRIPTION:"+summary,"END:VALARM","END:VEVENT","END:VCALENDAR",""].join("\r\n");
+  const data=["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//Hasba//Bills//AR","BEGIN:VEVENT","UID:"+b.id+"-"+index+"@gethisba.com","DTSTAMP:"+stamp,"DTSTART;VALUE=DATE:"+day,"SUMMARY:"+summary,"BEGIN:VALARM","TRIGGER:-P7D","ACTION:DISPLAY","DESCRIPTION:"+summary,"END:VALARM","END:VEVENT","END:VCALENDAR",""].join("\r\n");
   download(new Blob([data],{type:"text/calendar"}),paperLabel(b)+"-"+index+".ics");
 }
 function Preview({file,title}:{file:Blob;title:string}) {
