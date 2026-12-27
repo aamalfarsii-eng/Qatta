@@ -2868,6 +2868,50 @@ export const EN: Record<string, string> = {
   "مع الاحتياطي": "With reserve",
   "دول أخرى": "Other countries",
   "رقم الجوال أو اسم الشخص": "Mobile number or name",
+
+  // جولة الافتتاح في التطبيق
+  "جولة في حسبة": "Hisba tour", "حسبة الرحلة والقطة والمشروع والبيت… في جيبك": "Trips, group splits, projects and home budgets… in your pocket",
+  "القطة بالعدل": "Fair splits", "سجّل الفاتورة، وحسبة تقسمها على الكل حسب حصة كل واحد": "Log the bill and Hisba splits it by everyone's share",
+  "أقل تحويلات": "Fewest transfers", "بدل ما يحوّل الكل للكل، حسبة تختصرها لأقل عدد": "Instead of everyone paying everyone, Hisba cuts it to the fewest transfers",
+  "ميزانيتك تحت عينك": "Your budget at a glance", "يلا نبدأ": "Let's go", "أول حدث ياخذ أقل من دقيقة": "Your first event takes less than a minute",
+  "تخطي": "Skip", "اضغط للتالي · اسحب للتنقل": "Tap for next · swipe to move", "عشاء": "Dinner",
+  "الفندق تجاوز الميزانية": "Hotel went over budget", "مطاعم": "Dining",
+  "امسح رمز QR": "Scan a QR code",
+  "الكاميرا غير متاحة هنا. اختر صورة فيها الرمز.": "The camera isn't available here. Pick a photo with the code.",
+  "ما قدرنا نفتح الكاميرا. اسمح لحسبة بالكاميرا من الإعدادات، أو اختر صورة فيها الرمز.": "We couldn't open the camera. Allow Hisba to use the camera in Settings, or pick a photo with the code.",
+  "ما لقينا رمز QR في الصورة": "No QR code found in the photo",
+  "الفلاش": "Flashlight",
+  "وجّه الكاميرا للرمز": "Point the camera at the code",
+  "رمز حدث من حسبة يفتحه لك، ورمز الفاتورة الضريبية يعبّي الفاتورة تلقائيًا": "A Hisba event code opens the event; a tax invoice code fills in the bill for you",
+  "رابط": "Link",
+  "امسح غيره": "Scan another",
+  "اختر صورة فيها الرمز": "Pick a photo with the code",
+  "رمز QR للرابط": "QR code for the link",
+  "امسح الرمز بكاميرا جوالك وتابع المصاريف": "Scan with your phone camera to follow the expenses",
+  "رمز": "Code",
+  "تم تنزيل صورة الرمز": "QR image downloaded",
+  "اعرض رمز QR": "Show QR code",
+  "أصحابك يمسحونه بالكاميرا ويفتح لهم الحدث": "Friends scan it with their camera to open the event",
+  "رمز الحدث": "Event code",
+  "وجّه كاميرا أي جوال للرمز. اللي عنده حسبة ينفتح له التطبيق مباشرة.": "Point any phone camera at the code. If Hisba is installed, the app opens directly.",
+  "شارك صورة الرمز": "Share QR image",
+
+  // قطة سريعة
+  "قطة سريعة": "Quick split", "🧮 قطة سريعة من حسبة": "🧮 Quick split from Hisba", "المجموع: {v} ريال": "Total: {v} SAR",
+  "عددنا: {n}": "People: {n}", "على كل واحد: {v} ريال": "Each pays: {v} SAR", "كم شخص؟": "How many people?",
+  "أكثر": "More", "إكرامية": "Tip", "قرّب للريال": "Round up", "على كل واحد": "Each pays",
+  "يزيد {v} بسبب التقريب": "{v} extra from rounding", "أرسلها في واتساب": "Send on WhatsApp",
+  "تلميح: هز الجوال في أي وقت يفتح القطة السريعة": "Tip: shake your phone anytime to open Quick split",
+
+  // ملخص الرحلة المتحرك
+  "{n} أيام": "{n} days", "{n} أشخاص": "{n} people", "{n} مصروف": "{n} expenses", "صرفتوا مع بعض": "You spent together",
+  "يعني {v} في اليوم": "That's {v} a day", "استخدمتوا {p}٪ من الميزانية": "You used {p}% of the budget",
+  "أكثر شي صرفتوا عليه": "What you spent most on", "{p}٪ من المصروف · {v}": "{p}% of spending · {v}", "أغلى بند": "Priciest item",
+  "ممول الرحلة": "Top payer", "دفع {v}": "Paid {v}", "حسبة وفّرت عليكم {n} تحويلات": "Hisba saved you {n} transfers",
+  "أكثر شي": "Top category", "تحويلات التسوية": "Settlement transfers", "حسبة · قسّم بالعدل": "Hisba · split it fair",
+  "ملخص الرحلة": "Trip recap", "رحلة موفقة!": "Great trip!", "شاركوا الملخص كصورة في القروب أو الاستوري": "Share the recap as an image in your group or story",
+  "شارك الصورة": "Share image", "شوفها من البداية": "Watch again", "ملخص الرحلة المتحرك": "Animated trip recap",
+  "أرقامكم في قصة قصيرة، وصورة تشاركونها": "Your numbers in a short story, plus an image to share",
 };
 
 /** نصوص فيها أرقام أو أسماء متغيرة */

@@ -4,6 +4,7 @@
 // كل شيء يحترم «تقليل الحركة» في إعدادات الجهاز.
 
 import { useEffect, useRef, useState } from "react";
+import { haptic as nativeHaptic } from "@/lib/native";
 
 export function reducedMotion(): boolean {
   return typeof window !== "undefined" && !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
@@ -11,7 +12,10 @@ export function reducedMotion(): boolean {
 
 /** نبضة اهتزاز قصيرة على الجوالات التي تدعمها (أندرويد غالبًا) */
 export function haptic(kind: "tap" | "success" | "warn" = "tap") {
-  if (typeof navigator === "undefined" || !("vibrate" in navigator) || reducedMotion()) return;
+  if (reducedMotion()) return;
+  // داخل التطبيق: محرك الاهتزاز الأصلي (أنعم وأدق، ويشتغل في الآيفون كمان)
+  if (nativeHaptic(kind === "warn" ? "warning" : kind)) return;
+  if (typeof navigator === "undefined" || !("vibrate" in navigator)) return;
   try {
     navigator.vibrate(kind === "tap" ? 8 : kind === "success" ? [12, 60, 18] : [30, 40, 30]);
   } catch {

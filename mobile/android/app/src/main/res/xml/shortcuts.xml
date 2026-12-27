@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- اختصارات تطلع لما تضغط مطولاً على أيقونة حسبة -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="quick_split"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_quick_short"
+        android:shortcutLongLabel="@string/shortcut_quick_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.allinlingo.hisba"
+            android:targetClass="com.allinlingo.hisba.MainActivity"
+            android:data="https://qatta.allinlingo.com/?quick=split" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="scan_qr"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_scan_short"
+        android:shortcutLongLabel="@string/shortcut_scan_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.allinlingo.hisba"
+            android:targetClass="com.allinlingo.hisba.MainActivity"
+            android:data="https://qatta.allinlingo.com/?scan=1" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="new_event"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_event_short"
+        android:shortcutLongLabel="@string/shortcut_event_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.allinlingo.hisba"
+            android:targetClass="com.allinlingo.hisba.MainActivity"
+            android:data="https://qatta.allinlingo.com/?new=event" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="new_project"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_project_short"
+        android:shortcutLongLabel="@string/shortcut_project_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.allinlingo.hisba"
+            android:targetClass="com.allinlingo.hisba.MainActivity"
+            android:data="https://qatta.allinlingo.com/?new=project" />
+    </shortcut>
+</shortcuts>

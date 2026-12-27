@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.allinlingo.hisba",
+      "sha256_cert_fingerprints": [
+        "4C:38:9A:7E:FC:CB:B6:83:17:B5:ED:CA:8F:12:12:15:94:4B:97:69:90:09:E3:D2:AB:9F:66:D3:DD:F0:4A:F5"
+      ]
+    }
+  }
+]

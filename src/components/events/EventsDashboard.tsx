@@ -12,6 +12,9 @@ import { RecoveryEmail } from "../auth/EmailRecovery";
 import type { EmailRecovery } from "@/lib/emailRecovery";
 import { ThemePicker } from "../theme/ThemePicker";
 import { BiometricSettings } from "../auth/BiometricSettings";
+import { INTRO_EVENT } from "../native/IntroTour";
+import { QUICK_SPLIT_EVENT } from "../native/QuickSplit";
+import { SCAN_EVENT } from "../native/QrScanner";
 import { formatAmount, formatDate, formatMoney, parseAmountInput } from "@/lib/format";
 import { homeCountry, formatPhoneDisplay, isValidPhone, normalizePhone } from "@/lib/phone";
 import { STUCK_PICK, contactsSupported, isNativeApp, parsePastedPeople, pickContacts, pickProblem, type PickedContact } from "@/lib/contacts";
@@ -148,6 +151,16 @@ export function EventsDashboard({ openBills,
   // النوع اللي ننشئه الحين، و«اختيار» لما يكون الزر في الشهري (مصروف البيت)
   const [creating, setCreating] = useState<NewKind | "pick" | null>(null);
   const [account, setAccount] = useState<AccountView | null>(null);
+  // اختصارات أيقونة التطبيق: ?new=event|project|monthly يفتح نموذج الإنشاء مباشرة
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search);
+    const k = q.get("new");
+    if (k !== "event" && k !== "project" && k !== "monthly") return;
+    q.delete("new");
+    const rest = q.toString();
+    history.replaceState(history.state, "", window.location.pathname + (rest ? "?" + rest : "") + window.location.hash);
+    setCreating(k);
+  }, []);
   // البطاقة العلوية تعرض عنصرًا واحدًا. الأرشيف الفارغ لا يفرّغ الرأس
   const today = isoLocal(new Date());
   const pool = listed.length ? listed : live;
@@ -944,6 +957,20 @@ function AccountMenu({ profile, isAdmin, canFeedback, canSms, recovery, onPick, 
           <IconChip name="bell" size={18} className="sm" />
           <span className="flex-1">التنبيهات</span>
         </button>
+        <button className={row} onClick={() => window.dispatchEvent(new Event(QUICK_SPLIT_EVENT))}>
+          <IconChip name="coins" size={18} className="sm" />
+          <span className="flex-1">قطة سريعة</span>
+        </button>
+        <button className={row} onClick={() => window.dispatchEvent(new Event(SCAN_EVENT))}>
+          <IconChip name="qr" size={18} className="sm" />
+          <span className="flex-1">امسح رمز QR</span>
+        </button>
+        {isNativeApp() && (
+          <button className={row} onClick={() => window.dispatchEvent(new Event(INTRO_EVENT))}>
+            <IconChip name="spark" size={18} className="sm" />
+            <span className="flex-1">جولة في حسبة</span>
+          </button>
+        )}
         {isNativeApp() && (
           <button className={row} onClick={() => onPick("bio")}>
             <IconChip name="lock" size={18} className="sm" />

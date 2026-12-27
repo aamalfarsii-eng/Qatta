@@ -1,5 +1,6 @@
 "use client";
 import { billsCsv, billsPrintHtml } from "@/lib/billExport";
+import { printHtml } from "@/lib/tableExport";
 import { cx } from "@/components/ui";
 import { Mascot } from "@/components/art/Mascot";
 import { ask } from "@/lib/dialog";
@@ -27,12 +28,7 @@ function localize(p:Product):Product{
   return name===p.name?p:{...p,name,printed:p.name};
 }
 /** يفتح جدول الفواتير للطباعة، ومنها «حفظ كـ PDF» */
-function printBills(html:string){
-  const w=window.open("","_blank");
-  if(w){w.document.write(html);w.document.close();w.focus();setTimeout(()=>w.print(),350);return}
-  const f=document.createElement("iframe");f.style.cssText="position:fixed;width:0;height:0;border:0";f.srcdoc=html;
-  f.onload=()=>{f.contentWindow?.print();setTimeout(()=>f.remove(),60000)};document.body.appendChild(f);
-}
+function printBills(html:string){printHtml(html)}
 const money=(amount:string,currency:string)=>amount+" "+(currency==="SAR"?t("ريال سعودي"):currency);
 const blank=():Product=>({name:"",serial:"",until:""});
 const fresh=(paper:string):Bill=>({paper,id:numberForBill(),vendor:"",ref:"",date:localDay(),amount:"",currency:"SAR",folder:"",notes:"",products:[blank()],filename:"",updated:0});

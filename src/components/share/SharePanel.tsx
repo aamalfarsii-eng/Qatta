@@ -10,6 +10,7 @@ import { siteUrl } from "@/lib/supabase";
 import { buildWhatsAppSummary, whatsappLink } from "@/lib/whatsapp";
 import { Button, Card, Field, SectionTitle, Segmented, copyText } from "../ui";
 import { Icon } from "../Icon";
+import { ShareQrButton } from "./ShareQr";
 
 export function SharePanel({
   bundle,
@@ -58,6 +59,7 @@ export function SharePanel({
           نسخ
         </Button>
       </div>
+      <ShareQrButton link={link} title={event.name} notify={notify} />
       {mode === "local" && (
         <p className="mt-1.5 text-xs text-ink-500">
           هذا الرابط نسخة ثابتة للقراءة فقط. من يملكه يستطيع عرضها، ولا يمكنك سحب النسخ المرسلة. راجع الملخص قبل المشاركة.

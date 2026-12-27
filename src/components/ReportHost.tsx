@@ -8,6 +8,7 @@ import { createPortal } from "react-dom";
 import { connectReports } from "@/lib/tableExport";
 import { pushBack } from "@/lib/backStack";
 import { Icon } from "./Icon";
+import { nativePrint } from "@/lib/native";
 
 export function ReportHost() {
   const [html, setHtml] = useState<string | null>(null);
@@ -53,7 +54,7 @@ export function ReportHost() {
           رجوع
         </button>
         <p className="min-w-0 flex-1 truncate text-sm font-semibold" translate="no">{title}</p>
-        <button type="button" onClick={() => frame.current?.contentWindow?.print()} className="press inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-white px-3 text-sm font-bold text-teal-900">
+        <button type="button" onClick={async () => { if (!(await nativePrint(html, title).catch(() => false))) frame.current?.contentWindow?.print(); }} className="press inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-white px-3 text-sm font-bold text-teal-900">
           <Icon name="file" size={15} />
           طباعة أو PDF
         </button>

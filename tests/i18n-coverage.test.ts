@@ -23,6 +23,8 @@ const SKIP: Record<string, string[]> = {
   "components/projects/ProjectExtras.tsx": ["حسبة-7.xlsx"],
   "components/projects/ProjectRecords.tsx": ["ا"],
   "components/talk/ChatThread.tsx": ["ا"],
+  // حروف أسماء المشاركين في رسوم جولة الافتتاح
+  "components/native/IntroTour.tsx": ["أ", "س", "م", "ن"],
 };
 
 test("كل نص عربي في الواجهة له ترجمة إنجليزية", () => {

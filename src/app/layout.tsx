@@ -11,6 +11,10 @@ import { THEME_BOOT } from "@/lib/theme";
 import { GalleryWall } from "@/components/art/GalleryWall";
 import { NativeContactPicker } from "@/components/participants/NativeContactPicker";
 import { BiometricLock } from "@/components/auth/BiometricLock";
+import { NativeBridge } from "@/components/native/NativeBridge";
+import { IntroTour } from "@/components/native/IntroTour";
+import { QuickSplit } from "@/components/native/QuickSplit";
+import { QrScanner } from "@/components/native/QrScanner";
 import { BIO_BOOT } from "@/lib/biometric";
 import { DialogHost } from "@/components/DialogHost";
 import { ReportHost } from "@/components/ReportHost";
@@ -78,6 +82,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <FreshVersion />
         <LiveTranslate />
         <BiometricLock />
+        <NativeBridge />
+        <IntroTour />
+        <QuickSplit />
+        <QrScanner />
       </body>
     </html>
   );
