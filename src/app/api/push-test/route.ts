@@ -3,6 +3,8 @@ import { createClient } from "@supabase/supabase-js";
 import { cleanEnvValue } from "@/lib/supabase";
 import { LANG_HEADER } from "@/lib/i18n";
 import { pushEndpointOk, pushTrail, stepLine } from "@/lib/push";
+import { fcmToken } from "@/lib/nativePush";
+import { sendFcm, serviceAccount } from "@/lib/fcmServer";
 
 export const runtime = "nodejs";
 const recent = new Map<string, number>();
@@ -14,7 +16,8 @@ export async function POST(req: Request) {
   if (!token) return fail(401);
   const pub = cleanEnvValue(process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY);
   const priv = cleanEnvValue(process.env.VAPID_PRIVATE_KEY);
-  if (!pub || !priv) return fail(503);
+  const sa = serviceAccount(process.env.FIREBASE_SERVICE_ACCOUNT);
+  if ((!pub || !priv) && !sa) return fail(503);
   try {
     const { endpoint, step, device } = JSON.parse((await req.text()).slice(0, 1500));
     const report = typeof step === "string";
@@ -43,9 +46,18 @@ export async function POST(req: Request) {
     const { data: sub, error } = await db.from("push_subscriptions").select("endpoint,p256dh,auth").eq("user_id", user.id).eq("endpoint", endpoint).maybeSingle();
     if (error) return fail(503);
     if (!sub) return fail(404);
-    webpush.setVapidDetails(cleanEnvValue(process.env.VAPID_SUBJECT) || "mailto:hello@allinlingo.com", pub, priv);
     const en = req.headers.get(LANG_HEADER) === "en";
     const message = { title: en ? "Hisba" : "حسبة", body: en ? "Notifications work on this device." : "الإشعارات تعمل على هذا الجهاز.", url: "/", tag: "test", always: true };
+    const fcm = fcmToken(sub.endpoint);
+    if (fcm) {
+      if (!sa) return fail(503);
+      const r = await sendFcm(sa, fcm, message, 600).catch(() => "error" as const);
+      await keep("sent:fcm-" + r);
+      if (r !== "ok") return fail(r === "gone" ? 410 : 502);
+      return Response.json({ sent: 1 }, { headers: { "Cache-Control": "no-store" } });
+    }
+    if (!pub || !priv) return fail(503);
+    webpush.setVapidDetails(cleanEnvValue(process.env.VAPID_SUBJECT) || "mailto:hello@allinlingo.com", pub, priv);
     try {
       const sent = await webpush.sendNotification({ endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } }, JSON.stringify(message), { TTL: 600, urgency: "high", timeout: 8000 });
       await keep("sent:" + sent.statusCode);

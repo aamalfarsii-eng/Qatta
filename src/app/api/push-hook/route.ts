@@ -2,6 +2,8 @@ import * as webpush from "web-push";
 import { createClient } from "@supabase/supabase-js";
 import { cleanEnvValue } from "@/lib/supabase";
 import { pushEndpointOk, pushMessage } from "@/lib/push";
+import { fcmToken } from "@/lib/nativePush";
+import { sendFcm, serviceAccount } from "@/lib/fcmServer";
 
 export const runtime = "nodejs";
 
@@ -12,7 +14,8 @@ export async function POST(req: Request) {
   if (!/^[0-9a-f]{64}$/.test(secret)) return fail(401);
   const pub = cleanEnvValue(process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY);
   const priv = cleanEnvValue(process.env.VAPID_PRIVATE_KEY);
-  if (!pub || !priv) return fail(503);
+  const sa = serviceAccount(process.env.FIREBASE_SERVICE_ACCOUNT);
+  if ((!pub || !priv) && !sa) return fail(503);
   try {
     const { id } = JSON.parse((await req.text()).slice(0, 500));
     if (typeof id !== "string" || !/^[0-9a-f-]{36}$/i.test(id)) return fail(400);
@@ -20,10 +23,20 @@ export async function POST(req: Request) {
     const { data: job, error } = await db.rpc("push_job", { s: secret, n: id });
     if (error) return fail(error.code === "42501" ? 403 : 503);
     if (!job) return Response.json({ sent: 0 });
-    webpush.setVapidDetails(cleanEnvValue(process.env.VAPID_SUBJECT) || "mailto:hello@allinlingo.com", pub, priv);
+    if (pub && priv) webpush.setVapidDetails(cleanEnvValue(process.env.VAPID_SUBJECT) || "mailto:hello@allinlingo.com", pub, priv);
     const gone: string[] = [];
     let sent = 0;
     await Promise.all((job.subs as { endpoint: string; p256dh: string; auth: string; lang: string }[]).filter((s) => pushEndpointOk(s.endpoint)).map(async (s) => {
+      const fcm = fcmToken(s.endpoint);
+      if (fcm) {
+        // جهاز في تطبيق حسبة: عبر Firebase
+        if (!sa) return;
+        const r = await sendFcm(sa, fcm, pushMessage(job, s.lang)).catch(() => "error" as const);
+        if (r === "ok") sent++;
+        else if (r === "gone") gone.push(s.endpoint);
+        return;
+      }
+      if (!pub || !priv) return;
       try {
         await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, JSON.stringify(pushMessage(job, s.lang)), { TTL: 86400, urgency: "normal", timeout: 8000 });
         sent++;

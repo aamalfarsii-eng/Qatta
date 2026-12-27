@@ -1,6 +1,7 @@
 // إشعارات الجهاز: نص الإشعار (يُستخدم في الخادم) واشتراك المتصفح (في الواجهة)
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { BUILD } from "./appVersion.ts";
+import { disableNativePush, enableNativePush, nativePush, nativePushEndpoint, nativePushState, syncNativePush, waitNativePush } from "./nativePush.ts";
 
 export interface PushJob { title: string; body: string; kind: string; event_id: string | null }
 const EN_KIND: Record<string, string> = {
@@ -50,6 +51,7 @@ export const pushPublicKey = () => (process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ?? 
 export type PushState = "unsupported" | "unconfigured" | "denied" | "off" | "on";
 
 export async function pushState(): Promise<PushState> {
+  if (typeof window !== "undefined" && nativePush()) return nativePushState();
   if (typeof window === "undefined" || !("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) return "unsupported";
   if (!pushPublicKey()) return "unconfigured";
   if (Notification.permission === "denied") return "denied";
@@ -96,6 +98,7 @@ async function ensure(db: SupabaseClient, reg: ServiceWorkerRegistration, lang: 
 
 /** يطلب الإذن ويشترك ويحفظ الجهاز في الحساب */
 export async function enablePush(db: SupabaseClient, lang: string): Promise<PushState> {
+  if (nativePush()) return enableNativePush(db, lang);
   const perm = await Notification.requestPermission();
   if (perm !== "granted") return perm === "denied" ? "denied" : "off";
   if (!(await navigator.serviceWorker.getRegistration())) await navigator.serviceWorker.register("/sw.js");
@@ -111,6 +114,7 @@ export async function enablePush(db: SupabaseClient, lang: string): Promise<Push
  * نعيد حفظه لصاحبه بصمت. وإن كان لحساب سابق على الجهاز نلغيه، حتى لا تصل رسائله لغيره.
  */
 export async function syncPush(db: SupabaseClient, user: string, lang: string): Promise<void> {
+  if (nativePush()) return syncNativePush(db, lang);
   const state = await pushState();
   if (state !== "on" && state !== "off") return;
   if (Notification.permission !== "granted") return;
@@ -161,7 +165,7 @@ export async function pushDevice(): Promise<PushDevice> {
   const apps = nav.getInstalledRelatedApps ? await nav.getInstalledRelatedApps().catch(() => null) : null;
   const os = await nav.userAgentData?.getHighEntropyValues(["platformVersion"]).catch(() => null);
   return {
-    permission: Notification.permission,
+    permission: typeof Notification === "undefined" ? (nativePush() ? "native" : "none") : Notification.permission,
     installed: apps ? apps.length > 0 : null,
     standalone: matchMedia("(display-mode: standalone)").matches,
     browser: navigator.userAgent.match(/(?:SamsungBrowser|EdgA?|Chrome|Firefox|Version)\/\d+/)?.[0] ?? "",
@@ -205,6 +209,18 @@ export type PushTest = "shown" | "blocked" | "lost" | "gone" | "wait";
  * إن قبله خادم الإشعارات ولم يصل («lost») نجدد اشتراك الجهاز، فالاشتراك القديم قد يبقى مقبولًا وهو لا يوصل.
  */
 export async function testPush(db: SupabaseClient, headers: Record<string, string>, lang: string, patience = 20000): Promise<PushTest> {
+  if (nativePush()) {
+    // في التطبيق: الإشعار يوصل لـ Firebase، ولو التطبيق مفتوح نسمع وصوله
+    const endpoint = nativePushEndpoint();
+    const token = (await db.auth.getSession()).data.session?.access_token;
+    if (!endpoint || !token) return "gone";
+    const heard = waitNativePush(patience);
+    const res = await fetch("/api/push-test", { method: "POST", headers: { ...headers, "Content-Type": "application/json", Authorization: "Bearer " + token }, body: JSON.stringify({ endpoint }) });
+    if (res.status === 410 || res.status === 404) return "gone";
+    if (res.status === 429) return "wait";
+    if (!res.ok) throw new Error("push test " + res.status);
+    return (await heard) ? "shown" : "lost";
+  }
   const reg = await navigator.serviceWorker.getRegistration();
   const sub = await reg?.pushManager.getSubscription();
   const token = (await db.auth.getSession()).data.session?.access_token;
@@ -236,6 +252,7 @@ export async function testPush(db: SupabaseClient, headers: Record<string, strin
 
 /** leaving: خروج من الحساب لا إيقاف للإشعارات، فنتذكر أنها كانت مفعّلة */
 export async function disablePush(db: SupabaseClient, leaving = false): Promise<PushState> {
+  if (nativePush()) return disableNativePush(db);
   remember(null);
   const reg = await navigator.serviceWorker.getRegistration();
   const sub = await reg?.pushManager.getSubscription();
