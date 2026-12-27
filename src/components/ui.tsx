@@ -273,6 +273,8 @@ export function Sheet({ open, onClose, title, children }: { open: boolean; onClo
   const dragFrom = useRef<number | null>(null);
   const area = useVisibleArea(open);
   const bodyRef = useRef<HTMLDivElement>(null);
+  // من ينتظر رمزًا يخرج ليقرأه ويرجع، فلمسة خارج النافذة أو سحبة لا تضيّع خطوته. زر الإغلاق يعمل
+  const slip = () => { if (!bodyRef.current?.querySelector('[autocomplete="one-time-code"]')) onClose(); };
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -299,7 +301,7 @@ export function Sheet({ open, onClose, title, children }: { open: boolean; onClo
   // والكيبورد مفتوح المساحة ضيقة، فنصغّر رأس النافذة
   const tight = !!area && area.height < 520;
   return createPortal(
-    <div className={cx("veil fixed inset-x-0 z-50 flex items-center justify-center bg-teal-950/35 px-3 py-3 sm:px-4", !open && "veil-out pointer-events-none")} style={box} onClick={onClose}>
+    <div className={cx("veil fixed inset-x-0 z-50 flex items-center justify-center bg-teal-950/35 px-3 py-3 sm:px-4", !open && "veil-out pointer-events-none")} style={box} onClick={slip}>
       <div
         role="dialog"
         aria-modal="true"
@@ -323,7 +325,7 @@ export function Sheet({ open, onClose, title, children }: { open: boolean; onClo
             const d = drag;
             dragFrom.current = null;
             setDrag(0);
-            if (d > 90) onClose();
+            if (d > 90) slip();
           }}
           onPointerCancel={() => {
             dragFrom.current = null;
