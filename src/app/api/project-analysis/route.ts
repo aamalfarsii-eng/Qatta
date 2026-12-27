@@ -1,6 +1,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import {createClient} from "@supabase/supabase-js";
 import {cleanEnvValue} from "@/lib/supabase";
+import {aiGate} from "@/lib/aiQuota";
 const goals=["رتب أولويات التنفيذ","حلل تجاوز الميزانية","رتب متابعة الدفعات"];
 const recent=new Map<string,number>();
 const fields=["budget","actual","forecast","remaining","overdueAmount","lateTasks","review","latePhases","undatedPayments","progress"];
@@ -25,6 +26,8 @@ export async function POST(req:Request){
   for(const [k,v] of recent)if(v<=now)recent.delete(k);
   if(recent.has(user.id))return fail(429);
   recent.set(user.id,now+12000);
+  const gate=await aiGate(token,"project");
+  if(gate!=="ok")return gate==="limit"?Response.json({error:429,daily:true},{status:429}):fail(503);
   const response=await new Anthropic({maxRetries:0,timeout:18000}).messages.create({
    model:process.env.PROJECT_AI_MODEL||"claude-sonnet-4-6",max_tokens:450,
    system:req.headers.get("x-hasba-lang")==="en"?"Answer in English with three short action steps based only on the project's figures. Don't invent reasons, dates or names. The forecast covers spending plus the planned remainder. Overdue amounts are part of the remainder. Don't claim to have taken any action.":"أجب بالعربية بثلاث خطوات تنفيذية قصيرة حسب مؤشرات المشروع فقط. لا تخترع أسباباً أو تواريخ أو أسماء. التوقع يشمل المصروف والمتبقي المخطط. المتأخر جزء من المتبقي. لا تدع تنفيذ أي إجراء.",

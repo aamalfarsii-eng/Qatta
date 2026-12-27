@@ -18,6 +18,7 @@ const ICON: Record<AppNotification["kind"], string> = {
   suggestion: "💡",
   suggestion_status: "💡",
   feedback_status: "✉️",
+  join: "👤",
 };
 
 /** جرس الإشعارات داخل التطبيق: الإشارات والإعلانات والاقتراحات وردود الأدمن */

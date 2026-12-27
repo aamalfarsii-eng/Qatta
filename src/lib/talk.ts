@@ -54,7 +54,7 @@ export interface Feedback {
   updatedAt: string;
 }
 
-export type NotificationKind = "dm" | "mention" | "announcement" | "comment" | "message" | "suggestion" | "suggestion_status" | "feedback_status";
+export type NotificationKind = "dm" | "mention" | "announcement" | "comment" | "message" | "suggestion" | "suggestion_status" | "feedback_status" | "join";
 export interface AppNotification {
   id: string;
   kind: NotificationKind;

@@ -133,3 +133,9 @@ test("سجل التجربة: آخر خمس خطوات قصيرة، ولا يُح
   assert.ok(stepLine("<b>".repeat(99), { browser: "x y\n".repeat(999) }).length < 200);
   assert.ok(stepLine("push:no", null).startsWith("push:no perm= "));
 });
+
+test("تنبيه من سجّل برقم أضفته يفتح المشاركين", async () => {
+  const { notificationFocus } = await import("../src/lib/talkCore.ts");
+  assert.deepEqual(notificationFocus({ kind: "join", itemId: null, createdAt: "" }), { view: "people" });
+  assert.deepEqual(pushTarget(pushMessage({ title: "", body: "", kind: "join", event_id: "e1" }, "ar").url), { event: "e1", talk: "people" });
+});

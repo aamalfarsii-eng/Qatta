@@ -20,6 +20,7 @@ export default function BillReport({rows,open}:{rows:Bill[],open:(b:Bill)=>void}
      const token=(await getSupabase()?.auth.getSession())?.data.session?.access_token;
      if(!token)throw Error();
      const res=await fetch("/api/bill-question",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},body:JSON.stringify({query,month:localDay().slice(0,7)}),signal:AbortSignal.timeout(18000)});
+     if(res.status===429){show("وصلت حد أسئلة المساعد لليوم. هذه نتائج البحث المحلي.");return}
      if(!res.ok)throw Error();
      result(await res.json());show("نتيجة المساعد");
    }catch{show("تعذّر الاتصال بالمساعد. هذه نتائج البحث المحلي.")}

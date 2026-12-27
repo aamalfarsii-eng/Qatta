@@ -37,6 +37,8 @@ export type StorageMode = "cloud" | "local";
 
 export interface ContactResult {
   profileId: string | null;
+  /** false: رقمه غير مؤكد، فلا يُربط قبل موافقة صاحب الحدث */
+  linkable?: boolean;
   displayName: string;
   phoneNormalized: string | null;
 }
@@ -1273,7 +1275,7 @@ class SupabaseAdapter implements StorageAdapter {
     fail(error, "تعذّر البحث");
     return ((data as Row[] | null) ?? [])
       .filter((r) => r.id !== profile.id)
-      .map((r) => ({ profileId: String(r.id), displayName: String(r.display_name), phoneNormalized: str(r.phone_normalized) }));
+      .map((r) => ({ profileId: String(r.id), displayName: String(r.display_name), phoneNormalized: str(r.phone_normalized), linkable: r.linkable !== false }));
   }
 
   async getSharedBundle(token: string): Promise<EventBundle | null> {

@@ -45,11 +45,13 @@ async function readAll(file:Blob,name:string,report:(s:string)=>void){
  if(fast.vendor&&fast.date&&fast.currency&&fast.amount&&fast.products.length&&Math.abs(sum-fast.amount)<.5/unitFast)return {r:fast,info:"قراءة مباشرة خلال "+((performance.now()-start)/1000).toFixed(1)+" ث"};
  const token=(await getSupabase()?.auth.getSession().catch(()=>null))?.data.session?.access_token;
  let info=file.size>=4200000?"الملف كبير للقارئ الذكي، استُخدمت قراءة الجهاز":"قراءة على الجهاز";
+ let limited=false;
  if(token&&file.size<4200000&&navigator.onLine){
   try{
    report("نقرأ الفاتورة…");
    const body=new FormData();body.append("files",file,"bill."+(file.type.split("/")[1]||"pdf"));
    const res=await fetch("/api/parse-receipt",{method:"POST",headers:{Authorization:"Bearer "+token,...langHeaders()},body,signal:AbortSignal.timeout(52000)});
+   if(res.status===429)limited=true;
    if(!res.ok)throw Error();
    const a=await res.json(),date=fast.date||a.date;
    const products:Product[]=a.products.map((p:Product&{months:number})=>({name:p.name,printed:p.printed,sku:p.sku||"",serial:p.serial||"",price:p.price,qty:qtyField(p.qty),until:date&&Number.isInteger(p.months)&&p.months>0&&p.months<=240?expiry(date,p.months):""}));
@@ -62,7 +64,7 @@ async function readAll(file:Blob,name:string,report:(s:string)=>void){
    const conflict=fast.amount!=null&&a.total!=null&&Math.round(Number(a.total)*unit)!==Math.round(fast.amount*unit);
    const useCloud=fast.amount==null||(conflict&&matched&&fast.products.length===0&&!fast.date);
    return {r:{vendor:fast.vendor||a.vendor,date,currency,amount:useCloud?a.total:fast.amount,invoiceNumber:fast.invoiceNumber||a.invoiceNumber,receipt:fast.receipt||a.receipt,products:cloud.products,tax:cloud.tax??fast.tax},info:conflict?"اختلفت القراءتان في الإجمالي. راجع المبلغ في الأصل قبل الحفظ":"قراءة بالذكاء الاصطناعي"};
-  }catch{info="تعذّر القارئ الذكي، استُخدمت قراءة الجهاز"}
+  }catch{info=limited?"وصلت حد القراءة الذكية لليوم، استُخدمت قراءة الجهاز":"تعذّر القارئ الذكي، استُخدمت قراءة الجهاز"}
  }
  report(info+"…");
  const deep=clean(await readBill(file,name,report,false,true).catch(()=>fast));
