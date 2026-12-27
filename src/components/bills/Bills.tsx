@@ -13,6 +13,8 @@ import { SUPPORTED_CURRENCIES } from "@/types/budget";
 import { toLatinDigits } from "@/lib/phone";
 import { cloudAvailable,transferArchive } from "@/lib/billCloud";
 import {productLabel} from "@/lib/productLabel";
+import {useBackStep} from "@/lib/useBackStep";
+import {afterBack} from "@/lib/backStack";
 import {BarcodeScan} from "./BarcodeScan";
 import {cleanQty,qtyField,qtyOf,rescale,unitPrice} from "@/lib/quantity";
 import { parseBill,unreadableLine } from "@/lib/billParse";
@@ -96,7 +98,10 @@ export default function Bills({owner,close,openEvent,events=[],current,initialFi
     window.addEventListener("beforeunload",warn);return ()=>window.removeEventListener("beforeunload",warn);
   },[edit]);
   const reset=(keep=false)=>{if(!keep){setLater([]);setCount(0)}queue([]);set(null);setEdit(false);setFile(undefined);paste("");say("");window.scrollTo(0,0)};
-  const back=async ()=>{if(busy)return;if(edit&&!(await ask("الخروج دون حفظ التعديلات؟")))return;if(draft)reset();else close()};
+  // جاء من حدث بملف أو بند محدد: الرجوع يعيده لمكانه، لا لقائمة الفواتير
+  const direct=!!current&&(!!initialFiles?.length||!!seed);
+  const back=async ()=>{if(busy)return;if(edit&&!(await ask("الخروج دون حفظ التعديلات؟")))return;if(draft&&!direct)reset();else close()};
+  useBackStep(back);
   const change=(fields:Partial<Bill>)=>set(old=>old?{...old,...fields}:null);
   const product=(i:number,fields:Partial<Product>)=>draft&&change({products:draft.products.map((p,k)=>i===k?{...p,...fields}:p)});
   async function run(fn:()=>Promise<void>,error="تعذّر إتمام العملية. تحقّق من مساحة التخزين.") {
@@ -163,8 +168,8 @@ export default function Bills({owner,close,openEvent,events=[],current,initialFi
   }
   // بعد ما تنحفظ الفاتورة في الحدث: نفتح اللي بعدها لو فيه، وإلا نقفل
   useEffect(()=>{
-    // بعد آخر وجهة نرجع لقائمة الفواتير (لا ننقل المستخدم لقسم آخر) مع رابط يفتح الوجهة
-    const done=(e:Event)=>{if(later.length)next();else{reset();setSent((e as CustomEvent<{id:string;name:string}>).detail??null)}};
+    // بعد آخر وجهة نرجع للمكان الذي بدأ منه: الحدث المفتوح، أو قائمة الفواتير مع رابط يفتح الوجهة
+    const done=(e:Event)=>{if(later.length)next();else if(current)close();else{reset();setSent((e as CustomEvent<{id:string;name:string}>).detail??null)}};
     window.addEventListener("bills-sent",done);return ()=>window.removeEventListener("bills-sent",done);
   });
   async function read(local=false){
@@ -246,7 +251,7 @@ export default function Bills({owner,close,openEvent,events=[],current,initialFi
       </div>}
     </header>
     <p className="text-sm" role="status">{syncLabel}</p>
-    {sent&&!draft&&<p className="bill-msg flex flex-wrap items-center gap-2" role="status">حُفظت البنود في {sent.name}.{openEvent&&<button type="button" className="font-semibold underline" onClick={()=>{const id=sent.id;close();openEvent(id)}}>افتح {sent.name}</button>}</p>}
+    {sent&&!draft&&<p className="bill-msg flex flex-wrap items-center gap-2" role="status">حُفظت البنود في {sent.name}.{openEvent&&<button type="button" className="font-semibold underline" onClick={()=>{const id=sent.id;close();void afterBack().then(()=>openEvent(id))}}>افتح {sent.name}</button>}</p>}
     {syncLabel?.startsWith("المزامنة معلّقة")&&<button disabled={!db||busy} onClick={()=>window.dispatchEvent(new CustomEvent("bills-written",{detail:db?.name}))}>إعادة المزامنة الآن</button>}
     {syncLabel?.startsWith("بانتظار")&&<button className="main w-full" onClick={()=>{localStorage.setItem("sync-bills:"+owner,"1");window.dispatchEvent(new CustomEvent("bills-written",{detail:db?.name}))}}>تفعيل المزامنة التلقائية للفواتير والمرفقات مع حسابي</button>}
     <div role="status" className="bill-msg" style={{position:"static"}}>{busy?<span className="flex items-center justify-center gap-2"><Mascot mood="think" size={48} />{msg||"جارٍ التنفيذ…"}</span>:msg}</div>

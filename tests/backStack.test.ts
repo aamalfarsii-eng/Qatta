@@ -44,4 +44,20 @@ test("زر الرجوع يقفل آخر نافذة فقط، والقفل من ا
   await tick();
   assert.equal(b.depth(), 0);
   assert.equal(backDepth(), 0);
+  // نافذتان فوق الحدث انقفلتا معًا، والسفلى أولًا: الحدث يبقى مفتوحًا
+  const event = pushBack(() => closed.push("event"));
+  await tick();
+  const bills = pushBack(() => closed.push("bills"));
+  await tick();
+  const review = pushBack(() => closed.push("review"));
+  await tick();
+  bills();
+  review();
+  await tick();
+  assert.deepEqual(closed, ["report"]);
+  assert.equal(backDepth(), 1);
+  assert.equal(b.depth(), 1);
+  event();
+  await tick();
+  assert.equal(b.depth(), 0);
 });

@@ -4,7 +4,7 @@
 // الحفظ تلقائي (مع تأخير بسيط) عبر طبقة التخزين الموحدة (Supabase أو محلي).
 
 import { BrandMark } from "@/components/brand/BrandMark";
-import { useCallback, useEffect, useRef, useState, useMemo } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useMemo } from "react";
 import type { EventBundle, EventSummary, Profile } from "@/types/budget";
 import { PhoneLogin } from "@/components/auth/PhoneLogin";
 import { VerifyPhone } from "@/components/auth/VerifyPhone";
@@ -44,7 +44,7 @@ import {isMonthly,latestMonthKey} from "@/lib/monthly";
 import {watchAutoTheme} from "@/lib/theme";
 import {outboxKey,acknowledgeOutbox,enqueue,isNetworkError,parseOutbox,type Outbox} from "@/lib/outbox";
 import {bundleChanged,mergeBundles} from "@/lib/merge";
-import {pushBack} from "@/lib/backStack";
+import {afterBack,pushBack} from "@/lib/backStack";
 import {getSupabase} from "@/lib/supabase";
 import {getLang} from "@/lib/i18n";
 import {pushTarget,syncPush} from "@/lib/push";
@@ -90,8 +90,18 @@ export default function Home() {
       else setDemoBills(true);
       return;
     }
+    cameFrom.current=bundle?window.scrollY:null;
     showArchive({files,seed,long});window.scrollTo(0,0);
   }
+  // الحدث يبقى مفتوحًا خلف شاشة الفواتير، فنرجع لنفس التبويب ونفس الموضع
+  const cameFrom=useRef<number|null>(null);
+  const covered=!!archive||!!review;
+  useLayoutEffect(()=>{
+    if(covered||cameFrom.current==null)return;
+    const y=cameFrom.current;cameFrom.current=null;window.scrollTo(0,y);
+    // رجوع التاريخ يعيد المتصفح لموضع قديم بعد لحظة، فنثبّت الموضع بعده
+    void afterBack().then(()=>{if(cameFrom.current==null)window.scrollTo(0,y)});
+  },[covered]);
   const [sync, setSync] = useState<SyncState>("idle");
   const [isAdmin, setIsAdmin] = useState(false);
   // وين نفتح الحدث لما يجي من إشعار (المحادثة، الاقتراحات، تعليقات بند)
@@ -427,7 +437,7 @@ export default function Home() {
       if (!demo) window.history.replaceState(window.history.state, "", new URL(url).search);
       return;
     }
-    void flush().then(() => { showArchive(null); reviewBill(null); return openEvent(to.event, to.talk ? { view: to.talk } : undefined); });
+    void flush().then(async () => { cameFrom.current = null; if (covered) { const left = afterBack(); showArchive(null); reviewBill(null); await left; } return openEvent(to.event, to.talk ? { view: to.talk } : undefined); });
   };
   useEffect(() => {
     const sw = navigator.serviceWorker;
@@ -682,6 +692,7 @@ export default function Home() {
         if(additions.some(i=>i.paidByParticipantId&&!latest.participants.some(p=>p.id===i.paidByParticipantId)))throw Error("تغيّر المشاركون. راجع الدافع.");
         const updated=touch({...latest,items:[...latest.items,...additions]});
         await storage.saveBundle(updated, latest);
+        synced.current.set(b.event.id,updated);
         if(bundle?.event.id===b.event.id)setBundle(updated);
         // شاشة الفواتير تقرر: تفتح الفاتورة التالية لو باقي ملفات، وإلا تقفل
         if(b.event.id===review.group.at(-1)?.event.id)window.dispatchEvent(new CustomEvent("bills-sent",{detail:{id:b.event.id,name:b.event.name}}));
@@ -690,7 +701,7 @@ export default function Home() {
       {demo && <Sheet open={demoBills} onClose={() => setDemoBills(false)} title="فواتيري">
         <DemoPreview kind="bills" />
       </Sheet>}
-      {archive?<div hidden={!!review}><Bills key={profile.id} owner={profile.id} close={()=>showArchive(null)} openEvent={id=>void openEvent(id)} events={events} current={bundle?.event.id} initialFiles={archive.files} long={archive.long} seed={archive.seed} syncLabel={storage.mode==="cloud"?syncLabel||"جارٍ التحقق من المزامنة…":"محفوظ على هذا الجهاز فقط"} send={async(ids,bill)=>{
+      {archive&&<div hidden={!!review}><Bills key={profile.id} owner={profile.id} close={()=>showArchive(null)} openEvent={id=>void openEvent(id)} events={events} current={bundle?.event.id} initialFiles={archive.files} long={archive.long} seed={archive.seed} syncLabel={storage.mode==="cloud"?syncLabel||"جارٍ التحقق من المزامنة…":"محفوظ على هذا الجهاز فقط"} send={async(ids,bill)=>{
         await flush();
         const group=await Promise.all(ids.map(async id=>{
         const b=await storage.getBundle(id);
@@ -701,8 +712,9 @@ export default function Home() {
         return b;
         }));
         reviewBill({group,bill});window.scrollTo(0,0);
-      }}/></div>:bundle ? (
-        <EventWorkspace taskFocus={taskFocus} onTaskSaved={(task,deleted)=>{
+      }}/></div>}
+      {bundle ? (
+        <div hidden={covered}><EventWorkspace taskFocus={taskFocus} onTaskSaved={(task,deleted)=>{
           const patch=(b:EventBundle)=>{
             if(b.event.id!==task.eventId)return b;
             const tasks=b.tasks??[];
@@ -721,8 +733,8 @@ export default function Home() {
           onBack={closeEvent}
           onDelete={deleteEvent}
           notify={notify}
-        />
-      ) : (
+        /></div>
+      ) : archive ? null : (
         <EventsDashboard openBills={()=>openBills()}
           profile={profile}
           section={dashboardSection}

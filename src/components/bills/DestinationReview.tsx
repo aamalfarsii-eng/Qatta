@@ -2,6 +2,7 @@
 import { ask } from "@/lib/dialog";
 import {receiptLimit,receiptMarker,sameReceipt} from "@/lib/receiptReview";
 import {useState} from "react";
+import {useBackStep} from "@/lib/useBackStep";
 import {formatMoney} from "@/lib/format";
 import type {EventBundle} from "@/types/budget";
 import type {Bill} from "@/lib/bills";
@@ -10,6 +11,7 @@ import {createItem,touch} from "@/lib/factory";
 import {isMonthly,latestMonthKey,activeParticipants} from "@/lib/monthly";
 export default function DestinationReview({bill,group,save,close}:{bill:Bill;group:EventBundle[];save:(b:EventBundle)=>Promise<void>;close:()=>void}){
  const [index,next]=useState(0),[payer,pick]=useState(""),[busy,lock]=useState(false),[error,warn]=useState(""),[added,setAdded]=useState(0);
+ useBackStep(()=>{if(!busy)close()});
 
  const b=group[index],event=b.event;
  const key=isMonthly(b)?latestMonthKey(b):undefined;
