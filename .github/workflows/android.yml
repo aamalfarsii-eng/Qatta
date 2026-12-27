@@ -97,7 +97,7 @@ jobs:
           unzip -p "$APK" assets/capacitor.plugins.json | tee /dev/stderr | grep -q "ContactsPlugin"
           unzip -p "$APK" assets/capacitor.plugins.json | grep -q "NativeBiometric"
           grep -q "android.permission.USE_BIOMETRIC" "$RUNNER_TEMP/perms.txt"
-          for P in ee.forgr.biometric.NativeBiometric com.capacitorjs.plugins.share.SharePlugin com.capacitorjs.plugins.filesystem.FilesystemPlugin com.capacitorjs.plugins.app.AppPlugin com.capacitorjs.plugins.haptics.HapticsPlugin; do
+          for P in ee.forgr.biometric.NativeBiometric com.capacitorjs.plugins.share.SharePlugin com.capacitorjs.plugins.filesystem.FilesystemPlugin com.capacitorjs.plugins.app.AppPlugin com.capacitorjs.plugins.haptics.HapticsPlugin CapacitorShareTargetPlugin; do
             unzip -p "$APK" assets/capacitor.plugins.json | grep -q "$P" || { echo "missing plugin $P"; exit 1; }
           done
           unzip -p "$APK" assets/capacitor.plugins.json | grep -qi "printer" || { echo "missing printer plugin"; exit 1; }

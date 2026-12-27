@@ -12,6 +12,8 @@ import { RecoveryEmail } from "../auth/EmailRecovery";
 import type { EmailRecovery } from "@/lib/emailRecovery";
 import { ThemePicker } from "../theme/ThemePicker";
 import { BiometricSettings } from "../auth/BiometricSettings";
+import { INTRO_EVENT } from "../native/IntroTour";
+import { QUICK_SPLIT_EVENT } from "../native/QuickSplit";
 import { formatAmount, formatDate, formatMoney, parseAmountInput } from "@/lib/format";
 import { homeCountry, formatPhoneDisplay, isValidPhone, normalizePhone } from "@/lib/phone";
 import { STUCK_PICK, contactsSupported, isNativeApp, parsePastedPeople, pickContacts, pickProblem, type PickedContact } from "@/lib/contacts";
@@ -954,6 +956,16 @@ function AccountMenu({ profile, isAdmin, canFeedback, canSms, recovery, onPick, 
           <IconChip name="bell" size={18} className="sm" />
           <span className="flex-1">التنبيهات</span>
         </button>
+        <button className={row} onClick={() => window.dispatchEvent(new Event(QUICK_SPLIT_EVENT))}>
+          <IconChip name="coins" size={18} className="sm" />
+          <span className="flex-1">قطة سريعة</span>
+        </button>
+        {isNativeApp() && (
+          <button className={row} onClick={() => window.dispatchEvent(new Event(INTRO_EVENT))}>
+            <IconChip name="spark" size={18} className="sm" />
+            <span className="flex-1">جولة في حسبة</span>
+          </button>
+        )}
         {isNativeApp() && (
           <button className={row} onClick={() => onPick("bio")}>
             <IconChip name="lock" size={18} className="sm" />

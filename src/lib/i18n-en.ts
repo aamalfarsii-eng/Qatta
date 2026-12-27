@@ -2868,6 +2868,21 @@ export const EN: Record<string, string> = {
   "مع الاحتياطي": "With reserve",
   "دول أخرى": "Other countries",
   "رقم الجوال أو اسم الشخص": "Mobile number or name",
+
+  // جولة الافتتاح في التطبيق
+  "جولة في حسبة": "Hisba tour", "حسبة الرحلة والقطة والمشروع والبيت… في جيبك": "Trips, group splits, projects and home budgets… in your pocket",
+  "القطة بالعدل": "Fair splits", "سجّل الفاتورة، وحسبة تقسمها على الكل حسب حصة كل واحد": "Log the bill and Hisba splits it by everyone's share",
+  "أقل تحويلات": "Fewest transfers", "بدل ما يحوّل الكل للكل، حسبة تختصرها لأقل عدد": "Instead of everyone paying everyone, Hisba cuts it to the fewest transfers",
+  "ميزانيتك تحت عينك": "Your budget at a glance", "يلا نبدأ": "Let's go", "أول حدث ياخذ أقل من دقيقة": "Your first event takes less than a minute",
+  "تخطي": "Skip", "اضغط للتالي · اسحب للتنقل": "Tap for next · swipe to move", "عشاء": "Dinner",
+  "الفندق تجاوز الميزانية": "Hotel went over budget", "مطاعم": "Dining",
+
+  // قطة سريعة
+  "قطة سريعة": "Quick split", "🧮 قطة سريعة من حسبة": "🧮 Quick split from Hisba", "المجموع: {v} ريال": "Total: {v} SAR",
+  "عددنا: {n}": "People: {n}", "على كل واحد: {v} ريال": "Each pays: {v} SAR", "كم شخص؟": "How many people?",
+  "أكثر": "More", "إكرامية": "Tip", "قرّب للريال": "Round up", "على كل واحد": "Each pays",
+  "يزيد {v} بسبب التقريب": "{v} extra from rounding", "أرسلها في واتساب": "Send on WhatsApp",
+  "تلميح: هز الجوال في أي وقت يفتح القطة السريعة": "Tip: shake your phone anytime to open Quick split",
 };
 
 /** نصوص فيها أرقام أو أسماء متغيرة */

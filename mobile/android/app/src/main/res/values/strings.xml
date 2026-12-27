@@ -10,4 +10,6 @@
     <string name="shortcut_project_long">مشروع جديد بمراحله</string>
     <string name="shortcut_monthly_short">ميزانية الشهر</string>
     <string name="shortcut_monthly_long">ميزانية شهرية جديدة</string>
+    <string name="shortcut_quick_short">قطة سريعة</string>
+    <string name="shortcut_quick_long">قسّم مبلغ بسرعة</string>
 </resources>

@@ -3,6 +3,8 @@
 // التطبيق الرئيسي: تسجيل الدخول برقم الجوال ← لوحة الأحداث ← مساحة عمل الحدث
 // الحفظ تلقائي (مع تأخير بسيط) عبر طبقة التخزين الموحدة (Supabase أو محلي).
 
+import { SHARE_IN_EVENT, takePendingShare } from "@/lib/native";
+import { parseExpenseText } from "@/lib/parseExpense";
 import { BrandMark } from "@/components/brand/BrandMark";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useMemo } from "react";
 import type { EventBundle, EventSummary, Profile } from "@/types/budget";
@@ -93,6 +95,28 @@ export default function Home() {
     cameFrom.current=bundle?window.scrollY:null;
     showArchive({files,seed,long});window.scrollTo(0,0);
   }
+  // «شارك إلى حسبة» من تطبيق ثاني: الصور والـPDF تفتح الفواتير جاهزة للقراءة، ونص رسالة البنك يُقرأ محليًا
+  const openBillsRef = useRef(openBills);
+  openBillsRef.current = openBills;
+  useEffect(() => {
+    if (!profile) return;
+    const take = () => {
+      const s = takePendingShare();
+      if (!s) return;
+      if (s.files.length) return openBillsRef.current(s.files);
+      const p = parseExpenseText(s.text);
+      openBillsRef.current(undefined, {
+        vendor: p.vendor ?? "",
+        amount: p.amount != null ? String(p.amount) : "",
+        currency: p.currency ?? "SAR",
+        ...(p.date ? { date: p.date } : {}),
+        notes: s.text.slice(0, 500),
+      });
+    };
+    take();
+    window.addEventListener(SHARE_IN_EVENT, take);
+    return () => window.removeEventListener(SHARE_IN_EVENT, take);
+  }, [profile]);
   // الحدث يبقى مفتوحًا خلف شاشة الفواتير، فنرجع لنفس التبويب ونفس الموضع
   const cameFrom=useRef<number|null>(null);
   const covered=!!archive||!!review;

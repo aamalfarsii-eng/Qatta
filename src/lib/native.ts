@@ -33,6 +33,34 @@ export function nativePlugin<T>(name: string): T | null {
 
 interface FilesystemPlugin {
   writeFile(o: { path: string; data: string; directory: string; recursive?: boolean }): Promise<{ uri: string }>;
+  readFile(o: { path: string }): Promise<{ data: string | Blob }>;
+}
+interface ShareTargetPlugin {
+  addListener(ev: "shareReceived", cb: (e: { title?: string; texts?: string[]; files?: { uri: string; name: string; mimeType: string }[] }) => void): Promise<unknown>;
+}
+
+/** ما وصل التطبيق من «مشاركة» في تطبيق ثاني (صورة فاتورة، PDF، رسالة بنك) */
+export interface IncomingShare {
+  files: File[];
+  text: string;
+}
+export const SHARE_IN_EVENT = "hasba:share-in";
+/** آخر مشاركة لم تُعالج بعد (لو وصلت قبل تسجيل الدخول) */
+export let pendingShare: IncomingShare | null = null;
+export function takePendingShare(): IncomingShare | null {
+  const s = pendingShare;
+  pendingShare = null;
+  return s;
+}
+
+const SHARE_TYPES = /^(image\/(jpeg|png|webp|gif|heic|heif)|application\/pdf)$/i;
+const MAX_SHARE_BYTES = 15 * 1024 * 1024;
+
+function b64ToBlob(b64: string, type: string): Blob {
+  const bin = atob(b64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return new Blob([bytes], { type });
 }
 interface SharePlugin {
   share(o: { title?: string; text?: string; url?: string; files?: string[]; dialogTitle?: string }): Promise<unknown>;
@@ -100,15 +128,17 @@ export async function nativePrint(html: string, name?: string): Promise<boolean>
 }
 
 let lastTap = 0;
-export function haptic(kind: "tap" | "success" | "warning" = "tap"): void {
+/** اهتزاز أصلي داخل التطبيق. يرجع false خارج التطبيق عشان يستخدم المتصفح بديله */
+export function haptic(kind: "tap" | "success" | "warning" = "tap"): boolean {
   const h = nativePlugin<HapticsPlugin>("Haptics");
-  if (!h) return;
+  if (!h) return false;
   if (kind === "tap") {
     const now = Date.now();
-    if (now - lastTap < 90) return;
+    if (now - lastTap < 90) return true;
     lastTap = now;
     void h.impact({ style: "LIGHT" }).catch(() => {});
   } else void h.notification({ type: kind === "success" ? "SUCCESS" : "WARNING" }).catch(() => {});
+  return true;
 }
 
 /** هل الرابط ملف ينزل (blob أو data أو رابط عليه download) */
@@ -171,6 +201,29 @@ export function installNativeBridge(): void {
     return open(u, target, features);
   }) as typeof window.open;
 
+  // «شارك إلى حسبة» من أي تطبيق: صور وملفات PDF ونصوص (رسائل البنك)
+  const target = nativePlugin<ShareTargetPlugin>("CapacitorShareTarget");
+  const fsys = nativePlugin<FilesystemPlugin>("Filesystem");
+  if (target && fsys) {
+    void target.addListener("shareReceived", async (e) => {
+      const files: File[] = [];
+      for (const f of (e.files ?? []).slice(0, 10)) {
+        if (!SHARE_TYPES.test(f.mimeType)) continue;
+        try {
+          const { data } = await fsys.readFile({ path: f.uri });
+          const blob = typeof data === "string" ? b64ToBlob(data, f.mimeType) : data;
+          if (blob.size <= MAX_SHARE_BYTES) files.push(new File([blob], safeFileName(f.name || "receipt"), { type: f.mimeType }));
+        } catch {
+          /* ملف ما ينقرى: نتخطاه */
+        }
+      }
+      const text = (e.texts ?? []).join("\n").trim().slice(0, 4000);
+      if (!files.length && !text) return;
+      pendingShare = { files, text };
+      window.dispatchEvent(new Event(SHARE_IN_EVENT));
+    });
+  }
+
   // روابط حسبة (المشاركة، الأحداث، اختصارات الأيقونة) تنفتح داخل التطبيق
   const app = nativePlugin<AppPlugin>("App");
   if (app) {
@@ -187,14 +240,4 @@ export function installNativeBridge(): void {
       go(r.url);
     }).catch(() => {});
   }
-
-  // اهتزاز خفيف مع الأزرار
-  document.addEventListener(
-    "pointerdown",
-    (e) => {
-      const el = (e.target as Element | null)?.closest?.("button, a, [role=button], .press");
-      if (el && !(el as HTMLButtonElement).disabled) haptic("tap");
-    },
-    { passive: true, capture: true },
-  );
 }
