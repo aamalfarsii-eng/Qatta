@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import type { Profile } from "@/types/budget";
 import { looksLikeEmail, type EmailRecovery } from "@/lib/emailRecovery";
 import { OTP_LENGTH, RESEND_SECONDS, cleanCode, clock } from "@/lib/otp";
+import { dropPending, readPending, savePending } from "@/lib/pendingCode";
 import { formatPhoneDisplay } from "@/lib/phone";
 import { MIN_PASSWORD_LENGTH } from "@/lib/storage";
 import { Button, Field, TextInput } from "../ui";
@@ -42,7 +43,7 @@ const ErrorLine = ({ text }: { text: string | null }) => (text ? <p role="alert"
 
 /** شاشة الدخول: رمز إلى بريد الاستعادة ثم رمز سري جديد. الرد لا يكشف هل للرقم حساب */
 export function EmailReset({ recovery, phone, signIn, onSignedIn }: { recovery: EmailRecovery; phone: string; signIn: (phone: string, pin: string) => Promise<Profile>; onSignedIn: (p: Profile) => void }) {
-  const [sentTo, setSentTo] = useState<string | null>(null);
+  const [sentTo, setSentTo] = useState<string | null>(() => { const to = readPending("email-reset"); return !phone || phone === to ? to : null; });
   const [code, setCode] = useState("");
   const [pin, setPin] = useState("");
   const [busy, setBusy] = useState(false);
@@ -66,6 +67,7 @@ export function EmailReset({ recovery, phone, signIn, onSignedIn }: { recovery: 
     resend.sent();
     setCode("");
     setSentTo(to);
+    savePending("email-reset", to);
   });
 
   if (!sentTo)
@@ -88,10 +90,11 @@ export function EmailReset({ recovery, phone, signIn, onSignedIn }: { recovery: 
       <ErrorLine text={error} />
       <Button type="button" className="w-full" disabled={busy || code.length !== OTP_LENGTH || pin.length < MIN_PASSWORD_LENGTH} onClick={() => void run(async () => {
         await recovery.resetFinish(sentTo, code, pin);
+        dropPending("email-reset");
         onSignedIn(await signIn(sentTo, pin));
       })}>{busy ? "لحظة…" : "حفظ الرمز والدخول"}</Button>
       <div className="flex items-center justify-between">
-        <button type="button" className="min-h-11 text-xs font-semibold text-teal-700" onClick={() => { setSentTo(null); setError(null); }}>غيّر الرقم</button>
+        <button type="button" className="min-h-11 text-xs font-semibold text-teal-700" onClick={() => { dropPending("email-reset"); setSentTo(null); setError(null); }}>غيّر الرقم</button>
         <Resend wait={resend.wait} busy={busy} onSend={() => void send(sentTo)} />
       </div>
     </div>
@@ -99,11 +102,11 @@ export function EmailReset({ recovery, phone, signIn, onSignedIn }: { recovery: 
 }
 
 /** «حسابي»: إضافة بريد الاستعادة أو تغييره أو إزالته. كلها تطلب الرمز السري الحالي */
-export function RecoveryEmail({ recovery }: { recovery: EmailRecovery }) {
+export function RecoveryEmail({ recovery, owner }: { recovery: EmailRecovery; owner: string }) {
   const [current, setCurrent] = useState<string | null | undefined>(undefined);
   const [ready, setReady] = useState<boolean | null>(null);
-  const [step, setStep] = useState<"view" | "edit" | "code" | "remove">("view");
-  const [email, setEmail] = useState("");
+  const [step, setStep] = useState<"view" | "edit" | "code" | "remove">(() => (readPending("email-add", owner) ? "code" : "view"));
+  const [email, setEmail] = useState(() => readPending("email-add", owner) ?? "");
   const [pin, setPin] = useState("");
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
@@ -112,7 +115,7 @@ export function RecoveryEmail({ recovery }: { recovery: EmailRecovery }) {
   useEffect(() => {
     let live = true;
     void recovery.ready().then((r) => { if (live) setReady(r); });
-    recovery.current().then((e) => { if (live) { setCurrent(e); if (!e) setStep("edit"); } }, (e: Error) => { if (live) { setCurrent(null); setError(e.message); } });
+    recovery.current().then((e) => { if (live) { setCurrent(e); if (!e) setStep((s) => (s === "code" ? s : "edit")); } }, (e: Error) => { if (live) { setCurrent(null); setError(e.message); } });
     return () => { live = false; };
   }, [recovery]);
 
@@ -136,6 +139,7 @@ export function RecoveryEmail({ recovery }: { recovery: EmailRecovery }) {
     resend.sent();
     setCode("");
     setStep("code");
+    savePending("email-add", email.trim(), owner);
   });
 
   if (current === undefined || ready === null) return <p className="text-sm text-ink-500">لحظة…</p>;
@@ -176,14 +180,14 @@ export function RecoveryEmail({ recovery }: { recovery: EmailRecovery }) {
     );
   if (step === "code")
     return (
-      <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); void run(async () => { await recovery.confirm(code); setCurrent(email.trim().toLowerCase()); go("view"); }); }}>
+      <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); void run(async () => { await recovery.confirm(code); dropPending("email-add"); setCurrent(email.trim().toLowerCase()); go("view"); }); }}>
         <p className="text-sm text-ink-700">أرسلنا رمزًا إلى <bdi dir="ltr" className="break-all font-semibold">{email.trim()}</bdi>. تفقّد الرسائل غير المرغوبة أيضًا.</p>
         <CodeInput value={code} onChange={(v) => { setCode(v); setError(null); }} />
         <ErrorLine text={error} />
         <Button type="submit" className="w-full" disabled={busy || code.length !== OTP_LENGTH}>{busy ? "لحظة…" : "تأكيد البريد"}</Button>
         <div className="flex items-center justify-between">
-          <button type="button" className="min-h-11 text-xs font-semibold text-teal-700" onClick={() => go("edit")}>تغيير البريد</button>
-          <Resend wait={resend.wait} busy={busy} onSend={() => void send()} />
+          <button type="button" className="min-h-11 text-xs font-semibold text-teal-700" onClick={() => { dropPending("email-add"); go("edit"); }}>تغيير البريد</button>
+          <Resend wait={resend.wait} busy={busy} onSend={() => { if (pin) void send(); else { go("edit"); setError("اكتب رمزك السري لنرسل رمزًا جديدًا"); } }} />
         </div>
       </form>
     );

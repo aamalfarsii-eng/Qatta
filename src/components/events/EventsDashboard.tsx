@@ -346,7 +346,7 @@ export function EventsDashboard({ openBills,
             }}
           />
         )}
-        {account === "email" && recovery && <RecoveryEmail recovery={recovery} />}
+        {account === "email" && recovery && <RecoveryEmail recovery={recovery} owner={profile.id} />}
         {account === "sms" && otp && <SmsLink otp={otp} phone={profile.phoneNormalized} />}
         {account === "delete" && otp && onDeleteAccount && <DeleteAccount otp={otp} phone={profile.phoneNormalized} onDelete={onDeleteAccount} />}
         {account === "name" && <RenameForm current={profile.displayName} onSubmit={onRename} onDone={() => setAccount("menu")} />}

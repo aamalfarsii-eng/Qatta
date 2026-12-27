@@ -345,6 +345,7 @@ export const EN: Record<string, string> = {
   "ما ظهر": "Not there",
   "ممتاز، الإشعارات شغالة على هذا الجهاز.": "Great, notifications work on this device.",
   "ظهر الإشعار المبسّط. سجّلنا ذلك، ونعدّل إشعارات حسبة لتظهر مثله.": "The simpler one showed. We logged it and will change Hisba's notifications to match.",
+  "اكتب رمزك السري لنرسل رمزًا جديدًا": "Enter your password so we can send a new code",
   "نزلت نسخة جديدة من حسبة": "A new version of Hisba is out",
   "حدّث": "Update",
   "لاحقًا": "Later",

@@ -14,6 +14,7 @@ import { ThemePicker } from "../theme/ThemePicker";
 import { WaveRule } from "../art/SeaArt";
 import { EmailReset } from "./EmailRecovery";
 import { SmsCode } from "./SmsCode";
+import { readPending } from "@/lib/pendingCode";
 import { LangSwitch } from "../LangSwitch";
 import { getLang } from "@/lib/i18n";
 import { smsLoginEnabled } from "@/lib/smsFlag";
@@ -79,6 +80,13 @@ export function PhoneLogin({ storage, onSignedIn, onRegistered, onDemo, initialM
     const typed = earlyPhone();
     if (typed) onPhone(typed);
     clearEarlyPhone();
+    // خرج ليقرأ رمز الاستعادة ورجع والصفحة تحمّلت من جديد: نفتح له نفس الخطوة
+    const waiting = readPending("email-reset");
+    if (!waiting) return;
+    onPhone(waiting.replace(/^\+966/, "0"));
+    setMode("signin");
+    setMethod("password");
+    openForgot();
   }, []);
 
   // يُسأل الخادم عند كل فتح، فمن فتح الصفحة قبل تفعيل البريد لا يحتاج تحديثها
