@@ -102,6 +102,7 @@ jobs:
           done
           unzip -p "$APK" assets/capacitor.plugins.json | grep -qi "printer" || { echo "missing printer plugin"; exit 1; }
           "$BT/aapt2" dump xmltree "$APK" --file AndroidManifest.xml | grep -q "qatta.allinlingo.com"
+          "$BT/aapt2" dump xmltree "$APK" --file AndroidManifest.xml | grep -q "HisbaWidgetProvider" || { echo "missing widget"; exit 1; }
           jarsigner -verify "$RUNNER_TEMP/hisba.aab" >/dev/null && echo "aab signed"
           "$BT/aapt2" dump badging "$APK" | grep -E "^package:|application-label|sdkVersion|targetSdk"
 
