@@ -2,6 +2,15 @@
 // نص ما له ترجمة هنا يبقى عربيًا، فالإضافة تدريجية وآمنة.
 
 export const EN: Record<string, string> = {
+  "سجّل شخص بهذا الرقم باسم «{0}»، ورقمه غير مؤكد برسالة. اسأله أولًا، ثم وافق ليفتح ما شاركته معه.": "Someone signed up with this number as “{0}”, and the number isn't confirmed by SMS. Ask them first, then approve to open what you shared with them.",
+  "أضافك أحد برقمك؟ يظهر هنا ما شاركه معك بعد أن يوافق عليك من صفحة المشاركين.": "Did someone add you by your number? What they shared shows here once they approve you on the Participants page.",
+  "نعم، هو نفسه": "Yes, it's them", "تمت الموافقة، ويقدر يدخل الآن": "Approved. They can open it now", "تعذّرت الموافقة. حاول مرة ثانية.": "Couldn't approve. Try again.",
+  "بانتظار موافقتك": "Waiting for your approval", "· بانتظار موافقتك": "· Waiting for your approval",
+  "{0} سجّل برقم أضفته في {1}": "{0} signed up with a number you added to {1}", "افتح المشاركين ووافق عليه إذا كان هو": "Open Participants and approve if it's them",
+  "وصلت حد القراءة الذكية لليوم. يتجدد بكرة.": "You've reached today's smart reading limit. It resets tomorrow.",
+  "وصلت حد القراءة الذكية لليوم، استُخدمت قراءة الجهاز": "Today's smart reading limit is reached, so the bill was read on your device",
+  "وصلت حد التحليل لليوم. يتجدد بكرة.": "You've reached today's analysis limit. It resets tomorrow.",
+  "وصلت حد أسئلة المساعد لليوم. هذه نتائج البحث المحلي.": "You've reached today's assistant limit. These are local search results.",
   // عام
   "حسبة": "Hasba",
   "حسبة — ميزانية الرحلات والمناسبات والقطة": "Hasba — trip, event and group budgets",

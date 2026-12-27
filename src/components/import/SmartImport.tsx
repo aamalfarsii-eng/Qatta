@@ -10,6 +10,7 @@ import type { ItemDraft } from "../budget/ItemForm";
 import { Badge, Button, Card, SectionTitle, Segmented, cx } from "../ui";
 import { IconChip } from "../Icon";
 import { langHeaders } from "@/lib/i18n";
+import { getSupabase } from "@/lib/supabase";
 
 
 export function SmartImport({ event, onUse }: { event: BudgetEvent; onUse: (draft: ItemDraft) => void }) {
@@ -27,7 +28,8 @@ export function SmartImport({ event, onUse }: { event: BudgetEvent; onUse: (draf
     try {
       const form = new FormData();
       form.set("text", text);
-      const res = await fetch("/api/parse-expense", { method: "POST", headers: langHeaders(), body: form });
+      const token = (await getSupabase()?.auth.getSession().catch(() => null))?.data.session?.access_token;
+      const res = await fetch("/api/parse-expense", { method: "POST", headers: { ...langHeaders(), ...(token ? { Authorization: "Bearer " + token } : {}) }, body: form });
       const data = (await res.json()) as ParsedExpense & { error?: string; warning?: string };
       if (!res.ok) throw new Error(data.error || "تعذّر التحليل");
       setResult(data);

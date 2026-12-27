@@ -16,6 +16,7 @@ import type { ContactResult, StorageAdapter } from "@/lib/storage";
 import { contactsSupported, inviteText, isIOS, pickContacts, pickProblem, smsTo, whatsappTo } from "@/lib/contacts";
 import { Avatar, Badge, Button, Card, SectionTitle, Sheet, TextInput, cx } from "../ui";
 import { Icon } from "../Icon";
+import { ApprovePerson, usePendingPeople } from "./ApprovePerson";
 
 export function ParticipantsManager({
   bundle,
@@ -52,6 +53,8 @@ export function ParticipantsManager({
   const [searching, setSearching] = useState(false);
   const balances = monthKey ? monthlyBalances(bundle, monthKey) : computeBalances(bundle);
 
+  const waiting = usePendingPeople(event.id, storage.mode === "cloud" && event.ownerId === profile.id && !readOnly,
+    bundle.participants.filter((p) => !p.profileId && p.phoneNormalized && !p.removedAt).map((p) => p.id).join());
   const [canPick, setCanPick] = useState(false);
   useEffect(() => setCanPick(contactsSupported()), []);
   const member=(p:Participant):Participant=>event.type==="project"?{...p,projectRole:"viewer",weight:0}:p;
@@ -149,7 +152,7 @@ export function ParticipantsManager({
   const addContact = (c: ContactResult) => {
     if (alreadyIn(c.phoneNormalized)) return notify("هذا الرقم مضاف مسبقاً");
     if (rejoin(c.phoneNormalized)) return;
-    add(createParticipant(event.id, { displayName: c.displayName, phoneNormalized: c.phoneNormalized, profileId: c.profileId, activeFrom: monthKey }));
+    add(createParticipant(event.id, { displayName: c.displayName, phoneNormalized: c.phoneNormalized, profileId: c.linkable === false ? null : c.profileId, activeFrom: monthKey }));
   };
 
   const addByPhone = () => {
@@ -349,12 +352,15 @@ export function ParticipantsManager({
                     <bdi className="min-w-0 break-words">{p.displayName}</bdi>
                     {isMe && <Badge tone="teal">أنت</Badge>}
                     {isOwner && <Badge tone="saffron">المنظّم</Badge>}
-                    {!p.profileId && p.phoneNormalized && <Badge>بانتظار التسجيل</Badge>}
+                    {!p.profileId && p.phoneNormalized && <Badge>{waiting.of(p.id) ? "بانتظار موافقتك" : "بانتظار التسجيل"}</Badge>}
                   </p>
                   <p className="mt-0.5 text-xs text-ink-500">
                     {p.phoneNormalized ? <span className="num">{formatPhoneDisplay(p.phoneNormalized)}</span> : "ضيف بالاسم"}
                   </p>
-                  {!p.profileId && p.phoneNormalized && !isMe && (
+                  {!p.profileId && waiting.of(p.id) && (
+                    <ApprovePerson pending={waiting.of(p.id)!} notify={notify} onApproved={(w) => { waiting.drop(w.rowId); updateParticipant(p.id, { profileId: w.person }); }} />
+                  )}
+                  {!p.profileId && p.phoneNormalized && !isMe && !waiting.of(p.id) && (
                     <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
                       <span className="text-xs text-ink-500">ادعه:</span>
                       <button type="button" onClick={() => invite(p, "wa")} className="press rounded-full bg-sand-100 px-3 py-1 text-xs font-semibold text-teal-800">
@@ -495,7 +501,7 @@ function GuestPhone({
     setBusy(true);
     try {
       const found = await storage.searchContacts(ph, profile).catch(() => []);
-      onLink(ph, found.find((r) => r.phoneNormalized === ph && r.profileId)?.profileId ?? null);
+      onLink(ph, found.find((r) => r.phoneNormalized === ph && r.profileId && r.linkable !== false)?.profileId ?? null);
       setOpen(false);
     } finally {
       setBusy(false);

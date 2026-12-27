@@ -13,6 +13,7 @@ import { normalizeReceipt } from "@/lib/receipt";
 import { isTaxLine, splitTax } from "@/lib/receiptTax";
 import { qtyField } from "@/lib/quantity";
 import { getSupabase } from "@/lib/supabase";
+import { aiGate, LIMIT_TEXT } from "@/lib/aiQuota";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -96,6 +97,10 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "طلب غير صالح" }, { status: 400 });
   }
   if (!files.length) return NextResponse.json({ error: "أرفق صورة الفاتورة" }, { status: 400 });
+
+  const gate = await aiGate(token, "receipt");
+  if (gate === "limit") return NextResponse.json({ error: LIMIT_TEXT, code: "limit" }, { status: 429 });
+  if (gate !== "ok") return NextResponse.json({ error: "تعذّر التحقق من حد الاستخدام، جرّب بعد شوي" }, { status: 503 });
 
   const content: Anthropic.Beta.BetaContentBlockParam[] = files.map((f) =>
     f.type === "application/pdf"

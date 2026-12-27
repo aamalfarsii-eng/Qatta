@@ -77,8 +77,8 @@ export function formatSeconds(total: number): string {
 
 /** وين يودّي الضغط على إشعار داخل الحدث */
 export interface TalkFocus {
-  /** chat: المحادثة، ideas: الاقتراحات، comments: تعليقات بند، dm: محادثة خاصة */
-  view: "chat" | "ideas" | "comments" | "dm";
+  /** chat: المحادثة، ideas: الاقتراحات، comments: تعليقات بند، dm: محادثة خاصة، people: المشاركون */
+  view: "chat" | "ideas" | "comments" | "dm" | "people";
   itemId?: string;
   /** في الخاص: الطرف الثاني */
   peerId?: string;
@@ -90,6 +90,7 @@ export function notificationFocus(n: { kind: string; itemId: string | null; crea
   if (n.kind === "dm") return n.actorId ? { view: "dm", peerId: n.actorId, at: n.createdAt } : { view: "dm" };
   if (n.kind === "suggestion" || n.kind === "suggestion_status") return { view: "ideas" };
   if (n.kind === "feedback_status") return null;
+  if (n.kind === "join") return { view: "people" };
   if (n.itemId) return { view: "comments", itemId: n.itemId, at: n.createdAt };
   return { view: "chat", at: n.createdAt };
 }

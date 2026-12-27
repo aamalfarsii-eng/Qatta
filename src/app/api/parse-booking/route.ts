@@ -10,6 +10,7 @@ import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getSupabase } from "@/lib/supabase";
+import { aiGate, LIMIT_TEXT } from "@/lib/aiQuota";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -84,6 +85,12 @@ export async function POST(req: Request) {
   }
   if (!content.length) return NextResponse.json({ error: "أرفق مستند الحجز أو الصق نص الإيميل" }, { status: 400 });
   content.push({ type: "text", text: "استخرج خانات هذا الحجز." });
+
+  const gate = await aiGate(token, "booking");
+  if (gate === "limit") return NextResponse.json({ error: LIMIT_TEXT, code: "limit" }, { status: 429 });
+  if (gate !== "ok") return NextResponse.json({ error: "تعذّر التحقق من حد الاستخدام، جرّب بعد شوي" }, { status: 503 });
+
+
 
   try {
     const client = new Anthropic();

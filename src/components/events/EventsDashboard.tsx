@@ -231,6 +231,9 @@ export function EventsDashboard({ openBills,
         {showList && !loading && !failed && listed.length === 0 && !showArchive && (
           <EmptyState art={<Mascot mood="hello" size={150} className="mx-auto" />} title={EMPTY[listKind].title}>
             <p>{EMPTY[listKind].body}</p>
+            {mode === "cloud" && !profile.phoneNormalized.startsWith("+966") && (
+              <p className="mt-2 text-xs">أضافك أحد برقمك؟ يظهر هنا ما شاركه معك بعد أن يوافق عليك من صفحة المشاركين.</p>
+            )}
             <Button className="mx-auto mt-4 flex" onClick={() => setCreating(listKind)}>
               <Icon name="plus" size={16} /> {NEW_LABEL[listKind]}
             </Button>

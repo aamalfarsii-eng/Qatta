@@ -8,6 +8,7 @@ import { memberShares } from "@/lib/plan";
 import { activityText, formatMonth } from "@/lib/monthly";
 import { homeCountry, formatPhoneDisplay, isValidPhone, normalizePhone } from "@/lib/phone";
 import { Badge, Button, canAutoFocus, Card, EmptyState, Field, Segmented, Sheet, TextInput, cx } from "../ui";
+import { ApprovePerson, usePendingPeople } from "../participants/ApprovePerson";
 import type { PlanCtx } from "./PlanHome";
 import { dateLocale } from "@/lib/i18n";
 
@@ -16,6 +17,7 @@ export function FamilyView({ ctx }: { ctx: PlanCtx }) {
   const [editing, setEditing] = useState<HouseholdMember | null>(null);
   const [inviting, setInviting] = useState(false);
   const alone = plan.members.length <= 1;
+  const waiting = usePendingPeople(plan.household.id, ctx.mode === "cloud" && ctx.manager, plan.members.filter((m) => !m.profileId && m.phoneNormalized).map((m) => m.id).join());
   const shares = memberShares(plan, ctx.monthKey);
 
   return (
@@ -55,8 +57,11 @@ export function FamilyView({ ctx }: { ctx: PlanCtx }) {
                   </p>
                   <p className="text-xs text-ink-500">
                     {m.phoneNormalized ? <span className="num">{formatPhoneDisplay(m.phoneNormalized)}</span> : "بدون رقم"}
-                    {!linked && m.phoneNormalized && ctx.mode === "cloud" ? " · بانتظار تسجيله في حسبة" : ""}
+                    {!linked && m.phoneNormalized && ctx.mode === "cloud" ? (waiting.of(m.id) ? " · بانتظار موافقتك" : " · بانتظار تسجيله في حسبة") : ""}
                   </p>
+                  {!linked && waiting.of(m.id) && (
+                    <ApprovePerson pending={waiting.of(m.id)!} notify={ctx.notify} onApproved={(w) => { waiting.drop(w.rowId); void ctx.saveMember({ ...m, profileId: w.person }); }} />
+                  )}
                 </div>
                 <Badge tone={m.role === "manager" ? "teal" : m.role === "member" ? "save" : "neutral"}>{ROLE_LABELS[m.role]}</Badge>
                 {ctx.manager && !owner && (

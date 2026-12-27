@@ -4,6 +4,7 @@
 // يعيد: ParsedExpense (الجهة، التاريخ، العملة، المبلغ، التصنيف)
 //
 // • عند ضبط ANTHROPIC_API_KEY: يقرأ Claude الملف/الصورة/النص ويعيد JSON منظماً.
+// • الذكاء للحسابات المسجلة وبحد يومي.
 // • بدونه (أو عند أي خطأ): مستخرج محلي فوري للنصوص وملفات PDF النصية.
 // ============================================================
 
@@ -13,6 +14,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { parseExpenseText } from "@/lib/parseExpense";
 import { extractPdfText } from "@/lib/pdfText";
+import { aiGate, bearer, LIMIT_TEXT } from "@/lib/aiQuota";
 import type { ParsedExpense } from "@/types/budget";
 
 export const runtime = "nodejs";
@@ -112,9 +114,11 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "أرفق ملفاً أو الصق نص الرسالة" }, { status: 400 });
   }
 
-  // 1) الذكاء الاصطناعي إذا كان مفعّلاً
+  // 1) الذكاء الاصطناعي إذا كان مفعّلاً، للحسابات المسجلة فقط حتى لا يستهلكه أحد من خارج التطبيق
   let aiError: string | null = null;
-  if (process.env.ANTHROPIC_API_KEY) {
+  const gate = process.env.ANTHROPIC_API_KEY ? await aiGate(bearer(req), "expense") : "unavailable";
+  if (gate === "limit") aiError = LIMIT_TEXT;
+  if (gate === "ok") {
     try {
       const parsed = await parseWithClaude({ text, file, archive, en: req.headers.get("x-hasba-lang") === "en" });
       return NextResponse.json(parsed);

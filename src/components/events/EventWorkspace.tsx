@@ -100,6 +100,7 @@ export function EventWorkspace({ taskFocus,onTaskSaved, openBills,incoming,clear
       setCommenting(item);
       return;
     }
+    if (focus.view === "people") return setTab("people");
     setTab("talk");
     setTalkFocus(focus.view === "comments" ? { view: "chat", n: focus.n } : focus);
     // eslint-disable-next-line react-hooks/exhaustive-deps
