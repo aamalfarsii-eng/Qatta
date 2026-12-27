@@ -12,4 +12,6 @@
     <string name="shortcut_monthly_long">ميزانية شهرية جديدة</string>
     <string name="shortcut_quick_short">قطة سريعة</string>
     <string name="shortcut_quick_long">قسّم مبلغ بسرعة</string>
+    <string name="shortcut_scan_short">امسح رمز</string>
+    <string name="shortcut_scan_long">امسح رمز QR</string>
 </resources>

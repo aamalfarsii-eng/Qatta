@@ -52,6 +52,11 @@ export function takePendingShare(): IncomingShare | null {
   pendingShare = null;
   return s;
 }
+/** يسلّم نصًا أو ملفات لشاشة الفواتير كأنها وصلت بالمشاركة (مثلًا رمز QR ضريبي ممسوح) */
+export function deliverShare(s: IncomingShare): void {
+  pendingShare = s;
+  window.dispatchEvent(new Event(SHARE_IN_EVENT));
+}
 
 const SHARE_TYPES = /^(image\/(jpeg|png|webp|gif|heic|heif)|application\/pdf)$/i;
 const MAX_SHARE_BYTES = 15 * 1024 * 1024;

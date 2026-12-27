@@ -5,6 +5,7 @@
 
 import { SHARE_IN_EVENT, takePendingShare } from "@/lib/native";
 import { parseExpenseText } from "@/lib/parseExpense";
+import { decodeZatcaQr } from "@/lib/zatcaQr";
 import { BrandMark } from "@/components/brand/BrandMark";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useMemo } from "react";
 import type { EventBundle, EventSummary, Profile } from "@/types/budget";
@@ -104,6 +105,8 @@ export default function Home() {
       const s = takePendingShare();
       if (!s) return;
       if (s.files.length) return openBillsRef.current(s.files);
+      const z = decodeZatcaQr(s.text.trim());
+      if (z) return openBillsRef.current(undefined, { vendor: z.seller, amount: String(z.total), currency: "SAR", ...(z.date ? { date: z.date } : {}), notes: "" });
       const p = parseExpenseText(s.text);
       openBillsRef.current(undefined, {
         vendor: p.vendor ?? "",

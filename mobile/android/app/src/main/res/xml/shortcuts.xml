@@ -14,6 +14,18 @@
             android:data="https://qatta.allinlingo.com/?quick=split" />
     </shortcut>
     <shortcut
+        android:shortcutId="scan_qr"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_scan_short"
+        android:shortcutLongLabel="@string/shortcut_scan_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.allinlingo.hisba"
+            android:targetClass="com.allinlingo.hisba.MainActivity"
+            android:data="https://qatta.allinlingo.com/?scan=1" />
+    </shortcut>
+    <shortcut
         android:shortcutId="new_event"
         android:enabled="true"
         android:icon="@mipmap/ic_launcher"
@@ -36,17 +48,5 @@
             android:targetPackage="com.allinlingo.hisba"
             android:targetClass="com.allinlingo.hisba.MainActivity"
             android:data="https://qatta.allinlingo.com/?new=project" />
-    </shortcut>
-    <shortcut
-        android:shortcutId="new_monthly"
-        android:enabled="true"
-        android:icon="@mipmap/ic_launcher"
-        android:shortcutShortLabel="@string/shortcut_monthly_short"
-        android:shortcutLongLabel="@string/shortcut_monthly_long">
-        <intent
-            android:action="android.intent.action.VIEW"
-            android:targetPackage="com.allinlingo.hisba"
-            android:targetClass="com.allinlingo.hisba.MainActivity"
-            android:data="https://qatta.allinlingo.com/?new=monthly" />
     </shortcut>
 </shortcuts>

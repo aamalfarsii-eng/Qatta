@@ -1043,3 +1043,20 @@ html[data-boot="splash"] .boot-login, html:not([data-boot="splash"]) .boot-splas
   .intro *, .intro { animation-duration: 1ms !important; animation-iteration-count: 1 !important; animation-delay: 0ms !important; }
 }
 .qs-person { animation: pop-in 420ms var(--ease-pop) both; }
+
+/* رمز QR للحدث والماسح */
+.qr-frame{background:linear-gradient(120deg,#2f7fd6,#e8734a,#f3c14b,#2f7fd6,#e8734a);background-size:300% 300%;animation:qr-flow 5s ease-in-out infinite alternate}
+.qr-frame>svg{display:block}
+@keyframes qr-flow{to{background-position:100% 50%}}
+.qr-pop{animation:qr-pop .5s cubic-bezier(.2,1.4,.4,1) both}
+@keyframes qr-pop{from{transform:scale(.6) rotate(-8deg);opacity:0}}
+.scan-frame i{position:absolute;width:2.6rem;height:2.6rem;border:4px solid #fff;border-radius:6px}
+.scan-frame i:nth-child(1){top:0;left:0;border-width:4px 0 0 4px;border-top-left-radius:22px}
+.scan-frame i:nth-child(2){top:0;right:0;border-width:4px 4px 0 0;border-top-right-radius:22px}
+.scan-frame i:nth-child(3){bottom:0;left:0;border-width:0 0 4px 4px;border-bottom-left-radius:22px}
+.scan-frame i:nth-child(4){bottom:0;right:0;border-width:0 4px 4px 0;border-bottom-right-radius:22px}
+.scan-frame{border-radius:24px;box-shadow:0 0 0 100vmax rgba(0,0,0,.6);animation:scan-breathe 2.4s ease-in-out infinite}
+@keyframes scan-breathe{50%{transform:scale(1.04)}}
+.scan-laser{position:absolute;inset-inline:10%;top:10%;height:3px;border-radius:3px;background:linear-gradient(90deg,transparent,#e8734a,transparent);box-shadow:0 0 14px 3px rgba(232,115,74,.7);animation:scan-laser 2s ease-in-out infinite alternate}
+@keyframes scan-laser{to{top:88%}}
+@media (prefers-reduced-motion:reduce){.qr-frame,.qr-pop,.scan-frame,.scan-laser{animation:none}}
