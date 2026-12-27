@@ -59,7 +59,7 @@ export function FocusCard(p: FocusCardProps) {
     );
 
   return (
-    <section className="relative px-5 pt-3 text-center" onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
+    <section className="relative px-5 pt-3 text-center [@media(max-height:480px)]:pt-0" onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
       <div className="flex items-center justify-between gap-2">
         {arrow("start", p.prevLabel, p.onPrev)}
         <div className="min-w-0 flex-1">
@@ -74,8 +74,8 @@ export function FocusCard(p: FocusCardProps) {
         </div>
         {arrow("end", p.nextLabel, p.onNext)}
       </div>
-      <p className="mt-1.5 text-xs text-white/75">{p.label}</p>
-      <p className={cx("num truncate font-display text-4xl font-bold leading-tight", p.over && "text-[#ffb3a3]")}>{p.value}</p>
+      <p className="mt-1.5 text-xs text-white/75 [@media(max-height:480px)]:mt-0">{p.label}</p>
+      <p className={cx("num truncate font-display text-4xl font-bold leading-tight [@media(max-height:480px)]:text-2xl", p.over && "text-[#ffb3a3]")}>{p.value}</p>
       <div className="mx-auto mt-1 h-1.5 max-w-xs overflow-hidden rounded-full bg-white/15">
         <div className={cx("bar-fill h-full rounded-full", p.over ? "bg-[#ff8d78]" : "bg-saffron-500")} style={{ width: `${p.pct}%` }} />
       </div>
@@ -87,7 +87,7 @@ export function FocusCard(p: FocusCardProps) {
           </div>
         ))}
       </dl>
-      <div className="mt-2 flex h-4 items-center justify-center gap-1.5 text-2xs text-white/75">
+      <div className="mt-2 flex h-4 [@media(max-height:480px)]:mt-1 [@media(max-height:480px)]:h-2 items-center justify-center gap-1.5 text-2xs text-white/75">
         {p.place && p.place.of > 1 && (p.place.of <= 8
           ? Array.from({ length: p.place.of }, (_, i) => <span key={i} aria-hidden className={cx("h-1.5 rounded-full transition-all", i === p.place!.at ? "w-5 bg-white" : "w-1.5 bg-white/35")} />)
           : <bdi className="num">{p.place.at + 1} / {p.place.of}</bdi>)}

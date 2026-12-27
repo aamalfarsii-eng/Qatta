@@ -4,6 +4,8 @@
 export const EN: Record<string, string> = {
   "سجّل شخص بهذا الرقم باسم «{0}»، ورقمه غير مؤكد برسالة. اسأله أولًا، ثم وافق ليفتح ما شاركته معه.": "Someone signed up with this number as “{0}”, and the number isn't confirmed by SMS. Ask them first, then approve to open what you shared with them.",
   "أضافك أحد برقمك؟ يظهر هنا ما شاركه معك بعد أن يوافق عليك من صفحة المشاركين.": "Did someone add you by your number? What they shared shows here once they approve you on the Participants page.",
+  "بنود لها مبلغ مدفوع بدون تحديد من دفعه: {0}. لا تدخل في القطة حتى تحدد الدافع.": "Items paid with no payer set: {0}. They don't count in the split until you set one.",
+  "زيادة {0}": "Up {0}", "انخفاض {0}": "Down {0}",
   "نعم، هو نفسه": "Yes, it's them", "تمت الموافقة، ويقدر يدخل الآن": "Approved. They can open it now", "تعذّرت الموافقة. حاول مرة ثانية.": "Couldn't approve. Try again.",
   "بانتظار موافقتك": "Waiting for your approval", "· بانتظار موافقتك": "· Waiting for your approval",
   "{0} سجّل برقم أضفته في {1}": "{0} signed up with a number you added to {1}", "افتح المشاركين ووافق عليه إذا كان هو": "Open Participants and approve if it's them",
