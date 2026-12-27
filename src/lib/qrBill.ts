@@ -1,3 +1,4 @@
+import {qrText} from "./pixelJobs.ts";
 export function taxFields(encoded:string){
  try{
   const bytes=Uint8Array.from(atob(encoded.trim()),x=>x.charCodeAt(0));
@@ -12,12 +13,10 @@ export function taxFields(encoded:string){
  }catch{return null}
 }
 export async function readTaxCode(canvas:HTMLCanvasElement){
- const {default:decode}=await import("jsqr");
  const small=document.createElement("canvas"),factor=Math.min(1,1450/Math.max(canvas.width,canvas.height));
  small.width=canvas.width*factor;small.height=canvas.height*factor;
  const ctx=small.getContext("2d")!;
  ctx.drawImage(canvas,0,0,small.width,small.height);
- const {data,width,height}=ctx.getImageData(0,0,small.width,small.height);
- const code=decode(data,width,height,{inversionAttempts:"dontInvert"});
- return code?taxFields(code.data):null;
+ const text=await qrText(ctx.getImageData(0,0,small.width,small.height));
+ return text?taxFields(text):null;
 }

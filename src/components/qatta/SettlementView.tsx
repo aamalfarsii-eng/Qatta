@@ -137,7 +137,7 @@ export function SettlementView({
         )}
         {unassigned.length > 0 && (
           <p className="mt-2 rounded-xl bg-saffron-100 px-3 py-2 text-xs text-saffron-800">
-            <Icon name="alert" size={15} /> {unassigned.length} بند له مبلغ فعلي بدون تحديد من دفعه — لن يدخل في القطة حتى تحدد الدافع.
+            <Icon name="alert" size={15} /> {`بنود لها مبلغ مدفوع بدون تحديد من دفعه: ${unassigned.length}. لا تدخل في القطة حتى تحدد الدافع.`}
           </p>
         )}
       </div>

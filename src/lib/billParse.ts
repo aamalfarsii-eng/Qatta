@@ -24,9 +24,13 @@ export function parseBill(input:string,filename="",ocr=false){
  const storeLine=!ocr&&/^[a-z][a-z &’'.-]{1,45} (?:store|market|supermarket|pharmacy|bakery|shop)(?: [a-z]{2,20}){0,2}$/i.test(lines[0]||"")&&!/invoice|receipt|welcome|thank you|visit/i.test(lines[0]);
  const candidate=storeLine?lines[0]:extractVendor(text);
  const header=lines.slice(0,2).find(l=>/^(?:مطعم|مؤسسة|شركة|مكتبة|صيدلية|مخبز|متجر|أسواق|مقهى)\s+[ء-ي][ء-ي\s]{2,55}$/.test(l)&&!/فاتورة|ضريبة|إجمالي/.test(l));
- const vendor=jarir?"مكتبة جرير":header?header:candidate&&!/\d{2}|[^\p{L}\p{N} .&'’-]|invoice|receipt|فاتورة|ضريبية|^PDF /iu.test(candidate)&&/[\p{L}]{3}/u.test(candidate)&&(!ocr||/merchant|seller|المتجر/i.test(text))?candidate:null;
+ // اسم المنشأة في السطر الذي يسبق رقمها الضريبي مباشرة
+ const taxAt=lines.slice(0,30).findIndex(l=>/^الرقم الضريبي/.test(l));
+ const above=taxAt>0?lines[taxAt-1].replace(/\s*[()].*$/,"").trim():"";
+ const legal=/^(?:شركة|مؤسسة|مطعم|متجر|أسواق)\s+[ء-ي][ء-ي\s]{2,55}$/.test(above)?above:"";
+ const vendor=jarir?"مكتبة جرير":header?header:legal?legal:candidate&&!/\d{2}|[^\p{L}\p{N} .&'’-]|invoice|receipt|فاتورة|ضريبية|^PDF /iu.test(candidate)&&/[\p{L}]{3}/u.test(candidate)&&(!ocr||/merchant|seller|المتجر/i.test(text))?candidate:null;
  let date=extractDate(text.match(/(?:date|التاريخ)\s*[:：]?\s*(\d{1,4}[-/.]\d{1,2}[-/.]\d{2,4})/i)?.[1]||text);
- let invoiceNumber=text.match(/(?:receipt|invoice|رقم\s*(?:الفاتورة|الإيصال))\s*(?:number|no\.?|#)?\s*[:：#]?\s*([a-z0-9/-]*\d[a-z0-9/-]*)/i)?.[1]||null;
+ let invoiceNumber=text.match(/(?:receipt|invoice|رقم\s*(?:الفاتورة|الإيصال))\s*(?:number|no\.?|#)?\s*[:：#]?\s*([a-z0-9/-]*\d[a-z0-9/-]*)/i)?.[1]||(ocr?null:text.match(/^فاتورة ضريبية(?: مبسطة)?\s*#?\s*(\d{4,12})\s*#?$/m)?.[1])||null; // في الصورة قد تُقرأ علامة # رقمًا زائدًا، فلا نعتمدها
  const barcode=jarir?(text.match(/\b\d{18}\b/)?.[0]||filename.match(/^(\d{18})(?!\d)/)?.[1]):null;
  if(date&&date>localDay())date=null;
  if(jarir){
@@ -105,7 +109,17 @@ export function parseBill(input:string,filename="",ocr=false){
   const serial=ocr||/Serial\s*#\s*[\w-]+\dشهر|Serial\s*#\s*[\w-]+\d\s+شهر/i.test(detail)?"":detail.match(/(?:Serial\s*#|S\/N|الرقم التسلسلي)\s*[:：]?\s*([A-Z0-9-]{4,})/i)?.[1]||"";
   products.push({sku,price,qty:qtyField(qtyFromLine(l,detail.split("\n").slice(1).join("\n"))),name:name.split(/\s+\d+\s+\d+[.٫]/)[0].trim(),serial,until:end?extractDate(end)||"":date&&duration?expiry(date,duration):""});
  }
- const receipt=jarir&&!ocr?text.match(/Receipt No\.?\s*:\s*(\d+)\b/i)?.[1]:"";
  const tax=taxFromLines(lines);
+ // إيصال بسيط «اسم ثم سعر»: نعتمد أسطره فقط إذا ساوى مجموعها الإجمالي المطبوع بالضبط، وإلا نتركها فارغة
+ if(!products.length&&amount!=null){
+  const simple=lines.flatMap(l=>{
+   const m=l.match(/^(?!\d+$)(.{2,60}?)\s+(\d{1,6}[.٫]\d{2,3})(?:\s*(?:SAR|SR|ر\.?\s?س\.?))?$/i);
+   return m&&/\p{L}{2}/u.test(m[1])&&!isTaxLine(m[1])&&!/total|subtotal|cash|change|card|visa|mada|paid|balance|discount|rounding|vat|الإجمالي|الاجمالي|إجمالي|المجموع|الباقي|المدفوع|نقد|بطاقة|مدى|خصم|ضريبة/i.test(m[1])?[{name:m[1].replace(/\s*[:：.]+$/,"").trim(),price:m[2].replace("٫",".")}]:[];
+  });
+  const sum=Math.round(simple.reduce((a,x)=>a+Number(x.price),0)*1000);
+  if(simple.length&&simple.length<=80&&[amount,...(tax!=null?[amount-tax]:[])].some(t=>Math.round(t*1000)===sum))
+   for(const x of simple)products.push({sku:"",price:x.price,qty:qtyField(qtyFromLine(x.name,"")),name:x.name,serial:"",until:""});
+ }
+ const receipt=jarir&&!ocr?text.match(/Receipt No\.?\s*:\s*(\d+)\b/i)?.[1]:"";
  return {vendor,date,amount,currency,invoiceNumber,receipt,products,tax:amount!=null&&tax!=null&&tax<amount?tax:null};
 }

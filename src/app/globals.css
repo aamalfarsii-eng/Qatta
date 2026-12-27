@@ -972,7 +972,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { box-shadow: 
 .bill-book .bill-export button { min-height: 36px; padding: 0.35rem 0.9rem; border-radius: 999px; }
 
 /* اللغة الإنجليزية (اتجاه من اليسار): نعكس ما له جهة ثابتة */
-[dir="ltr"] .ico[data-icon="back"] { transform: scaleX(-1); }
+[dir="ltr"] .ico[data-icon="back"], [dir="ltr"] .ico[data-icon="forward"] { transform: scaleX(-1); }
 [dir="ltr"] .money-flow { transform: scaleX(-1); }
 [dir="ltr"] .screen-in { animation-name: screen-in-ltr; }
 @keyframes screen-in-ltr { from { opacity: 0; transform: translateX(28px); } }

@@ -1,14 +1,11 @@
 import {parseBill} from "./billParse";
+import {withoutLines} from "./pixelJobs";
 const texts=new WeakMap<Blob,string>();
 const base="/bill-reader/";
 async function scan(canvas:HTMLCanvasElement,report:(v:string)=>void,online:boolean){
  const c=canvas,ctx=c.getContext("2d")!;
 
-let {width:W,height:H}=c;const imgData=ctx.getImageData(0,0,W,H),data=imgData.data;
-function clean(start:number,step:number,n:number,min:number){let run=0;for(let j=0;j<=n;j++){let v=start+j*step;if(j<n&&data[v]<191){run++;continue}if(run>=min)for(let k=v-run*step;k<v;k+=step)data[k]=data[k+1]=data[k+2]=255;run=0}}
-for(let y=0;y<H;y++)clean(y*W*4,4,W,W*.09);
-for(let x=0;x<W;x++)clean(x*4,4*W,H,W*.054);
-ctx.putImageData(imgData,0,0);
+ctx.putImageData(await withoutLines(ctx.getImageData(0,0,c.width,c.height)),0,0);
   if(online){
    report("جارٍ تحليل صورة الفاتورة على خادم حسبة…");
    const db=(await import("./supabase")).getSupabase();
