@@ -20,6 +20,7 @@ const SLIDES: Slide[] = [
   { title: "حسبة", body: "حسبة الرحلة والقطة والمشروع والبيت… في جيبك", art: () => <BrandArt /> },
   { title: "القطة بالعدل", body: "سجّل الفاتورة، وحسبة تقسمها على الكل حسب حصة كل واحد", art: () => <SplitArt /> },
   { title: "أقل تحويلات", body: "بدل ما يحوّل الكل للكل، حسبة تختصرها لأقل عدد", art: () => <SettleArt /> },
+  { title: "مشاريعك تحت السيطرة", body: "مراحل ومهام ودفعات المقاول، ونسبة الإنجاز قدامك أول بأول", art: () => <ProjectArt /> },
   { title: "ميزانيتك تحت عينك", body: "المخطط مقابل الفعلي، وتنبيه قبل ما تتجاوز، وقفل بالبصمة", art: () => <BudgetArt /> },
   { title: "يلا نبدأ", body: "أول حدث ياخذ أقل من دقيقة", art: () => <PartyArt /> },
 ];
@@ -319,6 +320,38 @@ function BudgetArt() {
         {[8, 13, 18].map((r) => (
           <path key={r} d={`M${270 - r * 0.7} ${226} a${r} ${r} 0 1 1 ${r * 1.4} 0`} fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" />
         ))}
+      </g>
+    </svg>
+  );
+}
+
+function ProjectArt() {
+  const phases = [
+    { label: "الأساسات", state: "done" },
+    { label: "العظم", state: "active" },
+    { label: "التشطيب", state: "next" },
+  ];
+  return (
+    <svg viewBox="0 0 320 250" className="w-full" aria-hidden>
+      <line x1="286" y1="52" x2="286" y2="172" stroke="rgb(255 255 255 / 0.25)" strokeWidth="3" />
+      {phases.map((p, k) => {
+        const y = 52 + k * 60;
+        return (
+          <g key={k} className="intro-person" style={{ animationDelay: `${200 + k * 260}ms` }}>
+            <circle cx="286" cy={y} r="15" fill={p.state === "done" ? "var(--color-save-600)" : p.state === "active" ? "var(--color-saffron-500)" : "rgb(255 255 255 / 0.2)"} />
+            {p.state === "done" && <path d={`M279 ${y} l5 5 l9 -10`} fill="none" stroke="#fff" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />}
+            <text x="260" y={y + 5} textAnchor="start" direction="rtl" fontSize="15" fontWeight="700" fill="#fff">{t(p.label)}</text>
+          </g>
+        );
+      })}
+      <circle cx="80" cy="112" r="52" fill="none" stroke="rgb(255 255 255 / 0.15)" strokeWidth="12" />
+      <path className="intro-clean" d="M80 60 A52 52 0 1 1 44.5 150" pathLength={1} fill="none" stroke="var(--color-saffron-500)" strokeWidth="12" strokeLinecap="round" style={{ animationDuration: "1400ms", animationDelay: "500ms" }} />
+      <text x="80" y="118" textAnchor="middle" direction="ltr" fontSize="26" fontWeight="800" fill="#fff">62%</text>
+      <text x="80" y="140" textAnchor="middle" direction="rtl" fontSize="11" fill="rgb(255 255 255 / 0.75)">{t("الإنجاز")}</text>
+      <g className="intro-toast" style={{ animationDelay: "1900ms" }}>
+        <rect x="20" y="196" width="230" height="44" rx="14" fill="#fff" />
+        <circle cx="44" cy="218" r="11" fill="var(--color-saffron-500)" />
+        <text x="236" y="223" textAnchor="start" direction="rtl" fontSize="13" fontWeight="700" fill="#112e52">{t("دفعة المقاول بعد 5 أيام")}</text>
       </g>
     </svg>
   );
