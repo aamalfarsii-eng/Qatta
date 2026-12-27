@@ -40,6 +40,7 @@ import { getStorage } from "@/lib/storage";
 import { LEGACY_LOCAL_KEY, legacyExport, legacySummary, type LegacySummary } from "@/lib/legacyLocal";
 import { LangSwitch } from "../LangSwitch";
 import { disablePush, enablePush, plainNotification, pushState, reportPush, testPush, type PushState } from "@/lib/push";
+import { nativePush } from "@/lib/nativePush";
 import { getSupabase } from "@/lib/supabase";
 import { getLang, langHeaders, t as tr } from "@/lib/i18n";
 import { pushWidget } from "@/lib/widget";
@@ -1159,7 +1160,8 @@ function DevicePush() {
   const [note, setNote] = useState("");
   /** ننتظر جواب صاحب الجهاز: هل ظهر الإشعار؟ أندرويد لا يخبرنا بذلك */
   const [ask, setAsk] = useState<"push" | "plain" | null>(null);
-  const android = /Android/i.test(navigator.userAgent);
+  const app = !!nativePush();
+  const android = !app && /Android/i.test(navigator.userAgent);
   const db = getSupabase();
   useEffect(() => { void pushState().then(setState).catch(() => setState("unsupported")); }, []);
   if (!db || state === "loading" || state === "unconfigured") return null;
@@ -1176,6 +1178,12 @@ function DevicePush() {
       // قبل السؤال: يبقى عندنا ما أكده الجهاز حتى لو لم يجب صاحبه
       if (r === "shown" || r === "blocked" || r === "lost") await reportPush(db, `device:${r}`);
       setNote("");
+      if (app && (r === "shown" || r === "lost")) {
+        // في التطبيق: الإشعار يوصل من Firebase، ولو التطبيق مفتوح نسمعه مباشرة
+        if (r === "shown") setNote("وصل الإشعار، والإشعارات شغالة على هذا الجهاز.");
+        else setNote("أرسلنا الإشعار. إن لم يظهر خلال دقيقة، فافتح إعدادات الجوال ← التطبيقات ← حسبة ← الإشعارات وفعّلها.");
+        return;
+      }
       if (r === "shown" && android) setAsk("push");
       else if (r === "shown") setNote("وصل الإشعار، وهو الآن في قائمة إشعارات جهازك.");
       else if (r === "blocked") setErr("وصل الإشعار، لكن المتصفح منع عرضه. فعّل إشعاراته من إعدادات الجوال ← التطبيقات ← المتصفح ← الإشعارات.");
@@ -1235,7 +1243,7 @@ function DevicePush() {
           </ol>
         </details>
       )}
-      {state === "denied" && <p className="text-xs text-over-600">الإشعارات محظورة لهذا الموقع. فعّلها من إعدادات المتصفح ثم ارجع هنا.</p>}
+      {state === "denied" && <p className="text-xs text-over-600">{app ? "الإشعارات مقفلة لتطبيق حسبة. افتح إعدادات الجوال ← التطبيقات ← حسبة ← الإشعارات، وفعّلها." : "الإشعارات محظورة لهذا الموقع. فعّلها من إعدادات المتصفح ثم ارجع هنا."}</p>}
       {state === "unsupported" && <p className="text-xs text-ink-500">هذا المتصفح لا يدعم الإشعارات. في آيفون: أضف حسبة للشاشة الرئيسية ثم افتحها من الأيقونة.</p>}
       {err && <p role="alert" className="rounded-xl bg-over-600/10 p-3 text-sm leading-relaxed text-over-600">{err}</p>}
     </Card>
