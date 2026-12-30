@@ -8,12 +8,13 @@ import type { EventBundle, Settlement, Transfer } from "@/types/budget";
 import { invalidSettlementItems, itemSplitIssue, computeBalances, computeTransfers, isQattaItem, organizerOf } from "@/lib/accounting";
 import { currencySymbol, formatDate, formatMoney, formatNumber } from "@/lib/format";
 import { nowIso, uuid } from "@/lib/ids";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { PhotoViewer } from "../PhotoViewer";
 import { AmountInput, Avatar, Button, Card, EmptyState, Field, SectionTitle, Sheet, cx } from "../ui";
 import { Icon } from "../Icon";
 import { celebrate } from "../motion";
 import { splitsV2Enabled } from "@/lib/features";
+import { WeeklyReminder } from "./WeeklyReminder";
 import { RemindSheet, type RemindOptions } from "./RemindSheet";
 
 export function SettlementView({
@@ -38,6 +39,13 @@ export function SettlementView({
   const [message,setMessage]=useState("");
   // null مغلق، والنص الفارغ يفتح القائمة كلها، والمعرّف يبدأ بشخصه
   const [reminding, setReminding] = useState<string | null>(null);
+  const openNow = remind?.openNow, onOpened = remind?.onOpened;
+  useEffect(() => {
+    if (!openNow) return;
+    setReminding("");
+    onOpened?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openNow]);
   const balances = computeBalances(bundle);
   const transfers = computeTransfers(bundle);
   const name = (id: string) => participants.find((p) => p.id === id)?.displayName ?? "—";
@@ -91,6 +99,7 @@ export function SettlementView({
       {proof && <PhotoViewer urls={[proof]} onClose={() => setProof(null)} />}
       <div>
         <SectionTitle hint={fund ? `كل التحويلات تروح لـ${fund.displayName}، ومن دفع زيادة تبقى له رصيداً` : "تحويلات مقترحة لتصفية الأرصدة بأقل خطوات ممكنة"}>التحويلات المطلوبة</SectionTitle>
+        {remind?.weekly && <WeeklyReminder eventId={event.id} offer={transfers.some((t) => t.fromParticipantId !== highlightParticipantId)} />}
         {transfers.length === 0 ? (
           <EmptyState art={<Mascot mood={qattaItems.length ? "party" : "think"} size={140} className="mx-auto" />} title={qattaItems.length ? "الحسابات مصفّاة" : "لا توجد مدفوعات بعد"}>
             {qattaItems.length ? "لا أحد مدين لأحد." : "سجّل المبلغ الفعلي ومن دفعه في أي بند ليظهر هنا."}

@@ -99,6 +99,7 @@ export function EventWorkspace({ taskFocus,startAtInvoices,onTaskSaved, openBill
   const [startingMonth, setStartingMonth] = useState(false);
   const [commenting, setCommenting] = useState<ExpenseItem | null>(null);
   const [talkFocus, setTalkFocus] = useState<(TalkFocus & { n: number }) | null>(null);
+  const [remindNow, setRemindNow] = useState(0);
   const [commentAt, setCommentAt] = useState<string | undefined>();
 
   // جاي من إشعار: نفتح المحادثة أو الاقتراحات أو تعليقات البند مباشرة
@@ -111,6 +112,10 @@ export function EventWorkspace({ taskFocus,startAtInvoices,onTaskSaved, openBill
       return;
     }
     if (focus.view === "people") return setTab("people");
+    if (focus.view === "remind") {
+      setRemindNow(focus.n);
+      return setTab("qatta");
+    }
     setTab("talk");
     setTalkFocus(focus.view === "comments" ? { view: "chat", n: focus.n } : focus);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -352,6 +357,9 @@ export function EventWorkspace({ taskFocus,startAtInvoices,onTaskSaved, openBill
           remind={locked ? undefined : {
             title: monthly && monthKey ? `${event.name}، ${formatMonth(monthKey)}` : event.name,
             cloud: storage.mode === "cloud" && !storage.demo,
+            weekly: isOwner && storage.mode === "cloud" && !storage.demo,
+            openNow: remindNow,
+            onOpened: () => setRemindNow(0),
             url: storage.mode === "cloud" && !storage.demo && !ro && tabs.some((x) => x.key === "share") ? `${siteUrl()}/share/${event.shareToken}` : undefined,
           }} />}
         {tab === "import" && !ro && incoming && (

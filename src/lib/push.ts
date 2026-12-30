@@ -6,18 +6,19 @@ import { disableNativePush, enableNativePush, nativePush, nativePushEndpoint, na
 export interface PushJob { title: string; body: string; kind: string; event_id: string | null }
 const EN_KIND: Record<string, string> = {
   message: "New message", dm: "Private message", mention: "You were mentioned", announcement: "Announcement", comment: "New comment",
-  suggestion: "New suggestion", suggestion_status: "Suggestion update", feedback_status: "Feedback update", join: "Someone needs your approval",
+  suggestion: "New suggestion", suggestion_status: "Suggestion update", feedback_status: "Feedback update", join: "Someone needs your approval", remind: "Who still owes",
 };
 
 /** ما يفتحه الضغط: المحادثة أو الاقتراحات داخل الحدث، كما يفعل جرس التنبيهات */
-const TALK: Record<string, "chat" | "ideas" | "dm" | "people"> = {
-  message: "chat", mention: "chat", announcement: "chat", comment: "chat", dm: "dm", suggestion: "ideas", suggestion_status: "ideas", join: "people",
+type TalkView = "chat" | "ideas" | "dm" | "people" | "remind";
+const TALK: Record<string, TalkView> = {
+  message: "chat", mention: "chat", announcement: "chat", comment: "chat", dm: "dm", suggestion: "ideas", suggestion_status: "ideas", join: "people", remind: "remind",
 };
-export function pushTarget(url: string): { event: string; talk?: "chat" | "ideas" | "dm" | "people" } | null {
+export function pushTarget(url: string): { event: string; talk?: TalkView } | null {
   const q = new URL(url, "https://x.invalid").searchParams;
   const event = q.get("event"), talk = q.get("talk");
   if (!event) return null;
-  return talk === "chat" || talk === "ideas" || talk === "dm" || talk === "people" ? { event, talk } : { event };
+  return talk === "chat" || talk === "ideas" || talk === "dm" || talk === "people" || talk === "remind" ? { event, talk } : { event };
 }
 
 /** خوادم إشعارات المتصفحات المعروفة فقط: العنوان يأتي من جهاز المستخدم، فلا نرسل طلبًا لأي مكان آخر */

@@ -16,6 +16,11 @@ export interface RemindOptions {
   title: string;
   /** حدث سحابي بحساب حقيقي: يفتح التنبيه داخل حسبة */
   cloud: boolean;
+  /** صاحب الحدث: يظهر له التنبيه الأسبوعي */
+  weekly?: boolean;
+  /** جاي من التنبيه الأسبوعي: تفتح القائمة مباشرة، مرة واحدة */
+  openNow?: number;
+  onOpened?: () => void;
   /** رابط صفحة المشاركة، لمن يحق له مشاركته */
   url?: string;
 }
