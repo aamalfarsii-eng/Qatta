@@ -3070,6 +3070,16 @@ export const EN: Record<string, string> = {
   "لا توجد فواتير مسجلة في أحداثك.": "No bills recorded in your events.",
   "لا يوجد ضمان مكتوب في فواتيرك. أضف تاريخه من تعديل الفاتورة.": "No warranty dates in your bills. Add one by editing a bill.",
   "كل الفواتير": "All bills",
+  "قائمة ولها دخل": "Running with income", "باقي حسابها": "To settle", "أديرها": "I manage", "أشارك فيها": "I'm in",
+  "لا مشاريع تحت التنفيذ": "Nothing in progress",
+  "المشروع الذي ما زال يُبنى أو يُجهَّز يظهر هنا بمراحله وميزانيته.": "Projects still being built or set up appear here with their phases and budget.",
+  "لا مشاريع قائمة": "No running projects",
+  "المشروع الذي يشتغل يظهر هنا بدخله ومصاريفه وصافيه كل شهر. ومشروعك الحالي ينتقل إلى هنا وحده إذا بدأت تسجيل دخله.": "Projects that are up and running appear here with monthly income, expenses and net. A current project moves here by itself once you start recording its income.",
+  "لا أحداث حالية": "No current events", "الأحداث القادمة والجارية تظهر هنا.": "Upcoming and ongoing events appear here.",
+  "لا شيء باقٍ": "Nothing left to settle",
+  "الحدث الذي فات موعده وبقيت عليه دفعات أو تحويلات يظهر هنا حتى يتسوّى.": "Past events with payments or transfers still open appear here until settled.",
+  "لا مصاريف تديرها": "None you manage", "المصاريف المشتركة التي أنشأتها أنت تظهر هنا.": "Shared expenses you created appear here.",
+  "لا مصاريف تشارك فيها": "None you're in", "المصاريف التي أضافك لها غيرك تظهر هنا.": "Shared expenses others added you to appear here.",
 };
 
 /** نصوص فيها أرقام أو أسماء متغيرة */

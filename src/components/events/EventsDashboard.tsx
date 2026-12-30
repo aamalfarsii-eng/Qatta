@@ -23,13 +23,14 @@ import { focusFigure, runningFigure, focusIndex, whenLabel } from "@/lib/heroSta
 import { Badge, Button, canAutoFocus, Card, EmptyState, Field, Segmented, Select, Sheet, TextInput, cx } from "../ui";
 import { isoLocal } from "@/lib/quickDates";
 import { finishedByItself, isFinished } from "@/lib/finished";
+import { listTabOf, openingTab, type ListTab } from "@/lib/listTabs";
 import { NotificationsBell } from "../talk/NotificationsBell";
 import type { TalkFocus } from "@/lib/talkCore";
 import { FeedbackForm } from "../talk/FeedbackForm";
 import { Glyph, Icon, IconChip } from "../Icon";
 import { GlassTabs } from "../GlassTabs";
 import { NavBar } from "../NavBar";
-import { FocusCard, HeaderSlot, SubTabs } from "../FocusCard";
+import { Chevron, FocusCard, HeaderSlot, SubTabs } from "../FocusCard";
 import { toLatinDigits } from "@/lib/phone";
 import type { OtpAuth } from "@/lib/storage";
 import { SmsCode } from "../auth/SmsCode";
@@ -149,13 +150,19 @@ export function EventsDashboard({ openBills,
     listKind === "project" ? event.type === "project" : listKind === "monthly" ? event.type === "monthly" : event.type !== "project" && event.type !== "monthly",
   );
   const showList = !isHome || shared;
-  const [pickFinished, setPickFinished] = useState(false);
+  const [chosen, setChosen] = useState<Partial<Record<NewKind, ListTab>>>(() => ({ ...lastTab }));
+  const [openFinished, setOpenFinished] = useState(false);
   const today = isoLocal(new Date());
   const [actionsFor, setActionsFor] = useState<EventSummary | null>(null);
   const live = visibleEvents.filter((e) => !isFinished(e, today));
-  const finished = visibleEvents.filter((e) => isFinished(e, today));
-  const showFinished = pickFinished && finished.length > 0;
-  const listed = showFinished ? finished : live;
+  const tab = openingTab(chosen[listKind], live, today);
+  const pickTab = (t: ListTab) => {
+    lastTab[listKind] = t;
+    setChosen((x) => ({ ...x, [listKind]: t }));
+    setOpenFinished(false);
+  };
+  const listed = live.filter((e) => listTabOf(e, today) === tab);
+  const finished = visibleEvents.filter((e) => isFinished(e, today) && listTabOf(e, today) === tab);
   // النوع اللي ننشئه الحين، و«اختيار» لما يكون الزر في الشهري (مصروف البيت)
   const [creating, setCreating] = useState<NewKind | "pick" | null>(null);
   const [account, setAccount] = useState<AccountView | null>(null);
@@ -169,7 +176,7 @@ export function EventsDashboard({ openBills,
     history.replaceState(history.state, "", window.location.pathname + (rest ? "?" + rest : "") + window.location.hash);
     setCreating(k);
   }, []);
-  // البطاقة العلوية تعرض عنصرًا واحدًا، ولو انتهت كل العناصر لا يفرغ الرأس
+  // البطاقة العلوية تعرض عنصرًا واحدًا من التبويب المفتوح. وإن لم يبقَ فيه إلا المنتهي عرضته
   const pool = listed.length ? listed : finished;
   const [picked, setPicked] = useState<Partial<Record<NewKind, string>>>(() => ({ ...lastFocus }));
   const pickedAt = pool.findIndex((e) => e.id === picked[listKind]);
@@ -186,26 +193,33 @@ export function EventsDashboard({ openBills,
   const prefs = useAlertPrefs();
   const flags = alertsByEvent(dashboardAlerts(live).filter((a) => prefs[a.kind]));
   const [slot, setSlot] = useState<HTMLElement | null>(null);
-  // «المنتهية» تترتب وحدها (lib/finished) وتظهر فقط إذا كان فيها شيء
+  // المنتهي يترتب وحده (lib/finished) ويبقى مطويًا آخر القائمة
   const finishedLabel = projects ? "المكتملة" : shared ? "المتوقفة" : "المنتهية";
-  const listTabs = [
-    { key: "live" as const, label: "الحالية" },
-    { key: "finished" as const, label: `${finishedLabel} (${finished.length})` },
-  ];
-  // في المشاريع زر الفواتير العلوي يفتح فواتير المشروع الظاهر في البطاقة
+  const showFinished = finished.length > 0 && (openFinished || !listed.length);
+  const count = (t: ListTab) => live.filter((e) => listTabOf(e, today) === t).length;
+  const listTabs = (["first", "second"] as const).map((key) => ({ key, label: count(key) ? `${tr(TAB_LABEL[listKind][key])} (${count(key)})` : TAB_LABEL[listKind][key] }));
+  const rowOf = (e: EventSummary, i: number) => (
+    <EventRow key={e.id} e={e} i={i} today={today} flags={flags.get(e.id)} onOpen={() => openOne(e.id)} onMore={e.isOwner && (onRestore || onDeleteEvent) ? () => setActionsFor(e) : undefined} />
+  );
+  // فواتير المشروع الظاهر في البطاقة، في سطرها تحت القائمة
   const billsOf = projects && !loading && openProjectBills && pool[at] && !pool[at].projectStats?.restricted ? pool[at] : null;
   const title = isHome ? "الشهري" : projects ? "المشاريع" : "الأحداث";
 
   return (
     <div className="screen-back mx-auto min-h-dvh max-w-6xl">
-      <header className="safe-top hero-live relative overflow-hidden rounded-b-[32px] pb-5 pt-6 text-white">
+      <header className="hero-live relative overflow-hidden rounded-b-[32px] pb-5 text-white">
         <span aria-hidden className="aurora"><i /><i /><i /></span>
-        <div className="relative flex items-center gap-2 px-4 min-[360px]:gap-3 min-[360px]:px-5">
-          <BrandSignature width={80} className="shrink-0" />
-          <h1 className="min-w-0 flex-1 truncate font-display text-lg font-bold text-white/90">{title}</h1>
-          <div className="flex shrink-0 items-center gap-2">
-          <button type="button" onClick={()=>{if(billsOf){pick(billsOf.id);openProjectBills!(billsOf.id)}else openBills();window.scrollTo(0,0)}} aria-label={billsOf?`فواتير ${billsOf.name}`:undefined} className="press min-h-11 rounded-full bg-white/15 px-3 text-sm font-semibold">{billsOf?<><span className="min-[360px]:hidden">الفواتير</span><span className="hidden min-[360px]:inline">فواتير المشروع</span></>:"فواتيري"}</button>
-          {mode === "cloud" && <NotificationsBell userId={profile.id} onOpenEvent={onOpen} />}
+        <h1 className="sr-only">{title}</h1>
+        {/* شريط الهوية: الشعار وحده في جهة، والأدوات في جهة. اسم القسم ظاهر في الشريط السفلي */}
+        <div className="brand-bar safe-top relative mb-2">
+          <div className="flex items-center justify-between gap-3 px-5 py-2">
+            <BrandSignature width={104} className="shrink-0" />
+            <div className="flex shrink-0 items-center gap-1">
+              <button type="button" onClick={() => { openBills(); window.scrollTo(0, 0); }} className="press flex min-h-11 items-center gap-1.5 rounded-full px-3 text-sm font-semibold hover:bg-white/10">
+                <Icon name="receipt" size={18} /> <span>فواتيري</span>
+              </button>
+              {mode === "cloud" && <NotificationsBell userId={profile.id} onOpenEvent={onOpen} />}
+            </div>
           </div>
         </div>
         {isHome && !shared && <div ref={setSlot} className="min-h-[264px]" />}
@@ -213,7 +227,10 @@ export function EventsDashboard({ openBills,
         {showList && !loading && pool.length > 0 && (
           <EventFocus e={pool[at]} today={today} place={{ at, of: pool.length }} onOpen={() => openOne(pool[at].id)} onStep={pool.length > 1 ? step : undefined} />
         )}
-        {showList && !loading && !failed && !pool.length && (
+        {showList && !loading && !failed && !pool.length && visibleEvents.length > 0 && (
+          <FocusCard title={TAB_EMPTY[listKind][tab].title} label={projects && tab === "second" ? "صافي هذا الشهر" : "المتبقي من الميزانية"} value="—" pct={0} tiles={(projects && tab === "second" ? RUN_TILES : FOCUS_TILES).map((label) => ({ label, value: "—" }))} />
+        )}
+        {showList && !loading && !failed && !visibleEvents.length && (
           <p className="lede relative max-w-[34ch] px-5 pt-6 text-teal-100">
             {isHome
               ? "مصروف بيتك ومصاريفك المشتركة مع أهلك وربعك، شهراً بشهر."
@@ -225,8 +242,19 @@ export function EventsDashboard({ openBills,
       </header>
 
       <main className="pb-nav space-y-3 px-4 pt-3">
-        {!isHome && !loading && finished.length > 0 && (
-          <GlassTabs label={projects ? "قائمة المشاريع" : "قائمة الأحداث"} tabs={listTabs} value={showFinished ? "finished" : "live"} onChange={(k) => setPickFinished(k === "finished")} />
+        {!isHome && !loading && !failed && visibleEvents.length > 0 && (
+          <GlassTabs label={projects ? "قائمة المشاريع" : "قائمة الأحداث"} tabs={listTabs} value={tab} onChange={pickTab} />
+        )}
+        {billsOf && (
+          <button type="button" onClick={() => { pick(billsOf.id); openProjectBills!(billsOf.id); window.scrollTo(0, 0); }} className="press flex min-h-14 w-full items-center gap-3 rounded-2xl bg-surface px-3 py-2 text-start shadow-sm ring-1 ring-sand-200">
+            <span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-xl bg-saffron-100 text-saffron-800"><Icon name="receipt" size={20} /></span>
+            <span className="min-w-0 flex-1">
+              <b className="block text-sm text-ink-900">فواتير المشروع</b>
+              <span className="block truncate text-xs text-ink-500" translate="no">{billsOf.name}</span>
+            </span>
+            {!!billsOf.billIds?.length && <span className="num rounded-full bg-sand-100 px-2.5 py-1 text-sm font-bold text-ink-900">{billsOf.billIds.length}</span>}
+            <span className="shrink-0 text-ink-500"><Chevron to="end" /></span>
+          </button>
         )}
         {isHome && (
           <GlassTabs
@@ -240,12 +268,12 @@ export function EventsDashboard({ openBills,
           />
         )}
         {isHome && !shared && <HeaderSlot.Provider value={slot}>{home}</HeaderSlot.Provider>}
-        {projects && !showFinished && projectsTop}
+        {projects && projectsTop}
         {showList && loading && <MascotLoader compact />}
-        {shared && !loading && finished.length > 0 && (
-          <SubTabs label="قائمة المصاريف المشتركة" tabs={listTabs} value={showFinished ? "finished" : "live"} onChange={(k) => setPickFinished(k === "finished")} />
+        {shared && !loading && !failed && visibleEvents.length > 0 && (
+          <SubTabs label="قائمة المصاريف المشتركة" tabs={listTabs} value={tab} onChange={pickTab} />
         )}
-        {showList && !loading && !showFinished && <WarrantyCard owner={profile.id} openBills={openBills} projects={mode === "cloud" && projects ? live : NO_PROJECTS} onOpen={onOpen} />}
+        {showList && !loading && <WarrantyCard owner={profile.id} openBills={openBills} projects={mode === "cloud" && projects ? live : NO_PROJECTS} onOpen={onOpen} />}
         {showList && failed && (
           <EmptyState art={<Mascot mood="hello" size={150} className="mx-auto" />} title="تعذّر تحميل القائمة">
             <p>بياناتك محفوظة. تحقق من الاتصال ثم أعد المحاولة.</p>
@@ -263,22 +291,32 @@ export function EventsDashboard({ openBills,
             </Button>
           </EmptyState>
         )}
-        {showList && !loading && listed.length === 0 && finished.length > 0 && <p className="py-8 text-center text-sm text-ink-500">لا يوجد شيء حالي الآن. القديم في القائمة الثانية أعلاه.</p>}
-        {showList && listed.length > 0 && (
-          <section aria-label={LIST_TITLE[listKind]}>
+        {showList && !loading && !failed && listed.length === 0 && visibleEvents.length > 0 && (
+          <div className="px-4 py-5 text-center text-sm text-ink-500">
+            <p>{TAB_EMPTY[listKind][tab].body}</p>
+            {projects && <Button className="mx-auto mt-3 flex" onClick={() => setCreating("project")}><Icon name="plus" size={16} /> {NEW_LABEL.project}</Button>}
+          </div>
+        )}
+        {showList && (listed.length > 0 || (updating && visibleEvents.length > 0)) && (
+          <section aria-label={TAB_LABEL[listKind][tab]}>
             <h2 className="mb-2 flex items-baseline gap-1.5 px-1 font-display text-lg font-bold text-teal-900">
-              {showFinished ? finishedLabel : LIST_TITLE[listKind]} <span className="num text-sm font-semibold text-ink-500">{listed.length}</span>
+              {TAB_LABEL[listKind][tab]}
               {updating && (
                 <span role="status" className="ms-auto font-sans text-xs font-semibold text-ink-500">
                   {updating === "now" ? "جارٍ تحديث الأرقام…" : <button type="button" className="underline underline-offset-4" onClick={onRetry}>آخر نسخة محفوظة. تحديث</button>}
                 </span>
               )}
             </h2>
-            <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-              {listed.map((e, i) => (
-                <EventRow key={e.id} e={e} i={i} today={today} flags={flags.get(e.id)} onOpen={() => openOne(e.id)} onMore={e.isOwner && (onRestore || onDeleteEvent) ? () => setActionsFor(e) : undefined} />
-              ))}
-            </ul>
+            <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{listed.map(rowOf)}</ul>
+          </section>
+        )}
+        {showList && !loading && finished.length > 0 && (
+          <section aria-label={finishedLabel}>
+            <button type="button" aria-expanded={showFinished} disabled={!listed.length} onClick={() => setOpenFinished((v) => !v)} className="flex min-h-11 w-full items-center justify-between px-1 text-sm font-semibold text-ink-700">
+              <span>{finishedLabel} <span className="num text-ink-500">{finished.length}</span></span>
+              {listed.length > 0 && <span aria-hidden className={cx("transition-transform", showFinished ? "rotate-90" : "-rotate-90")}><Chevron to="end" /></span>}
+            </button>
+            {showFinished && <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{finished.map(rowOf)}</ul>}
           </section>
         )}
         {mode === "local" && (
@@ -402,7 +440,9 @@ export function EventsDashboard({ openBills,
           <NewEventForm
             key={creating}
             kind={creating}
+            startRunning={projects && tab === "second"}
             onSubmit={(input) => {
+              if (input.type === "project") lastTab.project = input.running ? "second" : "first";
               onCreate(input);
               setCreating(null);
             }}
@@ -415,8 +455,29 @@ export function EventsDashboard({ openBills,
 
 /** آخر عنصر عُرض في كل قسم، حتى ترجع البطاقة له بعد الدخول والخروج */
 const lastFocus: Partial<Record<NewKind, string>> = {};
+/** التبويب الذي اختاره في كل قسم، حتى يرجع له بعد الدخول والخروج */
+const lastTab: Partial<Record<NewKind, ListTab>> = {};
+const TAB_LABEL: Record<NewKind, Record<ListTab, string>> = {
+  project: { first: "البناء والتنفيذ", second: "قائمة ولها دخل" },
+  event: { first: "الحالية", second: "باقي حسابها" },
+  monthly: { first: "أديرها", second: "أشارك فيها" },
+};
+const TAB_EMPTY: Record<NewKind, Record<ListTab, { title: string; body: string }>> = {
+  project: {
+    first: { title: "لا مشاريع تحت التنفيذ", body: "المشروع الذي ما زال يُبنى أو يُجهَّز يظهر هنا بمراحله وميزانيته." },
+    second: { title: "لا مشاريع قائمة", body: "المشروع الذي يشتغل يظهر هنا بدخله ومصاريفه وصافيه كل شهر. ومشروعك الحالي ينتقل إلى هنا وحده إذا بدأت تسجيل دخله." },
+  },
+  event: {
+    first: { title: "لا أحداث حالية", body: "الأحداث القادمة والجارية تظهر هنا." },
+    second: { title: "لا شيء باقٍ", body: "الحدث الذي فات موعده وبقيت عليه دفعات أو تحويلات يظهر هنا حتى يتسوّى." },
+  },
+  monthly: {
+    first: { title: "لا مصاريف تديرها", body: "المصاريف المشتركة التي أنشأتها أنت تظهر هنا." },
+    second: { title: "لا مصاريف تشارك فيها", body: "المصاريف التي أضافك لها غيرك تظهر هنا." },
+  },
+};
+const RUN_TILES = ["دخل الشهر", "مصاريف الشهر", "الصافي الكلي"];
 const FOCUS_TILES = ["الميزانية", "المصروف", "المشاركون"];
-const LIST_TITLE: Record<"event" | "project" | "monthly", string> = { event: "كل الأحداث", project: "كل المشاريع", monthly: "كل المصاريف المشتركة" };
 
 /** البطاقة العلوية لحدث أو مشروع أو مصروف مشترك واحد */
 function EventFocus({ e, today, place, onOpen, onStep }: { e: EventSummary; today: string; place: { at: number; of: number }; onOpen: () => void; onStep?: (by: number) => void }) {
@@ -539,10 +600,10 @@ const EMPTY: Record<NewKind, { title: string; body: string }> = {
 };
 
 /** حدث جديد: الاسم والنوع فقط. التواريخ والعملة والميزانية لاحقاً من «تعديل الخطة» والإعدادات */
-function NewEventForm({ onSubmit, kind }: { kind: NewKind; onSubmit: (input: NewEventInput) => void }) {
+function NewEventForm({ onSubmit, kind, startRunning = false }: { kind: NewKind; startRunning?: boolean; onSubmit: (input: NewEventInput) => void }) {
   const project = kind === "project";
   const [name, setName] = useState("");
-  const [running, setRunning] = useState(false);
+  const [running, setRunning] = useState(startRunning);
   const [type, setType] = useState<EventType>(kind === "project" ? "project" : kind === "monthly" ? "monthly" : "trip");
   const [mode, setMode] = useState<"total" | "items">("total");
   const [total, setTotal] = useState("");
