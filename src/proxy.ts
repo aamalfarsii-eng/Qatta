@@ -17,7 +17,7 @@ export async function proxy(request: NextRequest) {
 async function decide(request: NextRequest, pathname: string, search: string): Promise<NextResponse> {
   if (gateDisabled()) return NextResponse.next();
   if (ALWAYS_OPEN.includes(pathname)) return NextResponse.next();
-  if (shareLinksPublic() && /^\/share\/[A-Za-z0-9]{6,64}\/?$/.test(pathname)) return NextResponse.next();
+  if (shareLinksPublic() && /^\/(share|join)\/[A-Za-z0-9]{6,64}\/?$/.test(pathname)) return NextResponse.next();
 
   if (await isValidAccessCookie(request.cookies.get(ACCESS_COOKIE)?.value)) return NextResponse.next();
 
