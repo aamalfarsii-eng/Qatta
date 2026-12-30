@@ -143,8 +143,12 @@ export function mergeBundles(base: EventBundle, mine: EventBundle, theirs: Event
   // المشروع القائم: يبقى مفعّلًا ما دام فيه دخل، وإلا يؤخذ قرار من غيّر التفعيل
   const income = mergeList(base.income ?? [], mine.income ?? [], theirs.income ?? [], "item", conflicts);
   const running = !!base.income !== !!mine.income ? !!mine.income : !!theirs.income;
-  if (running || income.length) bundle.income = income;
-  else delete bundle.income;
+  const since = !!base.income !== !!mine.income ? mine.incomeSince : theirs.incomeSince ?? mine.incomeSince;
+  delete bundle.incomeSince;
+  if (running || income.length) {
+    bundle.income = income;
+    if (since) bundle.incomeSince = since;
+  } else delete bundle.income;
   if (base.tasks || mine.tasks || theirs.tasks) bundle.tasks = mergeList(base.tasks ?? [], mine.tasks ?? [], theirs.tasks ?? [], "task", conflicts);
   // بند يشير لمشارك حُذف عند الطرف الآخر: نُبقي المشارك حتى لا تختل الحسابات
   const ids = new Set(bundle.participants.map((p) => p.id));
@@ -160,7 +164,7 @@ export function mergeBundles(base: EventBundle, mine: EventBundle, theirs: Event
 
 /** هل تغيّرت نسخة الخادم عن الأساس؟ (بالمحتوى، مع تجاهل الحقول المحسوبة للعرض) */
 export function bundleChanged(base: EventBundle, theirs: EventBundle): boolean {
-  const pick = (b: EventBundle) => ({ event: b.event, participants: b.participants, categories: b.categories, items: b.items, settlements: b.settlements, income: b.income ?? null, tasks: b.tasks ?? [] });
+  const pick = (b: EventBundle) => ({ event: b.event, participants: b.participants, categories: b.categories, items: b.items, settlements: b.settlements, income: b.income ?? null, incomeSince: b.incomeSince ?? null, tasks: b.tasks ?? [] });
   return !same(pick(base), pick(theirs));
 }
 

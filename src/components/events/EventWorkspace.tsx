@@ -25,7 +25,7 @@ import { ParticipantsManager } from "../participants/ParticipantsManager";
 import { MonthBar, MonthStatus, StartMonthForm, monthSettled } from "../monthly/MonthTools";
 import { MyBalanceCard } from "../qatta/MyBalanceCard";
 import { SettlementView } from "../qatta/SettlementView";
-import { AmountInput, Button, Field, Segmented, Sheet, cx } from "../ui";
+import { AmountInput, Button, Card, Field, Segmented, Sheet, cx } from "../ui";
 import { AddChooser } from "./AddChooser";
 import { computeTransfers,invalidSettlementItems } from "@/lib/accounting";
 import { ProjectTools } from "./ProjectTools";
@@ -34,7 +34,7 @@ import { BudgetBreakdown } from "../budget/BudgetBreakdown";
 import { SuggestedItems } from "../planner/SuggestedItems";
 import { cancelSuggested } from "@/lib/suggested";
 import { ChatThread, EventSettings, EventTalk, ReceiptImport, SharePanel, SmartImport, SmartPlanner, TravelAssistant, prefetchEventTools } from "./lazyTools";
-import { netTotals, tracksIncome } from "@/lib/income";
+import { buildView, hasBuild, mergeBuildView, netTotals, startIncome, tracksIncome } from "@/lib/income";
 import { RunningBoard } from "../projects/RunningBoard";
 import { IncomeForm } from "../projects/IncomeForm";
 import { SubTabs } from "../FocusCard";
@@ -138,7 +138,11 @@ export function EventWorkspace({ taskFocus,onTaskSaved, openBills,incoming,clear
   const [moreOpen, setMoreOpen] = useState(false);
   // زر + يفتح طرق الإضافة كلها في مكان واحد (يدوي، تصوير، ملف، من فواتيري، لصق رسالة)
   const running = project && tracksIncome(full);
-  const [workView, setWorkView] = useState<"money" | "phases">(taskFocus ? "phases" : "money");
+  // «الدخل والمصاريف» ظاهر دائمًا فوق المشروع لمن يديره، ولو ما بدأ الدخل بعد. والمشروع القائم من أوله لا تظهر له مراحل
+  const [workView, setWorkView] = useState<"money" | "phases">(!running || taskFocus ? "phases" : "money");
+  const build = project ? buildView(full) : full;
+  const moneyTab = project && !limited && (running || (canLead(role!) && !viewOnlyAccess));
+  const workTabs = moneyTab && (!running || workView === "phases" || hasBuild(full));
   // نموذج الدخل: سجل موجود أو جديد بتاريخ
   const [incomeForm, setIncomeForm] = useState<{ item?: ExpenseItem; date?: string } | null>(null);
   const [adding, setAdding] = useState(false);
@@ -148,7 +152,7 @@ export function EventWorkspace({ taskFocus,onTaskSaved, openBills,incoming,clear
   const navTabs = tabs.filter((t) => !HEADER_KEYS.includes(t.key) && t.key !== "import");
   const primaryTabs = navTabs.length <= 4 ? navTabs : navTabs.slice(0, 3);
   const moreTabs = navTabs.filter((t) => !primaryTabs.includes(t));
-  const tabLabel = (t: (typeof tabs)[number]) => (project && t.key === "qatta" ? "التسوية" : t.label);
+  const tabLabel = (t: (typeof tabs)[number]) => (project && t.key === "qatta" ? "التسوية" : running && t.key === "budget" ? "المصاريف" : t.label);
 
   // القطة الشهرية: كل شهر يُعرض وحده (بنوده وتسويته ورصيده المنقول) ثم تُدمج تعديلاته في الحدث كاملاً
   const [pickedMonth, setPickedMonth] = useState<string | null>(null);
@@ -232,11 +236,11 @@ export function EventWorkspace({ taskFocus,onTaskSaved, openBills,incoming,clear
 
       {/* الشريط ثابت أعلى الشاشة في الجوال والكمبيوتر */}
       {!limited && (
-        <VarianceBar running={running ? netTotals(bundle) : undefined} totals={totals} currency={event.baseCurrency} contingencyPercent={event.contingencyPercent} className="rounded-b-[24px] shadow-[0_14px_30px_-22px_rgb(0_0_0/0.6)]" />
+        <VarianceBar running={running && !(tab === "work" && workView === "phases") ? netTotals(bundle) : undefined} totals={running ? computeTotals(build) : totals} currency={event.baseCurrency} contingencyPercent={event.contingencyPercent} className="rounded-b-[24px] shadow-[0_14px_30px_-22px_rgb(0_0_0/0.6)]" />
       )}
 
       <main key={tab} className="pb-nav settle mx-auto max-w-5xl space-y-4 px-4 pt-4">
-        {!limited && (tab === "budget" || tab === "planner") && <BudgetBreakdown bundle={bundle} />}
+        {!limited && (tab === "budget" || tab === "planner") && (!running || hasBuild(full)) && <BudgetBreakdown bundle={build === full ? bundle : build} />}
         {viewOnlyAccess && tab !== "talk" && (
           <p className="rounded-xl bg-sand-100 px-3 py-2 text-xs text-ink-700"><Icon name="eye" size={14} /> صلاحيتك هنا مشاهدة فقط. تقدر تتكلم في المحادثة وترسل اقتراح لصاحب الحدث.</p>
         )}
@@ -261,8 +265,8 @@ export function EventWorkspace({ taskFocus,onTaskSaved, openBills,incoming,clear
             />
           </div>
         )}
-        {tab === "work" && running && !limited && (
-          <SubTabs label="أقسام المشروع" value={workView} onChange={setWorkView} tabs={[{ key: "money", label: "الدخل والمصاريف" }, { key: "phases", label: "المراحل والمهام" }]} />
+        {tab === "work" && workTabs && (
+          <SubTabs label="أقسام المشروع" value={workView} onChange={setWorkView} tabs={[{ key: "phases", label: "البناء والتنفيذ" }, { key: "money", label: "الدخل والمصاريف" }]} />
         )}
         {tab === "work" && running && !limited && workView === "money" && (
           <RunningBoard bundle={full} readOnly={ro} meId={me?.id} onChange={onFullChange} notify={notify}
@@ -272,13 +276,21 @@ export function EventWorkspace({ taskFocus,onTaskSaved, openBills,incoming,clear
               else openNew(undefined, { dueDate: at.date });
             }} />
         )}
-        {tab === "work" && project && !running && canLead(role!) && !!event.phases?.length && !ro && (
-          <button type="button" onClick={() => { onFullChange({ ...full, income: [] }); notify("تقدر الآن تسجل دخل المشروع ومصاريفه"); }} className="press flex w-full items-center gap-3 rounded-2xl bg-surface p-3 text-start ring-1 ring-sand-200">
-            <Icon name="coins" size={20} className="shrink-0 text-teal-700" />
-            <span className="min-w-0 flex-1"><b className="block text-sm">المشروع بدأ يدخل؟</b><span className="block text-xs text-ink-500">فعّل الدخل والمصاريف واعرف صافي كل شهر</span></span>
-          </button>
+        {tab === "work" && !running && moneyTab && workView === "money" && (
+          <Card className="space-y-4 p-5">
+            <div>
+              <h2 className="title-md">بدأ المشروع يدخل لك فلوس؟</h2>
+              <p className="mt-1 text-sm text-ink-700">سجّل دخله ومصاريف تشغيله، ونطلع لك صافي كل شهر وكم رجع لك من كلفة البناء.</p>
+            </div>
+            <ul className="space-y-2 text-sm">
+              {["اللي صرفته حتى الآن يُحسب كلفة بناء", "المراحل والمهام تبقى مكانها وتكمل عليها", "تقدر توقفه من الإعدادات ما دام ما سجلت دخل"].map((x) => (
+                <li key={x} className="flex items-start gap-2"><Icon name="check" size={16} className="mt-0.5 shrink-0 text-save-600" /><span>{x}</span></li>
+              ))}
+            </ul>
+            <Button className="w-full" onClick={() => { onFullChange(startIncome(full)); notify("تقدر الآن تسجل دخل المشروع ومصاريفه"); }}>ابدأ تسجيل الدخل</Button>
+          </Card>
         )}
-        {tab === "work" && project && (!running || limited || workView === "phases") && <ProjectBoard paymentAction={ro?undefined:(item,vendor)=>item?setEditing({draft:item,isNew:false}):openNew(undefined,{vendor:vendor??null,status:"planned"})} taskFocus={initialTask} onTaskSaved={onTaskSaved} bundle={full} profile={profile} storage={storage} onChange={onFullChange} notify={notify} />}
+        {tab === "work" && project && (!moneyTab || workView === "phases") && <ProjectBoard paymentAction={ro?undefined:(item,vendor)=>item?setEditing({draft:item,isNew:false}):openNew(undefined,{vendor:vendor??null,status:"planned"})} taskFocus={initialTask} onTaskSaved={onTaskSaved} bundle={limited ? full : build} profile={profile} storage={storage} onChange={(next) => onFullChange(limited ? next : mergeBuildView(full, next))} notify={notify} />}
         {tab === "budget" && (
           <>
             {!project&&!monthly&&<RecapButton bundle={bundle}/>}
@@ -380,7 +392,7 @@ export function EventWorkspace({ taskFocus,onTaskSaved, openBills,incoming,clear
             <SharePanel bundle={full} mode={storage.mode} onChange={onFullChange} notify={notify} />
         )}
         {tab === "settings" && tabs.some(t => t.key === "settings") && (
-            <EventSettings bundle={full} canDelete={event.ownerId === profile.id} onChange={onChange} onDelete={onDelete} />
+            <EventSettings bundle={full} canDelete={event.ownerId === profile.id} onChange={onChange} onDelete={onDelete} onAddPhases={() => { setWorkView("phases"); setTab("work"); }} />
         )}
       </main>
 

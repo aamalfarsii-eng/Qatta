@@ -2,7 +2,7 @@ import {strToU8,zipSync} from "fflate";
 import type {EventBundle} from "../types/budget.ts";
 import type {projectReport} from "./projectReport.ts";
 import {itemActualBase} from "./accounting.ts";
-import {entryDate,netTotals} from "./income.ts";
+import {entryDate,isBuildCost,netTotals} from "./income.ts";
 import {WORK_STATUS,projectProgress} from "./project.ts";
 
 type Row=(string|number)[];
@@ -40,9 +40,9 @@ export function projectWorkbook(b:EventBundle,r:ReturnType<typeof projectReport>
  ];
  if(b.income){
   const net=netTotals(b);
-  tables[0][1].push(["كل الدخل",net.income],["كل المصاريف",net.expenses],["الصافي",net.net]);
+  tables[0][1].push(["كل الدخل",net.income],["كل المصاريف",net.expenses],["الصافي",net.net],...(net.build?[["كلفة البناء",net.build] as Row]:[]));
   tables.splice(1,0,["الدخل والمصاريف",[["التاريخ","النوع","البيان","الجهة","المبلغ","العملة"],
-   ...[...b.income.map(i=>["دخل",i] as const),...b.items.map(i=>["مصروف",i] as const)].filter(([,i])=>i.actualAmount!=null)
+   ...[...b.income.map(i=>["دخل",i] as const),...b.items.map(i=>[isBuildCost(b,i)?"بناء":"مصروف",i] as const)].filter(([,i])=>i.actualAmount!=null)
     .sort((x,y)=>entryDate(x[1]).localeCompare(entryDate(y[1])))
     .map(([kind,i])=>[entryDate(i),kind,i.title,i.vendor||"",itemActualBase(i,cur)??0,cur])]]);
  }

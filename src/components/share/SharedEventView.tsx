@@ -201,7 +201,7 @@ export function SharedEventView({ token }: { token: string }) {
                 </div>
                 <div className="mt-3 grid grid-cols-3 gap-2 text-center">
                   {bundle.income ? (
-                    <div className="col-span-3"><MiniStat label="نصيبك من الصافي" value={formatMoney(-mine.actualShare, cur)} /></div>
+                    <div className="col-span-3"><MiniStat label={netTotals(bundle).build ? "نصيبك بعد كلفة البناء" : "نصيبك من الصافي"} value={formatMoney(-mine.actualShare, cur)} /></div>
                   ) : (
                     <>
                       <MiniStat label="نصيبك المخطط" value={formatMoney(mine.plannedShare, cur)} />

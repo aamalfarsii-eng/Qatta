@@ -34,7 +34,8 @@ export function completeBundle(existing: EventBundle, copy: EventBundle): EventB
     categories: add(existing.categories, copy.categories),
     items: add(existing.items.map(i => i.excludedParticipantIds.length ? i : { ...i, excludedParticipantIds: original.get(i.id)?.excludedParticipantIds ?? [] }), copy.items),
     settlements: add(existing.settlements, copy.settlements),
-    ...(existing.income || copy.income ? { income: add(existing.income ?? [], copy.income ?? []) } : {})
+    ...(existing.income || copy.income ? { income: add(existing.income ?? [], copy.income ?? []) } : {}),
+    ...(existing.incomeSince || copy.incomeSince ? { incomeSince: existing.incomeSince ?? copy.incomeSince } : {})
   };
 }
 
