@@ -735,7 +735,7 @@ export default function Home() {
       {demo && <Sheet open={demoBills} onClose={() => setDemoBills(false)} title="فواتيري">
         <DemoPreview kind="bills" />
       </Sheet>}
-      {archive&&<div hidden={!!review}><Bills key={profile.id} owner={profile.id} close={()=>showArchive(null)} openEvent={id=>void openEvent(id)} events={events} current={bundle?.event.id} initialFiles={archive.files} long={archive.long} seed={archive.seed} syncLabel={storage.mode==="cloud"?syncLabel||"جارٍ التحقق من المزامنة…":"محفوظ على هذا الجهاز فقط"} send={async(ids,bill,file,personal)=>{
+      {archive&&<div hidden={!!review}><Bills key={profile.id} owner={profile.id} close={()=>showArchive(null)} openEvent={(id,bills)=>void openEvent(id,undefined,undefined,bills)} events={events} current={bundle?.event.id} initialFiles={archive.files} long={archive.long} seed={archive.seed} syncLabel={storage.mode==="cloud"?syncLabel||"جارٍ التحقق من المزامنة…":"محفوظ على هذا الجهاز فقط"} send={async(ids,bill,file,personal)=>{
         await flush();
         const group=await Promise.all(ids.map(async id=>{
         const b=await storage.getBundle(id);

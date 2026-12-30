@@ -17,9 +17,12 @@ import {productLabel} from "@/lib/productLabel";
 import {useBackStep} from "@/lib/useBackStep";
 import {afterBack} from "@/lib/backStack";
 import {BarcodeScan} from "./BarcodeScan";
+import {billPlaces,billsByMonth,personalBills,warrantyBills,type BillSection} from "@/lib/billSections";
+import {formatMonth} from "@/lib/monthly";
+import {formatMoney} from "@/lib/format";
 import {cleanQty,qtyField,qtyOf,rescale,unitPrice} from "@/lib/quantity";
 import { parseBill,unreadableLine } from "@/lib/billParse";
-import { currencyDecimals } from "@/lib/accounting";
+import { currencyDecimals, money as money$ } from "@/lib/accounting";
 import { duplicateGroups, fileHash, sameFile, backup, restore, openArchive, commit, original, list, numberForBill, paperLabel, nextPaper, normalize, remaining, localDay, expiry, files, limit, type Bill, type Product } from "@/lib/bills";
 
 function localize(p:Product):Product{
@@ -52,10 +55,13 @@ function Preview({file,title}:{file:Blob;title:string}) {
   const [shown,show]=useState(false);
   return <><button type="button" onClick={()=>show(true)}>عرض الفاتورة</button>{shown&&<BillViewer file={file} title={title} onClose={()=>show(false)}/>}</>;
 }
+const NONE:Record<BillSection,string>={all:"لا توجد فواتير محفوظة هنا بعد.",personal:"كل فواتيرك مسجلة في مشاريع أو أحداث.",projects:"لا توجد فواتير مسجلة في مشاريعك.",events:"لا توجد فواتير مسجلة في أحداثك.",warranty:"لا يوجد ضمان مكتوب في فواتيرك. أضف تاريخه من تعديل الفاتورة."};
+// قسم «الفواتير» داخل المشروع لا يظهر لمن لا يرى المشروع كاملًا
+const hasBillsTab=(e:EventSummary)=>e.type==="project"&&!e.projectStats?.restricted;
 const filters=["الكل","ضمان سارٍ","ينتهي خلال 30 يومًا","منتهي","غير محدد"];
 import type {EventSummary} from "@/types/budget";
 
-export default function Bills({owner,close,openEvent,events=[],current,initialFiles,long,seed,syncLabel,send}:{owner:string;close:()=>void;openEvent?:(id:string)=>void;events?:EventSummary[];current?:string;initialFiles?:File[];long?:boolean;seed?:Partial<Bill>;syncLabel?:string;send?:(id:string[],bill:Bill,file?:Blob,personal?:boolean)=>Promise<void>}) {
+export default function Bills({owner,close,openEvent,events=[],current,initialFiles,long,seed,syncLabel,send}:{owner:string;close:()=>void;openEvent?:(id:string,bills?:boolean)=>void;events?:EventSummary[];current?:string;initialFiles?:File[];long?:boolean;seed?:Partial<Bill>;syncLabel?:string;send?:(id:string[],bill:Bill,file?:Blob,personal?:boolean)=>Promise<void>}) {
   const [targets,choose]=useState<string[]>(current&&!seed?[current]:[]);
   const [sent,setSent]=useState<{id:string;name:string}|null>(null);
   const [personal,archive]=useState(!current||!!seed);
@@ -79,6 +85,7 @@ export default function Bills({owner,close,openEvent,events=[],current,initialFi
   const [edit,setEdit]=useState(false);
   const [busy,work]=useState(false);
   const [msg,say]=useState("");
+  const [tab,go]=useState<BillSection>("all");
   const [q,search]=useState(""),[filter,select]=useState(0);
   const [pass,password]=useState(""),[again,confirmPass]=useState("");
   const [text,paste]=useState("");
@@ -224,7 +231,29 @@ export default function Bills({owner,close,openEvent,events=[],current,initialFi
   const todayKey=localDay();
   const duplicates=useMemo(()=>duplicateGroups(rows),[rows]);
   const alerts=draft?[]:rows.flatMap(b=>b.products.map(p=>({b,p,days:remaining(p.until,todayKey)}))).filter(a=>a.days!==null&&a.days>=0&&a.days<=30).sort((a,b)=>a.days!-b.days!);
-  const found=rows.filter(b=>matches(b,filter)&&[paperLabel(b),b.id,b.vendor,b.receipt||"",b.ref,b.amount,b.currency,b.folder,b.notes,b.date,...b.products.flatMap(p=>[p.name,p.printed||"",productLabel(p.name,p.sku),p.serial,p.until,p.sku||"",p.barcode||""])].some(s=>normalize(s).includes(normalize(q))));
+  const mineOnly=useMemo(()=>personalBills(rows,events),[rows,events]);
+  const inProjects=useMemo(()=>billPlaces(rows,events,true),[rows,events]);
+  const inEvents=useMemo(()=>billPlaces(rows,events,false),[rows,events]);
+  const warranties=useMemo(()=>warrantyBills(rows,todayKey),[rows,todayKey]);
+  const tally=(xs:{total:number}[])=>xs.reduce((n,x)=>n+x.total,0),placed=tally(inProjects)+tally(inEvents);
+  const sections:[BillSection,string,number][]=[["all","الكل",rows.length],["personal","شخصية",mineOnly.length],["projects","المشاريع",tally(inProjects)],["events","الأحداث",tally(inEvents)],["warranty","الضمان",warranties.length]];
+  // البحث يشمل كل الأقسام
+  const places=q?[]:tab==="projects"?inProjects:tab==="events"?inEvents:[];
+  const shelf=q||tab==="all"?rows:tab==="personal"?mineOnly:tab==="warranty"?warranties:rows.filter(b=>places.some(p=>p.bills.includes(b)));
+  const found=shelf.filter(b=>(q||matches(b,filter))&&[paperLabel(b),b.id,b.vendor,b.receipt||"",b.ref,b.amount,b.currency,b.folder,b.notes,b.date,...b.products.flatMap(p=>[p.name,p.printed||"",productLabel(p.name,p.sku),p.serial,p.until,p.sku||"",p.barcode||""])].some(s=>normalize(s).includes(normalize(q))));
+  const monthTotal=(bs:Bill[])=>[...new Set(bs.filter(b=>Number(b.amount)>0).map(b=>b.currency))].map(c=>formatMoney(money$(c).sum(bs.filter(b=>b.currency===c).map(b=>Number(b.amount)||0)),c)).join(" · ");
+  const row=(b:Bill)=>{
+          const products=b.products.filter(p=>hits(p,filter));
+          const due=products.map(p=>p.until).filter(d=>d&&d>=localDay()).sort()[0];
+          const urgent=due&&Number(remaining(due))<=30;
+          const expired=products.some(p=>p.until&&p.until<localDay());
+          // القائمة مختصرة: المحل والمبلغ فقط، والتفاصيل (التاريخ، المنتجات، الضمان، رقم الحفظ) داخل الفاتورة
+          return <button className="bill-item bill-compact" key={b.id} onClick={()=>open(b)} aria-label={(b.vendor||"فاتورة")+" "+(b.amount?money(b.amount,b.currency):"")}>
+            <span className={cx("bill-dot",urgent?"is-soon":expired&&!due?"is-off":"")} aria-hidden/>
+            <b className="min-w-0 flex-1 truncate text-start">{unreadableLine(b.vendor)?"راجع اسم المتجر":b.vendor||"بدون اسم"}</b>
+            <b className="shrink-0 text-teal-800">{b.amount?<><span className="num">{b.amount}</span> <span className="text-xs font-semibold">{b.currency==="SAR"?"ر.س":b.currency}</span></>:"—"}</b>
+            <span className="shrink-0 text-ink-500" aria-hidden>›</span>
+          </button>};
   function open(b:Bill){
     choose(current?[current]:[]);void run(async()=>{const blob=b.filename?await original(db!,b.id):undefined;setFile(blob);set({...b,products:b.products.map(localize)});window.scrollTo(0,0)});
   }
@@ -272,33 +301,27 @@ export default function Bills({owner,close,openEvent,events=[],current,initialFi
           {group.map(b=><button type="button" key={b.id} className="block w-full p-2 text-start" onClick={()=>open(b)}>مراجعة {paperLabel(b)} · {b.amount} {b.currency} · {b.id}</button>)}
         </div>)}
       </details>}
-      {!draft&&alerts.length>0&&<details className="my-3 rounded-2xl border p-3">
-        <summary className="cursor-pointer font-bold">ضمانات تنتهي خلال 30 يومًا ({alerts.length}) · أقربها {alerts[0].days===0?"اليوم":"بعد "+alerts[0].days+" يوم"}</summary>
-        {alerts.map(({b,p,days},i)=><button type="button" key={i} className="mt-2 block w-full break-words text-start" onClick={()=>open(b)}>
-          <strong>{p.name}</strong> · {b.vendor} · {paperLabel(b)}<br/>{days===0?"ينتهي اليوم":days===1?"ينتهي غدًا":"متبقي "+days+" يوم"} · <bdi>{p.until}</bdi>
-        </button>)}
-      </details>}
       {!draft?<><div className="flex items-center gap-2"><input className="min-w-0 flex-1" type="search" aria-label="بحث الفواتير" placeholder="المتجر، المنتج، الرقم، مكان الورقة…" value={q} onChange={e=>search(e.target.value)}/>
         <BarcodeScan label="ابحث بباركود المنتج" onCode={c=>search(c)} onMessage={say}/></div>
-        <div className="my-3 grid grid-cols-2 gap-2 text-sm sm:grid-cols-3">{filters.map((f,i)=>{const n=rows.filter(b=>matches(b,i)).length;return <button key={i} aria-pressed={filter===i} className={cx("bill-filter",!n&&filter!==i&&"opacity-60")} onClick={()=>select(i)}>{f} <span className="bill-count num">{n}</span></button>})}</div>
-        {found.length>0&&<div className="bill-export my-2 flex items-center gap-2 text-sm"><span className="text-ink-500">تصدير {found.length===rows.length?"الكل":"النتائج ("+found.length+")"}:</span>
+        {rows.length+placed>0&&!q&&<nav aria-label="أقسام الفواتير" className="no-scrollbar -mx-1 my-3 flex gap-2 overflow-x-auto px-1 text-sm">{sections.map(([key,name,n])=><button type="button" key={key} aria-pressed={tab===key} className={cx("bill-filter shrink-0",!n&&tab!==key&&"opacity-60")} onClick={()=>{go(key);select(0)}}>{name} <span className="bill-count num">{n}</span></button>)}</nav>}
+        {tab==="warranty"&&!q&&warranties.length>0&&<div className="my-3 grid grid-cols-2 gap-2 text-sm">{filters.slice(0,4).map((f,i)=><button type="button" key={i} aria-pressed={filter===i} className="bill-filter" onClick={()=>select(i)}>{f} <span className="bill-count num">{warranties.filter(b=>matches(b,i)).length}</span></button>)}</div>}
+        {places.map(({place,bills,total})=><div key={place.id} className="my-4">
+          <div className="mb-2 flex items-center justify-between gap-2"><h2 className="min-w-0 !text-lg"><span className="block truncate" translate="no">{place.name}</span></h2>
+            <button type="button" className="shrink-0 text-sm" onClick={()=>{close();if(place.id!==current)void afterBack().then(()=>openEvent?.(place.id,hasBillsTab(place)))}}>{hasBillsTab(place)?`كل فواتيره (${total})`:"افتحه"}</button></div>
+          {bills.map(row)}
+          {total>bills.length&&<p className="px-1 text-sm text-ink-500">{bills.length?`و${total-bills.length} محفوظة هناك فقط`:`${total} محفوظة هناك فقط`}</p>}
+        </div>)}
+        {(tab==="warranty"&&!q?[{key:"",bills:found}]:billsByMonth(places.length?[]:found)).map(m=><div key={m.key||"none"} className="my-4">
+          {(tab!=="warranty"||q)&&<h2 className="mb-2 flex items-baseline justify-between gap-2 !text-lg"><span>{m.key?formatMonth(m.key):"بدون تاريخ"}</span><span className="num text-sm text-ink-500">{monthTotal(m.bills)}</span></h2>}
+          {m.bills.map(row)}
+        </div>)}
+        {!found.length&&!places.length&&db&&<div className="py-6 text-center">{q?<p>لا توجد نتائج مطابقة.</p>:!rows.length&&tab==="all"?<><Mascot mood="hello" size={120} className="mx-auto" /><p className="mt-1">أضف أول فاتورة ليظهر رقمها ومكانها وضمان منتجاتها هنا.</p></>:<p>{NONE[tab]}</p>}</div>}
+        {found.length>0&&<div className="bill-export my-2 flex items-center gap-2 text-sm"><span className="text-ink-500">تصدير {found.length===rows.length?"كل الفواتير":"النتائج ("+found.length+")"}:</span>
           <button type="button" onClick={()=>{download(new Blob([billsCsv(found,localDay())],{type:"text/csv;charset=utf-8"}),"fawateer-"+localDay()+".csv");say("نُزّل ملف Excel (CSV).")}}>Excel</button>
           <button type="button" onClick={()=>printBills(billsPrintHtml(found,localDay()))}>PDF</button>
         </div>}
         {rows.length>0&&<BillReport rows={rows} open={open}/>}
-        {!found.length&&db&&<div className="py-6 text-center">{rows.length?<p>لا توجد نتائج مطابقة.</p>:<><Mascot mood="hello" size={120} className="mx-auto" /><p className="mt-1">أضف أول فاتورة ليظهر رقمها ومكانها وضمان منتجاتها هنا.</p></>}</div>}
-        {found.map(b=>{
-          const products=b.products.filter(p=>hits(p,filter));
-          const due=products.map(p=>p.until).filter(d=>d&&d>=localDay()).sort()[0];
-          const urgent=due&&Number(remaining(due))<=30;
-          const expired=products.some(p=>p.until&&p.until<localDay());
-          // القائمة مختصرة: المحل والمبلغ فقط، والتفاصيل (التاريخ، المنتجات، الضمان، رقم الحفظ) داخل الفاتورة
-          return <button className="bill-item bill-compact" key={b.id} onClick={()=>open(b)} aria-label={(b.vendor||"فاتورة")+" "+(b.amount?money(b.amount,b.currency):"")}>
-            <span className={cx("bill-dot",urgent?"is-soon":expired&&!due?"is-off":"")} aria-hidden/>
-            <b className="min-w-0 flex-1 truncate text-start">{unreadableLine(b.vendor)?"راجع اسم المتجر":b.vendor||"بدون اسم"}</b>
-            <b className="shrink-0 text-teal-800">{b.amount?<><span className="num">{b.amount}</span> <span className="text-xs font-semibold">{b.currency==="SAR"?"ر.س":b.currency}</span></>:"—"}</b>
-            <span className="shrink-0 text-ink-500" aria-hidden>›</span>
-          </button>})}
+        {rows.length>0&&<BillReport rows={rows} open={open}/>}
 
         <details><summary>النسخ الاحتياطي والاستعادة</summary>
           <p>النسخة تشمل الأصول والمنتجات. احفظ كلمة مرور النسخة في مكان آمن، لا يمكن استعادتها. الاستيراد يتجاوز الأرقام الموجودة.</p>
