@@ -10,7 +10,8 @@ import { cx } from "../ui";
 
 export type MascotMood = "wait" | "hello" | "party" | "think";
 
-export function Mascot({ mood = "hello", size = 140, className }: { mood?: MascotMood; size?: number; className?: string }) {
+/** level من 0 إلى 1: كم فيه ذهب (ما بقي من الدخل) */
+export function Mascot({ mood = "hello", size = 140, className, level }: { mood?: MascotMood; size?: number; className?: string; level?: number }) {
   const id = `m${mood}`;
   return (
     <svg viewBox="0 0 160 160" width={size} height={size} className={cx("mascot", `mascot-${mood}`, className)} aria-hidden>
@@ -37,6 +38,16 @@ export function Mascot({ mood = "hello", size = 140, className }: { mood?: Masco
         <path className="m-arm m-arm-r" d="M122 100 q16 4 18 -12" stroke="var(--color-teal-800)" strokeWidth="7" strokeLinecap="round" fill="none" />
         {/* الجسم والغطاء وفتحة العملات */}
         <rect x="36" y="50" width="88" height="92" rx="32" fill={`url(#${id}-b)`} stroke="rgb(255 255 255 / 0.55)" strokeWidth="2" />
+        {level != null && level > 0 && (
+          <>
+            <clipPath id="m-jar"><rect x="38" y="52" width="84" height="88" rx="30" /></clipPath>
+            <g clipPath="url(#m-jar)">
+              <g style={{ transform: `translateY(${Math.round((1 - level) * 78)}px)`, transition: "transform 0.8s" }}>
+                <path className="m-gold" d="M-20 62q12-7 25 0t25 0 25 0 25 0 25 0 25 0 25 0v90H-20z" fill="#e8a93c" />
+              </g>
+            </g>
+          </>
+        )}
         <rect x="44" y="58" width="22" height="40" rx="11" fill="rgb(255 255 255 / 0.14)" />
         <rect x="48" y="42" width="64" height="15" rx="7.5" fill="var(--color-saffron-500)" />
         <rect x="66" y="47" width="28" height="4" rx="2" fill="rgb(0 0 0 / 0.35)" />
