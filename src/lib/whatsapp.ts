@@ -29,6 +29,7 @@ export function buildWhatsAppSummary(full: EventBundle, opts: { shareUrl?: strin
     lines.push(tr("• الدخل: {v}", { v: formatMoney(running.income, cur) }));
     lines.push(tr("• المصاريف: {v}", { v: formatMoney(running.expenses, cur) }));
     lines.push(tr("• الصافي: {v}", { v: formatMoney(running.net, cur) }));
+    if (running.build) lines.push(tr("• كلفة البناء: {v}", { v: formatMoney(running.build, cur) }));
   } else {
   lines.push(tr("💰 *الميزانية*"));
   lines.push(tr("• المخطط (شامل احتياطي {p}%): {v}", { p: event.contingencyPercent, v: formatMoney(t.plannedWithContingency, cur) }));
@@ -59,7 +60,7 @@ export function buildWhatsAppSummary(full: EventBundle, opts: { shareUrl?: strin
     if (s) {
       lines.push("");
       lines.push(tr("🙋 *حصة {name}*", { name: s.participant.displayName }));
-      if (running) lines.push(tr("• نصيبك من الصافي: {v}", { v: formatMoney(-s.actualShare, cur) }));
+      if (running) lines.push(tr(running.build ? "• نصيبك بعد كلفة البناء: {v}" : "• نصيبك من الصافي: {v}", { v: formatMoney(-s.actualShare, cur) }));
       else lines.push(tr("• المستحق عليك: {v} · دفعت: {p}", { v: formatMoney(s.actualShare, cur), p: formatMoney(s.paid, cur) }));
       for (const x of s.toPay) lines.push(tr("• حوّل {v} إلى {name}", { v: formatMoney(x.amount, cur), name: name(x.toParticipantId) }));
       for (const x of s.toReceive) lines.push(tr("• تستلم {v} من {name}", { v: formatMoney(x.amount, cur), name: name(x.fromParticipantId) }));

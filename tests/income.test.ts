@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createEventBundle, createItem, createParticipant } from "../src/lib/factory.ts";
-import { INCOME_KEY, addRecurring, dayInMonth, missingRecurring, monthLedger, netHistory, netTotals, packIncome, runningStats, unpackIncome } from "../src/lib/income.ts";
+import { INCOME_KEY, addRecurring, dayInMonth, missingRecurring, monthLedger, buildView, hasBuild, mergeBuildView, startIncome, stopIncome, netHistory, netTotals, packIncome, runningStats, unpackIncome } from "../src/lib/income.ts";
 import { computeBalances, computeTotals, computeTransfers, participantLinks, participantSummary, removeParticipantSafely, spreadParticipantShare } from "../src/lib/accounting.ts";
 import { bundleChanged, mergeBundles, saveDiff } from "../src/lib/merge.ts";
 import { dashboardAlerts } from "../src/lib/alerts.ts";
@@ -22,7 +22,7 @@ function shop() {
 
 test("الصافي = الدخل − المصاريف، شهريًا وكليًا، والمصروف لا يشمل الدخل", () => {
   const { b } = shop();
-  assert.deepEqual(netTotals(b), { income: 6200.55, expenses: 2300.25, net: 3900.3 });
+  assert.deepEqual(netTotals(b), { income: 6200.55, expenses: 2300.25, net: 3900.3, build: 0 });
   const dec = monthLedger(b, "2026-12");
   assert.deepEqual([dec.income, dec.expenses, dec.net, dec.entries.length], [1200.55, 300.25, 900.3, 2]);
   assert.equal(computeTotals(b).actualTotal, 2300.25);
@@ -105,4 +105,31 @@ test("القائمة والتقرير والواتساب", () => {
   assert.equal(dashboardAlerts([s]).some((a) => a.kind === "over"), false);
   assert.equal(projectWorkbook(b, projectReport(b)).length > 500, true);
   assert.match(buildWhatsAppSummary(b), /الصافي: 3,900\.30/);
+});
+
+test("مشروع بدأ بناءً ثم صار له دخل: كلفة البناء وحدها، والصافي من التشغيل", () => {
+  const b = createEventBundle(me, { name: "عمارة", type: "project", baseCurrency: "SAR" });
+  b.event.createdAt = "2026-09-01T00:00:00Z";
+  const at = (title: string, amount: number, createdAt: string, more = {}) => ({ ...createItem(b.event, { title, categoryKey: "supplies", plannedAmount: amount, actualAmount: amount, status: "paid", paidByParticipantId: b.participants[0].id, dueDate: "2026-12-10", ...more }), createdAt });
+  b.items = [at("أساسات", 9000, "2026-10-01T00:00:00.123456+00:00"), at("دفعة باقية", 1000, "2026-10-02T00:00:00.123456+00:00", { actualAmount: null, status: "planned" })];
+  assert.equal(hasBuild(shop().b), false);
+  const run = startIncome(b);
+  run.income = [at("إيجار", 3000, "2026-12-10T00:00:00Z")];
+  run.items = [...run.items, at("كهرباء", 500, "2026-12-11T00:00:00Z"), at("دهان", 200, "2026-12-12T00:00:00Z", { phaseId: "p1" })];
+  assert.deepEqual(netTotals(run), { income: 3000, expenses: 500, net: 2500, build: 9200 });
+  assert.equal(monthLedger(run, "2026-12").net, 2500);
+  assert.equal(hasBuild(run), true);
+  // وقت البداية يبقى بعد الحفظ والقراءة والدمج
+  const back = unpackIncome(packIncome(run));
+  assert.equal(back.incomeSince, run.incomeSince);
+  assert.equal(bundleChanged(run, { ...back, income: run.income }), false);
+  assert.equal(mergeBundles(b, startIncome(b), b).bundle.incomeSince, run.incomeSince);
+  assert.equal(mergeBundles(run, { ...run, event: { ...run.event, name: "س" } }, run).bundle.incomeSince, run.incomeSince);
+  assert.equal("incomeSince" in mergeBundles(startIncome(b), stopIncome(b), startIncome(b)).bundle, false);
+  // صفحة البناء ترى بنود البناء وحدها، وتعديلها لا يمس التشغيل
+  const view = buildView(run);
+  assert.deepEqual([view.items.map((i) => i.title), view.income], [["أساسات", "دفعة باقية", "دهان"], undefined]);
+  const merged = mergeBuildView(run, { ...view, items: view.items.slice(1) });
+  assert.deepEqual([merged.items.map((i) => i.title), merged.income!.length, merged.incomeSince], [["دفعة باقية", "دهان", "كهرباء"], 1, run.incomeSince]);
+  assert.match(buildWhatsAppSummary(run, {}), /كلفة البناء/);
 });

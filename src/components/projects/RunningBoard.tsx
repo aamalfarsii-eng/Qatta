@@ -4,13 +4,14 @@
 import { useState } from "react";
 import type { EventBundle, ExpenseItem } from "@/types/budget";
 import { itemActualBase, itemPlannedBase } from "@/lib/accounting";
-import { addRecurring, dayInMonth, entryDate, firstMonth, missingRecurring, monthLedger, netHistory } from "@/lib/income";
+import { addRecurring, dayInMonth, entryDate, firstMonth, missingRecurring, monthLedger, netHistory, netTotals } from "@/lib/income";
 import { addMonths, formatMonth, monthKeyOf } from "@/lib/monthly";
 import { formatAmount, formatDate, formatMoney } from "@/lib/format";
 import { nowIso } from "@/lib/ids";
 import { today } from "@/lib/project";
 import { Chevron } from "../FocusCard";
 import { Icon } from "../Icon";
+import { tell } from "@/lib/dialog";
 import { Button, Card, cx } from "../ui";
 
 type Kind = "income" | "expense";
@@ -29,6 +30,9 @@ export function RunningBoard({ bundle, readOnly, meId, onChange, onEntry, notify
   const cur = bundle.event.baseCurrency;
   const m = monthLedger(bundle, picked);
   const months = netHistory(bundle, picked < addMonths(now, -5) ? addMonths(picked, 5) : now);
+  const all = netTotals(bundle);
+  const back = Math.max(0, Math.min(all.net, all.build));
+  const backPct = all.build > 0 ? Math.floor((back / all.build) * 100) : 0;
   const top = Math.max(1, ...months.flatMap((x) => [x.income, x.expenses]));
   const missing = readOnly ? [] : missingRecurring(bundle, picked);
   const canBack = picked > firstMonth(bundle, now);
@@ -67,6 +71,23 @@ export function RunningBoard({ bundle, readOnly, meId, onChange, onEntry, notify
     );
   };
 
+  const [exporting, setExporting] = useState(false);
+  const excel = async () => {
+    setExporting(true);
+    try {
+      const [{ projectWorkbook }, { projectReport }] = await Promise.all([import("@/lib/projectWorkbook"), import("@/lib/projectReport")]);
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(new Blob([new Uint8Array(projectWorkbook(bundle, projectReport(bundle)))], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
+      link.download = `${bundle.event.name} ${today()}.xlsx`;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+    } catch {
+      void tell("تعذر إنشاء ملف Excel. تحقق من الاتصال وأعد المحاولة.");
+    } finally {
+      setExporting(false);
+    }
+  };
+
   const arrow = (to: "start" | "end", label: string, ok: boolean, go: string) => (
     <button type="button" aria-label={label} disabled={!ok} onClick={() => setPicked(go)} className="press grid size-11 shrink-0 place-items-center rounded-full text-ink-700 hover:bg-sand-100 disabled:opacity-25">
       <Chevron to={to} />
@@ -100,6 +121,27 @@ export function RunningBoard({ bundle, readOnly, meId, onChange, onEntry, notify
           </div>
         )}
       </Card>
+
+      {all.build > 0 && (
+        <Card className="p-4">
+          <div className="flex items-baseline justify-between gap-3">
+            <h3 className="font-bold">كم رجع من كلفة البناء؟</h3>
+            <b className="num text-lg text-teal-900">{backPct}٪</b>
+          </div>
+          <div className="mt-2 h-2 overflow-hidden rounded-full bg-teal-900/[0.07]" role="progressbar" aria-valuenow={backPct} aria-valuemin={0} aria-valuemax={100} aria-label="كم رجع من كلفة البناء؟">
+            <div className="bar-fill h-full rounded-full bg-save-600" style={{ width: `${backPct}%` }} />
+          </div>
+          <div className="mt-3 grid grid-cols-3 gap-2 text-center">
+            {([["كلفة البناء", all.build], ["رجع لك", back], ["الباقي", Math.max(0, all.build - back)]] as const).map(([label, value]) => (
+              <div key={label} className="min-w-0">
+                <p className="text-xs text-ink-500">{label}</p>
+                <p className="num truncate text-sm font-bold">{formatAmount(value, cur)}</p>
+              </div>
+            ))}
+          </div>
+          <p className="mt-2 text-xs text-ink-500">يُحسب من صافي كل الشهور. كلفة البناء لا تنقص من صافي الشهر.</p>
+        </Card>
+      )}
 
       {missing.length > 0 && (
         <Card className="flex items-center justify-between gap-3 p-4">
@@ -151,6 +193,10 @@ export function RunningBoard({ bundle, readOnly, meId, onChange, onEntry, notify
             ))}
           </div>
         </Card>
+      )}
+
+      {(all.income > 0 || all.expenses > 0) && (
+        <Button variant="secondary" className="w-full" disabled={exporting} onClick={excel}><Icon name="grid" size={16} /> {exporting ? "جارٍ التجهيز…" : "تقرير Excel"}</Button>
       )}
     </div>
   );

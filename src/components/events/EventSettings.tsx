@@ -4,6 +4,7 @@ import { ask, askText, tell } from "@/lib/dialog";
 import type { BudgetEvent, EventBundle, EventType } from "@/types/budget";
 import { EVENT_TYPE_ICONS, EVENT_TYPE_LABELS, SUPPORTED_CURRENCIES } from "@/types/budget";
 import {toBase} from "@/lib/accounting";
+import { hasBuild, startIncome, stopIncome } from "@/lib/income";
 import {parseAmountInput} from "@/lib/format";
 import { AmountInput, Button, Card, Field, SectionTitle, Segmented, Select, TextInput, Toggle } from "../ui";
 
@@ -12,11 +13,14 @@ export function EventSettings({
   canDelete,
   onChange,
   onDelete,
+  onAddPhases,
 }: {
   bundle: EventBundle;
   canDelete: boolean;
   onChange: (b: EventBundle) => void;
   onDelete: () => void;
+  /** المشروع القائم بلا مراحل: يفتح صفحة البناء */
+  onAddPhases: () => void;
 }) {
   const { event } = bundle;
   const project = event.type === "project";
@@ -57,11 +61,13 @@ export function EventSettings({
         {project && (
           <Toggle checked={!!bundle.income} label="مشروع قائم: دخل ومصاريف" hint="للمشروع اللي يشتغل وله دخل. مراحله ومصاريفه السابقة تبقى كما هي."
             onChange={(on) => {
-              if (on) return onChange({ ...bundle, income: [] });
+              if (on) return onChange(startIncome(bundle));
               if (bundle.income?.length) return void tell("في المشروع دخل مسجل. احذف سجلات الدخل أولًا ثم أوقف الخيار.");
-              const { income: _none, ...rest } = bundle;
-              onChange(rest);
+              onChange(stopIncome(bundle));
             }} />
+        )}
+        {!!bundle.income && !hasBuild(bundle) && (
+          <Button variant="secondary" className="w-full" onClick={onAddPhases}>عندي بناء أو تجديد: أضف مراحله</Button>
         )}
         <div className="grid grid-cols-2 gap-3">
           <Field label="تاريخ البداية">

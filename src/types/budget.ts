@@ -247,6 +247,8 @@ export interface EventBundle {
   settlements: Settlement[];
   /** المشروع القائم: سجلات الدخل. وجودها (ولو فارغة) يفعّل حساب الدخل والمصاريف. راجع lib/income.ts */
   income?: ExpenseItem[];
+  /** مشروع بدأ بناءً ثم صار له دخل: وقت آخر بند قبل التحويل. البنود حتى هذا الوقت كلفة بناء لا مصاريف تشغيل */
+  incomeSince?: string;
   /** المشاريع: المهام */
   tasks?: ProjectTask[];
   /**

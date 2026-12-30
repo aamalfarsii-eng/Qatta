@@ -497,9 +497,10 @@ function EventRow({ e, i, today, flags = [], onOpen, onMore }: { e: EventSummary
         <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-teal-900/[0.07]">
           <div className={cx("bar-fill h-full rounded-full", f.kind === "over" && !st?.restricted ? "bg-over-600" : "bg-teal-700")} style={{ width: `${pct}%` }} />
         </div>
-        {(flags.length > 0 || st || !e.isOwner || e.startDate) && (
+        {(flags.length > 0 || st || run || !e.isOwner || e.startDate) && (
           <div className="mt-2 flex flex-wrap gap-1.5">
             {!e.isOwner && <Badge tone="saffron">مُضاف إليه</Badge>}
+            {run && <span className={cx(chip, "bg-save-600/10 text-save-600")}>قائم وله دخل</span>}
             {e.startDate && <span className={cx(chip, "bg-sand-100 text-ink-700")}>{formatDate(e.startDate)}</span>}
             {flags.map((a) => (
               <span key={a.kind} className={cx(chip, a.kind === "due" ? "bg-saffron-100 text-saffron-800" : "bg-over-600/10 text-over-600")}>
@@ -673,7 +674,7 @@ function NewEventForm({ onSubmit, kind }: { kind: NewKind; onSubmit: (input: New
         />
       </Field>
       {project && (
-        <Field group label="حالة المشروع" hint={running ? "يشتغل الآن: تسجل دخله ومصاريفه وتعرف صافي كل شهر" : "من البداية للتسليم: مراحل ومهام وميزانية"}>
+        <Field group label="حالة المشروع" hint={running ? "يشتغل الآن: دخل ومصاريف وصافي كل شهر، بلا مراحل" : "مراحل ومهام وميزانية. وإذا صار له دخل تكمل عليه من نفس المشروع"}>
           <Segmented value={running ? "running" : "build"} onChange={(v) => setRunning(v === "running")} options={[{ value: "build", label: "تحت التنفيذ" }, { value: "running", label: "قائم وله دخل" }]} />
         </Field>
       )}
