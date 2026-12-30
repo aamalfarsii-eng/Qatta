@@ -290,6 +290,8 @@ export interface EventSummary {
   archivedAt: string | null;
   /** المشروع القائم: دخل ومصاريف هذا الشهر، والصافي منذ البداية */
   running?: { income: number; expenses: number; net: number; totalNet: number };
+  /** أرقام الفواتير المسجلة في بنوده */
+  billIds?: string[];
   /** تحويلات باقية لتسوية حدث فات موعده */
   unsettled?: number;
   /** دفعات متأخرة أو خلال 7 أيام (للتنبيهات) */

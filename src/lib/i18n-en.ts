@@ -3061,6 +3061,15 @@ export const EN: Record<string, string> = {
   "حُذفت بنود هذه الفاتورة من مصاريف المشروع، وبقي أصلها.": "This bill's items were deleted from the project's expenses. The original is still here.",
   "أُزيلت الفاتورة من المشروع": "Bill removed from the project",
   "لم تُزل الفاتورة. حدّث الصفحة ثم أعد المحاولة.": "The bill wasn't removed. Refresh and retry.",
+  "أقسام الفواتير": "Bill sections", "شخصية": "Personal", "افتحه": "Open it",
+  "كل فواتيره ({0})": "All its bills ({0})",
+  "و{0} محفوظة هناك فقط": "and {0} saved only there", "{0} محفوظة هناك فقط": "{0} saved only there",
+  "لا توجد فواتير محفوظة هنا بعد.": "No bills saved here yet.",
+  "كل فواتيرك مسجلة في مشاريع أو أحداث.": "All your bills are recorded in projects or events.",
+  "لا توجد فواتير مسجلة في مشاريعك.": "No bills recorded in your projects.",
+  "لا توجد فواتير مسجلة في أحداثك.": "No bills recorded in your events.",
+  "لا يوجد ضمان مكتوب في فواتيرك. أضف تاريخه من تعديل الفاتورة.": "No warranty dates in your bills. Add one by editing a bill.",
+  "كل الفواتير": "All bills",
 };
 
 /** نصوص فيها أرقام أو أسماء متغيرة */
