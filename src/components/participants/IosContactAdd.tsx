@@ -4,7 +4,7 @@
 // سفاري: «تعبئة جهة الاتصال» فوق الكيبورد. وكروم وغيره ما فيهم هذا الاقتراح، فاللصق أولًا (رسالة واتساب مثلًا).
 // وفي الكل: ملف الجهات المصدّر لاختيار أكثر من شخص.
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { IOS_PICK_EVENT, chooseFromBook, isIosSafari, parsePastedPeople, parseVCards, toPickedContacts, type IosPickRequest, type PickedContact } from "@/lib/contacts";
+import { IOS_PICK_EVENT, chooseFromBook, isIOS, isIosSafari, parsePastedPeople, parseVCards, toPickedContacts, type IosPickRequest, type PickedContact } from "@/lib/contacts";
 import { formatPhoneDisplay, homeCountry, isValidPhone, normalizePhone } from "@/lib/phone";
 import { t } from "@/lib/i18n";
 import { Button, Field, Sheet, TextInput, copyText } from "../ui";
@@ -17,6 +17,7 @@ export function IosContactAdd() {
   const [tel, setTel] = useState("");
   const [pasted, setPasted] = useState("");
   const [safari, setSafari] = useState(true);
+  const [ios, setIos] = useState(true);
   const [copied, setCopied] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const nameBox = useRef<HTMLInputElement>(null);
@@ -27,7 +28,8 @@ export function IosContactAdd() {
       const detail = (e as CustomEvent<IosPickRequest>).detail;
       if (!detail) return;
       setAdded([]); setName(""); setTel(""); setPasted(""); setCopied(false); setMsg(null);
-      setSafari(isIosSafari());
+      setIos(isIOS());
+      setSafari(isIOS() && isIosSafari());
       setReq(detail);
     };
     window.addEventListener(IOS_PICK_EVENT, onPick);
@@ -79,7 +81,7 @@ export function IosContactAdd() {
   );
 
   return (
-    <Sheet open={!!req} onClose={() => finish([])} title="من جهات الآيفون">
+    <Sheet open={!!req} onClose={() => finish([])} title={ios ? "من جهات الآيفون" : "من الجهات"}>
       <form onSubmit={another} autoComplete="on" className="space-y-3">
         {safari ? (
           <ol className="list-decimal space-y-0.5 rounded-xl bg-teal-50 py-2.5 pe-3 ps-8 text-sm text-teal-900">
@@ -89,7 +91,7 @@ export function IosContactAdd() {
           </ol>
         ) : (
           <>
-            <p className="rounded-xl bg-teal-50 px-3 py-2.5 text-sm text-teal-900">المتصفح هنا ما يقدر يفتح جهات الآيفون. أضفهم بالطريقة الأسهل لك:</p>
+            <p className="rounded-xl bg-teal-50 px-3 py-2.5 text-sm text-teal-900">المتصفح هنا ما يقدر يفتح جهات الجوال. أضفهم بالطريقة الأسهل لك:</p>
             {paste}
             <p className="text-sm font-semibold text-ink-700">أو اكتب شخصًا</p>
           </>
@@ -124,7 +126,7 @@ export function IosContactAdd() {
           <div className="mt-2">{paste}</div>
         </details>
       )}
-      <details className="mt-4 rounded-xl border border-sand-200 px-3 py-2.5 text-sm">
+      {ios && <details className="mt-4 rounded-xl border border-sand-200 px-3 py-2.5 text-sm">
         <summary className="font-semibold text-teal-800">اختيار أكثر من شخص دفعة وحدة</summary>
         <ol className="mt-2 list-decimal space-y-0.5 ps-5 text-ink-700">
           <li>افتح تطبيق جهات الاتصال، وارجع إلى القوائم</li>
@@ -134,8 +136,8 @@ export function IosContactAdd() {
         <p className="mt-1 text-xs text-ink-500">يُقرأ الملف على جوالك فقط، ويُضاف من تختاره.</p>
         <input ref={file} type="file" accept=".vcf,text/vcard,text/x-vcard" hidden onChange={(e) => void readFile(e.target.files?.[0])} />
         <Button type="button" variant="secondary" className="mt-2 w-full" onClick={() => file.current?.click()}>اختر ملف الجهات</Button>
-      </details>
-      {!safari && (
+      </details>}
+      {ios && !safari && (
         <div className="mt-4 flex items-center justify-between gap-3 text-sm text-ink-700">
           <p>في سفاري تقدر تختار الشخص من جهاتك مباشرة. انسخ الرابط وافتحه فيه.</p>
           <Button type="button" size="sm" variant="secondary" onClick={() => void copyText(window.location.origin).then(() => setCopied(true))}>{copied ? "نُسخ" : "نسخ الرابط"}</Button>

@@ -2987,7 +2987,7 @@ export const EN: Record<string, string> = {
   "فوق الكيبورد اضغط «تعبئة جهة الاتصال»": "Above the keyboard, tap “AutoFill Contact”",
   "اضغط «جهة اتصال أخرى» واختر الشخص": "Tap “Other Contact” and choose the person",
   "شخص آخر": "Another person",
-  "المتصفح هنا ما يقدر يفتح جهات الآيفون. أضفهم بالطريقة الأسهل لك:": "This browser can't open your iPhone contacts. Add people the way that suits you:",
+  "المتصفح هنا ما يقدر يفتح جهات الجوال. أضفهم بالطريقة الأسهل لك:": "This browser can't open your phone contacts. Add people the way that suits you:",
   "الصق أسماء وأرقام": "Paste names and numbers",
   "لصق أسماء وأرقام": "Paste names and numbers",
   "انسخ رسائلهم من واتساب والصقها هنا، ونطلع منها الأسماء والأرقام.": "Copy their WhatsApp messages and paste them here. We pick out the names and numbers.",

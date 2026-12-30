@@ -65,11 +65,12 @@ export function isNativeApp(): boolean {
   return capacitor() != null;
 }
 
-/** هل الجهاز يدعم اختيار جهات الاتصال؟ */
+/**
+ * زر «من الجهات» يظهر في كل متصفح: اللي يفتح القائمة يفتحها، والباقي له شاشة إضافة (IosContactAdd).
+ * ما نربط ظهوره بتخمين نوع المتصفح، لأن تخمينًا خاطئًا يخفيه بلا أي تفسير.
+ */
 export function contactsSupported(): boolean {
-  if (typeof window === "undefined" || typeof navigator === "undefined") return false;
-  if (nativeContacts() || isIOS()) return true;
-  return "contacts" in navigator && "ContactsManager" in window;
+  return typeof window !== "undefined" && typeof navigator !== "undefined";
 }
 
 /** جهة من جوال التطبيق، جاهزة للقائمة */
@@ -114,7 +115,7 @@ export interface IosPickRequest {
 
 /** الاختيار يصير داخل الصفحة نفسها (التطبيق أو الآيفون)، مو في قائمة النظام */
 export function picksInPage(): boolean {
-  return isNativeApp() || (isIOS() && !hasBrowserPicker());
+  return isNativeApp() || !hasBrowserPicker();
 }
 function hasBrowserPicker(): boolean {
   return "contacts" in navigator && "ContactsManager" in window;
@@ -213,7 +214,6 @@ export async function pickContacts(): Promise<PickResult> {
     });
     return { contacts, chosen: contacts.length, native: true };
   }
-  if (!contactsSupported()) return { contacts: [], chosen: 0, error: "unsupported", debug: await pickDebug({ note: "unsupported" }) };
   const nav = navigator as unknown as ContactsNavigator;
   const t0 = Date.now();
   let hid = false;
