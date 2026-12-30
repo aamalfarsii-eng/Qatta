@@ -8,8 +8,12 @@ import { formatAmount, formatDate, formatMoney } from "@/lib/format";
 import { formatMonth } from "@/lib/monthly";
 import { list as listBills, openArchive, original, type Bill } from "@/lib/bills";
 import { INVOICES_CHANGED, attachInvoice, dropInvoice, loadInvoiceRows, openInvoiceFile } from "@/lib/projectInvoiceStore";
-import { groupInvoices, projectInvoices, searchInvoices, type InvoiceGrouping, type InvoiceRow, type ProjectInvoice } from "@/lib/projectInvoices";
+import { groupInvoices, invoiceWhat, projectInvoices, searchInvoices, type InvoiceGrouping, type InvoiceRow, type ProjectInvoice } from "@/lib/projectInvoices";
 import BillViewer from "../bills/BillViewer";
+import { billGroupsCsv, billGroupsPrintHtml, type ReportGroup } from "@/lib/billReport";
+import { downloadText, printHtml } from "@/lib/tableExport";
+import { isoLocal } from "@/lib/quickDates";
+import { t } from "@/lib/i18n";
 import { Icon, IconChip } from "../Icon";
 import { Button, Card, Segmented, Sheet, TextInput, cx } from "../ui";
 
@@ -119,6 +123,17 @@ export function ProjectInvoices({ bundle, owner, cloud, lead, onAdd, onMine, onI
     if (title && title !== v.vendor) return title;
     return (v.info ?? mine.get(v.id))?.products.map((p) => p.name).filter(Boolean).slice(0, 3).join("، ") || null;
   };
+  // التقرير يطابق المعروض: نفس البحث ونفس الترتيب، ونصيب كل قسم من الفاتورة
+  const today = isoLocal(new Date());
+  const report = (): ReportGroup[] => groups.map((g) => ({
+    title: groupTitle(g.key, g.rows[0].inv),
+    currency: cur,
+    rows: g.rows.map(({ inv, amount }) => {
+      const x = inv.info ?? mine.get(inv.id);
+      return { id: inv.id, vendor: inv.vendor, date: inv.date, amount, what: invoiceWhat(inv), ref: x?.ref, folder: x?.folder, until: x?.products.map((p) => p.until).filter((d) => d && d >= today).sort()[0] };
+    }),
+  }));
+  const reportTitle = `${t("فواتير المشروع")} · ${bundle.event.name}`;
   const chip = "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold";
   const info = current && (current.info ?? mine.get(current.id) ?? null);
   return (
@@ -180,6 +195,14 @@ export function ProjectInvoices({ bundle, owner, cloud, lead, onAdd, onMine, onI
           </Card>
         </section>
       ))}
+
+      {found.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2 px-1 text-sm">
+          <span className="text-ink-500">{q ? "تقرير النتائج" : "تقرير فواتير المشروع"}:</span>
+          <Button size="sm" variant="secondary" onClick={() => { downloadText(billGroupsCsv(report(), by === "month" ? "الشهر" : by === "phase" ? "المرحلة" : "الجهة"), `fawateer-${bundle.event.name}-${today}.csv`); notify("نُزّل ملف Excel (CSV)."); }}>Excel</Button>
+          <Button size="sm" variant="secondary" onClick={() => printHtml(billGroupsPrintHtml(report(), reportTitle, today))}>PDF</Button>
+        </div>
+      )}
 
       <Sheet open={!!current} onClose={() => setOpenId(null)} title={current?.vendor || "فاتورة"}>
         {current && (

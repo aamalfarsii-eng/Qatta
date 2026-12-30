@@ -93,6 +93,12 @@ export function projectInvoices(bundle: EventBundle, rows: InvoiceRow[] = []): P
   return out.sort((a, b) => (b.date ?? "").localeCompare(a.date ?? "") || a.vendor.localeCompare(b.vendor, "ar"));
 }
 
+/** أسماء بنودها في سطر، دون تكرار اسم المتجر */
+export function invoiceWhat(v: ProjectInvoice): string {
+  const names = v.items.map((i) => i.title).filter((x) => x && x !== v.vendor);
+  return (names.length ? names : v.info?.products.map((p) => p.name).filter(Boolean) ?? []).join("، ").slice(0, 200);
+}
+
 export function searchInvoices(list: ProjectInvoice[], q: string, phases: { id: string; title: string }[] = []): ProjectInvoice[] {
   const want = normalize(q);
   if (!want) return list;

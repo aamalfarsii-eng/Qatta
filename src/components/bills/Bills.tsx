@@ -1,6 +1,7 @@
 "use client";
 import { billsCsv, billsPrintHtml } from "@/lib/billExport";
-import { printHtml } from "@/lib/tableExport";
+import { downloadText, printHtml } from "@/lib/tableExport";
+import { billGroupsCsv, billGroupsPrintHtml, placeGroups } from "@/lib/billReport";
 import { cx } from "@/components/ui";
 import { Mascot } from "@/components/art/Mascot";
 import { ask } from "@/lib/dialog";
@@ -241,6 +242,7 @@ export default function Bills({owner,close,openEvent,events=[],current,initialFi
   const places=q?[]:tab==="projects"?inProjects:tab==="events"?inEvents:[];
   const shelf=q||tab==="all"?rows:tab==="personal"?mineOnly:tab==="warranty"?warranties:rows.filter(b=>places.some(p=>p.bills.includes(b)));
   const found=shelf.filter(b=>(q||matches(b,filter))&&[paperLabel(b),b.id,b.vendor,b.receipt||"",b.ref,b.amount,b.currency,b.folder,b.notes,b.date,...b.products.flatMap(p=>[p.name,p.printed||"",productLabel(p.name,p.sku),p.serial,p.until,p.sku||"",p.barcode||""])].some(s=>normalize(s).includes(normalize(q))));
+  const report=placeGroups(places.map(p=>p.place),rows,todayKey);
   const monthTotal=(bs:Bill[])=>[...new Set(bs.filter(b=>Number(b.amount)>0).map(b=>b.currency))].map(c=>formatMoney(money$(c).sum(bs.filter(b=>b.currency===c).map(b=>Number(b.amount)||0)),c)).join(" · ");
   const row=(b:Bill)=>{
           const products=b.products.filter(p=>hits(p,filter));
@@ -316,12 +318,15 @@ export default function Bills({owner,close,openEvent,events=[],current,initialFi
           {m.bills.map(row)}
         </div>)}
         {!found.length&&!places.length&&db&&<div className="py-6 text-center">{q?<p>لا توجد نتائج مطابقة.</p>:!rows.length&&tab==="all"?<><Mascot mood="hello" size={120} className="mx-auto" /><p className="mt-1">أضف أول فاتورة ليظهر رقمها ومكانها وضمان منتجاتها هنا.</p></>:<p>{NONE[tab]}</p>}</div>}
-        {found.length>0&&<div className="bill-export my-2 flex items-center gap-2 text-sm"><span className="text-ink-500">تصدير {found.length===rows.length?"كل الفواتير":"النتائج ("+found.length+")"}:</span>
+        {report.length>0?<div className="bill-export my-2 flex flex-wrap items-center gap-2 text-sm"><span className="text-ink-500">{tab==="projects"?"تقرير فواتير المشاريع":"تقرير فواتير الأحداث"}:</span>
+          <button type="button" onClick={()=>{downloadText(billGroupsCsv(report,tab==="projects"?"المشروع":"الحدث"),"fawateer-"+tab+"-"+localDay()+".csv");say("نُزّل ملف Excel (CSV).")}}>Excel</button>
+          <button type="button" onClick={()=>printBills(billGroupsPrintHtml(report,t(tab==="projects"?"تقرير فواتير المشاريع":"تقرير فواتير الأحداث"),localDay()))}>PDF</button>
+          <p className="w-full text-xs text-ink-500">كل فاتورة تحت اسم وجهتها بالمبلغ المسجّل فيها، ومجموع لكل وجهة.</p>
+        </div>:found.length>0&&<div className="bill-export my-2 flex items-center gap-2 text-sm"><span className="text-ink-500">تصدير {found.length===rows.length?"كل الفواتير":"النتائج ("+found.length+")"}:</span>
           <button type="button" onClick={()=>{download(new Blob([billsCsv(found,localDay())],{type:"text/csv;charset=utf-8"}),"fawateer-"+localDay()+".csv");say("نُزّل ملف Excel (CSV).")}}>Excel</button>
           <button type="button" onClick={()=>printBills(billsPrintHtml(found,localDay()))}>PDF</button>
         </div>}
-        {rows.length>0&&<BillReport rows={rows} open={open}/>}
-        {rows.length>0&&<BillReport rows={rows} open={open}/>}
+        {shelf.length>0&&<BillReport key={tab} rows={shelf} open={open}/>}
 
         <details><summary>النسخ الاحتياطي والاستعادة</summary>
           <p>النسخة تشمل الأصول والمنتجات. احفظ كلمة مرور النسخة في مكان آمن، لا يمكن استعادتها. الاستيراد يتجاوز الأرقام الموجودة.</p>

@@ -26,6 +26,7 @@ import type { MyTask, ProjectRole, ProjectTask } from "../types/project.ts";
 import { computeTotals, computeTransfers, invalidSettlementItems } from "./accounting.ts";
 import { pastDate } from "./finished.ts";
 import { billIdsOf } from "./billSections.ts";
+import { invoiceWhat, projectInvoices } from "./projectInvoices.ts";
 import { isoLocal } from "./quickDates.ts";
 import { myTasksFromBundles,visibleTasks,myRole,seesAll,projectProgress,isOverdue } from "./project.ts";
 import { latestMonthKey, activeParticipants, itemMonthKey, monthKeyOf } from "./monthly.ts";
@@ -178,7 +179,7 @@ export function summarize(bundle: EventBundle, profile: Profile | null): EventSu
   const unsettled = past ? computeTransfers(bundle).length || invalidSettlementItems(bundle).length : 0;
   return {
     ...(unsettled ? { unsettled } : {}),
-    ...(billIds.length ? { billIds } : {}),
+    ...(billIds.length ? { billIds, bills: projectInvoices(bundle).map((v) => ({ id: v.id, vendor: v.vendor, date: v.date, total: v.total, what: invoiceWhat(v) })) } : {}),
     projectStats,
     id: bundle.event.id,
     name: bundle.event.name,
