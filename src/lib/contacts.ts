@@ -68,7 +68,7 @@ export function isNativeApp(): boolean {
 /** هل الجهاز يدعم اختيار جهات الاتصال؟ */
 export function contactsSupported(): boolean {
   if (typeof window === "undefined" || typeof navigator === "undefined") return false;
-  if (nativeContacts()) return true;
+  if (nativeContacts() || isIOS()) return true;
   return "contacts" in navigator && "ContactsManager" in window;
 }
 
@@ -99,6 +99,52 @@ export interface NativePickRequest {
   done: (chosen: PhoneBookEntry[]) => void;
 }
 
+/** يفتح قائمة أسماء داخل الصفحة، ويرجع اللي حددهم المستخدم */
+export function chooseFromBook(book: PhoneBookEntry[]): Promise<PhoneBookEntry[]> {
+  return new Promise((done) => {
+    window.dispatchEvent(new CustomEvent<NativePickRequest>(NATIVE_PICK_EVENT, { detail: { book, done } }));
+  });
+}
+
+/** متصفح الآيفون ما يفتح جهات الجوال للمواقع، فنفتح شاشة إضافة تستخدم تعبئة الآيفون نفسه (IosContactAdd) */
+export const IOS_PICK_EVENT = "qatta:ios-pick";
+export interface IosPickRequest {
+  done: (chosen: PickedContact[]) => void;
+}
+
+/** الاختيار يصير داخل الصفحة نفسها (التطبيق أو الآيفون)، مو في قائمة النظام */
+export function picksInPage(): boolean {
+  return isNativeApp() || (isIOS() && !hasBrowserPicker());
+}
+function hasBrowserPicker(): boolean {
+  return "contacts" in navigator && "ContactsManager" in window;
+}
+
+/**
+ * يقرأ ملف جهات (‎.vcf) من «تصدير» في تطبيق جهات الاتصال: اسم وأرقام كل جهة، والباقي (الصور والعناوين) يُهمل.
+ * الملف يُقرأ على الجهاز فقط.
+ */
+export function parseVCards(text: string): PhoneBookEntry[] {
+  const list: NativeContact[] = [];
+  let name = "", parts = "", phones: NativePhone[] = [], inside = false;
+  const plain = (v: string) => v.replace(/\\n/gi, " ").replace(/\\([,;:\\])/g, "$1").trim();
+  for (const line of text.replace(/\r\n?/g, "\n").replace(/\n[ \t]/g, "").split("\n")) {
+    const at = line.indexOf(":");
+    if (at < 0) continue;
+    const key = line.slice(0, at).split(";")[0].replace(/^[^.]*\./, "").toUpperCase();
+    const value = line.slice(at + 1);
+    if (key === "BEGIN") { name = parts = ""; phones = []; inside = true; }
+    else if (!inside) continue;
+    else if (key === "FN") name = plain(value);
+    else if (key === "N") {
+      const [family = "", given = "", middle = ""] = value.split(/(?<!\\);/).map(plain);
+      parts = [given, middle, family].filter(Boolean).join(" ");
+    } else if (key === "TEL") phones.push({ number: plain(value.replace(/^tel:/i, "")) });
+    else if (key === "END") { list.push({ contactId: String(list.length), name: { display: name || parts || null }, phones }); inside = false; }
+  }
+  return toPhoneBook(list);
+}
+
 async function pickNative(plugin: NativeContactsPlugin): Promise<PickResult> {
   try {
     const perm = await plugin.requestPermissions();
@@ -108,10 +154,7 @@ async function pickNative(plugin: NativeContactsPlugin): Promise<PickResult> {
     const res = await plugin.getContacts({ projection: { name: true, phones: true } });
     const book = toPhoneBook(res?.contacts ?? []);
     if (!book.length) return { contacts: [], chosen: 0, error: "empty" };
-    const chosen = await new Promise<PhoneBookEntry[]>((done) => {
-      const detail: NativePickRequest = { book, done };
-      window.dispatchEvent(new CustomEvent(NATIVE_PICK_EVENT, { detail }));
-    });
+    const chosen = await chooseFromBook(book);
     const raw = chosen.map((c) => ({ name: [c.name], tel: c.tels }));
     return { contacts: toPickedContacts(raw), chosen: chosen.length, native: true };
   } catch (e) {
@@ -164,6 +207,12 @@ export interface PickResult {
 export async function pickContacts(): Promise<PickResult> {
   const plugin = nativeContacts();
   if (plugin) return pickNative(plugin);
+  if (picksInPage()) {
+    const contacts = await new Promise<PickedContact[]>((done) => {
+      window.dispatchEvent(new CustomEvent<IosPickRequest>(IOS_PICK_EVENT, { detail: { done } }));
+    });
+    return { contacts, chosen: contacts.length, native: true };
+  }
   if (!contactsSupported()) return { contacts: [], chosen: 0, error: "unsupported", debug: await pickDebug({ note: "unsupported" }) };
   const nav = navigator as unknown as ContactsNavigator;
   const t0 = Date.now();
@@ -275,7 +324,9 @@ export function smsTo(phoneNormalized: string, text: string, ios = false): strin
 }
 
 export function isIOS(): boolean {
-  return typeof navigator !== "undefined" && /iPhone|iPad|iPod/.test(navigator.userAgent);
+  if (typeof navigator === "undefined") return false;
+  // الآيباد يعرّف نفسه كأنه ماك، ويفرقه اللمس
+  return /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
 }
 
 const PHONE_RE = /(\+?[\d\u0660-\u0669\u06F0-\u06F9][\d\u0660-\u0669\u06F0-\u06F9\s\-().]{7,}[\d\u0660-\u0669\u06F0-\u06F9])/;

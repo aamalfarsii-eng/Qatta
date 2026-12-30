@@ -1,7 +1,7 @@
 "use client";
 
 // المشروع القائم: دخل ومصاريف وصافي كل شهر، بدل متابعة مراحل البناء
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { EventBundle, ExpenseItem } from "@/types/budget";
 import { itemActualBase, itemPlannedBase } from "@/lib/accounting";
 import { addRecurring, dayInMonth, entryDate, firstMonth, missingRecurring, monthLedger, netHistory, netTotals } from "@/lib/income";
@@ -11,8 +11,8 @@ import { nowIso } from "@/lib/ids";
 import { today } from "@/lib/project";
 import { Chevron } from "../FocusCard";
 import { Icon } from "../Icon";
-import { tell } from "@/lib/dialog";
-import { Button, Card, cx } from "../ui";
+import { ask, tell } from "@/lib/dialog";
+import { Button, Card, DeleteIcon, cx } from "../ui";
 
 type Kind = "income" | "expense";
 
@@ -25,6 +25,9 @@ export function RunningBoard({ bundle, readOnly, meId, onChange, onEntry, notify
   onEntry: (kind: Kind, at: { item: ExpenseItem } | { date: string }) => void;
   notify: (msg: string) => void;
 }) {
+  // التأكيد ينتظر، وقد يصل تعديل من غيري في الأثناء: نحذف من آخر نسخة
+  const latest = useRef(bundle);
+  latest.current = bundle;
   const now = monthKeyOf();
   const [picked, setPicked] = useState(now);
   const cur = bundle.event.baseCurrency;
@@ -44,6 +47,14 @@ export function RunningBoard({ bundle, readOnly, meId, onChange, onEntry, notify
     const put = (list: ExpenseItem[]) => list.map((i) => (i.id === item.id ? done : i));
     onChange(kind === "income" ? { ...bundle, income: put(bundle.income ?? []) } : { ...bundle, items: put(bundle.items) });
     notify(kind === "income" ? "سُجّل الاستلام" : "سُجّل الدفع");
+  };
+
+  const remove = async (kind: Kind, item: ExpenseItem) => {
+    if (!(await ask(`حذف «${item.title}»؟ يطلع مبلغه من الحساب، ولا يمكن إرجاعه.`))) return;
+    const drop = (list: ExpenseItem[]) => list.filter((i) => i.id !== item.id);
+    const now = latest.current;
+    onChange(kind === "income" ? { ...now, income: drop(now.income ?? []) } : { ...now, items: drop(now.items) });
+    notify(kind === "income" ? "حُذف الدخل" : "حُذف البند");
   };
 
   const row = (kind: Kind, item: ExpenseItem, waiting = false) => {
@@ -67,6 +78,7 @@ export function RunningBoard({ bundle, readOnly, meId, onChange, onEntry, notify
         {waiting && !readOnly && item.plannedAmount > 0 && (
           <Button size="sm" variant="secondary" onClick={() => settle(kind, item)}>{kind === "income" ? "استلمته" : "دفعته"}</Button>
         )}
+        {!readOnly && <DeleteIcon name={item.title} onClick={() => void remove(kind, item)} className="-me-2 -ms-1" />}
       </li>
     );
   };

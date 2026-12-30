@@ -12,6 +12,7 @@ import { formatDate, formatMoney, parseAmountInput } from "@/lib/format";
 import { photoStore } from "@/lib/photoStore";
 import { BOOKINGS_PENDING_EVENT } from "@/lib/storage";
 import { ask } from "@/lib/dialog";
+import { PhotoViewer } from "../PhotoViewer";
 import { nowIso, uuid } from "@/lib/ids";
 import { organizerOf } from "@/lib/accounting";
 import { t } from "@/lib/i18n";
@@ -270,9 +271,11 @@ export function TripBookings({ bundle, readOnly, mode, onChange }: { bundle: Eve
       setBusy(false);
     }
   };
+  // داخل التطبيق بزر رجوع: النافذة الجديدة بعد الانتظار يمنعها الآيفون
+  const [shown, setShown] = useState<string | null>(null);
   const view = async (path: string) => {
     try {
-      window.open(await store.open(path), "_blank", "noopener");
+      setShown(await store.open(path));
     } catch {
       say("تعذّر فتح المستند");
     }
@@ -297,6 +300,7 @@ export function TripBookings({ bundle, readOnly, mode, onChange }: { bundle: Eve
 
   return (
     <details className="frame rounded-[22px] p-4" open={list.length > 0 || undefined}>
+      {shown && <PhotoViewer urls={[shown]} onClose={() => setShown(null)} />}
       <summary className="flex cursor-pointer list-none items-center gap-2 font-bold [&::-webkit-details-marker]:hidden">
         <span className="grid h-9 w-9 place-items-center rounded-xl bg-teal-50 text-teal-800"><Icon name="plane" size={18} /></span>
         <span className="flex-1">الحجوزات والمدن</span>

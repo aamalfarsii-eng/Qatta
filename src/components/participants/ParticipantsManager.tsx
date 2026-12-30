@@ -1,7 +1,7 @@
 "use client";
 import { ask, tell } from "@/lib/dialog";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { EventBundle, Participant, Profile } from "@/types/budget";
 import { computeBalances } from "@/lib/accounting";
 import { createParticipant } from "@/lib/factory";
@@ -58,6 +58,9 @@ export function ParticipantsManager({
   const [canPick, setCanPick] = useState(false);
   useEffect(() => setCanPick(contactsSupported()), []);
   const member=(p:Participant):Participant=>event.type==="project"?{...p,projectRole:"viewer",weight:0}:p;
+  // شاشة الجهات تبقى مفتوحة وقتًا، وقد يصل تعديل من غيري في الأثناء: نضيف على آخر نسخة
+  const latest = useRef(bundle);
+  latest.current = bundle;
   const fromContacts = async () => {
     const res = await pickContacts();
     const picked = res.contacts;
@@ -81,7 +84,7 @@ export function ParticipantsManager({
         }),
       );
     }
-    if (fresh.length) onChange({ ...bundle, participants: [...bundle.participants, ...fresh.map(member)] });
+    if (fresh.length) onChange({ ...latest.current, participants: [...latest.current.participants, ...fresh.map(member)] });
     notify(fresh.length ? `أُضيف ${fresh.length}${skipped ? `، و${skipped} موجودين من قبل` : ""}` : "كلهم مضافين من قبل");
   };
   const invite = (p: Participant, via: "wa" | "sms") => {

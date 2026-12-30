@@ -3,20 +3,31 @@
 import type { BudgetTotals } from "@/types/budget";
 import { currencySymbol, formatAmount, formatMoney, formatNumber } from "@/lib/format";
 import type { NetTotals } from "@/lib/income";
+import type { ReactNode } from "react";
+import { Icon } from "../Icon";
 import { cx } from "../ui";
 
 
 /** شريط الملخص الثابت: المخطط (شامل الاحتياطي) مقابل الفعلي، الانحراف، ونصيب الفرد */
-export function VarianceBar({ totals, currency, contingencyPercent, className, sticky = true, running }: { /** المشروع القائم: كل الدخل والمصاريف والصافي بدل الميزانية */ running?: NetTotals; totals: BudgetTotals; currency: string; contingencyPercent: number; className?: string; sticky?: boolean }) {
+export function VarianceBar({ totals, currency, contingencyPercent, className, sticky = true, running, onBack, away = false }: { /** زر رجوع يظهر في الشريط بعد ما يختفي رأس الصفحة */ onBack?: () => void; away?: boolean; /** المشروع القائم: كل الدخل والمصاريف والصافي بدل الميزانية */ running?: NetTotals; totals: BudgetTotals; currency: string; contingencyPercent: number; className?: string; sticky?: boolean }) {
+  const back: ReactNode = onBack && away && (
+    <button type="button" onClick={onBack} aria-label="رجوع" className="press drop-in grid size-11 shrink-0 place-items-center self-center rounded-full bg-white/10 hover:bg-white/20">
+      <Icon name="back" size={18} />
+    </button>
+  );
+  const box = cx(sticky && "variance-stick z-30", sticky && away && "is-away", "event-head", className);
   if (running) {
     const share = running.income > 0 ? Math.min(100, (running.expenses / running.income) * 100) : running.expenses > 0 ? 100 : 0;
     const loss = running.net < -0.004;
     return (
-      <div className={cx(sticky && "sticky top-0 z-30", "event-head", className)}>
-        <div className="mx-auto grid max-w-[var(--bar-w,64rem)] grid-cols-3 gap-x-4 px-5 pb-4 pt-3">
+      <div className={box}>
+        <div className="mx-auto flex max-w-[var(--bar-w,64rem)] gap-x-3 px-5 pb-4 pt-3">
+          {back}
+          <div className="grid min-w-0 flex-1 grid-cols-3 gap-x-4">
           <Stat label="كل الدخل" value={running.income} currency={currency} />
           <Stat label="كل المصاريف" value={running.expenses} currency={currency} />
           <Stat label="الصافي" value={running.net} currency={currency} tone={loss ? "over" : running.net > 0.004 ? "up" : undefined} />
+          </div>
         </div>
         <div className="mx-auto max-w-[var(--bar-w,64rem)] px-5 pb-4">
           <div className="h-1 overflow-hidden rounded-full bg-white/10" role="progressbar" aria-valuenow={Math.round(share)} aria-valuemin={0} aria-valuemax={100} aria-label="نسبة المصاريف من الدخل">
@@ -34,9 +45,11 @@ export function VarianceBar({ totals, currency, contingencyPercent, className, s
   const state = over ? "over" : near ? "near" : "healthy";
 
   return (
-    <div data-budget={state} className={cx(sticky && "sticky top-0 z-30", "event-head", className)}>
+    <div data-budget={state} className={box}>
       {/* ثلاثة أرقام فقط بلا هللات، والتفاصيل (الاحتياطي ونصيب الحصة) في تبويباتها */}
-      <div className="mx-auto grid max-w-[var(--bar-w,64rem)] grid-cols-3 gap-x-4 px-5 pb-4 pt-3 sm:grid-cols-4">
+      <div className="mx-auto flex max-w-[var(--bar-w,64rem)] gap-x-3 px-5 pb-4 pt-3">
+        {back}
+        <div className="grid min-w-0 flex-1 grid-cols-3 gap-x-4 sm:grid-cols-4">
         <Stat label={contingencyPercent > 0 ? "مع الاحتياطي" : "المخطط"} value={totals.plannedWithContingency} currency={currency} />
         <Stat label="المدفوع" value={totals.actualTotal} currency={currency} tone={totals.actualTotal <= 0.004 ? undefined : over ? "over" : "up"} />
         <div className="hidden min-w-0 sm:block">
@@ -54,6 +67,7 @@ export function VarianceBar({ totals, currency, contingencyPercent, className, s
           )}
         </div>
         <Stat label={"المتبقي"} value={totals.remainingBudget} currency={currency} tone={totals.remainingBudget < -0.004 ? "over" : totals.remainingBudget > 0.004 ? "up" : undefined} />
+        </div>
       </div>
       {/* شريط التقدم داخل الكتلة، رفيع وبحواف دائرية، لا يمتد للأطراف فلا يبدو خطاً فاصلاً */}
       <div className="mx-auto max-w-[var(--bar-w,64rem)] px-5 pb-4">

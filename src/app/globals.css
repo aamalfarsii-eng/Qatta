@@ -164,7 +164,7 @@ html { background: var(--color-sand-50); color-scheme: light; transition: backgr
 /* تبديل الثيم: دائرة تنتشر من نقطة اللمس (View Transitions) */
 ::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
 html, body {
-  overscroll-behavior-y: none;
+  overscroll-behavior: none;
   /* شبكة أمان: لا تمرير أفقي للصفحة على الجوال حتى لو عنصر خرج عن العرض
      (clip لا يكسر العناصر اللاصقة sticky بعكس hidden) */
   overflow-x: clip;
@@ -183,6 +183,20 @@ input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; marg
 
 .scrollbar-none { scrollbar-width: none; }
 .scrollbar-none::-webkit-scrollbar { display: none; }
+
+/* الآيفون يكبّر الصفحة إذا كان خط الحقل أصغر من 16، وتبقى مكبّرة بعد الكتابة فتتحرك يمين ويسار.
+   فكل حقل على شاشات اللمس 16 على الأقل، والحقول الأكبر تبقى على حجمها */
+@media (pointer: coarse) {
+  :is(input, textarea, select):is(.text-sm, .text-xs, .text-2xs) { font-size: 16px; }
+}
+/* حقل التاريخ في الآيفون له عرض ثابت يتجاوز خانته */
+@supports (-webkit-touch-callout: none) {
+  input:is([type="date"], [type="month"], [type="time"]) { -webkit-appearance: none; appearance: none; min-width: 0; max-width: 100%; }
+}
+
+/* شريط المبالغ الثابت: يقف تحت الساعة والنوتش لا خلفهما، واللون يغطي ما فوقه */
+.variance-stick { position: sticky; top: env(safe-area-inset-top); }
+.variance-stick.is-away::before { content: ""; position: absolute; inset-inline: 0; bottom: 100%; height: env(safe-area-inset-top); background: var(--head-bg); }
 
 /* مساحة آمنة لأجهزة الجوال (Capacitor / iOS) */
 .safe-bottom { padding-bottom: max(env(safe-area-inset-bottom), 0.75rem); }
@@ -652,6 +666,8 @@ h1, h2, h3, h4, p, li, figcaption { text-wrap: pretty; }
      أي صنف من Tailwind (مثل min-w-*) يغلب هذي القاعدة لأنها في طبقة الأساس */
   .flex > *, .inline-flex > *, .grid > * { min-width: 0; }
   .num { flex-shrink: 0; }
+  /* حقل بلا حجم خط يرث حجم ما حوله، وقد يكون أصغر من 16 (انظر قاعدة تكبير الآيفون فوق) */
+  @media (pointer: coarse) { input, textarea, select { font-size: 16px; } }
 }
 
 /* ============================================================

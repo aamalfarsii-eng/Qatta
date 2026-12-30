@@ -92,6 +92,15 @@ export function Field({ label, hint, error, errorId, children, className, group 
 export const inputCls =
   "h-11 w-full rounded-xl border border-sand-200 aria-[invalid=true]:border-over-600 bg-sand-50 px-3 text-sm text-ink-900 outline-none transition placeholder:text-ink-500/60 focus:border-teal-600 focus:bg-surface focus:ring-2 focus:ring-teal-100";
 
+/** حذف من القائمة مباشرة. يسبقه تأكيد في المكان الذي يستخدمه */
+export function DeleteIcon({ name, onClick, className }: { name: string; onClick: () => void; className?: string }) {
+  return (
+    <button type="button" aria-label={`حذف ${name}`} onClick={onClick} className={cx("press grid h-11 w-10 shrink-0 place-items-center rounded-full text-ink-500 hover:bg-over-600/10 hover:text-over-600", className)}>
+      <Icon name="trash" size={18} />
+    </button>
+  );
+}
+
 export function TextInput(props: React.ComponentProps<"input">) {
   const input = <input {...props} className={cx(inputCls, props.className)} />;
   if (props.type !== "date") return input;
@@ -342,7 +351,7 @@ export function Sheet({ open, onClose, title, children }: { open: boolean; onClo
         </div>
         <div
           ref={bodyRef}
-          className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-5 pt-1"
+          className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain px-5 pb-5 pt-1"
           onFocus={(e) => {
             const el = e.target;
             const body = bodyRef.current;

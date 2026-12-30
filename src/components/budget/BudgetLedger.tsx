@@ -8,7 +8,7 @@ import { CATEGORY_ICONS, STATUS_LABELS } from "@/types/budget";
 import { computeCategoryBreakdown, computeItemSplits, itemActualBase, itemPlannedBase, toggleExclusion } from "@/lib/accounting";
 import { formatDate, formatMoney } from "@/lib/format";
 import { readEntry, refundPlan, signedAmount } from "@/lib/itemEntry";
-import { AmountInput, Badge, Button, Card, EmptyState, Field, Select, Sheet, cx } from "../ui";
+import { AmountInput, Badge, Button, Card, DeleteIcon, EmptyState, Field, Select, Sheet, cx } from "../ui";
 import { Glyph, Icon } from "../Icon";
 
 const NEXT_STATUS: Record<ItemStatus, ItemStatus> = { planned: "booked", booked: "paid", paid: "planned" };
@@ -19,6 +19,7 @@ export function BudgetLedger({
   readOnly = false,
   onUpdateItem,
   onEditItem,
+  onDeleteItem,
   onAddItem,
   meParticipantId,
   onComment,
@@ -30,6 +31,8 @@ export function BudgetLedger({
   onSaveBill?: (item: ExpenseItem) => void;
   onUpdateItem?: (item: ExpenseItem) => void;
   onEditItem?: (item: ExpenseItem) => void;
+  /** حذف البند من سطره بعد التأكيد */
+  onDeleteItem?: (item: ExpenseItem) => void;
   onAddItem?: (categoryKey: CategoryKey) => void;
   /** مشارك المستخدم الحالي: الدافع الافتراضي في «تم الدفع» */
   meParticipantId?: string | null;
@@ -85,6 +88,7 @@ export function BudgetLedger({
                   onToggleExpand={() => setExpanded(expanded === item.id ? null : item.id)}
                   onUpdate={onUpdateItem}
                   onEdit={onEditItem}
+                  onDelete={readOnly ? undefined : onDeleteItem}
                   onPay={onUpdateItem ? setPaying : undefined}
                   onComment={onComment}
                   onSaveBill={onSaveBill}
@@ -202,6 +206,7 @@ function LedgerRow({
   onToggleExpand,
   onUpdate,
   onEdit,
+  onDelete,
   onPay,
   onComment,
   onSaveBill,
@@ -214,6 +219,7 @@ function LedgerRow({
   onToggleExpand: () => void;
   onUpdate?: (item: ExpenseItem) => void;
   onEdit?: (item: ExpenseItem) => void;
+  onDelete?: (item: ExpenseItem) => void;
   onPay?: (item: ExpenseItem) => void;
   onComment?: (item: ExpenseItem) => void;
 }) {
@@ -259,6 +265,7 @@ function LedgerRow({
         >
           <Badge key={item.status} tone={STATUS_TONE[item.status]} className="pop-in">{STATUS_LABELS[item.status]}</Badge>
         </button>
+        {onDelete && <DeleteIcon name={item.title} onClick={() => onDelete(item)} className="-me-2 -ms-2" />}
       </div>
 
       {readOnly || onPay ? (

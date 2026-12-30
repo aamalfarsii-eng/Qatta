@@ -10,6 +10,7 @@ import { siteIndexable } from "@/lib/seo";
 import { THEME_BOOT } from "@/lib/theme";
 import { GalleryWall } from "@/components/art/GalleryWall";
 import { NativeContactPicker } from "@/components/participants/NativeContactPicker";
+import { IosContactAdd } from "@/components/participants/IosContactAdd";
 import { BiometricLock } from "@/components/auth/BiometricLock";
 import { NativeBridge } from "@/components/native/NativeBridge";
 import { IntroTour } from "@/components/native/IntroTour";
@@ -75,6 +76,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body className="min-h-dvh antialiased">
         <GalleryWall />
         {children}
+        <IosContactAdd />
         <NativeContactPicker />
         <DialogHost />
         <ReportHost />
