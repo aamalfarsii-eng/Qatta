@@ -17,6 +17,8 @@ import { activityText, addMonths, formatMonth, monthKeyOf } from "@/lib/monthly"
 import { formatAmount, formatMoney } from "@/lib/format";
 import { Badge, Button, Card, EmptyState, Sheet, cx } from "../ui";
 import { FocusCard, InHeader, SubTabs } from "../FocusCard";
+import { HeroStage } from "../HeroStage";
+import { houseStory, type HeroStory } from "@/lib/heroFacts";
 import { MonthBoard } from "./MonthBoard";
 import { PocketsView } from "./PocketsView";
 import { FamilyView } from "./FamilyView";
@@ -24,6 +26,12 @@ import { YearView } from "./YearView";
 import { SettingsForm, SetupForm, type SetupResult } from "./PlanForms";
 import { Icon, IconChip } from "../Icon";
 
+const BLANK: HeroStory = { scene: "home", fill: 0, facts: [] };
+/** كم بقي من الشهر الجاري، ولا معنى له لشهر سابق أو قادم */
+const daysLeftIn = (key: string) => {
+  const d = new Date();
+  return key === monthKeyOf() ? new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate() - d.getDate() : null;
+};
 const HOUSE_TILES = ["الدخل", "المخطط", "المصروف"];
 
 export type PlanTab = "month" | "pockets" | "family" | "year";
@@ -318,7 +326,7 @@ export function PlanHome({
   if (loading)
     return (
       <>
-        <InHeader><FocusCard title={formatMonth(monthKey)} label="المتبقي الآن" value="…" pct={0} tiles={HOUSE_TILES.map((label) => ({ label, value: "…" }))} /></InHeader>
+        <InHeader><HeroStage story={BLANK} /><FocusCard title={formatMonth(monthKey)} label="المتبقي الآن" value="…" pct={0} tiles={HOUSE_TILES.map((label) => ({ label, value: "…" }))} /></InHeader>
         <Card className="p-6 text-center text-sm text-ink-500">جارٍ تحميل مصروف البيت…</Card>
       </>
     );
@@ -326,7 +334,7 @@ export function PlanHome({
   if (!plan) {
     return (
       <>
-        <InHeader><FocusCard title={formatMonth(monthKey)} label="المتبقي الآن" value="—" pct={0} tiles={HOUSE_TILES.map((label) => ({ label, value: "—" }))} /></InHeader>
+        <InHeader><HeroStage story={BLANK} /><FocusCard title={formatMonth(monthKey)} label="المتبقي الآن" value="—" pct={0} tiles={HOUSE_TILES.map((label) => ({ label, value: "—" }))} /></InHeader>
         <Card className="overflow-hidden">
           <EmptyState art={<Mascot mood="hello" size={150} className="mx-auto" />} title="مصروف البيت، شهراً بشهر">
             دخلك ومصاريفك الثابتة والمتغيرة، وكم تدّخر للطوارئ والاستثمار. وفي آخر الشهر يروح المتبقي للخزينة، وتشاركها عائلتك إذا حبيت.
@@ -418,6 +426,7 @@ export function PlanHome({
 
       {/* بطاقة الشهر في رأس الصفحة، بنفس شكل بطاقة الأحداث والمشاريع */}
       <InHeader>
+        <HeroStage story={houseStory({ remaining: t.remaining, income: t.income.actual > 0 ? t.income.actual : t.income.planned, money: money(Math.abs(t.remaining)), daysLeft: daysLeftIn(monthKey) })} />
         <FocusCard
           title={formatMonth(monthKey)}
           sub={
