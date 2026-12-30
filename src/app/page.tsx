@@ -68,6 +68,7 @@ export default function Home() {
   const [booting, setBooting] = useState(true);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [taskFocus,setTaskFocus]=useState<string>();
+  const [atInvoices,openAtInvoices]=useState(false);
   const [events, setEvents] = useState<EventSummary[]>([]);
   // حالة القائمة: لا شيء بعد، نسخة محفوظة تُحدَّث الآن، محدّثة، أو تعذّر تحديثها
   const [listState, setListState] = useState<"empty" | "saved" | "fresh" | "stale" | "failed">("empty");
@@ -76,7 +77,7 @@ export default function Home() {
   const listAt = useRef<number | undefined>(undefined);
   const [bundle, setBundle] = useState<EventBundle | null>(null);
   const [archive,showArchive]=useState<{files?:File[],seed?:Partial<Bill>,long?:boolean}|null>(null);
-  const [review,reviewBill]=useState<{bill:Bill;group:EventBundle[]}|null>(null);
+  const [review,reviewBill]=useState<{bill:Bill;group:EventBundle[];file?:Blob;personal?:boolean}|null>(null);
   const [incoming,receive]=useState<{id:string,bill:Bill}|null>(null);
   const [syncLabel,label]=useState("");
   const uid=profile?.id;
@@ -383,8 +384,8 @@ export default function Home() {
 
   // فتح الحدث فوراً من الذاكرة إن وُجد، ثم تحديثه من الخادم بهدوء
   const openSeq = useRef(0);
-  async function openEvent(id: string, to?: TalkFocus, taskId?:string) {
-    setTaskFocus(taskId);
+  async function openEvent(id: string, to?: TalkFocus, taskId?:string, invoices=false) {
+    setTaskFocus(taskId);openAtInvoices(invoices);
     const seq = ++openSeq.current;
     setFocus(to ? { ...to, n: Date.now() } : null);
     const show = (b: EventBundle) => {
@@ -547,13 +548,13 @@ export default function Home() {
     }
   };
 
-  // الأرشيف والحذف من الصفحة الرئيسية
-  const archiveEvent = async (id: string, archived: boolean) => {
+  // إرجاع ما أُخفي قديمًا، والحذف من الصفحة الرئيسية
+  const restoreEvent = async (id: string) => {
     try {
-      await storage.setArchived(id, archived);
-      setEvents((xs) => xs.map((e) => (e.id === id ? { ...e, archivedAt: archived ? new Date().toISOString() : null } : e)));
+      await storage.setArchived(id, false);
+      setEvents((xs) => xs.map((e) => (e.id === id ? { ...e, archivedAt: null } : e)));
       if (profile && !isFresh(listAt.current)) void refreshEvents(profile);
-      notify(archived ? "انتقل للأرشيف" : "رجع من الأرشيف");
+      notify("رجع إلى الحالية");
     } catch (e) {
       notify(e instanceof Error ? e.message : "تعذّر التعديل");
     }
@@ -712,7 +713,11 @@ export default function Home() {
           <button type="button" className="min-h-11 px-2 font-semibold underline" onClick={() => leaveDemo("signin")}>خروج من التجربة</button>
         </div>
       )}
-      {review&&<DestinationReview {...review} close={()=>{reviewBill(null);void refreshEvents(profile);window.scrollTo(0,0)}} save={async b=>{
+      {review&&<DestinationReview {...review} attach={storage.mode==="cloud"&&!demo?async(id,marker)=>{
+        // البنود محفوظة أصلًا، فتعذّر رفع الأصل لا يلغيها
+        try{await (await import("@/lib/projectInvoiceStore")).attachInvoice(id,marker,review.bill,review.file!,{warranty:!review.personal})}
+        catch{notify("حُفظت البنود، ولم يُرفع أصل الفاتورة. أرفقه من «الفواتير» داخل المشروع.")}
+      }:undefined} close={()=>{reviewBill(null);void refreshEvents(profile);window.scrollTo(0,0)}} save={async b=>{
         const before=review.group.find(x=>x.event.id===b.event.id);
         const latest=await storage.getBundle(b.event.id);
         if(!latest||latest.event.archivedAt||JSON.stringify(latest.items.map(x=>[x.id,x.updatedAt]).sort())!==JSON.stringify(before?.items.map(x=>[x.id,x.updatedAt]).sort())||!before||latest.event.baseCurrency!==before.event.baseCurrency||JSON.stringify(latest.event.months)!==JSON.stringify(before.event.months))throw Error("تغيّرت بيانات الوجهة. ألغِ المراجعة وأعد فتحها.");
@@ -730,7 +735,7 @@ export default function Home() {
       {demo && <Sheet open={demoBills} onClose={() => setDemoBills(false)} title="فواتيري">
         <DemoPreview kind="bills" />
       </Sheet>}
-      {archive&&<div hidden={!!review}><Bills key={profile.id} owner={profile.id} close={()=>showArchive(null)} openEvent={id=>void openEvent(id)} events={events} current={bundle?.event.id} initialFiles={archive.files} long={archive.long} seed={archive.seed} syncLabel={storage.mode==="cloud"?syncLabel||"جارٍ التحقق من المزامنة…":"محفوظ على هذا الجهاز فقط"} send={async(ids,bill)=>{
+      {archive&&<div hidden={!!review}><Bills key={profile.id} owner={profile.id} close={()=>showArchive(null)} openEvent={id=>void openEvent(id)} events={events} current={bundle?.event.id} initialFiles={archive.files} long={archive.long} seed={archive.seed} syncLabel={storage.mode==="cloud"?syncLabel||"جارٍ التحقق من المزامنة…":"محفوظ على هذا الجهاز فقط"} send={async(ids,bill,file,personal)=>{
         await flush();
         const group=await Promise.all(ids.map(async id=>{
         const b=await storage.getBundle(id);
@@ -740,10 +745,10 @@ export default function Home() {
         if((b.event.ownerId!==profile.id&&member?.access==="view")||(b.event.type==="project"&&!canLead(myRole(b,profile))))throw Error("غير مسموح");
         return b;
         }));
-        reviewBill({group,bill});window.scrollTo(0,0);
+        reviewBill({group,bill,file,personal});window.scrollTo(0,0);
       }}/></div>}
       {bundle ? (
-        <div hidden={covered}><EventWorkspace taskFocus={taskFocus} onTaskSaved={(task,deleted)=>{
+        <div hidden={covered}><EventWorkspace taskFocus={taskFocus} startAtInvoices={atInvoices} onTaskSaved={(task,deleted)=>{
           const patch=(b:EventBundle)=>{
             if(b.event.id!==task.eventId)return b;
             const tasks=b.tasks??[];
@@ -764,7 +769,7 @@ export default function Home() {
           notify={notify}
         /></div>
       ) : archive ? null : (
-        <EventsDashboard openBills={()=>openBills()}
+        <EventsDashboard openBills={()=>openBills()} openProjectBills={(id)=>void openEvent(id,undefined,undefined,true)}
           profile={profile}
           section={dashboardSection}
           onSectionChange={(s) => {
@@ -781,7 +786,7 @@ export default function Home() {
           onRetry={() => void refreshEvents(profile)}
           mode={storage.mode}
           onOpen={openEvent}
-          onArchive={archiveEvent}
+          onRestore={restoreEvent}
           onDeleteEvent={deleteFromList}
           onDuplicate={async (id,name)=>{
             try{
@@ -791,7 +796,7 @@ export default function Home() {
               const copy=copyEventPlan(profile,source,name);
               await storage.saveBundle(copy);
               noteEvent(copy,profile);
-              setTaskFocus(undefined);setBundle(copy);
+              setTaskFocus(undefined);openAtInvoices(false);setBundle(copy);
               window.history.replaceState(window.history.state,"","?event="+copy.event.id);
               window.scrollTo(0,0);
               notify("نُسخت الخطة فقط. راجع التواريخ وأسعار الصرف قبل الاستخدام.");

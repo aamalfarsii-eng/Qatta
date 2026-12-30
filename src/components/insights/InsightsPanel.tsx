@@ -109,7 +109,7 @@ export function InsightsPanel({ profile, cloud, events, loadBundle }: { profile:
           window.localStorage.setItem(keyOf(profile.id), JSON.stringify(next));
         } catch { /* التخزين قد يكون ممتلئًا: يكفي العرض */ }
       } else {
-        setError(res.status === 429 ? "وصلت الحد اليومي (5 تحليلات). جرّب بكرة." : res.status === 401 ? "أعد تسجيل الدخول ثم جرّب." : res.status === 413 ? "البيانات كثيرة. أرشف الأحداث القديمة ثم جرّب." : "تعذّر التحليل الآن. جرّب بعد شوي.");
+        setError(res.status === 429 ? "وصلت الحد اليومي (5 تحليلات). جرّب بكرة." : res.status === 401 ? "أعد تسجيل الدخول ثم جرّب." : res.status === 413 ? "البيانات كثيرة على التحليل. احذف ما لا تحتاجه من الأحداث القديمة ثم جرّب." : "تعذّر التحليل الآن. جرّب بعد شوي.");
       }
     } catch {
       setError(ctl.signal.aborted ? "انتهت مهلة التحليل. جرّب مرة ثانية." : "تعذّر الاتصال. تحقق من الإنترنت.");

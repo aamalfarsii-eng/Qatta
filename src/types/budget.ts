@@ -216,7 +216,7 @@ export interface BudgetEvent {
   /** الرحلات: الحجوزات والمدن */
   bookings?: Booking[];
   phases?: ProjectPhase[];
-  /** الأرشيف: وقت الأرشفة (null أو غير موجود = ظاهر) */
+  /** أُخفي باليد قبل إلغاء الأرشيف (null أو غير موجود = ظاهر). لا يُكتب من جديد، ويُمسح عند الإرجاع */
   archivedAt?: string | null;
   /** القطة الشهرية: الشهور بترتيبها */
   months?: QattaMonth[];
@@ -290,6 +290,8 @@ export interface EventSummary {
   archivedAt: string | null;
   /** المشروع القائم: دخل ومصاريف هذا الشهر، والصافي منذ البداية */
   running?: { income: number; expenses: number; net: number; totalNet: number };
+  /** تحويلات باقية لتسوية حدث فات موعده */
+  unsettled?: number;
   /** دفعات متأخرة أو خلال 7 أيام (للتنبيهات) */
   due?: { overdue: number; soon: number; amount: number; next: string | null };
 }

@@ -6,7 +6,7 @@ function nextWarranty(b: Bill, today: string): string {
   return b.products.map((p) => p.until).filter((d) => d && d >= today).sort()[0] ?? "";
 }
 
-const HEAD = ["رقم الأرشيف", "المتجر", "التاريخ", "المبلغ", "العملة", "المنتجات", "أقرب ضمان", "رقم الفاتورة", "مكان الورقة", "ملاحظات"];
+const HEAD = ["رقم الحفظ", "المتجر", "التاريخ", "المبلغ", "العملة", "المنتجات", "أقرب ضمان", "رقم الفاتورة", "مكان الورقة", "ملاحظات"];
 const head = () => HEAD.map((h) => t(h));
 
 function row(b: Bill, today: string): string[] {
@@ -53,6 +53,6 @@ export function billsPrintHtml(bills: Bill[], today: string, title = t("فوات
 table{width:100%;border-collapse:collapse;font-size:12px}th,td{border:1px solid #ccd;padding:6px 8px;text-align:${en ? "left" : "right"};vertical-align:top}th{background:#eef3f8}.n{direction:ltr;text-align:${en ? "right" : "left"};white-space:nowrap}
 tfoot td{font-weight:700;background:#f7f7f7}@page{size:A4;margin:14mm}</style></head><body>
 <h1>${esc(title)}</h1><p>${esc(t("عدد الفواتير: {n} · صادر {d}", { n: bills.length, d: today }))}</p>
-<table><thead><tr>${["الأرشيف", "المتجر", "التاريخ", "المبلغ", "المنتجات", "أقرب ضمان"].map((h) => `<th>${esc(t(h))}</th>`).join("")}</tr></thead><tbody>${body}</tbody>
+<table><thead><tr>${["رقم الحفظ", "المتجر", "التاريخ", "المبلغ", "المنتجات", "أقرب ضمان"].map((h) => `<th>${esc(t(h))}</th>`).join("")}</tr></thead><tbody>${body}</tbody>
 <tfoot><tr><td colspan="3">${esc(t("الإجمالي"))}</td><td class="n" colspan="3">${sum}</td></tr></tfoot></table></body></html>`;
 }
