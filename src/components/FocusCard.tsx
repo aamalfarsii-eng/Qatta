@@ -59,7 +59,7 @@ export function FocusCard(p: FocusCardProps) {
     );
 
   return (
-    <section className="relative px-5 pt-1 text-center [@media(max-height:480px)]:pt-0" onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
+    <section className="relative px-5 pt-3 text-center [@media(max-height:480px)]:pt-0" onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
       <div className="flex items-center justify-between gap-2">
         {arrow("start", p.prevLabel, p.onPrev)}
         <div className="min-w-0 flex-1">
