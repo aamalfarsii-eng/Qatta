@@ -1,12 +1,13 @@
 "use client";
 
 import { Mascot } from "@/components/art/Mascot";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { HouseholdMember, MemberRole } from "@/types/plan";
 import { ROLE_HINTS, ROLE_LABELS } from "@/types/plan";
 import { memberShares } from "@/lib/plan";
 import { activityText, formatMonth } from "@/lib/monthly";
 import { homeCountry, formatPhoneDisplay, isValidPhone, normalizePhone } from "@/lib/phone";
+import { contactsSupported, pickContacts, pickProblem } from "@/lib/contacts";
 import { Badge, Button, canAutoFocus, Card, EmptyState, Field, Segmented, Sheet, TextInput, cx } from "../ui";
 import { ApprovePerson, usePendingPeople } from "../participants/ApprovePerson";
 import type { PlanCtx } from "./PlanHome";
@@ -155,10 +156,23 @@ function MemberForm({ ctx, member, onDone }: { ctx: PlanCtx; member: HouseholdMe
   const [confirm, setConfirm] = useState(false);
   const normalized = phone.trim() ? normalizePhone(phone, homeCountry()) : null;
   const phoneBad = !!phone.trim() && !isValidPhone(normalized);
+  const [canPick, setCanPick] = useState(false);
+  useEffect(() => setCanPick(contactsSupported()), []);
+  const [pickMsg, setPickMsg] = useState<string | null>(null);
+  const fromContacts = async () => {
+    setPickMsg(null);
+    const res = await pickContacts();
+    const one = res.contacts[0];
+    if (!one) return setPickMsg(pickProblem(res));
+    if (one.name) setName(one.name);
+    if (one.phoneNormalized) setPhone(formatPhoneDisplay(one.phoneNormalized));
+  };
   const hasLines = member ? ctx.plan.lines.some((l) => l.ownerId === member.id) : false;
 
   return (
     <div className="space-y-4">
+      {!member && canPick && <Button variant="secondary" className="w-full" onClick={() => void fromContacts()}>من الجهات</Button>}
+      {pickMsg && <p role="alert" className="rounded-xl bg-sand-100 px-3 py-2 text-sm text-over-600">{pickMsg}</p>}
       <Field label="الاسم">
         <TextInput value={name} onChange={(e) => setName(e.target.value)} placeholder="أم محمد، سارة…" autoFocus={!member && canAutoFocus()} />
       </Field>

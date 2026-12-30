@@ -329,6 +329,16 @@ export function isIOS(): boolean {
   return /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
 }
 
+/**
+ * سفاري نفسه على الآيفون؟ «تعبئة جهة الاتصال» من جهات الجوال ميزة فيه وحده.
+ * كروم وغيره يعبّون من بياناتهم المحفوظة، فما نوعد فيهم باقتراح من الجهات.
+ */
+export function isIosSafari(ua: string = typeof navigator === "undefined" ? "" : navigator.userAgent): boolean {
+  return /Version\/[\d.]+.*Safari\//.test(ua) && !/CriOS|FxiOS|EdgiOS|OPiOS|OPT\/|OPX\/|GSA\/|DuckDuckGo|Ddg\/|YaBrowser/.test(ua);
+}
+
+/** أول سطر من رسالة واتساب منسوخة مع غيرها: «[التاريخ، الوقت] المرسل: النص» */
+const CHAT_RE = /^\[[^\]]*\d[^\]]*\]\s*([^:]+):\s*(.*)$/;
 const PHONE_RE = /(\+?[\d\u0660-\u0669\u06F0-\u06F9][\d\u0660-\u0669\u06F0-\u06F9\s\-().]{7,}[\d\u0660-\u0669\u06F0-\u06F9])/;
 
 /**
@@ -336,11 +346,16 @@ const PHONE_RE = /(\+?[\d\u0660-\u0669\u06F0-\u06F9][\d\u0660-\u0669\u06F0-\u06F
  * يرجع [] إذا ما فيه أي رقم صالح، عشان يبقى اللصق العادي يشتغل.
  */
 export function parsePastedPeople(text: string, cc: string = homeCountry()): PickedContact[] {
-  const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  const lines = text.replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, "").split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
   const out: PickedContact[] = [];
   const seen = new Set<string>();
   let pendingName = "";
-  for (const line of lines) {
+  for (const full of lines) {
+    const chat = CHAT_RE.exec(full);
+    const line = chat ? chat[2] : full;
+    // رسالة جديدة: اسم مرسلها عندك يكفي إذا ما كتب اسمه
+    if (chat) pendingName = PHONE_RE.test(chat[1]) ? "" : chat[1].replace(/^~\s*/, "").trim();
+    if (!line) continue;
     const m = PHONE_RE.exec(line);
     const n = m ? normalizePhone(m[1], cc) : null;
     if (!m || !isValidPhone(n)) {

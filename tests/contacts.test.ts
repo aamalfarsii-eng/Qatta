@@ -92,3 +92,18 @@ test("ملف جهات الآيفون: الاسم والأرقام، والباق
   assert.deepEqual(book.map((c) => [c.name, c.tels]), [["خالد العتيبي", ["050 123 4567", "+971 50 111 2222"]], ["سارة", ["0551234567"]]]);
   assert.equal(parseVCards("مو ملف جهات").length, 0);
 });
+
+test("لصق رسائل واتساب: اسم المرسل يكفي إذا ما كتب اسمه", async () => {
+  const { parsePastedPeople } = await import("../src/lib/contacts.ts");
+  const text = "\u200e[30/12/2026, 9:05:12 PM] خالد: 0551234567\n[30/12/2026, 9:06 PM] ~ Sara: سارة العلي \u202a+966 50 123 4567\u202c\n[30/12/2026, 9:07 PM] +966 54 444 5555: فهد\n0544445555\n[30/12/2026, 9:08 PM] ريم: تمام";
+  assert.deepEqual(parsePastedPeople(text).map((p) => [p.name, p.phoneNormalized]), [["خالد", "+966551234567"], ["سارة العلي", "+966501234567"], ["فهد", "+966544445555"]]);
+});
+
+test("اقتراح جهات الآيفون في سفاري وحده", async () => {
+  const { isIosSafari } = await import("../src/lib/contacts.ts");
+  const ios = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko)";
+  assert.equal(isIosSafari(`${ios} Version/18.5 Mobile/15E148 Safari/604.1`), true);
+  assert.equal(isIosSafari(`${ios} CriOS/143.0.7499.92 Mobile/15E148 Safari/604.1`), false);
+  assert.equal(isIosSafari(`${ios} FxiOS/145.0 Mobile/15E148 Safari/605.1.15`), false);
+  assert.equal(isIosSafari(`${ios} Mobile/15E148`), false);
+});
