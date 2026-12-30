@@ -3080,6 +3080,12 @@ export const EN: Record<string, string> = {
   "الحدث الذي فات موعده وبقيت عليه دفعات أو تحويلات يظهر هنا حتى يتسوّى.": "Past events with payments or transfers still open appear here until settled.",
   "لا مصاريف تديرها": "None you manage", "المصاريف المشتركة التي أنشأتها أنت تظهر هنا.": "Shared expenses you created appear here.",
   "لا مصاريف تشارك فيها": "None you're in", "المصاريف التي أضافك لها غيرك تظهر هنا.": "Shared expenses others added you to appear here.",
+  "تقرير فواتير المشاريع": "Project bills report",
+  "تقرير فواتير الأحداث": "Event bills report",
+  "كل فاتورة تحت اسم وجهتها بالمبلغ المسجّل فيها، ومجموع لكل وجهة.": "Each bill sits under its project or event with the amount recorded there, plus a total for each.",
+  "تقرير النتائج": "Results report",
+  "تقرير فواتير المشروع": "Project bills report",
+  "مجموع": "Total",
 };
 
 /** نصوص فيها أرقام أو أسماء متغيرة */

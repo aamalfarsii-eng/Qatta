@@ -292,6 +292,8 @@ export interface EventSummary {
   running?: { income: number; expenses: number; net: number; totalNet: number };
   /** أرقام الفواتير المسجلة في بنوده */
   billIds?: string[];
+  /** الفواتير نفسها كما سُجّلت هنا، لتقرير الفواتير */
+  bills?: { id: string; vendor: string; date: string | null; total: number; what: string }[];
   /** تحويلات باقية لتسوية حدث فات موعده */
   unsettled?: number;
   /** دفعات متأخرة أو خلال 7 أيام (للتنبيهات) */
