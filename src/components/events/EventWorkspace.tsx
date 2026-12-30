@@ -37,6 +37,7 @@ import { ChatThread, EventSettings, EventTalk, ReceiptImport, SharePanel, SmartI
 import { buildView, hasBuild, mergeBuildView, netTotals, startIncome, tracksIncome } from "@/lib/income";
 import { RunningBoard } from "../projects/RunningBoard";
 import { IncomeForm } from "../projects/IncomeForm";
+import { ProjectInvoices } from "../projects/ProjectInvoices";
 import { SubTabs } from "../FocusCard";
 import { myRole, seesAll, canLead, today } from "@/lib/project";
 import { Glyph, Icon, type IconName } from "../Icon";
@@ -56,7 +57,7 @@ const TABS: { key: Tab; label: string; icon: IconName }[] = [
 ];
 
 import type {Bill} from "@/lib/bills";
-export function EventWorkspace({ taskFocus,onTaskSaved, openBills,incoming,clearIncoming,
+export function EventWorkspace({ taskFocus,startAtInvoices,onTaskSaved, openBills,incoming,clearIncoming,
   bundle: full,
   focus,
   profile,
@@ -68,6 +69,8 @@ export function EventWorkspace({ taskFocus,onTaskSaved, openBills,incoming,clear
   notify,
 }: {
   taskFocus?:string;
+  /** يفتح المشروع على قسم فواتيره مباشرة */
+  startAtInvoices?:boolean;
   onTaskSaved:(task:import("@/types/project").ProjectTask,deleted:boolean)=>void;
   incoming?:Bill;clearIncoming:()=>void;openBills:(files?:File[],seed?:Partial<Bill>,long?:boolean)=>void;
   bundle: EventBundle;
@@ -139,7 +142,7 @@ export function EventWorkspace({ taskFocus,onTaskSaved, openBills,incoming,clear
   // زر + يفتح طرق الإضافة كلها في مكان واحد (يدوي، تصوير، ملف، من فواتيري، لصق رسالة)
   const running = project && tracksIncome(full);
   // «الدخل والمصاريف» ظاهر دائمًا فوق المشروع لمن يديره، ولو ما بدأ الدخل بعد. والمشروع القائم من أوله لا تظهر له مراحل
-  const [workView, setWorkView] = useState<"money" | "phases">(!running || taskFocus ? "phases" : "money");
+  const [workView, setWorkView] = useState<"money" | "phases" | "bills">(startAtInvoices && !limited ? "bills" : !running || taskFocus ? "phases" : "money");
   const build = project ? buildView(full) : full;
   const moneyTab = project && !limited && (running || (canLead(role!) && !viewOnlyAccess));
   const workTabs = moneyTab && (!running || workView === "phases" || hasBuild(full));
@@ -265,8 +268,14 @@ export function EventWorkspace({ taskFocus,onTaskSaved, openBills,incoming,clear
             />
           </div>
         )}
-        {tab === "work" && workTabs && (
-          <SubTabs label="أقسام المشروع" value={workView} onChange={setWorkView} tabs={[{ key: "phases", label: "البناء والتنفيذ" }, { key: "money", label: "الدخل والمصاريف" }]} />
+        {tab === "work" && project && !limited && (
+          <SubTabs label="أقسام المشروع" value={workView} onChange={setWorkView} tabs={[
+            ...(workTabs ? [{ key: "phases" as const, label: "البناء والتنفيذ" }, { key: "money" as const, label: "الدخل والمصاريف" }] : [running ? { key: "money" as const, label: "الدخل والمصاريف" } : { key: "phases" as const, label: "البناء والتنفيذ" }]),
+            { key: "bills", label: "الفواتير" },
+          ]} />
+        )}
+        {tab === "work" && project && !limited && workView === "bills" && (
+          <ProjectInvoices bundle={full} owner={profile.id} cloud={storage.mode === "cloud" && !storage.demo} lead={!ro} onAdd={(files) => openBills(files)} onMine={() => openBills()} onItem={(item) => setEditing({ draft: item, isNew: false })} notify={notify} />
         )}
         {tab === "work" && running && !limited && workView === "money" && (
           <RunningBoard bundle={full} readOnly={ro} meId={me?.id} onChange={onFullChange} notify={notify}
@@ -290,7 +299,7 @@ export function EventWorkspace({ taskFocus,onTaskSaved, openBills,incoming,clear
             <Button className="w-full" onClick={() => { onFullChange(startIncome(full)); notify("تقدر الآن تسجل دخل المشروع ومصاريفه"); }}>ابدأ تسجيل الدخل</Button>
           </Card>
         )}
-        {tab === "work" && project && (!moneyTab || workView === "phases") && <ProjectBoard paymentAction={ro?undefined:(item,vendor)=>item?setEditing({draft:item,isNew:false}):openNew(undefined,{vendor:vendor??null,status:"planned"})} taskFocus={initialTask} onTaskSaved={onTaskSaved} bundle={limited ? full : build} profile={profile} storage={storage} onChange={(next) => onFullChange(limited ? next : mergeBuildView(full, next))} notify={notify} />}
+        {tab === "work" && project && (limited || workView === "phases" || (!moneyTab && workView !== "bills")) && <ProjectBoard paymentAction={ro?undefined:(item,vendor)=>item?setEditing({draft:item,isNew:false}):openNew(undefined,{vendor:vendor??null,status:"planned"})} taskFocus={initialTask} onTaskSaved={onTaskSaved} bundle={limited ? full : build} profile={profile} storage={storage} onChange={(next) => onFullChange(limited ? next : mergeBuildView(full, next))} notify={notify} />}
         {tab === "budget" && (
           <>
             {!project&&!monthly&&<RecapButton bundle={bundle}/>}

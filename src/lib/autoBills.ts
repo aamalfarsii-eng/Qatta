@@ -175,7 +175,7 @@ export function listenBills(owner:string,status:(msg:string)=>void){
     if(!localStorage.getItem(consentKey)){
       const existing=await list(db);
       if(stopped)return;
-      if(existing.length){status("بانتظار تفعيل مزامنة الأرشيف السابق");return}
+      if(existing.length){status("بانتظار تفعيل مزامنة الفواتير السابقة");return}
       localStorage.setItem(consentKey,"1");
     }
     copies=await synchronize(owner,db,()=>!stopped)

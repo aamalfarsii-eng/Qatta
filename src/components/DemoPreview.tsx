@@ -42,7 +42,7 @@ export default function DemoPreview({ kind }: { kind: "home" | "bills" }) {
         </>
       ) : (
         <>
-          <label className="block">ابحث بالمتجر أو الصنف أو رقم الأرشيف
+          <label className="block">ابحث بالمتجر أو الصنف أو رقم الحفظ
             <input type="search" className="mt-2 block min-h-11 w-full rounded-xl border border-sand-200 bg-surface px-3"
               value={query} onChange={e => setQuery(e.target.value)} placeholder="مثلاً غلاية" />
           </label>

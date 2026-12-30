@@ -22,6 +22,7 @@ import { Mascot, MascotLoader } from "../art/Mascot";
 import { focusFigure, runningFigure, focusIndex, whenLabel } from "@/lib/heroStats";
 import { Badge, Button, canAutoFocus, Card, EmptyState, Field, Segmented, Select, Sheet, TextInput, cx } from "../ui";
 import { isoLocal } from "@/lib/quickDates";
+import { finishedByItself, isFinished } from "@/lib/finished";
 import { NotificationsBell } from "../talk/NotificationsBell";
 import type { TalkFocus } from "@/lib/talkCore";
 import { FeedbackForm } from "../talk/FeedbackForm";
@@ -72,7 +73,8 @@ export function EventsDashboard({ openBills,
   onRetry,
   mode,
   onOpen,
-  onArchive,
+  onRestore,
+  openProjectBills,
   onDeleteEvent,
   onCreate,onDuplicate,
   onSignOut,
@@ -107,8 +109,10 @@ export function EventsDashboard({ openBills,
   onRetry?: () => void;
   mode: "cloud" | "local";
   onOpen: (id: string, focus?: TalkFocus) => void;
-  /** أرشفة أو إرجاع (للمالك) */
-  onArchive?: (id: string, archived: boolean) => void;
+  /** إرجاع ما أُخفي قديمًا إلى الحالية (للمالك) */
+  onRestore?: (id: string) => void;
+  /** يفتح المشروع على قسم فواتيره */
+  openProjectBills?: (id: string) => void;
   /** حذف نهائي من القائمة (للمالك) */
   onDeleteEvent?: (id: string) => void;
   onDuplicate?:(id:string,name:string)=>Promise<void>;
@@ -145,11 +149,13 @@ export function EventsDashboard({ openBills,
     listKind === "project" ? event.type === "project" : listKind === "monthly" ? event.type === "monthly" : event.type !== "project" && event.type !== "monthly",
   );
   const showList = !isHome || shared;
-  const [showArchive, setShowArchive] = useState(false);
+  const [pickFinished, setPickFinished] = useState(false);
+  const today = isoLocal(new Date());
   const [actionsFor, setActionsFor] = useState<EventSummary | null>(null);
-  const live = visibleEvents.filter((e) => !e.archivedAt);
-  const archivedCount = visibleEvents.filter((e) => e.archivedAt).length;
-  const listed = visibleEvents.filter((e) => (showArchive ? !!e.archivedAt : !e.archivedAt));
+  const live = visibleEvents.filter((e) => !isFinished(e, today));
+  const finished = visibleEvents.filter((e) => isFinished(e, today));
+  const showFinished = pickFinished && finished.length > 0;
+  const listed = showFinished ? finished : live;
   // النوع اللي ننشئه الحين، و«اختيار» لما يكون الزر في الشهري (مصروف البيت)
   const [creating, setCreating] = useState<NewKind | "pick" | null>(null);
   const [account, setAccount] = useState<AccountView | null>(null);
@@ -163,9 +169,8 @@ export function EventsDashboard({ openBills,
     history.replaceState(history.state, "", window.location.pathname + (rest ? "?" + rest : "") + window.location.hash);
     setCreating(k);
   }, []);
-  // البطاقة العلوية تعرض عنصرًا واحدًا. الأرشيف الفارغ لا يفرّغ الرأس
-  const today = isoLocal(new Date());
-  const pool = listed.length ? listed : live;
+  // البطاقة العلوية تعرض عنصرًا واحدًا، ولو انتهت كل العناصر لا يفرغ الرأس
+  const pool = listed.length ? listed : finished;
   const [picked, setPicked] = useState<Partial<Record<NewKind, string>>>(() => ({ ...lastFocus }));
   const pickedAt = pool.findIndex((e) => e.id === picked[listKind]);
   const at = pickedAt >= 0 ? pickedAt : focusIndex(pool, today);
@@ -181,10 +186,14 @@ export function EventsDashboard({ openBills,
   const prefs = useAlertPrefs();
   const flags = alertsByEvent(dashboardAlerts(live).filter((a) => prefs[a.kind]));
   const [slot, setSlot] = useState<HTMLElement | null>(null);
-  const archiveTabs = [
+  // «المنتهية» تترتب وحدها (lib/finished) وتظهر فقط إذا كان فيها شيء
+  const finishedLabel = projects ? "المكتملة" : shared ? "المتوقفة" : "المنتهية";
+  const listTabs = [
     { key: "live" as const, label: "الحالية" },
-    { key: "archive" as const, label: `الأرشيف (${archivedCount})` },
+    { key: "finished" as const, label: `${finishedLabel} (${finished.length})` },
   ];
+  // في المشاريع زر الفواتير العلوي يفتح فواتير المشروع الظاهر في البطاقة
+  const billsOf = projects && !loading && openProjectBills && pool[at] && !pool[at].projectStats?.restricted ? pool[at] : null;
   const title = isHome ? "الشهري" : projects ? "المشاريع" : "الأحداث";
 
   return (
@@ -195,7 +204,7 @@ export function EventsDashboard({ openBills,
           <BrandSignature width={80} className="shrink-0" />
           <h1 className="min-w-0 flex-1 truncate font-display text-lg font-bold text-white/90">{title}</h1>
           <div className="flex shrink-0 items-center gap-2">
-          <button type="button" onClick={()=>{openBills();window.scrollTo(0,0)}} className="press min-h-11 rounded-full bg-white/15 px-3 text-sm font-semibold">فواتيري</button>
+          <button type="button" onClick={()=>{if(billsOf){pick(billsOf.id);openProjectBills!(billsOf.id)}else openBills();window.scrollTo(0,0)}} aria-label={billsOf?`فواتير ${billsOf.name}`:undefined} className="press min-h-11 rounded-full bg-white/15 px-3 text-sm font-semibold">{billsOf?<><span className="min-[360px]:hidden">الفواتير</span><span className="hidden min-[360px]:inline">فواتير المشروع</span></>:"فواتيري"}</button>
           {mode === "cloud" && <NotificationsBell userId={profile.id} onOpenEvent={onOpen} />}
           </div>
         </div>
@@ -216,8 +225,8 @@ export function EventsDashboard({ openBills,
       </header>
 
       <main className="pb-nav space-y-3 px-4 pt-3">
-        {!isHome && !loading && visibleEvents.length > 0 && (
-          <GlassTabs label={projects ? "قائمة المشاريع" : "قائمة الأحداث"} tabs={archiveTabs} value={showArchive ? "archive" : "live"} onChange={(k) => setShowArchive(k === "archive")} />
+        {!isHome && !loading && finished.length > 0 && (
+          <GlassTabs label={projects ? "قائمة المشاريع" : "قائمة الأحداث"} tabs={listTabs} value={showFinished ? "finished" : "live"} onChange={(k) => setPickFinished(k === "finished")} />
         )}
         {isHome && (
           <GlassTabs
@@ -231,19 +240,19 @@ export function EventsDashboard({ openBills,
           />
         )}
         {isHome && !shared && <HeaderSlot.Provider value={slot}>{home}</HeaderSlot.Provider>}
-        {projects && !showArchive && projectsTop}
+        {projects && !showFinished && projectsTop}
         {showList && loading && <MascotLoader compact />}
-        {shared && !loading && visibleEvents.length > 0 && (
-          <SubTabs label="قائمة المصاريف المشتركة" tabs={archiveTabs} value={showArchive ? "archive" : "live"} onChange={(k) => setShowArchive(k === "archive")} />
+        {shared && !loading && finished.length > 0 && (
+          <SubTabs label="قائمة المصاريف المشتركة" tabs={listTabs} value={showFinished ? "finished" : "live"} onChange={(k) => setPickFinished(k === "finished")} />
         )}
-        {showList && !loading && !showArchive && <WarrantyCard owner={profile.id} openBills={openBills} projects={mode === "cloud" && projects ? live : NO_PROJECTS} onOpen={onOpen} />}
+        {showList && !loading && !showFinished && <WarrantyCard owner={profile.id} openBills={openBills} projects={mode === "cloud" && projects ? live : NO_PROJECTS} onOpen={onOpen} />}
         {showList && failed && (
           <EmptyState art={<Mascot mood="hello" size={150} className="mx-auto" />} title="تعذّر تحميل القائمة">
             <p>بياناتك محفوظة. تحقق من الاتصال ثم أعد المحاولة.</p>
             <Button className="mx-auto mt-4 flex" onClick={onRetry}>إعادة المحاولة</Button>
           </EmptyState>
         )}
-        {showList && !loading && !failed && listed.length === 0 && !showArchive && (
+        {showList && !loading && !failed && visibleEvents.length === 0 && (
           <EmptyState art={<Mascot mood="hello" size={150} className="mx-auto" />} title={EMPTY[listKind].title}>
             <p>{EMPTY[listKind].body}</p>
             {mode === "cloud" && !profile.phoneNormalized.startsWith("+966") && (
@@ -254,11 +263,11 @@ export function EventsDashboard({ openBills,
             </Button>
           </EmptyState>
         )}
-        {showList && !loading && listed.length === 0 && showArchive && <p className="py-8 text-center text-sm text-ink-500">الأرشيف فارغ</p>}
+        {showList && !loading && listed.length === 0 && finished.length > 0 && <p className="py-8 text-center text-sm text-ink-500">لا يوجد شيء حالي الآن. القديم في القائمة الثانية أعلاه.</p>}
         {showList && listed.length > 0 && (
           <section aria-label={LIST_TITLE[listKind]}>
             <h2 className="mb-2 flex items-baseline gap-1.5 px-1 font-display text-lg font-bold text-teal-900">
-              {showArchive ? "الأرشيف" : LIST_TITLE[listKind]} <span className="num text-sm font-semibold text-ink-500">{listed.length}</span>
+              {showFinished ? finishedLabel : LIST_TITLE[listKind]} <span className="num text-sm font-semibold text-ink-500">{listed.length}</span>
               {updating && (
                 <span role="status" className="ms-auto font-sans text-xs font-semibold text-ink-500">
                   {updating === "now" ? "جارٍ تحديث الأرقام…" : <button type="button" className="underline underline-offset-4" onClick={onRetry}>آخر نسخة محفوظة. تحديث</button>}
@@ -267,7 +276,7 @@ export function EventsDashboard({ openBills,
             </h2>
             <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
               {listed.map((e, i) => (
-                <EventRow key={e.id} e={e} i={i} today={today} flags={flags.get(e.id)} onOpen={() => openOne(e.id)} onMore={e.isOwner && (onArchive || onDeleteEvent) ? () => setActionsFor(e) : undefined} />
+                <EventRow key={e.id} e={e} i={i} today={today} flags={flags.get(e.id)} onOpen={() => openOne(e.id)} onMore={e.isOwner && (onRestore || onDeleteEvent) ? () => setActionsFor(e) : undefined} />
               ))}
             </ul>
           </section>
@@ -298,22 +307,24 @@ export function EventsDashboard({ openBills,
               const name=(await askText("اسم الحدث الجديد. تُنسخ الميزانية والبنود المخططة بأسعارها السابقة دون المشاركين أو المواعيد أو المدفوعات.","نسخة من "+actionsFor.name))?.trim();
               if(name){setActionsFor(null);void onDuplicate(actionsFor.id,name)}
             }}>نسخ خطة الحدث</Button>}
-            {onArchive && (
+            {onRestore && actionsFor.archivedAt && !finishedByItself(actionsFor, today) && (
               <Button
                 size="lg"
                 variant="secondary"
                 className="w-full"
                 onClick={() => {
-                  onArchive(actionsFor.id, !actionsFor.archivedAt);
+                  onRestore(actionsFor.id);
                   setActionsFor(null);
                 }}
               >
-                {actionsFor.archivedAt ? <><Icon name="undo" size={18} /> إرجاع من الأرشيف</> : <><Icon name="archive" size={18} /> نقل للأرشيف</>}
+                <Icon name="undo" size={18} /> إرجاع إلى الحالية
               </Button>
             )}
-            <p className="text-xs text-ink-500">
-              {actionsFor.archivedAt ? "يرجع للقائمة كما كان." : "يختفي من القائمة عندك وعند المشاركين، وتقدر ترجعه من «الأرشيف» متى ما بغيت. ما يُحذف شيء."}
-            </p>
+            {!isFinished(actionsFor, today) && actionsFor.type !== "monthly" && (
+              <p className="text-xs text-ink-500">
+                {actionsFor.type === "project" ? "ينتقل إلى «المكتملة» وحده إذا انتهت مراحله ومهامه ودفعاته." : "ينتقل إلى «المنتهية» وحده إذا فات موعده وتسوّت مبالغه."}
+              </p>
+            )}
             {onDeleteEvent && (
               <Button
                 size="lg"
@@ -409,7 +420,7 @@ const LIST_TITLE: Record<"event" | "project" | "monthly", string> = { event: "ك
 
 /** البطاقة العلوية لحدث أو مشروع أو مصروف مشترك واحد */
 function EventFocus({ e, today, place, onOpen, onStep }: { e: EventSummary; today: string; place: { at: number; of: number }; onOpen: () => void; onStep?: (by: number) => void }) {
-  const when = e.archivedAt ? "في الأرشيف" : e.type === "monthly" ? "آخر شهر" : whenLabel(e, today);
+  const when = e.archivedAt ? "منتهٍ" : e.type === "monthly" ? "آخر شهر" : whenLabel(e, today);
   const st = e.projectStats;
   const run = e.running;
   const f = run ? runningFigure(run) : focusFigure(e);
@@ -461,7 +472,7 @@ function EventRow({ e, i, today, flags = [], onOpen, onMore }: { e: EventSummary
   const st = e.projectStats;
   const run = e.running;
   const f = run ? runningFigure(run) : focusFigure(e);
-  const ended = !!e.archivedAt || (e.type !== "monthly" && !!e.endDate && e.endDate < today);
+  const ended = isFinished(e, today);
   const pct = st?.restricted ? st.progress : f.pct;
   const chip = "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold";
   return (
@@ -497,7 +508,7 @@ function EventRow({ e, i, today, flags = [], onOpen, onMore }: { e: EventSummary
         <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-teal-900/[0.07]">
           <div className={cx("bar-fill h-full rounded-full", f.kind === "over" && !st?.restricted ? "bg-over-600" : "bg-teal-700")} style={{ width: `${pct}%` }} />
         </div>
-        {(flags.length > 0 || st || run || !e.isOwner || e.startDate) && (
+        {(flags.length > 0 || st || run || !e.isOwner || e.startDate || e.unsettled) && (
           <div className="mt-2 flex flex-wrap gap-1.5">
             {!e.isOwner && <Badge tone="saffron">مُضاف إليه</Badge>}
             {run && <span className={cx(chip, "bg-save-600/10 text-save-600")}>قائم وله دخل</span>}
@@ -507,6 +518,7 @@ function EventRow({ e, i, today, flags = [], onOpen, onMore }: { e: EventSummary
                 <span>{a.text}</span> <bdi className="num">{formatMoney(a.amount, a.currency)}</bdi>
               </span>
             ))}
+            {!!e.unsettled && !e.archivedAt && <span className={cx(chip, "bg-saffron-100 text-saffron-800")}><span>فات موعده وباقي تحويلات</span> <span className="num">{e.unsettled}</span></span>}
             {st && !st.restricted && !run && <span className={cx(chip, "bg-sand-100 text-ink-700")}><span>الإنجاز</span> <span className="num">{st.progress}٪</span></span>}
             {!!st?.late && <span className={cx(chip, "bg-over-600/10 text-over-600")}><span>مهام متأخرة</span> <span className="num">{st.late}</span></span>}
             {!!st?.review && <span className={cx(chip, "bg-saffron-100 text-saffron-800")}><span>بانتظار الاعتماد</span> <span className="num">{st.review}</span></span>}
@@ -1296,7 +1308,7 @@ function AlertSettings({ cloud }: { cloud: boolean }) {
   );
 }
 
-/** ضمانات قريبة الانتهاء من أرشيف الفواتير على هذا الجهاز (لا يُنشئ الأرشيف إن لم يوجد) */
+/** ضمانات قريبة الانتهاء من الفواتير المحفوظة على هذا الجهاز (لا يُنشئ قاعدتها إن لم توجد) */
 function useWarranties(owner: string): WarrantyAlert[] {
   const [list, setList] = useState<WarrantyAlert[]>([]);
   useEffect(() => {

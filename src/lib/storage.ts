@@ -23,7 +23,9 @@ import type {
   WeightStep,
 } from "../types/budget.ts";
 import type { MyTask, ProjectRole, ProjectTask } from "../types/project.ts";
-import { computeTotals } from "./accounting.ts";
+import { computeTotals, computeTransfers, invalidSettlementItems } from "./accounting.ts";
+import { pastDate } from "./finished.ts";
+import { isoLocal } from "./quickDates.ts";
 import { myTasksFromBundles,visibleTasks,myRole,seesAll,projectProgress,isOverdue } from "./project.ts";
 import { latestMonthKey, activeParticipants, itemMonthKey, monthKeyOf } from "./monthly.ts";
 import { nowIso, uuid } from "./ids.ts";
@@ -109,7 +111,7 @@ export interface StorageAdapter {
   /** seen: نسخة الخادم التي بُني عليها هذا الحفظ. يُكتب ما اختلف عنها ويُحذف ما كان فيها وأُزيل، ولا يُلمس غيرها */
   saveBundle(bundle: EventBundle, seen?: EventBundle | null): Promise<void>;
   deleteEvent(eventId: string): Promise<void>;
-  /** أرشفة حدث أو إرجاعه (للمالك) */
+  /** ما أُخفي قديمًا يُرجع بـ false (للمالك) */
   setArchived(eventId: string, archived: boolean): Promise<void>;
   /** المشاريع: حفظ مهمة واحدة أو حذفها (كل مهمة تُحفظ وحدها حتى لا يمسح أحد تعديل غيره) */
   saveTask(task: ProjectTask, expected?:string|null): Promise<ProjectTask>;
@@ -170,7 +172,10 @@ export function summarize(bundle: EventBundle, profile: Profile | null): EventSu
       mine:myTasksFromBundles([bundle],profile)
     };
   }
+  const past = bundle.event.type !== "project" && bundle.event.type !== "monthly" && !bundle.event.archivedAt && pastDate(bundle.event, isoLocal(new Date()));
+  const unsettled = past ? computeTransfers(bundle).length || invalidSettlementItems(bundle).length : 0;
   return {
+    ...(unsettled ? { unsettled } : {}),
     projectStats,
     id: bundle.event.id,
     name: bundle.event.name,
@@ -1268,7 +1273,7 @@ class SupabaseAdapter implements StorageAdapter {
   }
 
   async setArchived(eventId: string, archived: boolean): Promise<void> {
-    fail((await this.sb.from("events").update({ archived_at: archived ? nowIso() : null }).eq("id", eventId)).error, archived ? "تعذّر نقل الحدث للأرشيف" : "تعذّر إرجاع الحدث");
+    fail((await this.sb.from("events").update({ archived_at: archived ? nowIso() : null }).eq("id", eventId)).error, archived ? "تعذّر إخفاء الحدث" : "تعذّر إرجاع الحدث");
   }
 
   async searchContacts(query: string, profile: Profile): Promise<ContactResult[]> {

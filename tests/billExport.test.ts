@@ -7,7 +7,7 @@ const bill = (o: Partial<Bill>): Bill => ({ id: "2026-AB", vendor: "سلة", ref
 
 test("CSV بالعربي ومهرّب", () => {
   const csv = billsCsv([bill({ vendor: 'متجر "النور", الرياض', products: [{ name: "شاحن", serial: "", until: "2027-06-01" }, { name: "كيبل", serial: "", until: "2026-01-01" }] })], "2026-12-17");
-  assert.ok(csv.startsWith("\uFEFFرقم الأرشيف,المتجر"));
+  assert.ok(csv.startsWith("\uFEFFرقم الحفظ,المتجر"));
   assert.ok(csv.includes('"متجر ""النور"", الرياض"'));
   assert.ok(csv.includes("شاحن | كيبل"));
   assert.ok(csv.includes("2027-06-01"));

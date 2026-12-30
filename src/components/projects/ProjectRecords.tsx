@@ -4,6 +4,7 @@ import { ask } from "@/lib/dialog";
 import {contractTotals,withChanges} from "@/lib/contract";
 import {CHANGE_STATES,changeNeedsOwner,changeState,changesOf,contractOf,isChange,readChange,writeChange} from "@/lib/changeOrders";
 import {vendorKey} from "@/lib/projectReport";
+import {isInvoiceRow} from "@/lib/projectInvoices";
 import {money,itemPlannedBase,itemActualBase} from "@/lib/accounting";
 import {ContractPanel} from "./ContractPanel";
 import type {ExpenseItem} from "@/types/budget";
@@ -46,7 +47,7 @@ export function ProjectRecords({updateItems,editItem,bundle,seed,clear,add}:{upd
    const {data,error}=await q;
    if(!live)return;
    if(error){say("تعذر تحميل السجل. أعد المحاولة.");return}
-   if(tab==="history")setLogs(data as Log[]);else setRecords(data as Entry[]);
+   if(tab==="history")setLogs(data as Log[]);else setRecords((data as Entry[]).filter(r=>!isInvoiceRow(r)));
    setReady(true);
   }
   void load().catch(()=>{if(live)say("تعذر الاتصال")});
