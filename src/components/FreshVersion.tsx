@@ -25,7 +25,9 @@ export function FreshVersion() {
     };
     const on = () => void onVis();
     document.addEventListener("visibilitychange", on);
-    return () => { live = false; document.removeEventListener("visibilitychange", on); };
+    // صفحة مفتوحة طول الوقت ما يصلها visibilitychange، فتبقى قديمة بلا تنبيه
+    const timer = window.setInterval(() => { if (document.visibilityState === "visible") { hiddenAt = 0; on(); } }, 5 * 60_000);
+    return () => { live = false; window.clearInterval(timer); document.removeEventListener("visibilitychange", on); };
   }, []);
   if (!build) return null;
   return (
