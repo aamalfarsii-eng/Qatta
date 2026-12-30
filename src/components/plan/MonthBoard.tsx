@@ -27,7 +27,7 @@ import {
 import { participantSummary } from "@/lib/accounting";
 import { addMonths, formatMonth, monthView, prevMonthKey } from "@/lib/monthly";
 import { WaveRule } from "../art/SeaArt";
-import { AmountInput, Badge, Button, canAutoFocus, Card, EmptyState, Field, Segmented, Select, Sheet, TextInput, Toggle, cx } from "../ui";
+import { AmountInput, Badge, Button, canAutoFocus, Card, DeleteIcon, EmptyState, Field, Segmented, Select, Sheet, TextInput, Toggle, cx } from "../ui";
 import type { PlanCtx } from "./PlanHome";
 import { Icon, IconChip } from "../Icon";
 import { dateLocale } from "@/lib/i18n";
@@ -60,7 +60,7 @@ export function MonthBoard({ ctx, lastKnown, addAsk = 0 }: { ctx: PlanCtx; lastK
   const prior=plan.months.some(m=>m.key===priorKey)||plan.lines.some(l=>l.monthKey===priorKey)||plan.hidden.some(l=>l.monthKey===priorKey)?monthTotals(plan,priorKey):null;
   const diff=prior?Math.round((t.spent-prior.spent)*100)/100:0;
   const lines = plan.lines.filter((l) => l.monthKey === key);
-  const [editing, setEditing] = useState<{ line: MoneyLine; isNew: boolean } | null>(null);
+  const [editing, setEditing] = useState<{ line: MoneyLine; isNew: boolean; deleting?: boolean } | null>(null);
   const [paying, setPaying] = useState<MoneyLine | null>(null);
   const [saving, setSaving] = useState<"emergency" | "investment" | null>(null);
   const [closing, setClosing] = useState(false);
@@ -229,6 +229,7 @@ export function MonthBoard({ ctx, lastKnown, addAsk = 0 }: { ctx: PlanCtx; lastK
           onAdd={() => addLine(kind)}
           onOpen={(l) => setEditing({ line: l, isNew: false })}
           onPay={setPaying}
+          onDelete={(l) => setEditing({ line: l, isNew: false, deleting: true })}
         />
       ))}
 
@@ -270,8 +271,8 @@ export function MonthBoard({ ctx, lastKnown, addAsk = 0 }: { ctx: PlanCtx; lastK
           ))}
         </div>}
       </Sheet>
-      <Sheet open={!!editing} onClose={() => setEditing(null)} title={editing?.isNew ? `إضافة: ${LINE_KIND_LABELS[editing.line.kind]}` : "تعديل السطر"}>
-        {editing && <LineForm key={editing.line.id} ctx={ctx} line={editing.line} isNew={editing.isNew} onDone={() => setEditing(null)} />}
+      <Sheet open={!!editing} onClose={() => setEditing(null)} title={editing?.isNew ? `إضافة: ${LINE_KIND_LABELS[editing.line.kind]}` : editing?.deleting ? "حذف السطر" : "تعديل السطر"}>
+        {editing && <LineForm key={editing.line.id} ctx={ctx} line={editing.line} isNew={editing.isNew} deleting={editing.deleting} onDone={() => setEditing(null)} />}
       </Sheet>
       <Sheet open={!!paying} onClose={() => setPaying(null)} title={paying?.kind === "income" ? "وصل الدخل" : paying?.kind === "variable" ? "سجّل صرف" : "سجّل الدفع"}>
         {paying && <PayForm key={paying.id} ctx={ctx} line={paying} onDone={() => setPaying(null)} />}
@@ -298,8 +299,10 @@ function KindCard({
   onAdd,
   onOpen,
   onPay,
+  onDelete,
 }: {
   ctx: PlanCtx;
+  onDelete: (l: MoneyLine) => void;
   kind: LineKind;
   lines: MoneyLine[];
   hidden: { planned: number; actual: number } | null;
@@ -373,6 +376,7 @@ function KindCard({
                   </button>
                 )}
               </div>
+              {editable && <DeleteIcon name={l.title} onClick={() => onDelete(l)} className="-me-3 -ms-2" />}
             </li>
           );
         })}
@@ -394,7 +398,7 @@ function KindCard({
 
 // ------------------------------------------------------------
 
-function LineForm({ ctx, line, isNew, onDone }: { ctx: PlanCtx; line: MoneyLine; isNew: boolean; onDone: () => void }) {
+function LineForm({ ctx, line, isNew, deleting = false, onDone }: { ctx: PlanCtx; line: MoneyLine; isNew: boolean; deleting?: boolean; onDone: () => void }) {
   const { plan } = ctx;
   const [d, setD] = useState<MoneyLine>(line);
   const [scope, setScope] = useState<"this" | "future">("future");
@@ -403,6 +407,17 @@ function LineForm({ ctx, line, isNew, onDone }: { ctx: PlanCtx; line: MoneyLine;
   const mine = d.ownerId === ctx.meId;
   const set = (patch: Partial<MoneyLine>) => setD((x) => ({ ...x, ...patch }));
   const changedPlan = d.planned !== line.planned || d.title !== line.title || d.day !== line.day;
+
+  const scopePick = (
+    <Segmented
+      value={scope}
+      onChange={setScope}
+      options={[
+        { value: "this", label: "هذا الشهر بس" },
+        { value: "future", label: copies.length ? `هذا الشهر واللي بعده (${copies.length + 1})` : "هذا الشهر واللي بعده" },
+      ]}
+    />
+  );
 
   const save = async () => {
     const title = d.title.trim();
@@ -435,6 +450,18 @@ function LineForm({ ctx, line, isNew, onDone }: { ctx: PlanCtx; line: MoneyLine;
     }
     onDone();
   };
+  // حذف من سطر القائمة مباشرة: السؤال فقط، بلا نموذج التعديل
+  if (deleting)
+    return (
+      <div className="space-y-4">
+        <p className="text-sm text-ink-700">{`حذف «${line.title}»؟`}</p>
+        {copies.length > 0 && <Field label="الحذف يشمل" group>{scopePick}</Field>}
+        <div className="flex gap-2">
+          <Button variant="danger" className="flex-1" onClick={remove}>تأكيد الحذف</Button>
+          <Button variant="secondary" onClick={onDone}>إلغاء</Button>
+        </div>
+      </div>
+    );
   const recurringEdit = !isNew && line.recurring && d.recurring && d.planned !== line.planned;
 
   return (
@@ -490,14 +517,7 @@ function LineForm({ ctx, line, isNew, onDone }: { ctx: PlanCtx; line: MoneyLine;
       </Field>
       {((copies.length > 0 && (changedPlan || confirmDelete)) || (ctx.manager && recurringEdit)) && (
         <Field label={confirmDelete ? "الحذف يشمل" : "المبلغ الجديد يشمل"} group>
-          <Segmented
-            value={scope}
-            onChange={setScope}
-            options={[
-              { value: "this", label: "هذا الشهر بس" },
-              { value: "future", label: copies.length ? `هذا الشهر واللي بعده (${copies.length + 1})` : "هذا الشهر واللي بعده" },
-            ]}
-          />
+          {scopePick}
         </Field>
       )}
       <Button size="lg" className="w-full" onClick={save}>

@@ -17,10 +17,10 @@ import { QUICK_SPLIT_EVENT } from "../native/QuickSplit";
 import { SCAN_EVENT } from "../native/QrScanner";
 import { formatAmount, formatDate, formatMoney, parseAmountInput } from "@/lib/format";
 import { homeCountry, formatPhoneDisplay, isValidPhone, normalizePhone } from "@/lib/phone";
-import { STUCK_PICK, contactsSupported, isNativeApp, parsePastedPeople, pickContacts, pickProblem, type PickedContact } from "@/lib/contacts";
+import { STUCK_PICK, contactsSupported, isNativeApp, parsePastedPeople, pickContacts, pickProblem, picksInPage, type PickedContact } from "@/lib/contacts";
 import { Mascot, MascotLoader } from "../art/Mascot";
 import { focusFigure, runningFigure, focusIndex, whenLabel } from "@/lib/heroStats";
-import { Badge, Button, canAutoFocus, Card, EmptyState, Field, Segmented, Select, Sheet, TextInput, cx } from "../ui";
+import { Badge, Button, canAutoFocus, Card, EmptyState, Field, Segmented, Select, Sheet, TextInput, cx, DeleteIcon } from "../ui";
 import { isoLocal } from "@/lib/quickDates";
 import { finishedByItself, isFinished } from "@/lib/finished";
 import { listTabOf, openingTab, type ListTab } from "@/lib/listTabs";
@@ -186,6 +186,10 @@ export function EventsDashboard({ openBills,
     setPicked((x) => ({ ...x, [listKind]: id }));
   };
   const step = (by: number) => pick(pool[(at + by + pool.length) % pool.length].id);
+  // الحذف من القائمة مباشرة، لصاحب الحدث فقط وبعد التأكيد
+  const askDelete = async (e: EventSummary) => {
+    if (await ask(`حذف «${e.name}» نهائياً؟ تُحذف كل بنوده ومشاركيه وتسوياته، ولا يمكن إرجاعه.`)) onDeleteEvent?.(e.id);
+  };
   const openOne = (id: string) => {
     pick(id);
     onOpen(id);
@@ -199,7 +203,7 @@ export function EventsDashboard({ openBills,
   const count = (t: ListTab) => live.filter((e) => listTabOf(e, today) === t).length;
   const listTabs = (["first", "second"] as const).map((key) => ({ key, label: count(key) ? `${tr(TAB_LABEL[listKind][key])} (${count(key)})` : TAB_LABEL[listKind][key] }));
   const rowOf = (e: EventSummary, i: number) => (
-    <EventRow key={e.id} e={e} i={i} today={today} flags={flags.get(e.id)} onOpen={() => openOne(e.id)} onMore={e.isOwner && (onRestore || onDeleteEvent) ? () => setActionsFor(e) : undefined} />
+    <EventRow key={e.id} e={e} i={i} today={today} flags={flags.get(e.id)} onOpen={() => openOne(e.id)} onDelete={e.isOwner && onDeleteEvent ? () => void askDelete(e) : undefined} onMore={e.isOwner && ((onDuplicate && e.type !== "monthly" && e.type !== "project") || (onRestore && e.archivedAt && !finishedByItself(e, today))) ? () => setActionsFor(e) : undefined} />
   );
   // فواتير المشروع الظاهر في البطاقة، في سطرها تحت القائمة
   const billsOf = projects && !loading && openProjectBills && pool[at] && !pool[at].projectStats?.restricted ? pool[at] : null;
@@ -364,20 +368,6 @@ export function EventsDashboard({ openBills,
                 {actionsFor.type === "project" ? "ينتقل إلى «المكتملة» وحده إذا انتهت مراحله ومهامه ودفعاته." : "ينتقل إلى «المنتهية» وحده إذا فات موعده وتسوّت مبالغه."}
               </p>
             )}
-            {onDeleteEvent && (
-              <Button
-                size="lg"
-                variant="danger"
-                className="w-full"
-                onClick={async () => {
-                  if (!(await ask(`حذف «${actionsFor.name}» نهائياً؟ تُحذف كل بنوده ومشاركيه وتسوياته، ولا يمكن إرجاعه.`))) return;
-                  onDeleteEvent(actionsFor.id);
-                  setActionsFor(null);
-                }}
-              >
-                حذف نهائي
-              </Button>
-            )}
           </div>
         )}
       </Sheet>
@@ -530,7 +520,7 @@ function EventFocus({ e, today, place, onOpen, onStep }: { e: EventSummary; toda
 }
 
 /** سطر القائمة: كل العناصر بنظرة، وما يحتاج انتباهك مكتوب في سطره، والضغط يفتحه */
-function EventRow({ e, i, today, flags = [], onOpen, onMore }: { e: EventSummary; i: number; today: string; flags?: Alert[]; onOpen: () => void; onMore?: () => void }) {
+function EventRow({ e, i, today, flags = [], onOpen, onMore, onDelete }: { e: EventSummary; i: number; today: string; flags?: Alert[]; onOpen: () => void; onMore?: () => void; onDelete?: () => void }) {
   const st = e.projectStats;
   const run = e.running;
   const f = run ? runningFigure(run) : focusFigure(e);
@@ -544,7 +534,7 @@ function EventRow({ e, i, today, flags = [], onOpen, onMore }: { e: EventSummary
           <IconChip e={EVENT_TYPE_ICONS[e.type]} size={18} className="sm" />
           <div className="min-w-0 flex-1">
             {/* الزر يغطي السطر كله، وزر الخيارات فوقه */}
-            <button type="button" onClick={onOpen} className="block w-full truncate pe-10 text-start font-display text-lg font-bold leading-snug text-ink-900 after:absolute after:inset-0 after:content-['']"><span translate="no">{e.name}</span></button>
+            <button type="button" onClick={onOpen} className={cx("block w-full truncate text-start font-display text-lg font-bold leading-snug text-ink-900 after:absolute after:inset-0 after:content-['']", onMore && onDelete ? "pe-20" : (onMore || onDelete) && "pe-10")}><span translate="no">{e.name}</span></button>
             <div className="flex items-baseline justify-between gap-2">
               {st?.restricted ? (
                 <span className="text-xs text-ink-500"><span>إنجاز مهامي</span> <b className="num text-sm font-bold text-ink-900">{st.progress}٪</b></span>
@@ -561,10 +551,15 @@ function EventRow({ e, i, today, flags = [], onOpen, onMore }: { e: EventSummary
               <span role="img" aria-label={`عدد المشاركين ${e.participantCount}`} className="num inline-flex shrink-0 items-center gap-1 text-xs text-ink-500"><Icon name="users" size={14} />{e.participantCount}</span>
             </div>
           </div>
-          {onMore && (
-            <button type="button" aria-label={`خيارات ${e.name}`} onClick={onMore} className="press absolute end-1 top-0.5 z-10 grid size-11 place-items-center rounded-full text-ink-500 hover:bg-sand-100">
-              <Icon name="more" size={20} />
-            </button>
+          {(onMore || onDelete) && (
+            <div className="absolute end-1 top-0.5 z-10 flex">
+              {onMore && (
+                <button type="button" aria-label={`خيارات ${e.name}`} onClick={onMore} className="press grid h-11 w-10 place-items-center rounded-full text-ink-500 hover:bg-sand-100">
+                  <Icon name="more" size={20} />
+                </button>
+              )}
+              {onDelete && <DeleteIcon name={e.name} onClick={onDelete} />}
+            </div>
           )}
         </div>
         <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-teal-900/[0.07]">
@@ -625,8 +620,8 @@ function NewEventForm({ onSubmit, kind, startRunning = false }: { kind: NewKind;
   const [picking, setPicking] = useState(false);
   // لو رجع للصفحة والقائمة ما ردّت، نقول له بدل ما يبقى ينتظر بدون شي
   useEffect(() => {
-    // في التطبيق القائمة داخل الصفحة نفسها، فما يحتاج هذا التنبيه
-    if (!picking || isNativeApp()) return;
+    // القائمة داخل الصفحة نفسها (التطبيق والآيفون)، فما يحتاج هذا التنبيه
+    if (!picking || picksInPage()) return;
     let t = 0;
     const onVis = () => {
       if (document.visibilityState !== "visible") return;
@@ -872,7 +867,7 @@ function NewEventForm({ onSubmit, kind, startRunning = false }: { kind: NewKind;
                     onPaste={onPastePeople(p.id)}
                     placeholder={i === 0 ? "مثال: خالد" : "الاسم"}
                     aria-label={`اسم المشارك ${i + 1}`}
-                    className="min-w-0 flex-[3]"
+                    className="min-w-0 flex-[2]"
                   />
                   <TextInput
                     inputMode="tel"
@@ -882,7 +877,7 @@ function NewEventForm({ onSubmit, kind, startRunning = false }: { kind: NewKind;
                     placeholder={homeCountry() === "966" ? "05x (اختياري)" : "الجوال (اختياري)"}
                     aria-label={`جوال المشارك ${i + 1}`}
                     aria-invalid={bad || undefined}
-                    className={cx("min-w-0 flex-[3] text-left tabular-nums", bad && "!border-over-600/60")}
+                    className={cx("min-w-0 flex-[3] !px-2 text-left tabular-nums", bad && "!border-over-600/60")}
                   />
                   <button
                     type="button"

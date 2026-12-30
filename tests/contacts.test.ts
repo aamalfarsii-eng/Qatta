@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { pickProblem, toPhoneBook, inviteText, smsTo, toPickedContacts, whatsappTo } from "../src/lib/contacts.ts";
+import { parseVCards, pickProblem, toPhoneBook, inviteText, smsTo, toPickedContacts, whatsappTo } from "../src/lib/contacts.ts";
 
 test("contacts: first valid phone, dedupe, skip empty", () => {
   const r = toPickedContacts([
@@ -78,4 +78,17 @@ test("phone book from the Android app keeps contacts with numbers, sorted by nam
 test("app picker: cancelling says nothing, a denied permission explains where to allow it", () => {
   assert.equal(pickProblem({ contacts: [], chosen: 0, native: true }), null);
   assert.match(pickProblem({ contacts: [], chosen: 0, error: "denied" }) ?? "", /إعدادات/);
+});
+
+test("ملف جهات الآيفون: الاسم والأرقام، والباقي يُهمل", () => {
+  const vcf = [
+    "BEGIN:VCARD", "VERSION:3.0", "N:العتيبي;خالد;;;", "FN:خالد العتيبي", "ORG:شركة\\, محدودة;",
+    "TEL;type=CELL;type=VOICE;type=pref:050 123 4567", "item1.TEL:+971 50 111 2222", "item1.X-ABLabel:عمل",
+    "PHOTO;ENCODING=b;TYPE=JPEG:/9j/4AAQ", " SkZJRgABAQ", "END:VCARD",
+    "BEGIN:VCARD", "VERSION:3.0", "N:;سارة;;;", "TEL;type=CELL:0551234567", "END:VCARD",
+    "BEGIN:VCARD", "VERSION:3.0", "FN:بدون رقم", "END:VCARD",
+  ].join("\r\n");
+  const book = parseVCards(vcf);
+  assert.deepEqual(book.map((c) => [c.name, c.tels]), [["خالد العتيبي", ["050 123 4567", "+971 50 111 2222"]], ["سارة", ["0551234567"]]]);
+  assert.equal(parseVCards("مو ملف جهات").length, 0);
 });

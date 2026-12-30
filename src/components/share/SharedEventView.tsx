@@ -9,6 +9,7 @@ import { EVENT_TYPE_ICONS, EVENT_TYPE_LABELS } from "@/types/budget";
 import { computeTotals, participantSummary } from "@/lib/accounting";
 import { formatDate, formatMoney } from "@/lib/format";
 import { decodeBundle } from "@/lib/shareCodec";
+import { isNative } from "@/lib/native";
 import { getStorage } from "@/lib/storage";
 import { buildWhatsAppSummary } from "@/lib/whatsapp";
 import { activeParticipants, formatMonth, isMonthly, latestMonthKey, monthView } from "@/lib/monthly";
@@ -33,6 +34,8 @@ export function SharedEventView({ token }: { token: string }) {
   const [view, setView] = useState<"items" | "qatta">("items");
   const [editing, setEditing] = useState<{ draft: ItemDraft; isNew: boolean } | null>(null);
   const [toast, notify] = useToast();
+  const [inApp, setInApp] = useState(false);
+  useEffect(() => setInApp(isNative() || window.matchMedia("(display-mode: standalone)").matches), []);
   const meKey = `qatta:share:${token}:me`;
 
   const load = useCallback(async () => {
@@ -136,7 +139,11 @@ export function SharedEventView({ token }: { token: string }) {
   return (
     <div className="min-h-dvh pb-24">
       <header className="safe-top event-head px-5 pb-1 pt-7">
-        <div className="mx-auto mb-3 max-w-3xl"><BrandSignature width={70} /></div>
+        <div className="relative mx-auto mb-3 max-w-3xl">
+          <BrandSignature width={70} />
+          {/* فتحه من داخل حسبة المثبتة (مسح رمز مثلًا): ما فيه شريط متصفح يرجع منه */}
+          {inApp && <a href="/" aria-label="رجوع" className="press absolute start-0 top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded-full bg-white/10"><Icon name="back" size={18} /></a>}
+        </div>
         <div className="mx-auto flex max-w-3xl items-center justify-between gap-3">
           <div className="min-w-0">
             <h1 className="head-title truncate text-2xl">

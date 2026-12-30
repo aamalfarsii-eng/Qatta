@@ -4,7 +4,8 @@ import { photoStore } from "@/lib/photoStore";
 import { ask } from "@/lib/dialog";
 import {receiptLimit,receiptMarker,sameReceipt} from "@/lib/receiptReview";
 
-import { useMemo, useEffect, useState } from "react";
+import { useMemo, useEffect, useRef, useState } from "react";
+import { useOutOfView } from "@/lib/useOutOfView";
 import type { TalkFocus } from "@/lib/talkCore";
 import { TripBookings } from "../trip/TripBookings";
 import type { CategoryKey, EventBundle, ExpenseItem, Profile } from "@/types/budget";
@@ -196,15 +197,28 @@ export function EventWorkspace({ taskFocus,startAtInvoices,onTaskSaved, openBill
     notify(removed === 1 ? "أُلغي البند المقترح" : `أُلغي ${removed} بنود مقترحة`);
   };
   const deleteItem = (id: string) => onChange({ ...bundle, items: bundle.items.filter((i) => i.id !== id) });
+  // من سطر البند مباشرة: بعد التأكيد نحذف من آخر نسخة، فقد يصل تعديل من غيري والسؤال مفتوح
+  const latestBundle = useRef({ bundle, onChange });
+  latestBundle.current = { bundle, onChange };
+  const askDeleteItem = async (item: ExpenseItem) => {
+    if (!(await ask(`حذف «${item.title}»؟ يطلع مبلغه من الحساب، ولا يمكن إرجاعه.`))) return;
+    const now = latestBundle.current;
+    now.onChange({ ...now.bundle, items: now.bundle.items.filter((i) => i.id !== item.id) });
+    notify("حُذف البند");
+  };
   const openNew = (categoryKey?: CategoryKey, draft: ItemDraft = {}) =>
     setEditing({ draft: { ...draft, categoryKey: categoryKey ?? bundle.categories[0]?.key ?? "supplies", autoCategory: categoryKey == null && draft.categoryKey == null }, isNew: true });
 
   // صورة إثبات التحويل: في السحابة تُرفع لحاوية الحدث الخاصة (يقرؤها أعضاؤه فقط)، ومحليًا تُحفظ صغيرة على الجهاز
   const proofs = useMemo(() => photoStore(storage.mode, full.event.id), [storage.mode, full.event.id]);
 
+  // زر الرجوع يبقى ظاهرًا بعد النزول في الصفحة: الآيفون ما فيه زر رجوع بالجهاز
+  const head = useRef<HTMLElement>(null);
+  const headAway = useOutOfView(head);
+
   return (
     <div className="screen-in min-h-dvh">
-      <header className="safe-top event-head px-5 pt-7">
+      <header ref={head} className="safe-top event-head px-5 pt-7">
         <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-3 pb-2">
           <button onClick={onBack} className="press grid h-11 w-11 shrink-0 place-items-center rounded-full bg-white/8 hover:bg-white/15" aria-label="رجوع">
             <Icon name="back" size={18} />
@@ -239,7 +253,13 @@ export function EventWorkspace({ taskFocus,startAtInvoices,onTaskSaved, openBill
 
       {/* الشريط ثابت أعلى الشاشة في الجوال والكمبيوتر */}
       {!limited && (
-        <VarianceBar running={running && !(tab === "work" && workView === "phases") ? netTotals(bundle) : undefined} totals={running ? computeTotals(build) : totals} currency={event.baseCurrency} contingencyPercent={event.contingencyPercent} className="rounded-b-[24px] shadow-[0_14px_30px_-22px_rgb(0_0_0/0.6)]" />
+        <VarianceBar onBack={onBack} away={headAway} running={running && !(tab === "work" && workView === "phases") ? netTotals(bundle) : undefined} totals={running ? computeTotals(build) : totals} currency={event.baseCurrency} contingencyPercent={event.contingencyPercent} className="rounded-b-[24px] shadow-[0_14px_30px_-22px_rgb(0_0_0/0.6)]" />
+      )}
+
+      {limited && headAway && (
+        <button onClick={onBack} aria-label="رجوع" className="press fixed start-3 z-30 grid size-11 place-items-center rounded-full bg-teal-900 text-white shadow-lg" style={{ top: "calc(env(safe-area-inset-top) + 0.75rem)" }}>
+          <Icon name="back" size={18} />
+        </button>
       )}
 
       <main key={tab} className="pb-nav settle mx-auto max-w-5xl space-y-4 px-4 pt-4">
@@ -313,6 +333,7 @@ export function EventWorkspace({ taskFocus,startAtInvoices,onTaskSaved, openBill
               readOnly={ro}
               onUpdateItem={ro ? undefined : upsertItem}
               onEditItem={(item) => setEditing({ draft: item, isNew: false })}
+              onDeleteItem={ro ? undefined : (item) => void askDeleteItem(item)}
               onAddItem={ro ? undefined : (k) => openNew(k)}
               meParticipantId={me?.id ?? null}
               onComment={storage.mode === "cloud" ? setCommenting : undefined}

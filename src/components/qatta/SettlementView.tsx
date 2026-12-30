@@ -9,6 +9,7 @@ import { invalidSettlementItems, itemSplitIssue, computeBalances, computeTransfe
 import { currencySymbol, formatDate, formatMoney, formatNumber } from "@/lib/format";
 import { nowIso, uuid } from "@/lib/ids";
 import { useState } from "react";
+import { PhotoViewer } from "../PhotoViewer";
 import { AmountInput, Avatar, Button, Card, EmptyState, Field, SectionTitle, Sheet, cx } from "../ui";
 import { Icon } from "../Icon";
 import { celebrate } from "../motion";
@@ -44,15 +45,12 @@ export function SettlementView({
   // «تم التحويل» يفتح المبلغ نفسه جاهزاً، ويمكن تعديله قبل الحفظ (تحويل جزئي مثلاً)
   const [confirming, setConfirming] = useState<{ t: Transfer; amount: number; note: string; file?: File | null } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [proof, setProof] = useState<string | null>(null);
   const showProof = async (path: string) => {
-    // نفتح النافذة قبل الانتظار حتى لا يمنعها المتصفح
-    const w = window.open("", "_blank");
+    // داخل التطبيق بزر رجوع، بدل نافذة جديدة ما لها رجوع في الآيفون
     try {
-      const url = await proofs!.open(path);
-      if (w) w.location.href = url;
-      else window.location.assign(url);
+      setProof(await proofs!.open(path));
     } catch (e) {
-      w?.close();
       void tell(e instanceof Error ? e.message : "تعذّر فتح الصورة");
     }
   };
@@ -84,6 +82,7 @@ export function SettlementView({
 
   return (
     <div className="space-y-4">
+      {proof && <PhotoViewer urls={[proof]} onClose={() => setProof(null)} />}
       <div>
         <SectionTitle hint={fund ? `كل التحويلات تروح لـ${fund.displayName}، ومن دفع زيادة تبقى له رصيداً` : "تحويلات مقترحة لتصفية الأرصدة بأقل خطوات ممكنة"}>التحويلات المطلوبة</SectionTitle>
         {transfers.length === 0 ? (
