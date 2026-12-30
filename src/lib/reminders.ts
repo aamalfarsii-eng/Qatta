@@ -1,8 +1,11 @@
 // تذكير كل من عليه مبلغ في القطة: القائمة ونصوص الرسائل. لا يُرسل شيء من هنا.
 import type { EventBundle, Transfer } from "../types/budget.ts";
-import { computeTransfers } from "./accounting.ts";
+import { computeTransfers, invalidSettlementItems, isQattaItem } from "./accounting.ts";
 import { formatMoney } from "./format.ts";
 import { t as tr } from "./i18n.ts";
+import { settlementItems } from "./income.ts";
+import { isMonthly, latestMonthKey, monthsOf, monthView } from "./monthly.ts";
+import { getSupabase } from "./supabase.ts";
 
 export interface Debtor {
   id: string;
@@ -54,6 +57,39 @@ export function groupReminderText(list: Debtor[], o: TextOptions): string {
     ...ending(o),
     tr("اللي حوّل يخبّرنا، وشكرًا."),
   ].join("\n");
+}
+
+// التنبيه الأسبوعي لصاحب الحدث (202612310002_weekly_reminder) ---------------
+/** نص تنبيه الموعد. null: لا يوجد ما يُقال. stop: الكل دفع فيتوقف الموعد */
+export function reminderNotice(full: EventBundle, meId: string | null): { title: string; body: string; stop: boolean } | null {
+  const monthly = isMonthly(full);
+  const key = monthly ? latestMonthKey(full) : null;
+  if (key && monthsOf(full).find((m) => m.key === key)?.status === "closed") return null;
+  const bundle = key ? monthView(full, key) : full;
+  const name = `«${full.event.name.slice(0, 60)}»`;
+  // بند ناقص يوقف الحساب كله، فلا نقول «الكل دفع»
+  if (invalidSettlementItems(bundle).length) return { title: `${name}: الحساب واقف`, body: "فيه بنود تقسيمها ناقص. راجعها عشان نعرف مين باقي عليه.", stop: false };
+  if (!computeTransfers(bundle).length) {
+    // الشهرية مستمرة كل شهر، والحدث الذي لم تُسجل مدفوعاته بعد لم يخلص
+    if (monthly || !settlementItems(bundle).some(isQattaItem)) return null;
+    return { title: `${name}: الكل دفع`, body: "تصفّت القطة، ووقفنا التنبيه الأسبوعي.", stop: true };
+  }
+  const list = debtors(bundle, meId);
+  if (!list.length) return null;
+  const n = list.length;
+  return {
+    title: `${name}: ${n === 1 ? "باقي واحد ما دفع" : n === 2 ? "باقي اثنين ما دفعوا" : `باقي ${n} ما دفعوا`}`,
+    body: `المجموع ${formatMoney(list.reduce((s, d) => s + d.total, 0), full.event.baseCurrency)}. اضغط وتطلع لك رسائلهم جاهزة.`,
+    stop: false,
+  };
+}
+
+export interface Weekly { weekday: number; hour: number }
+/** undefined: غير متاح (لم يُشغّل ملف القاعدة أو انقطع الاتصال)، وnull: غير مفعّل */
+export async function weeklyReminder(eventId: string, act: "get" | "set" | "off", w?: Weekly): Promise<Weekly | null | undefined> {
+  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone || "Asia/Riyadh";
+  const { data, error } = (await getSupabase()?.rpc("event_reminder", { target: eventId, act, ...(w ? { wd: w.weekday, h: w.hour, zone } : {}) })) ?? { data: null, error: true };
+  return error ? undefined : (data as Weekly | null);
 }
 
 // متى جُهّز آخر تذكير لكل شخص، على هذا الجهاز فقط. لا نعرف إن ضغط «إرسال» داخل واتساب

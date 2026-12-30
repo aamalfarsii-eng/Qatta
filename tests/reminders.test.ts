@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { debtors, groupReminderText, reminderText } from "../src/lib/reminders.ts";
+import { debtors, groupReminderText, reminderNotice, reminderText } from "../src/lib/reminders.ts";
 import type { EventBundle } from "../src/types/budget.ts";
 
 const person = (id: string, displayName: string, phoneNormalized: string | null = null) => ({ id, eventId: "e", profileId: null, displayName, phoneNormalized, weight: 1, createdAt: "" });
@@ -44,4 +44,30 @@ test("الكلمة الإضافية والرابط يظهران فقط إذا ط
   const group = groupReminderText(list, o);
   assert.match(group, /سارة/);
   assert.match(group, /ماجد/);
+});
+
+test("تنبيه صاحب القطة: العدد والمجموع، ويوقف فقط إذا الكل دفع", () => {
+  const s = (from: string, amount: number) => ({ id: from, eventId: "e", fromParticipantId: from, toParticipantId: "a", amount, completedAt: "" });
+  const two = reminderNotice(make([paid("عشاء", "a", 300)]), "a");
+  assert.match(two!.title, /«سفرة أبها»: باقي اثنين ما دفعوا/);
+  assert.match(two!.body, /200/);
+  assert.equal(two!.stop, false);
+  assert.match(reminderNotice(make([paid("عشاء", "a", 300)], [s("b", 100)]), "a")!.title, /باقي واحد ما دفع/);
+  const done = reminderNotice(make([paid("عشاء", "a", 300)], [s("b", 100), s("c", 100)]), "a");
+  assert.match(done!.title, /الكل دفع/);
+  assert.equal(done!.stop, true);
+});
+
+test("ما يوقف التنبيه إذا ما فيه مدفوعات بعد، أو بند ناقص، أو الباقي على صاحب القطة نفسه", () => {
+  assert.equal(reminderNotice(make([]), "a"), null);
+  const broken = reminderNotice(make([{ ...paid("عشاء", "a", 300), excludedParticipantIds: ["a", "b", "c"] }]), "a");
+  assert.equal(broken!.stop, false);
+  assert.match(broken!.title, /الحساب واقف/);
+  assert.equal(reminderNotice(make([{ ...paid("عشاء", "b", 300), excludedParticipantIds: ["c"] }]), "a"), null);
+});
+
+test("القطة الشهرية تسكت إذا الكل دفع وتبقى شغالة", () => {
+  const b = make([]);
+  b.event = { ...b.event, type: "monthly" as never };
+  assert.equal(reminderNotice(b, "a"), null);
 });

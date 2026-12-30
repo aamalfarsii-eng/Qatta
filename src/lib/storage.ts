@@ -709,7 +709,7 @@ const settlementToRow = (s: Settlement): Row => ({
   ...(s.note !== undefined ? { note: s.note } : {}),
 });
 
-function rowsToBundle(r: Row): EventBundle {
+export function rowsToBundle(r: Row): EventBundle {
   const splits = (r.expense_splits as Row[] | undefined) ?? (r.splits as Row[] | undefined) ?? [];
   const excludedByItem = new Map<string, string[]>();
   for (const s of splits) {
