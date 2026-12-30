@@ -5,6 +5,7 @@ import { CATEGORY_ICONS, EVENT_TYPE_ICONS, EVENT_TYPE_LABELS } from "../types/bu
 import { invalidSettlementItems, computeBalances, computeCategoryBreakdown, computeTotals, computeTransfers, participantSummary } from "./accounting.ts";
 import { formatDate, formatMoney, formatNumber } from "./format.ts";
 import { formatMonth, isMonthly, latestMonthKey, monthView } from "./monthly.ts";
+import { netTotals } from "./income.ts";
 import { t as tr } from "./i18n.ts";
 
 export function buildWhatsAppSummary(full: EventBundle, opts: { shareUrl?: string; participantId?: string } = {}): string {
@@ -22,6 +23,13 @@ export function buildWhatsAppSummary(full: EventBundle, opts: { shareUrl?: strin
   if (event.startDate) lines.push(`📅 ${formatDate(event.startDate)}${event.endDate ? " ← " + formatDate(event.endDate) : ""}`);
   lines.push(tr("👥 {n} مشارك · {w} حصة", { n: participants.length, w: t.totalWeight }));
   lines.push("");
+  const running = bundle.income ? netTotals(bundle) : null;
+  if (running) {
+    lines.push(tr("💰 *الدخل والمصاريف*"));
+    lines.push(tr("• الدخل: {v}", { v: formatMoney(running.income, cur) }));
+    lines.push(tr("• المصاريف: {v}", { v: formatMoney(running.expenses, cur) }));
+    lines.push(tr("• الصافي: {v}", { v: formatMoney(running.net, cur) }));
+  } else {
   lines.push(tr("💰 *الميزانية*"));
   lines.push(tr("• المخطط (شامل احتياطي {p}%): {v}", { p: event.contingencyPercent, v: formatMoney(t.plannedWithContingency, cur) }));
   lines.push(tr("• الفعلي: {v}", { v: formatMoney(t.actualTotal, cur) }));
@@ -35,6 +43,7 @@ export function buildWhatsAppSummary(full: EventBundle, opts: { shareUrl?: strin
         : tr("• الفرق عن الخطة: على الخطة تماماً"),
   );
   lines.push(tr("• نصيب الحصة الواحدة: {v}", { v: formatMoney(t.perShareActual, cur) }));
+  }
 
   const cats = computeCategoryBreakdown(bundle).filter((c) => c.planned || c.actual);
   if (cats.length) {
@@ -50,7 +59,8 @@ export function buildWhatsAppSummary(full: EventBundle, opts: { shareUrl?: strin
     if (s) {
       lines.push("");
       lines.push(tr("🙋 *حصة {name}*", { name: s.participant.displayName }));
-      lines.push(tr("• المستحق عليك: {v} · دفعت: {p}", { v: formatMoney(s.actualShare, cur), p: formatMoney(s.paid, cur) }));
+      if (running) lines.push(tr("• نصيبك من الصافي: {v}", { v: formatMoney(-s.actualShare, cur) }));
+      else lines.push(tr("• المستحق عليك: {v} · دفعت: {p}", { v: formatMoney(s.actualShare, cur), p: formatMoney(s.paid, cur) }));
       for (const x of s.toPay) lines.push(tr("• حوّل {v} إلى {name}", { v: formatMoney(x.amount, cur), name: name(x.toParticipantId) }));
       for (const x of s.toReceive) lines.push(tr("• تستلم {v} من {name}", { v: formatMoney(x.amount, cur), name: name(x.fromParticipantId) }));
     }

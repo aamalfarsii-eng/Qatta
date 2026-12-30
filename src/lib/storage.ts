@@ -5,6 +5,7 @@
 // الواجهات تتعامل مع StorageAdapter فقط ولا تعرف أي وضع يعمل.
 // ============================================================
 
+import { packIncome, runningStats, unpackIncome } from "./income.ts";
 import { dueInfo } from "./alerts.ts";
 import { LOCAL_DB_KEY } from "./boot.ts";
 import { DEMO_KEY, clearDemo, seedDemo } from "./demo.ts";
@@ -24,7 +25,7 @@ import type {
 import type { MyTask, ProjectRole, ProjectTask } from "../types/project.ts";
 import { computeTotals } from "./accounting.ts";
 import { myTasksFromBundles,visibleTasks,myRole,seesAll,projectProgress,isOverdue } from "./project.ts";
-import { latestMonthKey, activeParticipants, itemMonthKey } from "./monthly.ts";
+import { latestMonthKey, activeParticipants, itemMonthKey, monthKeyOf } from "./monthly.ts";
 import { nowIso, uuid } from "./ids.ts";
 import { looksLikePhone, normalizePhone } from "./phone.ts";
 import { emailRecovery, type EmailRecovery } from "./emailRecovery.ts";
@@ -183,6 +184,7 @@ export function summarize(bundle: EventBundle, profile: Profile | null): EventSu
     updatedAt: bundle.event.updatedAt,
     isOwner: !!profile && bundle.event.ownerId === profile.id,
     archivedAt: bundle.event.archivedAt ?? null,
+    running: runningStats(bundle, monthKeyOf()),
     due: bundle.event.type === "monthly" ? undefined : dueInfo(bundle),
   };
 }
@@ -710,7 +712,7 @@ function rowsToBundle(r: Row): EventBundle {
   const items = ((r.expense_items as Row[] | undefined) ?? (r.items as Row[] | undefined) ?? [])
     .map((i) => rowToItem(i, excludedByItem.get(String(i.id)) ?? []))
     .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
-  return {
+  return unpackIncome({
     event: rowToEvent((r.event as Row | undefined) ?? r),
     participants: ((r.event_participants as Row[] | undefined) ?? (r.participants as Row[] | undefined) ?? [])
       .map(rowToParticipant)
@@ -721,7 +723,7 @@ function rowsToBundle(r: Row): EventBundle {
     ...(Array.isArray(r.project_tasks)
       ? { tasks: (r.project_tasks as Row[]).map(rowToTask).sort((a, b) => a.sort - b.sort || a.createdAt.localeCompare(b.createdAt)) }
       : {}),
-  };
+  });
 }
 
 /** ذاكرة مؤقتة محدودة الحجم: الأقدم استخداماً يخرج أولاً، فما تكبر مع الوقت */
@@ -1147,7 +1149,9 @@ class SupabaseAdapter implements StorageAdapter {
 
   async saveBundle(bundle: EventBundle, seen?: EventBundle | null): Promise<void> {
     const known = seen ?? this.cache.get(bundle.event.id);
-    const plan = saveDiff(bundle, seen ?? null, known);
+    // سجلات الدخل تُكتب صفوفًا بين البنود (lib/income.ts)
+    const packed = (b: EventBundle | null | undefined) => (b ? packIncome(b) : null);
+    const plan = saveDiff(packIncome(bundle), packed(seen), packed(known));
     const { event, participants } = bundle;
     const uid = await this.uid();
     if (!uid) throw new Error("انتهى تسجيل الدخول. سجّل دخولك مرة ثانية عشان ينحفظ.");
@@ -1178,7 +1182,7 @@ class SupabaseAdapter implements StorageAdapter {
 
     // 3) البنود
     // بنود قليلة قرأناها قبل لحظات: نرسل الأعمدة المتغيرة وحدها، فلا نمسح حقلًا عدّله جهاز آخر في اللحظة نفسها
-    const before = new Map((seen?.items ?? []).map((i) => [i.id, i]));
+    const before = new Map((packed(seen)?.items ?? []).map((i) => [i.id, i]));
     const edited = plan.items.write.filter((i) => before.has(i.id));
     const byColumn = edited.length > 0 && edited.length <= 5 ? edited : [];
     const gone: ExpenseItem[] = [];

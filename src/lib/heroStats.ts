@@ -39,6 +39,12 @@ export function focusFigure(e: Pick<EventSummary, "plannedTotal" | "actualTotal"
   return left < -EPS ? { kind: "over", amount: -left, pct } : { kind: "left", amount: Math.max(0, left), pct };
 }
 
+/** المشروع القائم: صافي الشهر، والشريط نسبة المصاريف من الدخل */
+export function runningFigure(r: NonNullable<EventSummary["running"]>): { kind: "left" | "over"; amount: number; pct: number } {
+  const pct = r.income > 0 ? Math.max(0, Math.min(100, (r.expenses / r.income) * 100)) : r.expenses > 0 ? 100 : 0;
+  return { kind: r.net < -EPS ? "over" : "left", amount: Math.abs(r.net), pct };
+}
+
 export function daysLabel(n: number): string {
   if (n === 1) return "بكرة";
   if (n === 2) return "بعد يومين";

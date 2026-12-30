@@ -11,6 +11,7 @@ export function AddChooser({
   open,
   onClose,
   title,
+  onIncome,
   onManual,
   onFiles,
   onBills,
@@ -19,6 +20,8 @@ export function AddChooser({
   open: boolean;
   onClose: () => void;
   title: string;
+  /** المشروع القائم: تسجيل دخل */
+  onIncome?: () => void;
   onManual: () => void;
   onFiles: (files: File[]) => void;
   onBills: () => void;
@@ -27,7 +30,8 @@ export function AddChooser({
   const camera = useRef<HTMLInputElement>(null);
   const file = useRef<HTMLInputElement>(null);
   const rows: { key: string; icon: IconName; label: string; hint: string; run: () => void; main?: boolean }[] = [
-    { key: "manual", icon: "pen", label: "إدخال يدوي", hint: "اسم المصروف ومبلغه، والتصنيف يُقترح لحاله", run: onManual, main: true },
+    ...(onIncome ? [{ key: "income", icon: "coins" as const, label: "دخل", hint: "إيجار أو مبيعات أو دفعة عميل", run: onIncome, main: true }] : []),
+    { key: "manual", icon: "pen", label: onIncome ? "مصروف" : "إدخال يدوي", hint: "اسم المصروف ومبلغه، والتصنيف يُقترح لحاله", run: onManual, main: true },
     { key: "camera", icon: "camera", label: "تصوير فاتورة", hint: "نقرأ الأصناف والأسعار من الصورة", run: () => camera.current?.click() },
     { key: "file", icon: "upload", label: "رفع صورة أو PDF", hint: "فاتورة أو أكثر من جهازك", run: () => file.current?.click() },
     { key: "bills", icon: "receipt", label: "من فواتيري", hint: "فاتورة محفوظة سابقًا، تنسخها هنا", run: onBills },

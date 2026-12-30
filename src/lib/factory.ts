@@ -23,6 +23,8 @@ export interface NewEventInput {
   budgetMode?: "top_down" | "bottom_up";
   totalBudget?: number;
   contingencyPercent?: number;
+  /** مشروع قائم: يسجّل الدخل والمصاريف بدل مراحل البناء */
+  running?: boolean;
   /** بنود مبدئية تُضاف مع الإنشاء (الاسم والمبلغ المخطط) */
   items?: { title: string; plannedAmount: number }[];
   /** مشاركون يُضافون مع الإنشاء: الاسم، ورقم جوال مطبّع اختياري */
@@ -47,6 +49,8 @@ export function createEventBundle(owner: Profile, input: NewEventInput): EventBu
     sharePermission: "read",
     createdAt: ts,
     updatedAt: ts,
+    // كما يرجع من الخادم، حتى لا يبدو المشروع الجديد معدّلًا من جهاز آخر
+    ...(input.type === "project" ? { phases: [] } : {}),
     ...(input.type === "monthly" ? { months: [newMonth(monthKeyOf())] } : {}),
   };
   const occasionLabels = ["الموقع", "الديكور", "الترفيه والتصوير", "الضيافة", "التجهيزات"];
@@ -92,7 +96,7 @@ export function createEventBundle(owner: Profile, input: NewEventInput): EventBu
       return true;
     })
     .map((p) => createParticipant(id, { displayName: p.name, phoneNormalized: p.phoneNormalized ?? null }));
-  return { event, participants: [ownerParticipant, ...others.map(p=>input.type==="project"?{...p,weight:0,projectRole:"viewer" as const}:p)], categories, items, settlements: [] };
+  return { event, participants: [ownerParticipant, ...others.map(p=>input.type==="project"?{...p,weight:0,projectRole:"viewer" as const}:p)], categories, items, settlements: [], ...(input.type === "project" && input.running ? { income: [] } : {}) };
 }
 
 /** تصنيفات الصندوق المشترك: الفواتير والكهرباء أولاً، فهي التصنيف الافتراضي لأي مصروف جديد */

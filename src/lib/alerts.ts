@@ -40,7 +40,7 @@ export function dashboardAlerts(events: EventSummary[]): Alert[] {
     const d = e.due;
     if (d?.overdue) out.push({ eventId: e.id, kind: "overdue", name: e.name, currency: e.baseCurrency, amount: d.amount, text: d.overdue === 1 ? "دفعة متأخرة" : `${d.overdue} دفعات متأخرة` });
     else if (d?.soon) out.push({ eventId: e.id, kind: "due", name: e.name, currency: e.baseCurrency, amount: d.amount, text: d.soon === 1 ? `دفعة خلال ${DUE_WINDOW_DAYS} أيام` : `${d.soon} دفعات خلال ${DUE_WINDOW_DAYS} أيام` });
-    if (e.type !== "monthly" && e.plannedTotal > 0 && e.actualTotal - e.plannedTotal > 0.004) {
+    if (e.type !== "monthly" && !e.running && e.plannedTotal > 0 && e.actualTotal - e.plannedTotal > 0.004) {
       out.push({ eventId: e.id, kind: "over", name: e.name, currency: e.baseCurrency, amount: e.actualTotal - e.plannedTotal, text: "تجاوز الميزانية" });
     }
   }

@@ -28,7 +28,7 @@ export function MyBalanceCard({ bundle, meId, onOpenSettlement }: { bundle: Even
             {owe || owed ? formatMoney(Math.abs(me.net), cur) : "مصفّى ✓"}
           </p>
         </div>
-        <div className="min-w-0 text-left text-xs text-ink-700">
+        {!bundle.income && <div className="min-w-0 text-left text-xs text-ink-700">
           <p>
             دفعت <b className="num">{formatMoney(me.paid, cur)}</b>
           </p>
@@ -40,7 +40,7 @@ export function MyBalanceCard({ bundle, meId, onOpenSettlement }: { bundle: Even
               رصيد سابق <b className="num">{formatMoney(me.carried, cur)}</b>
             </p>
           )}
-        </div>
+        </div>}
       </button>
       {(out.length > 0 || inn.length > 0) && (
         <ul className="mt-3 space-y-1 border-t border-sand-100 pt-3 text-sm">

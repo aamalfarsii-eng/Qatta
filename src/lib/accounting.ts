@@ -1,3 +1,4 @@
+import { settlementItems, withIncomeAsItems } from "./income.ts";
 import {minorUnits} from "./minorUnits.ts";
 // ============================================================
 // المحرك المحاسبي: العملات، الإجماليات، الانحراف، الحصص بالأوزان،
@@ -291,7 +292,8 @@ export function isQattaItem(item: ExpenseItem): boolean {
 export function computeBalances(bundle: EventBundle): ParticipantBalance[] {
   const currency=bundle.event.baseCurrency;
   const {toCents,fromCents}=money(currency);
-  const { participants, items, settlements } = bundle;
+  const { participants, settlements } = bundle;
+  const items = settlementItems(bundle);
   const paid = new Map<string, number>();
   const owed = new Map<string, number>();
   const sOut = new Map<string, number>();
@@ -448,7 +450,7 @@ export function participantSummary(bundle: EventBundle, participantId: string): 
   if (!participant) return null;
   let plannedCents = 0;
   let actualCents = 0;
-  for (const item of bundle.items) {
+  for (const item of settlementItems(bundle)) {
     const bad = !!itemSplitIssue(item, bundle.participants);
     const planRule = item.splitRule?.mode === "amount" && item.actualAmount != null ? { ...item, splitRule: null } : item;
     plannedCents += splitItemUnits(planRule, bundle.participants, toCents(itemPlannedBase(item,currency))).get(participantId) ?? 0;
@@ -531,13 +533,14 @@ export function eventDays(start: string | null, end: string | null): number {
 
 /** Never present partial balances as a final settlement. */
 export function invalidSettlementItems(bundle:EventBundle) {
-  return [...(bundle.carryIssues??[]),...bundle.items.filter(i=>isQattaItem(i)&&!!itemSplitIssue(i,bundle.participants))];
+  return [...(bundle.carryIssues??[]),...settlementItems(bundle).filter(i=>isQattaItem(i)&&!!itemSplitIssue(i,bundle.participants))];
 }
 
 // ---------- حذف مشارك بأمان ----------
 
 /** ما يربط المشارك بالحسابات: بنود دفعها، تحويلات، أنصبة مخصصة */
-export function participantLinks(bundle: EventBundle, participantId: string) {
+export function participantLinks(source: EventBundle, participantId: string) {
+  const bundle = source.income ? { ...source, items: [...source.items, ...source.income] } : source;
   const paidItems = bundle.items.filter((i) => itemPayers(i).some((p) => p.participantId === participantId));
   const settlements = bundle.settlements.filter((s) => s.fromParticipantId === participantId || s.toParticipantId === participantId);
   const customShares = bundle.items.filter((i) => i.splitRule && i.splitRule.mode !== "weight" && Number(i.splitRule.shares[participantId]) > 0);
@@ -551,6 +554,9 @@ export function participantLinks(bundle: EventBundle, participantId: string) {
  * مع حفظ مدفوعاته وتحويلاته وأنصبته السابقة. النتيجة تذكر ما حدث.
  */
 export function removeParticipantSafely(bundle: EventBundle, participantId: string): { bundle: EventBundle; mode: "deleted" | "retired" } {
+  return withIncomeAsItems(bundle, (all) => removeParticipantSafelyItems(all, participantId));
+}
+function removeParticipantSafelyItems(bundle: EventBundle, participantId: string): { bundle: EventBundle; mode: "deleted" | "retired" } {
   if (!participantLinks(bundle, participantId).linked) {
     return {
       mode: "deleted",
@@ -606,6 +612,9 @@ export function participantNet(bundle: EventBundle, participantId: string): numb
  * البنود التي دفعها تبقى باسمه (يبقى بحصة صفر حتى لا تضيع مدفوعاته).
  */
 export function spreadParticipantShare(bundle: EventBundle, participantId: string): { bundle: EventBundle; mode: "deleted" | "retired" } {
+  return withIncomeAsItems(bundle, (all) => spreadParticipantShareItems(all, participantId));
+}
+function spreadParticipantShareItems(bundle: EventBundle, participantId: string): { bundle: EventBundle; mode: "deleted" | "retired" } {
   const now = new Date().toISOString();
   const items = bundle.items.map((i) => {
     if (i.excludedParticipantIds.includes(participantId)) return i;

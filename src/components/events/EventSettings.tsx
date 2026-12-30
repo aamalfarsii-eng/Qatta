@@ -1,11 +1,11 @@
 "use client";
-import { ask, askText } from "@/lib/dialog";
+import { ask, askText, tell } from "@/lib/dialog";
 
 import type { BudgetEvent, EventBundle, EventType } from "@/types/budget";
 import { EVENT_TYPE_ICONS, EVENT_TYPE_LABELS, SUPPORTED_CURRENCIES } from "@/types/budget";
 import {toBase} from "@/lib/accounting";
 import {parseAmountInput} from "@/lib/format";
-import { AmountInput, Button, Card, Field, SectionTitle, Segmented, Select, TextInput } from "../ui";
+import { AmountInput, Button, Card, Field, SectionTitle, Segmented, Select, TextInput, Toggle } from "../ui";
 
 export function EventSettings({
   bundle,
@@ -33,6 +33,7 @@ export function EventSettings({
       settlements:bundle.settlements.map(t=>({...t,amount:toBase(t.amount,factor,base)})),
       categories:bundle.categories.map(c=>({...c,allocatedAmount:toBase(c.allocatedAmount,factor,base)})),
       items: bundle.items.map((i) => ({ ...i, exchangeRate: i.currency===base?1:i.exchangeRate*factor })),
+      ...(bundle.income ? { income: bundle.income.map((i) => ({ ...i, exchangeRate: i.currency===base?1:i.exchangeRate*factor })) } : {}),
     });
   };
 
@@ -53,6 +54,15 @@ export function EventSettings({
             ))}
           </Select>
         </Field>}
+        {project && (
+          <Toggle checked={!!bundle.income} label="مشروع قائم: دخل ومصاريف" hint="للمشروع اللي يشتغل وله دخل. مراحله ومصاريفه السابقة تبقى كما هي."
+            onChange={(on) => {
+              if (on) return onChange({ ...bundle, income: [] });
+              if (bundle.income?.length) return void tell("في المشروع دخل مسجل. احذف سجلات الدخل أولًا ثم أوقف الخيار.");
+              const { income: _none, ...rest } = bundle;
+              onChange(rest);
+            }} />
+        )}
         <div className="grid grid-cols-2 gap-3">
           <Field label="تاريخ البداية">
             <TextInput type="date" value={event.startDate ?? ""} onChange={(e) => set({ startDate: e.target.value || null })} />

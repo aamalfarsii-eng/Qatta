@@ -245,6 +245,8 @@ export interface EventBundle {
   categories: BudgetCategory[];
   items: ExpenseItem[];
   settlements: Settlement[];
+  /** المشروع القائم: سجلات الدخل. وجودها (ولو فارغة) يفعّل حساب الدخل والمصاريف. راجع lib/income.ts */
+  income?: ExpenseItem[];
   /** المشاريع: المهام */
   tasks?: ProjectTask[];
   /**
@@ -284,6 +286,8 @@ export interface EventSummary {
   updatedAt: string;
   isOwner: boolean;
   archivedAt: string | null;
+  /** المشروع القائم: دخل ومصاريف هذا الشهر، والصافي منذ البداية */
+  running?: { income: number; expenses: number; net: number; totalNet: number };
   /** دفعات متأخرة أو خلال 7 أيام (للتنبيهات) */
   due?: { overdue: number; soon: number; amount: number; next: string | null };
 }

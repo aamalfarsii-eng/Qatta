@@ -1,4 +1,5 @@
 "use client";
+import { settlementItems } from "@/lib/income";
 import { Mascot } from "@/components/art/Mascot";
 import { ask, tell } from "@/lib/dialog";
 import {digitsFor} from "@/lib/receiptReview";
@@ -33,7 +34,7 @@ export function SettlementView({
   const balances = computeBalances(bundle);
   const transfers = computeTransfers(bundle);
   const name = (id: string) => participants.find((p) => p.id === id)?.displayName ?? "—";
-  const qattaItems = bundle.items.filter(isQattaItem);
+  const qattaItems = settlementItems(bundle).filter(isQattaItem);
   const hasCarry = balances.some((b) => Math.abs(b.carried) > 0.0004);
   // الصندوق المشترك: كل التحويلات لمنشئ الصندوق، والزيادة تبقى رصيداً لصاحبها
   const fund = event.type === "monthly" ? organizerOf(bundle) : undefined;
@@ -188,6 +189,7 @@ export function SettlementView({
           </table>
         </div>
         <p className="border-t border-sand-100 px-4 py-2 text-xs text-ink-500">الصافي = {hasCarry ? "الرصيد السابق + " : ""}المدفوع − المستحق (بالحصص بعد الاستبعاد) ± التحويلات المنفذة. الموجب له، والسالب عليه.</p>
+        {!!bundle.income?.length && <p className="px-4 pb-2 text-xs text-ink-500">الدخل محسوب هنا: من استلمه ينقص من مدفوعه، ولكل شريك نصيبه منه حسب حصته.</p>}
       </Card>
 
       {bundle.settlements.length > 0 && (

@@ -1,5 +1,6 @@
 "use client";
 
+import { netTotals } from "@/lib/income";
 import { Mascot, MascotLoader } from "@/components/art/Mascot";
 import { BrandSignature } from "@/components/brand/BrandMark";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -152,7 +153,7 @@ export function SharedEventView({ token }: { token: string }) {
         </div>
       </header>
 
-      <VarianceBar totals={totals} currency={cur} contingencyPercent={event.contingencyPercent} className="[--bar-w:48rem] rounded-b-[24px] shadow-[0_14px_30px_-22px_rgb(0_0_0/0.6)]" />
+      <VarianceBar running={bundle.income ? netTotals(bundle) : undefined} totals={totals} currency={cur} contingencyPercent={event.contingencyPercent} className="[--bar-w:48rem] rounded-b-[24px] shadow-[0_14px_30px_-22px_rgb(0_0_0/0.6)]" />
 
       <main className="pb-nav stagger mx-auto max-w-3xl space-y-4 px-4 pt-4">
         {/* اختر اسمك أو رقم جوالك */}
@@ -199,9 +200,15 @@ export function SharedEventView({ token }: { token: string }) {
                   </button>
                 </div>
                 <div className="mt-3 grid grid-cols-3 gap-2 text-center">
-                  <MiniStat label="نصيبك المخطط" value={formatMoney(mine.plannedShare, cur)} />
-                  <MiniStat label="نصيبك الفعلي" value={formatMoney(mine.actualShare, cur)} />
-                  <MiniStat label="دفعت" value={formatMoney(mine.paid, cur)} />
+                  {bundle.income ? (
+                    <div className="col-span-3"><MiniStat label="نصيبك من الصافي" value={formatMoney(-mine.actualShare, cur)} /></div>
+                  ) : (
+                    <>
+                      <MiniStat label="نصيبك المخطط" value={formatMoney(mine.plannedShare, cur)} />
+                      <MiniStat label="نصيبك الفعلي" value={formatMoney(mine.actualShare, cur)} />
+                      <MiniStat label="دفعت" value={formatMoney(mine.paid, cur)} />
+                    </>
+                  )}
                 </div>
                 <div className="mt-3 space-y-1.5">
                   {mine.toPay.map((t) => (
