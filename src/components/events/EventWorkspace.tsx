@@ -17,6 +17,7 @@ import { computeTotals, plannerRoom } from "@/lib/accounting";
 import { formatDate } from "@/lib/format";
 import { activeParticipants, closeMonth, formatMonth, isMonthly, latestMonthKey, mergeMonthView, monthView, monthsOf, reopenMonth, startNextMonth } from "@/lib/monthly";
 import type { StorageAdapter } from "@/lib/storage";
+import { siteUrl } from "@/lib/supabase";
 import { BudgetLedger } from "../budget/BudgetLedger";
 import { CategoryAllocation } from "../budget/CategoryAllocation";
 import { ItemForm, type ItemDraft } from "../budget/ItemForm";
@@ -347,7 +348,12 @@ export function EventWorkspace({ taskFocus,startAtInvoices,onTaskSaved, openBill
         )}
         {tab === "talk" && <EventTalk bundle={full} profile={profile} cloud={storage.mode === "cloud"} focus={talkFocus} />}
         {tab === "people" && <ParticipantsManager bundle={full} profile={profile} storage={storage} onChange={onFullChange} notify={notify} monthKey={monthKey} locked={locked} readOnly={viewOnly} canSetAccess={isOwner && !project} />}
-        {tab === "qatta" && <SettlementView bundle={bundle} readOnly={ro} onChange={onChange} highlightParticipantId={me?.id} proofs={proofs} />}
+        {tab === "qatta" && <SettlementView bundle={bundle} readOnly={ro} onChange={onChange} highlightParticipantId={me?.id} proofs={proofs}
+          remind={locked ? undefined : {
+            title: monthly && monthKey ? `${event.name}، ${formatMonth(monthKey)}` : event.name,
+            cloud: storage.mode === "cloud" && !storage.demo,
+            url: storage.mode === "cloud" && !storage.demo && !ro && tabs.some((x) => x.key === "share") ? `${siteUrl()}/share/${event.shareToken}` : undefined,
+          }} />}
         {tab === "import" && !ro && incoming && (
           <>
           <ReceiptImport key={incoming?.id||"new"} incoming={incoming} openBills={openBills} cancel={clearIncoming}
