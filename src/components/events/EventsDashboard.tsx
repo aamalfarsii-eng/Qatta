@@ -2,8 +2,7 @@
 import { ask, tell, askText } from "@/lib/dialog";
 
 import dynamic from "next/dynamic";
-import { HeroName, HeroStage, LightLogo } from "../HeroStage";
-import { eventStory, type HeroStory } from "@/lib/heroFacts";
+import { LightLogo } from "@/components/brand/LightLogo";
 import { useEffect, useState, type ClipboardEvent, type CSSProperties, type ReactNode } from "react";
 import type { EventBundle, EventSummary, EventType, Profile } from "@/types/budget";
 import { EVENT_TYPE_ICONS, EVENT_TYPE_LABELS, SUPPORTED_CURRENCIES } from "@/types/budget";
@@ -204,21 +203,19 @@ export function EventsDashboard({ openBills,
   );
   // فواتير المشروع الظاهر في البطاقة، في سطرها تحت القائمة
   const billsOf = projects && !loading && openProjectBills && pool[at] && !pool[at].projectStats?.restricted ? pool[at] : null;
-  // قبل وصول الأرقام أو بلا عناصر: المشهد نفسه بلا خبر، فلا يقفز الارتفاع
-  const blank: HeroStory = { scene: isHome ? "home" : projects ? "build" : "trip", fill: 0, facts: [] };
   const title = isHome ? "الشهري" : projects ? "المشاريع" : "الأحداث";
 
   return (
-    <HeroName.Provider value={profile.displayName}>
     <div className="screen-back mx-auto min-h-dvh max-w-6xl">
       <header data-scene={isHome ? "home" : projects ? "projects" : "events"} className="hero-live hero-main relative overflow-hidden rounded-b-[32px] pb-3 text-white">
         <span aria-hidden className="aurora"><i /><i /><i /></span>
         <h1 className="sr-only">{title}</h1>
-        {/* الشعار في الوسط ينكتب بالنور كلما فُتح القسم، والأدوات على جانبيه. اسم القسم ظاهر في الشريط السفلي */}
+        {/* الشعار نجم الرأس وحده، ينكتب بالنور كلما فُتح القسم، وزر واحد في كل جهة. اسم القسم ظاهر في الشريط السفلي */}
         <div className="safe-top relative">
-          <div className="grid grid-cols-[1fr_auto_1fr] items-center px-4 pb-1 pt-3">
-            <button type="button" aria-label="فواتيري" onClick={() => { openBills(); window.scrollTo(0, 0); }} className="press flex min-h-11 min-w-11 items-center justify-center gap-1.5 justify-self-start rounded-full bg-white/10 px-2.5 text-sm font-semibold shadow-[inset_0_1px_0_rgb(255_255_255/0.18)] hover:bg-white/20">
-              <Icon name="receipt" size={18} /> <span className="max-[374px]:hidden ltr:max-[413px]:hidden">فواتيري</span>
+          <span aria-hidden className="ink-glow" />
+          <div className="grid grid-cols-[1fr_auto_1fr] items-center px-5 pb-1 pt-3">
+            <button type="button" aria-label="فواتيري" title="فواتيري" onClick={() => { openBills(); window.scrollTo(0, 0); }} className="press relative grid size-9 place-items-center justify-self-start rounded-full bg-white/10 shadow-[inset_0_1px_0_rgb(255_255_255/0.18)] after:absolute after:-inset-1 after:content-[''] hover:bg-white/20">
+              <Icon name="receipt" size={18} />
             </button>
             <LightLogo key={section} />
             <div className="justify-self-end">
@@ -226,8 +223,7 @@ export function EventsDashboard({ openBills,
             </div>
           </div>
         </div>
-        {isHome && !shared && <div ref={setSlot} className="min-h-[372px]" />}
-        {showList && <HeroStage story={!loading && pool.length ? eventStory(pool[at], today) : blank} />}
+        {isHome && !shared && <div ref={setSlot} className="min-h-[264px]" />}
         {showList && loading && <FocusCard title="…" label="المتبقي من الميزانية" value="…" pct={0} tiles={FOCUS_TILES.map((label) => ({ label, value: "…" }))} />}
         {showList && !loading && pool.length > 0 && (
           <EventFocus e={pool[at]} today={today} place={{ at, of: pool.length }} onOpen={() => openOne(pool[at].id)} onStep={pool.length > 1 ? step : undefined} />
@@ -455,7 +451,6 @@ export function EventsDashboard({ openBills,
         )}
       </Sheet>
     </div>
-    </HeroName.Provider>
   );
 }
 

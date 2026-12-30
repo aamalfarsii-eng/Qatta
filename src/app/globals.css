@@ -947,62 +947,22 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { box-shadow: 
 [data-theme="night"] .hero-main[data-scene="home"] { --scene-1: #17594f; --scene-2: #0a2226; --scene-3: #040c0e; }
 
 /* الشعار ينكتب بالنور: نقطة ضوء تمشي على الحروف مرة عند فتح القسم، ثم لمعة هادئة كل حين */
-.ink { position: relative; display: block; width: 150px; height: 50px; }
+.ink { position: relative; display: block; width: 132px; height: 44px; }
 .ink-word { display: block; filter: drop-shadow(0 0 7px color-mix(in srgb, var(--nav-glow) 60%, transparent)); animation: ink-write 2.1s linear both; }
-.ink-word img { display: block; width: 150px; height: 50px; }
+.ink-word img { display: block; width: 132px; height: 44px; }
 @keyframes ink-write { from { clip-path: inset(-30% 0 -30% 100%); } to { clip-path: inset(-30% -10% -30% -10%); } }
-.ink-box { position: absolute; top: 0; left: 0; width: 236px; height: 80px; transform: scale(0.636); transform-origin: 0 0; pointer-events: none; }
+.ink-box { position: absolute; top: 0; left: 0; width: 236px; height: 80px; transform: scale(0.559); transform-origin: 0 0; pointer-events: none; }
 .ink-pen { position: absolute; top: -7px; left: -7px; width: 14px; height: 14px; border-radius: 50%; background: #eafff8; box-shadow: 0 0 12px 5px var(--nav-glow), 0 0 34px 12px color-mix(in srgb, var(--nav-glow) 40%, transparent); opacity: 0; animation: ink-pen 2.3s linear; }
 @keyframes ink-pen { 0% { transform: translate(236px, 6px); opacity: 1; } 13% { transform: translate(204px, 26px); } 23% { transform: translate(180px, 60px); } 33% { transform: translate(157px, 34px); } 46% { transform: translate(126px, 46px); } 59% { transform: translate(94px, 40px); } 67% { transform: translate(74px, 62px); } 79% { transform: translate(45px, 24px); } 92% { transform: translate(4px, 50px); opacity: 1; } 100% { transform: translate(-14px, 40px); opacity: 0; } }
 .ink-shine { position: absolute; inset: 0; overflow: hidden; -webkit-mask: url(/hisaab-signature.png?v=4) center / 100% 100% no-repeat; mask: url(/hisaab-signature.png?v=4) center / 100% 100% no-repeat; }
 .ink-shine i { position: absolute; inset: 0 auto 0 0; width: 40px; background: linear-gradient(100deg, transparent, #fff, transparent); opacity: 0; animation: ink-shine 8s 2.6s ease-in-out infinite; }
-@keyframes ink-shine { 0% { transform: translateX(160px); opacity: 1; } 16% { transform: translateX(-50px); opacity: 1; } 17%, 100% { transform: translateX(-50px); opacity: 0; } }
-/* نور الشعار ينزل على الرقم */
-.hero-beam { position: absolute; z-index: -1; top: -6px; left: 50%; width: 260px; height: 215px; margin-left: -130px; pointer-events: none; background: linear-gradient(color-mix(in srgb, var(--nav-glow) 34%, transparent), transparent 94%); clip-path: polygon(30% 0, 70% 0, 100% 100%, 0 100%); -webkit-mask: linear-gradient(transparent, #000 22%); mask: linear-gradient(transparent, #000 22%); animation: hero-beam 1.2s 1.7s ease-out both, hero-breathe 6s 3s ease-in-out infinite; }
-@keyframes hero-beam { from { opacity: 0; } }
-@keyframes hero-breathe { 50% { opacity: 0.5; } }
-
-/* حصّوله وخبره والمشهد خلفه */
-.hero-say { position: relative; width: fit-content; max-width: 100%; margin-top: 4px; padding: 5px 11px; border-radius: 13px; border-end-end-radius: 3px; background: #fff; color: #12283f; font-size: 13px; font-weight: 600; line-height: 1.4; box-shadow: 0 6px 14px -8px rgb(0 0 0 / 0.5); }
-.hero-say-text { display: block; animation: say-in 0.8s ease-out; }
-@keyframes say-in { from { clip-path: inset(0 0 0 100%); } to { clip-path: inset(0); } }
-[dir="ltr"] .hero-say-text { animation-name: say-in-ltr; }
-@keyframes say-in-ltr { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
-.hero-pet { position: absolute; bottom: 2px; inset-inline-start: -4px; width: 92px; height: 92px; border-radius: 40px; }
-.hero-art { position: absolute; bottom: 0; inset-inline-end: 0; width: 100%; height: 116px; overflow: visible; }
-[dir="ltr"] .hero-art { transform: scaleX(-1); }
-.hero-art g, .hero-art rect { transform-box: fill-box; }
-.ha-floor { transform-origin: 50% 100%; animation: ha-floor 0.5s cubic-bezier(0.3, 1.4, 0.5, 1) both; }
-@keyframes ha-floor { from { transform: translateY(-24px) scaleY(0.4); opacity: 0; } }
-.ha-win { animation: ha-win 7s steps(1) infinite; }
-@keyframes ha-win { 60% { opacity: 0.3; } 82% { opacity: 1; } }
-.ha-trolley { animation: ha-trolley 5s ease-in-out infinite alternate; }
-@keyframes ha-trolley { from { transform: translateX(-16px); } to { transform: translateX(20px); } }
-.ha-flag { transform-origin: 0 100%; animation: ha-flag 2.4s ease-in-out infinite alternate; }
-@keyframes ha-flag { from { transform: skewY(-3deg); } to { transform: skewY(5deg); } }
-.ha-pin { transform-origin: 50% 100%; animation: ha-bob 1.8s ease-in-out infinite; }
-@keyframes ha-bob { 50% { transform: translateY(-5px); } }
-.ha-plane { offset-path: path("M166 40Q92-12 20 46"); offset-distance: calc(6% + var(--fill) * 74%); animation: ha-fly 1.8s cubic-bezier(0.2, 0.7, 0.3, 1), ha-float 3s 1.8s ease-in-out infinite; }
-@keyframes ha-fly { from { offset-distance: 0%; opacity: 0; } }
-@keyframes ha-float { 50% { transform: translateY(3px) rotate(-3deg); } }
-.ha-balloon { transform-origin: 50% 100%; animation: ha-balloon 3.6s ease-in-out infinite alternate; }
-@keyframes ha-balloon { from { transform: rotate(-4deg); } to { transform: rotate(5deg) translateY(-3px); } }
-.ha-confetti { animation: ha-confetti 5.4s linear infinite; }
-@keyframes ha-confetti { from { transform: translateY(-10px); opacity: 1; } 80% { opacity: 1; } to { transform: translateY(100px) rotate(300deg); opacity: 0; } }
-.ha-smoke { animation: ha-smoke 4s ease-out infinite; }
-@keyframes ha-smoke { from { transform: translateY(8px) scale(0.6); opacity: 0; } 40% { opacity: 1; } to { transform: translate(5px, -14px) scale(1.2); opacity: 0; } }
-.hero-coins { position: absolute; top: 0; inset-inline-start: 35px; width: 14px; height: 50px; }
-.hero-coins i { position: absolute; top: 0; left: 0; width: 14px; height: 14px; border-radius: 50%; background: #ffd27a; box-shadow: inset 0 0 0 2px #f0a02e; opacity: 0; animation: hero-coin 3.2s cubic-bezier(0.5, 0, 0.9, 0.6) infinite; }
-.hero-coins i:nth-child(2) { animation-delay: 1.6s; }
-@keyframes hero-coin { from { transform: translateY(-14px); opacity: 0; } 10% { opacity: 1; } 38% { transform: translateY(44px); opacity: 1; } 40%, to { transform: translateY(44px); opacity: 0; } }
-.m-gold { animation: m-gold 3.4s linear infinite; }
-@keyframes m-gold { to { transform: translateX(50px); } }
-/* الشاشات القصيرة: القائمة أهم من المشهد */
-@media (max-height: 540px) { .hero-stage { display: none; } }
+@keyframes ink-shine { 0% { transform: translateX(142px); opacity: 1; } 16% { transform: translateX(-50px); opacity: 1; } 17%, 100% { transform: translateX(-50px); opacity: 0; } }
+/* توهج ناعم بلون القسم خلف الشعار، بلا حواف */
+.ink-glow { position: absolute; z-index: -1; top: -70px; left: 50%; width: 340px; height: 230px; margin-left: -170px; pointer-events: none; background: radial-gradient(closest-side, rgb(255 255 255 / 0.17), transparent); animation: ink-breathe 7s ease-in-out infinite; }
+@keyframes ink-breathe { 50% { opacity: 0.55; } }
 @media (prefers-reduced-motion: reduce) {
   .hero-main { transition: none; }
-  .ink-word, .ink-pen, .ink-shine i, .hero-beam, .hero-say-text, .hero-art *, .hero-coins i, .m-gold { animation: none !important; }
-  .ha-confetti, .ha-smoke { opacity: 0; }
+  .ink-word, .ink-pen, .ink-shine i, .ink-glow { animation: none !important; }
 }
 .aurora { position: absolute; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
 .aurora i { position: absolute; width: 70%; aspect-ratio: 1; border-radius: 50%; filter: blur(42px); opacity: 0.55; mix-blend-mode: screen; }

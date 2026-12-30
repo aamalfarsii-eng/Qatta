@@ -3086,11 +3086,6 @@ export const EN: Record<string, string> = {
   "تقرير النتائج": "Results report",
   "تقرير فواتير المشروع": "Project bills report",
   "مجموع": "Total",
-  "صباح الخير": "Good morning", "مساء الخير": "Good evening", "حصّوله، اضغط لخبر آخر": "Hassoola, tap for another update",
-  "مهام متأخرة: {n}": "Late tasks: {n}", "مهامك وصلت {n}٪": "Your tasks are {n}% done", "دفعات متأخرة: {n}": "Late payments: {n}", "تحويلات باقية: {n}": "Transfers left: {n}",
-  "خسارة هذا الشهر {a}": "This month's loss: {a}", "صافي هذا الشهر {a}": "This month's net: {a}", "تجاوزت الميزانية بـ {a}": "Over budget by {a}", "دفعات خلال 7 أيام: {n}": "Payments due in 7 days: {n}",
-  "المشروع وصل {n}٪": "Project is {n}% done", "يومكم اليوم، استمتعوا": "It's happening now, enjoy", "موعدكم {w}": "It starts {w}", "باقي لك {a}": "You have {a} left",
-  "صرفتوا حتى الآن {a}": "Spent so far: {a}", "جاهز نبدأ التسجيل": "Ready when you are", "بقي {n}٪ من دخل الشهر": "{n}% of this month's income is left", "نهاية الشهر {w}": "Month ends {w}", "اليوم آخر يوم في الشهر": "Last day of the month",
 };
 
 /** نصوص فيها أرقام أو أسماء متغيرة */

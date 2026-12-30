@@ -5,8 +5,6 @@ import { t } from "@/lib/i18n";
 import { formatAmount, formatMoney } from "@/lib/format";
 import { formatMonth, monthKeyOf } from "@/lib/monthly";
 import { FocusCard, InHeader } from "./FocusCard";
-import { HeroStage } from "./HeroStage";
-import { houseStory } from "@/lib/heroFacts";
 
 const invoices: { title: string; number: string; lines: [string, number][] }[] = [
   { title: "متجر المنزل", number: "001", lines: [["غلاية", 140], ["أكواب", 60]] },
@@ -24,7 +22,6 @@ export default function DemoPreview({ kind }: { kind: "home" | "bills" }) {
       {kind === "home" ? (
         <>
           <InHeader>
-            <HeroStage story={houseStory({ remaining: 4500 - groceries, income: 8000, money: money(Math.abs(4500 - groceries)), daysLeft: null })} />
             <FocusCard
               title={formatMonth(monthKeyOf())}
               label="المتبقي الآن"
