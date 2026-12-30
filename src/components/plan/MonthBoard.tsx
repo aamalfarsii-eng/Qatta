@@ -2,7 +2,7 @@
 
 import { Mascot } from "@/components/art/Mascot";
 import {savingTips,spendingAlerts,upcomingFixed} from "@/lib/plan";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import type { LineKind, MoneyLine, MoneyLineEntry } from "@/types/plan";
 import { uuid } from "@/lib/ids";
 import { ask } from "@/lib/dialog";
@@ -30,8 +30,9 @@ import { WaveRule } from "../art/SeaArt";
 import { AmountInput, Badge, Button, canAutoFocus, Card, DeleteIcon, EmptyState, Field, Segmented, Select, Sheet, TextInput, Toggle, cx } from "../ui";
 import { SmartImport } from "../events/lazyTools";
 import { QuickPad } from "../events/QuickPad";
-import { Envelope } from "./Envelope";
+import { Envelope, EnvelopeLine } from "./Envelope";
 import { clipboardText, padAmount } from "@/lib/quickAdd";
+import { formatAmount } from "@/lib/format";
 import type { PlanCtx } from "./PlanHome";
 import { Icon, IconChip } from "../Icon";
 import { dateLocale } from "@/lib/i18n";
@@ -49,7 +50,7 @@ interface QattaSuggestion {
   amount: number;
 }
 
-export function MonthBoard({ ctx, lastKnown, addAsk = 0 }: { ctx: PlanCtx; lastKnown: string; addAsk?: number }) {
+export function MonthBoard({ ctx, lastKnown, choosing, setChoosing, closing, setClosing }: { ctx: PlanCtx; lastKnown: string; /** ورقة الإضافة وورقة الإقفال تفتحان من زر + ومن بطاقة القمر أيضًا */ choosing: boolean; setChoosing: (v: boolean) => void; closing: boolean; setClosing: (v: boolean) => void }) {
   const { plan, monthKey: key, money } = ctx;
   const closed = isClosed(plan, key);
   const t = monthTotals(plan, key);
@@ -71,7 +72,6 @@ export function MonthBoard({ ctx, lastKnown, addAsk = 0 }: { ctx: PlanCtx; lastK
   const setPaying = (l: MoneyLine | null, amount: number | null = null) => { setPayAmount(amount); setPayingLine(l); };
   const [pasting, setPasting] = useState<string | null>(null);
   const [saving, setSaving] = useState<"emergency" | "investment" | null>(null);
-  const [closing, setClosing] = useState(false);
   const [qatta, setQatta] = useState<QattaSuggestion[]>([]);
 
   const canEditLine = (l: MoneyLine) => ctx.canEdit && !closed && (ctx.manager || l.ownerId === ctx.meId);
@@ -125,14 +125,7 @@ export function MonthBoard({ ctx, lastKnown, addAsk = 0 }: { ctx: PlanCtx; lastK
     setEditing({ isNew: true, line: kind === "variable" && amount ? { ...line, actual: amount } : line });
   };
   // زر + السفلي: اختيار نوع السطر لهذا الشهر
-  const [choosing, setChoosing] = useState(false);
-  const seenAsk = useRef(addAsk);
-  useEffect(() => {
-    if (addAsk === seenAsk.current) return;
-    seenAsk.current = addAsk;
-    setTyped("");
-    setChoosing(true);
-  }, [addAsk]);
+  useEffect(() => { if (choosing) setTyped(""); }, [choosing]);
 
   return (
     <div className="space-y-4">
@@ -276,7 +269,7 @@ export function MonthBoard({ ctx, lastKnown, addAsk = 0 }: { ctx: PlanCtx; lastK
 
       <Sheet open={choosing} onClose={() => setChoosing(false)} title={`إضافة إلى ${formatMonth(key)}`}>
         {!ctx.canEdit || closed ? <p className="text-sm text-ink-700">{closed ? "هذا الشهر مقفل. افتحه من أسفل الصفحة أو انتقل للشهر الجاي لإضافة سطر." : "صلاحيتك هنا مشاهدة فقط."}</p> : <div className="space-y-2">
-          <button type="button" onClick={() => void clipboardText().then((text) => { setChoosing(false); setPasting(text); })} className="quick-way press w-full !min-h-14 !grid-flow-col !content-center !justify-center !gap-2">
+          <button type="button" onClick={() => void clipboardText().then((text) => { setChoosing(false); setPasting(text); })} className="quick-way is-paste press w-full !min-h-14 !grid-flow-col !content-center !justify-center !gap-2">
             <Icon name="clipboard" size={20} /> لصق رسالة بنك
           </button>
           <QuickPad value={typed} currency={ctx.cur} onChange={setTyped} />
@@ -341,6 +334,8 @@ function KindCard({
   onPay: (l: MoneyLine) => void;
 }) {
   const { money } = ctx;
+  const [chosen, setPicked] = useState<string | null>(null);
+  const picked = lines.some((l) => l.id === chosen) ? chosen : lines[0]?.id;
   if (lines.length === 0 && !hidden && !canAdd) return null;
   const planned = lines.reduce((a, l) => a + l.planned, 0) + (hidden?.planned ?? 0);
   const actual = lines.reduce((a, l) => a + (l.actual ?? 0), 0) + (hidden?.actual ?? 0);
@@ -365,7 +360,12 @@ function KindCard({
       </div>
       {kind === "variable" && lines.length > 0 && (
         <ul className="envelopes">
-          {lines.map((l) => <Envelope key={l.id} line={l} who={family ? ctx.nameOf(l.ownerId) : null} money={money} editable={canEditLine(l)} onOpen={() => onOpen(l)} onPay={() => onPay(l)} onDelete={() => onDelete(l)} />)}
+          {lines.map((l, i) => (
+            <Fragment key={l.id}>
+              <Envelope line={l} at={i} open={l.id === picked} money={money} amount={(v) => formatAmount(v, ctx.cur)} onPick={() => setPicked(l.id)} />
+              {l.id === picked && <EnvelopeLine line={l} who={family ? ctx.nameOf(l.ownerId) : null} money={money} editable={canEditLine(l)} onOpen={() => onOpen(l)} onPay={() => onPay(l)} onDelete={() => onDelete(l)} />}
+            </Fragment>
+          ))}
         </ul>
       )}
       <ul className={cx("divide-y divide-teal-900/[0.06]", kind !== "variable" && "mt-3")}>

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { isStill, makeSurface, splash, stepSurface, waterLevel } from "../src/lib/water.ts";
+import { isStill, makeSurface, splash, stepSurface, remainLevel, waterLevel } from "../src/lib/water.ts";
 import { amountDraft, padAmount, padPress, startQuickAdd, takeQuickAdd } from "../src/lib/quickAdd.ts";
 
 test("لوحة الأرقام: نقطة واحدة وبلا أصفار زائدة، وتقبل الأرقام العربية", () => {
@@ -49,4 +49,7 @@ test("ارتفاع الماء داخل الحدود", () => {
     assert.ok(l >= 0 && l <= 1, `${p}/${over} → ${l}`);
   }
   assert.ok(waterLevel(80, false) > waterLevel(20, false));
+  for (const p of [-50, 0, 40, 100, 900, NaN]) assert.ok(remainLevel(p) >= 0.1 && remainLevel(p) <= 0.9);
+  assert.ok(remainLevel(80) < remainLevel(20), "الماء ينزل مع الصرف");
+  assert.ok(remainLevel(100, true) < 0.2);
 });

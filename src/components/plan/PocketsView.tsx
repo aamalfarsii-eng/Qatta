@@ -112,17 +112,17 @@ export function PocketsView({ ctx }: { ctx: PlanCtx }) {
   );
 }
 
-/** خزينة الفائض: بهدف يرتفع الماء بنسبته، وبلا هدف يقف في المنتصف لأن لا سقف نقيس عليه */
+/** خزينة الفائض: جرّة ماؤها بنسبة الهدف، وبلا هدف تقف في المنتصف لأن لا سقف نقيس عليه */
 function Treasury({ balance, goal, id, money }: { balance: number; goal: number | null; id: string; money: (v: number) => string }) {
-  const pct = goal ? (balance / goal) * 100 : balance > 0 ? 55 : 0;
+  const pct = goal ? (balance / goal) * 100 : balance > 0 ? 50 : 0;
   return (
-    <div className="treasury grid place-items-center p-5 text-center">
-      <Tank level={waterLevel(pct, balance < 0, 0.08, 0.8)} over={balance < 0} of={id} drops={balance} />
-      <div className="relative">
-        <p className="text-sm font-semibold text-white/85">خزينة الفائض</p>
-        <p className="num text-4xl font-bold leading-tight">{money(balance)}</p>
-        {!!goal && <p className="text-xs text-white/85">الهدف <span className="num">{money(goal)}</span></p>}
-        <p className="mx-auto mt-1 max-w-[30ch] text-xs text-white/80">متبقي كل شهر يتجمع هنا، ومنها تسد العجز أو تموّل حدث.</p>
+    <div className="treasury">
+      <span aria-hidden className="jar"><Tank level={waterLevel(pct, balance < 0, 0.08, 0.9)} over={balance < 0} of={id} drops={balance} /></span>
+      <div className="min-w-0 flex-1">
+        <p className="text-xs text-white/75">خزينة الفائض</p>
+        <p className={cx("num truncate text-start text-2xl font-bold leading-snug", balance < 0 ? "stage-warn" : "treasury-sum")}>{money(balance)}</p>
+        {!!goal && <p className="text-xs text-white/80"><span className="num">{Math.max(0, Math.round(pct))}٪</span> من الهدف <span className="num">{money(goal)}</span></p>}
+        <p className="mt-1.5 text-xs leading-relaxed text-white/70">متبقي كل شهر يتجمع هنا، ومنها تسد العجز أو تموّل حدث.</p>
       </div>
     </div>
   );

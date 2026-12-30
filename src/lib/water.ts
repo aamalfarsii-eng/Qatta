@@ -40,6 +40,13 @@ export function isStill({ y, v }: Surface): boolean {
   return true;
 }
 
+/** ارتفاع الماء بقدر الباقي: يمتلئ في البداية وينزل مع الصرف، وعند التجاوز يبقى منه قاع أحمر */
+export function remainLevel(spentPct: number, over = false): number {
+  if (over) return 0.12;
+  const spent = Number.isFinite(spentPct) ? spentPct : 0;
+  return Math.max(0.1, Math.min(0.9, 1 - spent / 100));
+}
+
 /** ارتفاع الماء من نسبة الصرف: يبقى منه خط ظاهر ولو كانت صفرًا، ولا يغطي الأرقام ولو امتلأ */
 export function waterLevel(pct: number, over = false, low = 0.08, high = 0.72): number {
   const k = over ? 1 : Math.max(0, Math.min(100, Number.isFinite(pct) ? pct : 0)) / 100;

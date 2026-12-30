@@ -2,7 +2,7 @@ import type { BudgetEvent } from "../types/budget.ts";
 import { toLatinDigits } from "./phone.ts";
 
 /** ما بدأه المستخدم من زر + في الصفحة الرئيسية، ويكمله داخل الحدث بعد فتحه */
-export type QuickStart = { eventId: string } & ({ kind: "manual"; amount: number | null } | { kind: "paste"; text: string } | { kind: "bills"; files?: File[] });
+export type QuickStart = { eventId: string } & ({ kind: "manual"; amount: number | null; title?: string } | { kind: "paste"; text: string } | { kind: "bills"; files?: File[] });
 
 let waiting: QuickStart | null = null;
 export const startQuickAdd = (q: QuickStart): void => void (waiting = q);

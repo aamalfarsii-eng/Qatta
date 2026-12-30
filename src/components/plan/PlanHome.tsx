@@ -97,9 +97,11 @@ export function PlanHome({
   const [plan, setPlan] = useState<PlanBundle | null>(() => snap?.plan ?? null);
   const [monthKey, setMonthKey] = useState(() => monthKeyOf());
   const [tab, setTab] = useState<PlanTab>("month");
-  const [addAsk, setAddAsk] = useState(0);
+  const [choosing, setChoosing] = useState(false);
+  // زر الإقفال في بطاقة القمر يفتح نفس نموذج الإقفال أسفل الشهر
+  const [closing, setClosing] = useState(false);
   useEffect(() => {
-    const on = () => { setTab("month"); setAddAsk((n) => n + 1); };
+    const on = () => { setTab("month"); setChoosing(true); };
     window.addEventListener(PLAN_ADD_EVENT, on);
     return () => window.removeEventListener(PLAN_ADD_EVENT, on);
   }, []);
@@ -435,6 +437,7 @@ export function PlanHome({
           label={store.mode === "cloud" && !fresh ? (stale ? "المتبقي · آخر نسخة محفوظة" : "المتبقي · جارٍ التحديث") : closed ? "أُقفل والمتبقي توزّع" : "المتبقي الآن"}
           value={money(t.remaining)}
           over={t.remaining < 0}
+          action={manager && !closed ? { label: "إقفال وتسوية الشهر", run: () => { setTab("month"); setClosing(true); } } : undefined}
           pct={spentPct}
           tiles={[
             { label: t.income.actual > 0 ? HOUSE_TILES[0] : "الدخل المتوقع", value: formatAmount(t.income.actual > 0 ? t.income.actual : t.income.planned, cur) },
@@ -475,7 +478,7 @@ export function PlanHome({
         </p>
       )}
 
-      {tab === "month" && <MonthBoard ctx={ctx} lastKnown={lastKnown} addAsk={addAsk} />}
+      {tab === "month" && <MonthBoard ctx={ctx} lastKnown={lastKnown} choosing={choosing} setChoosing={setChoosing} closing={closing} setClosing={setClosing} />}
       {tab === "pockets" && <PocketsView ctx={ctx} />}
       {tab === "family" && <FamilyView ctx={ctx} />}
       {tab === "year" && <YearView ctx={ctx} />}

@@ -1,32 +1,61 @@
+import type { CSSProperties } from "react";
 import type { MoneyLine } from "@/types/plan";
+import { CATEGORY_ICONS } from "@/types/budget";
+import { guessCategory } from "@/lib/categoryGuess";
 import { DeleteIcon, cx } from "../ui";
-import { Icon } from "../Icon";
+import { Glyph, Icon } from "../Icon";
 
-/** مظروف مصروف متغير: السائل يرتفع بقدر المصروف من السقف، ويحمرّ عند التجاوز */
-export function Envelope({ line, who, money, editable, onOpen, onPay, onDelete }: { line: MoneyLine; who: string | null; money: (v: number) => string; editable: boolean; onOpen: () => void; onPay: () => void; onDelete: () => void }) {
+/** لون كل مظروف بترتيبه، حتى يُعرف من لونه */
+const TONES = ["56 189 248", "52 211 153", "255 126 95", "229 169 92", "167 139 250", "244 114 182"];
+
+/** مظروف مصروف متغير: السائل يرتفع بقدر المصروف من السقف، ويحمرّ عند التجاوز. الضغط عليه يفتح سطره تحته */
+export function Envelope({ line, at, open, money, amount, onPick }: { line: MoneyLine; at: number; open: boolean; money: (v: number) => string; amount: (v: number) => string; onPick: () => void }) {
   const spent = line.actual ?? 0;
   const capped = line.planned > 0;
   const over = capped && spent > line.planned;
+  const pct = capped ? Math.round((spent / line.planned) * 100) : null;
   const level = over ? 100 : capped ? Math.max(5, (spent / line.planned) * 100) : spent > 0 ? 30 : 5;
+  const kind = guessCategory(line.title);
   return (
-    <li className="envelope" data-over={over || undefined}>
-      <span aria-hidden className="envelope-water" style={{ height: `${level * 0.7}%` }} />
-      <span aria-hidden className="envelope-flap" />
-      <button type="button" onClick={onOpen} disabled={!editable} className="relative flex flex-1 flex-col px-3 pt-9 text-start">
-        <span className={cx("block w-full truncate text-sm font-semibold text-ink-900", editable && "pe-6")}>
-          {line.isPrivate && <span title="خاص" aria-label="خاص"><Icon name="lock" size={13} /> </span>}
-          {line.title}
+    <li className="envelope" data-over={over || undefined} data-open={open || undefined} style={{ "--tone": TONES[at % TONES.length] } as CSSProperties}>
+      <span aria-hidden className="envelope-water" style={{ height: `${level * 0.86}%` }} />
+      <button type="button" aria-expanded={open} onClick={onPick} className="press relative flex h-full w-full flex-col justify-between p-3 text-start">
+        <span className="envelope-top flex w-full items-center justify-between">
+          {kind ? <Glyph e={CATEGORY_ICONS[kind]} size={18} /> : <Icon name="receipt" size={18} />}
+          <span className="num text-xs font-bold">{pct == null ? "بلا سقف" : `${pct}٪`}</span>
         </span>
-        <b className={cx("num block w-full truncate text-start text-lg font-bold leading-7", over ? "text-over-600" : "text-ink-900")}>{money(spent)}</b>
-        <span className="block w-full truncate text-xs text-ink-700">
-          {over ? <span role="status" className="font-semibold text-over-600">تجاوزت بـ <span className="num">{money(spent - line.planned)}</span></span> : capped ? <>من <span className="num">{money(line.planned)}</span></> : "بلا سقف"}
+        <span className="block w-full">
+          <span className="block w-full truncate text-sm font-semibold text-ink-900">
+            {line.isPrivate && <span title="خاص" aria-label="خاص"><Icon name="lock" size={13} /> </span>}
+            {line.title}
+          </span>
+          <span className="num block w-full truncate text-xs text-ink-700">{capped ? <bdi dir="ltr">{amount(spent)} / {amount(line.planned)}</bdi> : money(spent)}</span>
         </span>
-        {(who || line.note) && <span className="block w-full truncate text-xs text-ink-500">{[who, line.note].filter(Boolean).join("، ")}</span>}
       </button>
+    </li>
+  );
+}
+
+/** سطر المظروف المفتوح: الباقي منه، والصرف والتعديل والحذف */
+export function EnvelopeLine({ line, who, money, editable, onOpen, onPay, onDelete }: { line: MoneyLine; who: string | null; money: (v: number) => string; editable: boolean; onOpen: () => void; onPay: () => void; onDelete: () => void }) {
+  const left = line.planned - (line.actual ?? 0);
+  const more = [who, line.note].filter(Boolean).join("، ");
+  return (
+    <li className="envelope-line">
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-sm font-semibold text-ink-900">{line.title}</p>
+        <p className={cx("truncate text-xs font-semibold", left < 0 && line.planned > 0 ? "text-over-600" : "text-save-600")}>
+          {line.planned > 0 ? <>{left < 0 ? "تجاوزت بـ" : "متبقي"} <span className="num">{money(Math.abs(left))}</span></> : <span className="text-ink-500">بلا سقف</span>}
+        </p>
+        {more && <p className="truncate text-xs text-ink-500">{more}</p>}
+      </div>
       {editable && (
-        <button type="button" onClick={onPay} className="press relative m-2 mt-1.5 min-h-10 rounded-xl bg-surface/80 text-sm font-semibold text-teal-800">+ صرف</button>
+        <div className="flex shrink-0 items-center">
+          <button type="button" onClick={onPay} className="envelope-pay press">+ صرف</button>
+          <button type="button" aria-label={`تعديل ${line.title}`} onClick={onOpen} className="press grid h-11 w-10 place-items-center rounded-full text-ink-500"><Icon name="pen" size={18} /></button>
+          <DeleteIcon name={line.title} onClick={onDelete} />
+        </div>
       )}
-      {editable && <DeleteIcon name={line.title} onClick={onDelete} className="absolute end-0 top-6" />}
     </li>
   );
 }

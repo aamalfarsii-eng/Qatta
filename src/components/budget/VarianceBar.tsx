@@ -5,7 +5,7 @@ import { currencySymbol, formatAmount, formatMoney, formatNumber } from "@/lib/f
 import type { NetTotals } from "@/lib/income";
 import type { ReactNode } from "react";
 import { Icon } from "../Icon";
-import { waterLevel } from "@/lib/water";
+import { remainLevel } from "@/lib/water";
 import { cx } from "../ui";
 import { Tank } from "../visual/Tank";
 
@@ -23,7 +23,7 @@ export function VarianceBar({ totals, currency, contingencyPercent, className, s
     const loss = running.net < -0.004;
     return (
       <div className={box}>
-        <Tank level={waterLevel(share, loss, 0.1, 0.66)} over={loss} of={of} drops={drops} />
+        <Tank level={remainLevel(share, loss)} over={loss} of={of} drops={drops} />
         <div className="relative mx-auto flex max-w-[var(--bar-w,64rem)] gap-x-3 px-5 pb-4 pt-3">
           {back}
           <div className="grid min-w-0 flex-1 grid-cols-3 gap-x-4">
@@ -50,7 +50,7 @@ export function VarianceBar({ totals, currency, contingencyPercent, className, s
   return (
     <div data-budget={state} className={box}>
       {/* ثلاثة أرقام فقط بلا هللات، والتفاصيل (الاحتياطي ونصيب الحصة) في تبويباتها */}
-      <Tank level={waterLevel(pct, over, 0.1, 0.66)} over={over} of={of} drops={drops} />
+      <Tank level={remainLevel(pct, over)} over={over} of={of} drops={drops} />
       <div className="relative mx-auto flex max-w-[var(--bar-w,64rem)] gap-x-3 px-5 pb-4 pt-3">
         {back}
         <div className="grid min-w-0 flex-1 grid-cols-3 gap-x-4 sm:grid-cols-4">

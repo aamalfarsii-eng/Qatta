@@ -24,10 +24,10 @@ function lampStyle(index: number, start: number, end: number): CSSProperties {
 }
 
 /**
- * الشريط السفلي: زجاج داكن منحوت ملتصق بأسفل الشاشة، حده العلوي نحاسي رفيع، وضوء نحاسي ينزلق للتبويب المفتوح.
+ * الشريط السفلي: زجاج داكن منحوت بعرض الشاشة ملتصق بأسفلها، حده العلوي نحاسي رفيع، ونقطة ضوء نحاسية تنزلق تحت التبويب المفتوح.
  * زر الإضافة المرجاني في المنتصف دائمًا. الصفحات تحجز تحته مسافة (pb-nav) حتى لا يغطي آخر بطاقة.
  */
-export function NavBar({ items, add }: { items: NavItem[]; add?: { label: string; onClick: () => void } | null }) {
+export function NavBar({ items, add }: { items: NavItem[]; add?: { label: string; onClick: () => void; /** ورقة الإضافة مفتوحة: تدور علامة + */ open?: boolean } | null }) {
   const half = Math.ceil(items.length / 2);
   const start = add ? items.slice(0, half) : items;
   const end = add ? items.slice(half) : [];
@@ -36,7 +36,7 @@ export function NavBar({ items, add }: { items: NavItem[]; add?: { label: string
     <div className="flex min-w-0 flex-1 basis-0">
       {list.map((it) => (
         <button key={it.key} type="button" onClick={it.onClick} data-nav={it.key} aria-current={it.active ? "page" : undefined} className={cx("nav-item", it.active && "is-on")}>
-          <Icon name={it.icon} size={23} />
+          <Icon name={it.icon} size={22} />
           <span className="w-full truncate text-center -mb-1 text-xs font-semibold leading-5">{it.label}</span>
         </button>
       ))}
@@ -51,7 +51,7 @@ export function NavBar({ items, add }: { items: NavItem[]; add?: { label: string
         {group(start)}
         {add && (
           <div className="nav-well">
-            <button type="button" onClick={add.onClick} aria-label={add.label} title={add.label} className="nav-add press">
+            <button type="button" onClick={add.onClick} aria-label={add.label} title={add.label} data-open={add.open || undefined} className="nav-add press">
               <Icon name="plus" size={27} />
             </button>
           </div>

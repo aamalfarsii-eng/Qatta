@@ -2,7 +2,7 @@
 
 import { createContext, useContext, useRef, type ReactNode, type TouchEvent } from "react";
 import { createPortal } from "react-dom";
-import { waterLevel } from "@/lib/water";
+import { remainLevel } from "@/lib/water";
 import { cx } from "./ui";
 import { Beacon } from "./visual/Beacon";
 import { Moon } from "./visual/Moon";
@@ -13,6 +13,8 @@ export const Chevron = ({ to }: { to: "start" | "end" }) => (
     <path d="m14.5 6-6 6 6 6" />
   </svg>
 );
+
+export interface Stage { id: string; title: string; note: string; state: "done" | "active" | "next" }
 
 export interface FocusCardProps {
   title: ReactNode;
@@ -34,7 +36,13 @@ export interface FocusCardProps {
   place?: { at: number; of: number };
   /** المشاريع: منارة تضيء بنسبة الإنجاز (0 إلى 100) */
   beacon?: number;
-  /** الشهر: قمر يرتفع فيه الماء. drops عدد المصاريف، فكل إضافة تسقط عملة */
+  /** false: لا تكتب نسبة الإنجاز تحت المنارة */
+  lit?: boolean;
+  /** مراحل المشروع وحالتها، بجانب المنارة */
+  stages?: Stage[];
+  /** زر داخل البطاقة، كإقفال الشهر */
+  action?: { label: string; run: () => void };
+  /** الشهر: قمر بماء ينزل مع الصرف. drops عدد المصاريف، فكل إضافة تسقط عملة */
   moon?: { of: string; drops: number };
 }
 
@@ -119,8 +127,16 @@ const Tiles = ({ tiles }: Pick<FocusCardProps, "tiles">) => (
   </dl>
 );
 
+const STAGES = 4;
+/** أربع مراحل على الأكثر، والجارية منها دائمًا */
+function nearStages(all: Stage[]): Stage[] {
+  const now = all.findIndex((x) => x.state !== "done");
+  const from = Math.max(0, Math.min(all.length - STAGES, (now < 0 ? all.length : now) - 1));
+  return all.slice(from, from + STAGES);
+}
+
 /**
- * رأس موحّد لكل الأقسام: شيء واحد في كل مرة (مشروع أو شهر، والأحداث في EventDeck)
+ * بطاقة موحّدة لكل الأقسام: شيء واحد في كل مرة (مشروع أو شهر، والأحداث في EventDeck)
  * والأسهم أو السحب للتنقل. نفس الارتفاع (.stage) في كل قسم حتى لا تقفز الصفحة.
  */
 export function FocusCard(p: FocusCardProps) {
@@ -128,25 +144,38 @@ export function FocusCard(p: FocusCardProps) {
 
   if (p.beacon != null)
     return (
-      <section className="stage relative -mb-3 flex flex-col px-5 pb-3 pt-1" {...swipe}>
-        <Tank level={waterLevel(p.pct, p.over, 0.06, 0.26)} over={p.over} />
-        <div className="relative flex min-h-0 flex-1 items-center gap-2">
-          <div className="min-w-0 flex-1">
-            <Title {...p} className="text-start" />
-            <div className="flex h-6 items-center gap-1 truncate text-xs text-white/75">{p.sub}</div>
-            <p className="mt-1 text-xs text-white/75">{p.label}</p>
-            <p className={cx("num block truncate text-start text-3xl font-bold leading-tight", p.over && "stage-warn")}>{p.value}</p>
-            <Bar pct={p.pct} over={p.over} className="mt-1" />
-            <dl className="mt-2 space-y-0.5">
-              {p.tiles.map((x) => (
-                <div key={x.label} className="flex items-baseline justify-between gap-2 text-sm">
-                  <dt className="truncate text-xs text-white/70">{x.label}</dt>
-                  <dd className="num truncate font-bold">{x.value}</dd>
-                </div>
-              ))}
-            </dl>
+      <section className="stage stage-card relative flex flex-col px-4 pb-2 pt-3.5" {...swipe}>
+        <div className="relative flex min-h-0 flex-1 items-center gap-1">
+          <div className="min-w-0 flex-1 self-start">
+            <Title {...p} className="text-start text-xl" />
+            <div className="flex h-5 items-center gap-1 truncate text-xs text-white/75">{p.sub}</div>
+            <p className="mt-2 text-xs text-white/75">{p.label}</p>
+            <p className={cx("num block truncate text-start text-2xl font-bold leading-snug", p.over && "stage-warn")}>{p.value}</p>
+            <Bar pct={p.pct} over={p.over} className="mb-2.5 mt-1" />
+            {p.stages?.length ? (
+              <ul aria-label="المراحل" className="space-y-1.5">
+                {nearStages(p.stages).map((x) => (
+                  <li key={x.id} data-state={x.state} className="stage-step">
+                    <span className="min-w-0 flex-1 truncate" translate="no">{x.title}</span>
+                    <span className="num shrink-0 text-xs">{x.note}</span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <dl className="space-y-1">
+                {p.tiles.map((x) => (
+                  <div key={x.label} className="flex items-baseline justify-between gap-2 text-sm">
+                    <dt className="truncate text-xs text-white/70">{x.label}</dt>
+                    <dd className="num truncate font-bold">{x.value}</dd>
+                  </div>
+                ))}
+              </dl>
+            )}
           </div>
-          <Beacon progress={p.beacon} className="beacon shrink-0" />
+          <div className="relative shrink-0 self-end text-center">
+            <Beacon progress={p.beacon} className="beacon" />
+            {p.lit !== false && <p className="stage-lit text-xs text-white/75">الإنجاز <b className="num text-white">{Math.round(p.beacon)}٪</b></p>}
+          </div>
         </div>
         <StageNav {...p} />
       </section>
@@ -154,23 +183,29 @@ export function FocusCard(p: FocusCardProps) {
 
   if (p.moon)
     return (
-      <section className="stage relative flex flex-col items-center px-5 pt-1 text-center" {...swipe}>
-        <Title {...p} className="text-xl" />
-        <div className="flex h-7 max-w-full items-center justify-center gap-1 text-xs text-white/75">{p.sub}</div>
-        <div className="mt-1.5 flex w-full max-w-sm items-center justify-between">
+      <section className="stage stage-card relative flex flex-col px-4 py-3" {...swipe}>
+        <div className="flex items-center justify-between gap-2">
           <Arrow to="start" label={p.prevLabel} go={p.onPrev} />
-          <Moon pct={p.pct} over={p.over} of={p.moon.of} drops={p.moon.drops}>
-            <p className="text-2xs leading-tight text-white/85">{p.label}</p>
-            <p className="num max-w-full truncate text-xl font-bold leading-snug">{p.value}</p>
-          </Moon>
+          <div className="min-w-0 text-center">
+            <Title {...p} className="text-lg" />
+            <div className="flex h-7 max-w-full items-center justify-center gap-1 text-xs text-white/75">{p.sub}</div>
+          </div>
           <Arrow to="end" label={p.nextLabel} go={p.onNext} />
         </div>
-        <div className="mt-auto w-full"><Tiles tiles={p.tiles} /></div>
+        <div className="my-auto flex items-center gap-4 py-2">
+          <Moon pct={p.pct} over={p.over} of={p.moon.of} drops={p.moon.drops} />
+          <div className="min-w-0 flex-1">
+            <p className="text-xs text-white/75">{p.label}</p>
+            <p className={cx("num truncate text-start text-2xl font-bold leading-snug", p.over && "stage-warn")}>{p.value}</p>
+            {p.action && <button type="button" onClick={p.action.run} className="stage-act press mt-2.5">{p.action.label}</button>}
+          </div>
+        </div>
+        <Tiles tiles={p.tiles} />
       </section>
     );
 
   return (
-    <section className="stage relative flex flex-col justify-center px-5 pt-3 text-center" {...swipe}>
+    <section className="stage stage-card relative flex flex-col justify-center px-5 pt-3 text-center" {...swipe}>
       <Title {...p} />
       <div className="flex h-6 items-center justify-center gap-1 text-xs text-white/75">{p.sub}</div>
       <p className="mt-1.5 text-xs text-white/75">{p.label}</p>
@@ -179,6 +214,28 @@ export function FocusCard(p: FocusCardProps) {
       <Tiles tiles={p.tiles} />
       <StageNav {...p} />
     </section>
+  );
+}
+
+/** بطاقة الماء أعلى الأحداث: الباقي من الميزانية، والماء يتموّج باللمس وينزل مع الصرف */
+export function SeaCard({ badge, label, value, over, pct, lines = [], of, drops }: { badge?: ReactNode; label: ReactNode; value: ReactNode; over?: boolean; pct: number; lines?: { label: string; value: ReactNode }[]; of?: string; drops?: number }) {
+  return (
+    <div className="sea-card">
+      <Tank level={remainLevel(pct, over)} over={over} of={of} drops={drops} />
+      <div className="relative flex items-center justify-between gap-3">
+        <span className={cx("sea-badge", !badge && "invisible")}>{badge ?? "…"}</span>
+        <span className="shrink-0 text-xs text-white/65">المس الماء للتموج</span>
+      </div>
+      <div className="relative mt-auto flex items-end justify-between gap-3">
+        <div className="min-w-0">
+          <p className="truncate text-xs text-white/75">{label}</p>
+          <p className={cx("num truncate text-start text-[1.75rem] font-bold leading-tight", over && "stage-warn")}>{value}</p>
+        </div>
+        <dl className="shrink-0 pb-0.5 text-2xs leading-[1.7] text-white/80">
+          {lines.map((x) => <div key={x.label} className="flex gap-1"><dt>{x.label}:</dt><dd className="num font-bold">{x.value}</dd></div>)}
+        </dl>
+      </div>
+    </div>
   );
 }
 

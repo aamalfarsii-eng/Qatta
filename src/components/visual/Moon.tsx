@@ -1,15 +1,23 @@
-import type { ReactNode } from "react";
 import { Tank } from "./Tank";
-import { waterLevel } from "@/lib/water";
+import { remainLevel } from "@/lib/water";
 
-/** قمر الشهر: يرتفع فيه الماء بقدر المصروف من المتاح، ويحمرّ عند العجز، والرقم مكتوب فوقه */
-export function Moon({ pct, over, drops, of, children }: { pct: number; over?: boolean; drops?: number; of?: string; children: ReactNode }) {
+const R = 60;
+const AROUND = 2 * Math.PI * R;
+
+/** قمر الشهر: قوس نحاسي بقدر الباقي، وبداخله ماء بنفس القدر ينزل مع الصرف ويحمرّ عند العجز. الأرقام مكتوبة بجانبه */
+export function Moon({ pct, over, drops, of }: { pct: number; over?: boolean; drops?: number; of?: string }) {
+  const left = over ? 1 : Math.max(0, Math.min(1, 1 - (Number.isFinite(pct) ? pct : 0) / 100));
   return (
-    <div className="moon" data-over={over || undefined}>
-      <span aria-hidden className="moon-face"><i /><i /><i /><i /></span>
-      <span className="moon-water"><Tank level={waterLevel(pct, over, 0.06, 0.94)} over={over} drops={drops} of={of} /></span>
-      <span aria-hidden className="moon-shade" />
-      <div className="relative z-10 grid justify-items-center px-3 text-center">{children}</div>
+    <div aria-hidden className="moon" data-over={over || undefined}>
+      <svg viewBox="0 0 132 132" className="moon-ring">
+        <circle cx="66" cy="66" r={R} className="moon-track" />
+        <circle cx="66" cy="66" r={R} className="moon-arc" strokeDasharray={`${left * AROUND} ${AROUND}`} />
+      </svg>
+      <div className="moon-core">
+        <span className="moon-face"><i /><i /><i /><i /></span>
+        <Tank level={remainLevel(pct, over)} over={over} drops={drops} of={of} />
+        <span className="moon-shade" />
+      </div>
     </div>
   );
 }

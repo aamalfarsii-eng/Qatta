@@ -58,12 +58,17 @@ export function Tank({ level, over = false, drops, of, className }: {
     let shown = still, visible = true;
     let lv = want.current.level, warn = want.current.over ? 1 : 0;
     let rgb = "229 169 92", bad = "248 113 113", crest = "255 226 180";
+    // مظهر بماء عميق (--sea-1..3) يرسم جسمًا واحدًا داكنًا، وغيره يبقى ماءً شفافًا بلونه
+    let sea: string[] | null = null;
+    const spray: { x: number; y: number; vx: number; vy: number }[] = [];
 
     const colors = () => {
       const c = getComputedStyle(el);
       rgb = c.getPropertyValue("--water").trim() || rgb;
       bad = c.getPropertyValue("--water-warn").trim() || bad;
       crest = c.getPropertyValue("--water-crest").trim() || crest;
+      const deep = [1, 2, 3].map((n) => c.getPropertyValue(`--sea-${n}`).trim());
+      sea = deep.every(Boolean) ? deep : null;
     };
     const wave = (i: number) => (still ? 0 : Math.sin(clock * 0.9 + i * 0.21) * 1.5 + Math.sin(clock * 0.55 - i * 0.13) * 1.2);
     const topAt = (i: number, lag = 0) => h * (1 - lv) + s.y[i] * (1 - lag) + (lag ? Math.sin(clock * 0.7 + i * 0.17 + 2) * (still ? 0 : 2) - 4 : wave(i));
@@ -77,6 +82,21 @@ export function Tank({ level, over = false, drops, of, className }: {
         g.quadraticCurveTo((i - 1) * dx, topAt(i - 1, lag), x, (topAt(i - 1, lag) + topAt(i, lag)) / 2);
       }
       g.lineTo(w, topAt(COLS - 1, lag));
+    };
+    const depth = (tones: string[], a: number) => {
+      if (a <= 0.01) return;
+      const fill = g.createLinearGradient(0, h * (1 - lv) - 10, 0, h);
+      fill.addColorStop(0, `rgb(${tones[0]} / 0.74)`);
+      fill.addColorStop(0.6, `rgb(${tones[1]} / 0.88)`);
+      fill.addColorStop(1, `rgb(${tones[2]} / 0.98)`);
+      g.globalAlpha = a;
+      line(0);
+      g.lineTo(w, h);
+      g.lineTo(0, h);
+      g.closePath();
+      g.fillStyle = fill;
+      g.fill();
+      g.globalAlpha = 1;
     };
     const body = (tone: string, a: number) => {
       if (a <= 0.01) return;
@@ -120,12 +140,23 @@ export function Tank({ level, over = false, drops, of, className }: {
       if (!w || !h) return;
       g.clearRect(0, 0, w, h);
       for (const c of coins) paintCoin(c);
-      body(rgb, 1 - warn);
-      body(bad, warn);
+      if (sea) {
+        depth(sea, 1 - warn);
+        depth([bad, "127 29 29", sea[2]], warn);
+      } else {
+        body(rgb, 1 - warn);
+        body(bad, warn);
+      }
       line(0);
-      g.strokeStyle = `rgb(${warn > 0.5 ? bad : crest} / 0.6)`;
-      g.lineWidth = 1.25;
+      g.strokeStyle = `rgb(${warn > 0.5 ? bad : crest} / ${sea ? 0.85 : 0.6})`;
+      g.lineWidth = sea ? 2 : 1.25;
       g.stroke();
+      g.fillStyle = "rgb(255 255 255 / 0.65)";
+      for (const d of spray) {
+        g.beginPath();
+        g.arc(d.x, d.y, 1.8, 0, Math.PI * 2);
+        g.fill();
+      }
     };
     const step = () => {
       stepSurface(s);
@@ -140,12 +171,22 @@ export function Tank({ level, over = false, drops, of, className }: {
         const before = c.y;
         c.y += c.vy;
         c.spin += under ? 0.05 : 0.2;
-        if (before <= surface && c.y > surface) splash(s, c.x, 7, 2.4);
+        if (before <= surface && c.y > surface) {
+          splash(s, c.x, 7, 2.4);
+          for (let k = 0; k < 8; k++) spray.push({ x: c.x * w, y: surface, vx: (Math.random() - 0.5) * 3, vy: -1.5 - Math.random() * 2 });
+        }
         if (under) c.wet += 0.018;
         if (c.wet >= 1 || c.y > h + 14) coins.splice(i, 1);
       }
+      for (let i = spray.length - 1; i >= 0; i--) {
+        const d = spray[i];
+        d.vy += 0.18;
+        d.x += d.vx;
+        d.y += d.vy;
+        if (d.vy > 0 && d.y > h * (1 - lv)) spray.splice(i, 1);
+      }
     };
-    const busy = () => coins.length > 0 || !isStill(s) || Math.abs(want.current.level - lv) > 0.002 || Math.abs((want.current.over ? 1 : 0) - warn) > 0.02;
+    const busy = () => coins.length > 0 || spray.length > 0 || !isStill(s) || Math.abs(want.current.level - lv) > 0.002 || Math.abs((want.current.over ? 1 : 0) - warn) > 0.02;
     const stop = () => {
       cancelAnimationFrame(frame);
       window.clearTimeout(timer);

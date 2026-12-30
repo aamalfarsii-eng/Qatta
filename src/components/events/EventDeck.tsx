@@ -1,31 +1,35 @@
 "use client";
 
+import { createPortal } from "react-dom";
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import type { EventBundle, EventSummary } from "@/types/budget";
-import { EVENT_TYPE_ICONS } from "@/types/budget";
 import { computeBalances, computeCategoryBreakdown, computeTransfers, invalidSettlementItems } from "@/lib/accounting";
 import { formatAmount, formatMoney } from "@/lib/format";
-import { waterLevel } from "@/lib/water";
-import { StageNav, useSwipe } from "../FocusCard";
-import { Icon, IconChip } from "../Icon";
-import { Avatar, cx } from "../ui";
-import { Tank } from "../visual/Tank";
+import { SeaCard, StageNav, useSwipe } from "../FocusCard";
+import { Icon } from "../Icon";
+import { Avatar, DeleteIcon, cx } from "../ui";
 
 export interface DeckFace {
   title: ReactNode;
-  sub?: ReactNode;
+  /** النوع والموعد */
+  badge: ReactNode;
   label: ReactNode;
   value: ReactNode;
   over: boolean;
   pct: number;
-  tiles: { label: string; value: ReactNode }[];
+  lines: { label: string; value: ReactNode }[];
+  /** ما يحتاج انتباهك في هذا الحدث */
+  flags?: ReactNode;
 }
+
+/** ألوان شرائح الفئات بترتيبها من الأكبر */
+const TONES = ["#38bdf8", "#e5a95c", "#34d399", "#ff7e5f", "#a78bfa", "#f472b6", "#facc15", "#94a3b8"];
 
 /** تفاصيل الحدث الظاهر (فئاته وقطته)، بنسخة لكل تحديث حتى لا نعيد طلبها مع كل قلبة */
 const kept = new Map<string, EventBundle>();
 const KEEP = 12;
 
-function useDetails(e: EventSummary, load?: (id: string) => Promise<EventBundle | null>) {
+export function useDetails(e: EventSummary, load?: (id: string) => Promise<EventBundle | null>) {
   const key = `${e.id}:${e.updatedAt}:${e.actualTotal}:${e.plannedTotal}`;
   const [, redraw] = useState(0);
   const [failed, setFailed] = useState<string | null>(null);
@@ -56,15 +60,22 @@ function useDetails(e: EventSummary, load?: (id: string) => Promise<EventBundle 
 }
 
 /**
- * كومة الأحداث: البطاقة الأمامية هي الحدث المختار وخلفها ما يليه. السحب والأسهم للتنقل، والضغط يفتح الحدث،
- * وزر «القطة» يقلبها على نصيب كل واحد وأقل عدد من التحويلات. الأرقام من نفس حسابات صفحة الحدث.
+ * كومة الأحداث: الماء في الأعلى للحدث المختار، وتحته بطاقته وخلفها ما يليها. السحب والأسهم للتنقل، والضغط يفتح الحدث،
+ * و«اقلب للقطة» يقلبها على نصيب كل واحد وأقل عدد من التحويلات. الأرقام من نفس حسابات صفحة الحدث.
  */
-export function EventDeck({ pool, at, face, onOpen, onStep, load }: {
+export function EventDeck({ pool, at, face, tone, sea, onOpen, onStep, onAdd, onMore, onDelete, load }: {
   pool: EventSummary[];
   at: number;
   face: DeckFace;
+  /** لون النوع، يصبغ البطاقة بخفة */
+  tone: string;
+  /** مكان بطاقة الماء في رأس الصفحة. المصروف المشترك بلا بطاقة ماء */
+  sea?: HTMLElement | null;
   onOpen: () => void;
   onStep?: (by: number) => void;
+  onAdd?: () => void;
+  onMore?: () => void;
+  onDelete?: () => void;
   load?: (id: string) => Promise<EventBundle | null>;
 }) {
   const e = pool[at];
@@ -93,19 +104,26 @@ export function EventDeck({ pool, at, face, onOpen, onStep, load }: {
     onDrag: go && ((dx) => front.current?.style.setProperty("--drag", String(dx))),
   });
 
-  const cats = useMemo(
-    () => (bundle ? computeCategoryBreakdown(bundle).filter((c) => c.actual > 0 || c.planned > 0).sort((a, b) => b.actual - a.actual || b.planned - a.planned) : []),
-    [bundle],
-  );
+  // الشرائح بقدر المصروف في كل فئة، وقبل أول مصروف بقدر المخطط
+  const cats = useMemo(() => {
+    if (!bundle) return [];
+    const all = computeCategoryBreakdown(bundle);
+    const spent = all.filter((c) => c.actual > 0);
+    return (spent.length ? spent.map((c) => ({ ...c, size: c.actual })) : all.filter((c) => c.planned > 0).map((c) => ({ ...c, size: c.planned }))).sort((a, b) => b.size - a.size);
+  }, [bundle]);
+  const sum = cats.reduce((n, c) => n + c.size, 0);
   const picked = cats.find((c) => c.key === chip);
+  const pickedOver = !!picked && picked.planned > 0 && picked.actual > picked.planned;
   const cur = e.baseCurrency;
   // خلف الأمامية بطاقتان، وكومة من اثنين خلفها واحدة
   const behind = Array.from({ length: Math.min(2, pool.length - 1) }, (_, i) => pool[(at + i + 1) % pool.length]);
   // المصروف المشترك لكل شهر تسويته، فلا نقلب بطاقته على رقم واحد
   const canFlip = !!load && e.type !== "monthly";
+  const drops = bundle?.items.length;
 
   return (
-    <section className="stage relative flex flex-col px-4 pt-1" {...swipe}>
+    <section className="stage relative flex flex-col" style={{ "--tint": face.over ? "#f87171" : tone } as CSSProperties} {...swipe}>
+      {sea && createPortal(<SeaCard of={e.id} drops={drops} over={face.over} pct={face.pct} label={face.label} value={face.value} lines={face.lines} badge={<><span translate="no">{e.name}</span> · {face.badge}</>} />, sea)}
       <div className="deck">
         {[...behind].reverse().map((x, i) => (
           <div key={x.id} aria-hidden className="deck-card" style={{ "--at": behind.length - i } as CSSProperties}>
@@ -114,56 +132,54 @@ export function EventDeck({ pool, at, face, onOpen, onStep, load }: {
         ))}
         <div key={e.id} ref={front} className="deck-card is-front" style={{ "--at": 0 } as CSSProperties}>
           <div className={cx("deck-turn", back && "is-back")}>
-            <article className="deck-face" inert={back}>
-              <Tank level={waterLevel(face.pct, face.over, 0.07, 0.62)} over={face.over} of={e.id} drops={bundle?.items.length} />
-              <div className="relative flex items-center gap-2.5 px-4 pt-3.5">
-                <IconChip e={EVENT_TYPE_ICONS[e.type]} size={18} className="sm" />
-                <div className="min-w-0 flex-1">
-                  <button type="button" onClick={onOpen} className="deck-open block w-full truncate text-start font-display text-xl font-bold leading-snug">
-                    <span className="sr-only">فتح</span> {face.title}
-                  </button>
-                  <div className="flex items-center gap-1 truncate text-xs text-white/75">{face.sub}</div>
-                </div>
-                {canFlip && (
-                  <button type="button" onClick={() => setFlipped(e.id)} className="deck-flip press relative z-10">
-                    <Icon name="swap" size={15} /> القطة
-                  </button>
+            <article className="deck-face p-4" inert={back}>
+              <div className="relative flex items-center justify-between gap-2 text-xs">
+                <span className="deck-badge">{face.badge}</span>
+                <span role="img" aria-label={`عدد المشاركين ${e.participantCount}`} className="inline-flex shrink-0 items-center gap-1 text-white/75"><Icon name="users" size={15} /><span className="num">{e.participantCount}</span></span>
+              </div>
+              <button type="button" onClick={onOpen} className="deck-open relative mt-1.5 block w-full truncate text-start font-display text-xl font-bold leading-snug">
+                <span className="sr-only">فتح</span> {face.title}
+              </button>
+              {sea === undefined && <p className="relative mt-1 text-xs text-white/75">{face.label}</p>}
+              <p className={cx("relative truncate text-[1.75rem] font-bold leading-tight", sea !== undefined && "mt-1", face.over && "stage-warn")}><span className="num">{face.value}</span></p>
+              <p className="relative truncate text-xs text-white/70">{face.lines.map((x) => <span key={x.label} className="me-3"><span>{x.label}</span> <span className="num">{x.value}</span></span>)}</p>
+              {face.flags && <div className="no-scrollbar relative z-10 mt-1.5 flex gap-1.5 overflow-x-auto">{face.flags}</div>}
+
+              <div className="relative z-10 mt-auto pt-2" onTouchStart={(x) => x.stopPropagation()}>
+                {cats.length > 0 && (
+                  <div role="group" aria-label="فئات المصروف" className="deck-cats" data-plan={e.actualTotal > 0 ? undefined : ""}>
+                    {cats.map((c, i) => (
+                      <button key={c.key} type="button" aria-label={c.name} aria-pressed={chip === c.key} onClick={() => setChip(chip === c.key ? null : c.key)} style={{ "--cat": TONES[i % TONES.length], flexGrow: Math.max(0.04, c.size / sum) } as CSSProperties} />
+                    ))}
+                  </div>
                 )}
-              </div>
-              <div className="relative px-4 pt-2">
-                <p className="truncate text-xs text-white/75">{picked ? <><span>المصروف</span>: <span translate="no">{picked.name}</span></> : face.label}</p>
-                <p className={cx("num block truncate text-start text-4xl font-bold leading-tight", (picked ? picked.planned > 0 && picked.actual > picked.planned : face.over) && "stage-warn")}>
-                  {picked ? formatMoney(picked.actual, cur) : face.value}
+                <p aria-live="polite" className={cx("num h-5 truncate text-xs text-white/75", pickedOver && "stage-warn")}>
+                  {picked ? (
+                    <><b translate="no">{picked.name}</b>: {formatMoney(picked.size, cur)}{sum > 0 && ` (${Math.round((picked.size / sum) * 100)}٪)`}{picked.actual > 0 && picked.planned > 0 && <> · <span>المخطط</span> {formatAmount(picked.planned, cur)}</>}</>
+                  ) : cats.length > 0 ? "اضغط على شريحة الفئة لعرض التفاصيل" : null}
                 </p>
-                {/* سطر ثابت الارتفاع: مخطط الفئة المختارة، أو أرقام الحدث */}
-                <dl className="mt-1.5 grid grid-cols-3">
-                  {(picked ? [{ label: "المخطط", value: formatAmount(picked.planned, cur) }, { label: "المصروف", value: formatAmount(picked.actual, cur) }, { label: "من المصروف كله", value: `${e.actualTotal > 0 ? Math.round((picked.actual / e.actualTotal) * 100) : 0}٪` }] : face.tiles).map((x) => (
-                    <div key={x.label} className="min-w-0 border-s border-white/10 px-2 first:border-s-0 first:ps-0">
-                      <dt className="truncate text-xs text-white/70">{x.label}</dt>
-                      <dd className="num truncate text-sm font-bold leading-6">{x.value}</dd>
-                    </div>
-                  ))}
-                </dl>
               </div>
-              <div role="group" aria-label="فئات المصروف" className="deck-chips no-scrollbar" onTouchStart={(x) => x.stopPropagation()}>
-                {cats.map((c) => (
-                  <button key={c.key} type="button" aria-pressed={chip === c.key} onClick={() => setChip(chip === c.key ? null : c.key)} className="deck-chip press" translate="no">
-                    <i style={{ width: `${c.planned > 0 ? Math.min(100, (c.actual / c.planned) * 100) : c.actual > 0 ? 100 : 0}%` }} data-over={c.planned > 0 && c.actual > c.planned ? "" : undefined} />
-                    <span>{c.name}</span>
-                  </button>
-                ))}
+              <div className="deck-foot">
+                {canFlip ? <button type="button" onClick={() => setFlipped(e.id)} className="deck-flip press"><Icon name="swap" size={15} /> اقلب للقطة</button> : <button type="button" onClick={onOpen} className="deck-flip press">فتح</button>}
+                <span className="ms-auto flex items-center">
+                  {onMore && <button type="button" aria-label={`خيارات ${e.name}`} onClick={onMore} className="press grid h-11 w-10 place-items-center rounded-full text-white/75"><Icon name="more" size={20} /></button>}
+                  {onDelete && <DeleteIcon name={e.name} onClick={onDelete} className="!text-white/75" />}
+                  {onAdd && <button type="button" onClick={onAdd} className="deck-flip is-add press ms-1">+ مصروف</button>}
+                </span>
               </div>
             </article>
 
             {canFlip && (
-              <article className="deck-face deck-back" inert={!back}>
-                <div className="flex items-center gap-2.5 px-4 pt-3.5">
-                  <h3 className="min-w-0 flex-1 truncate font-display text-xl font-bold">القطة</h3>
-                  <button type="button" onClick={() => setFlipped(null)} className="deck-flip press relative z-10">
-                    <Icon name="undo" size={15} /> رجوع للبطاقة
-                  </button>
+              <article className="deck-face deck-back p-4" inert={!back}>
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="truncate text-sm font-bold text-[#86e3b9]">القطة · أقل عدد تحويلات</h3>
+                  <span className="min-w-0 truncate text-xs text-white/70">{face.title}</span>
                 </div>
-                {back && (bundle ? <Split bundle={bundle} onOpen={onOpen} /> : <p className="px-4 pt-8 text-center text-sm text-white/75">{failed ? "تعذّر تحميل القطة. تحقق من الاتصال." : "لحظة…"}</p>)}
+                {back && (bundle ? <Split bundle={bundle} /> : <p className="px-4 pt-8 text-center text-sm text-white/75">{failed ? "تعذّر تحميل القطة. تحقق من الاتصال." : "لحظة…"}</p>)}
+                <div className="deck-foot mt-auto">
+                  <button type="button" onClick={() => setFlipped(null)} className="deck-flip press"><Icon name="undo" size={15} /> رجوع</button>
+                  <button type="button" onClick={onOpen} className="deck-flip is-add press ms-auto">التسوية داخل الحدث</button>
+                </div>
               </article>
             )}
           </div>
@@ -174,7 +190,7 @@ export function EventDeck({ pool, at, face, onOpen, onStep, load }: {
           </div>
         )}
       </div>
-      <StageNav onPrev={go && (() => go(-1))} onNext={go && (() => go(1))} prevLabel="السابق" nextLabel="التالي" place={{ at, of: pool.length }} />
+      {go && <StageNav onPrev={() => go(-1)} onNext={() => go(1)} prevLabel="السابق" nextLabel="التالي" place={{ at, of: pool.length }} />}
     </section>
   );
 }
@@ -182,50 +198,42 @@ export function EventDeck({ pool, at, face, onOpen, onStep, load }: {
 const ROWS = 3;
 
 /** ظهر البطاقة: نصيب كل واحد، ثم أقل عدد من التحويلات */
-function Split({ bundle, onOpen }: { bundle: EventBundle; onOpen: () => void }) {
+function Split({ bundle }: { bundle: EventBundle }) {
   const cur = bundle.event.baseCurrency;
   const broken = invalidSettlementItems(bundle).length > 0;
   const people = broken ? [] : computeBalances(bundle).filter((b) => b.owed > 0 || b.paid > 0);
   const moves = broken ? [] : computeTransfers(bundle);
   const name = (id: string) => bundle.participants.find((p) => p.id === id)?.displayName ?? "—";
+  if (broken) return <p className="py-6 text-center text-sm text-white/80">راجع بيانات البنود قبل حساب القطة.</p>;
+  if (!people.length) return <p className="py-6 text-center text-sm text-white/80">لا مصاريف مشتركة بعد، فلا أحد عليه شيء.</p>;
   return (
-    <div className="flex min-h-0 flex-1 flex-col px-4 pb-3 pt-1.5">
-      {broken ? (
-        <p className="py-6 text-center text-sm text-white/80">راجع بيانات البنود قبل حساب القطة.</p>
-      ) : !people.length ? (
-        <p className="py-6 text-center text-sm text-white/80">لا مصاريف مشتركة بعد، فلا أحد عليه شيء.</p>
+    <div className="min-h-0 flex-1 pt-2">
+      <ul aria-label="نصيب كل واحد" className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4" onTouchStart={(x) => x.stopPropagation()}>
+        {people.map((b) => (
+          <li key={b.participantId} className="flex shrink-0 items-center gap-1.5 rounded-full bg-white/[0.07] py-1 pe-3 ps-1">
+            <Avatar name={b.displayName} size={26} />
+            <span className="leading-tight">
+              <span className="block max-w-24 truncate text-2xs text-white/75" translate="no">{b.displayName}</span>
+              <b className="num block text-xs">{formatAmount(b.owed, cur)}</b>
+            </span>
+          </li>
+        ))}
+      </ul>
+      {moves.length ? (
+        <ul aria-label="أقل التحويلات" className="mt-2 space-y-1.5">
+          {moves.slice(0, moves.length > ROWS ? ROWS - 1 : ROWS).map((m, i) => (
+            <li key={i} className="deck-pay">
+              <span className="min-w-0 truncate" translate="no">{name(m.fromParticipantId)}</span>
+              <span aria-label="يحوّل إلى" role="img" className="deck-move shrink-0" />
+              <span className="min-w-0 flex-1 truncate" translate="no">{name(m.toParticipantId)}</span>
+              <b className="num shrink-0">{formatMoney(m.amount, cur)}</b>
+            </li>
+          ))}
+          {moves.length > ROWS && <li className="text-center text-xs text-white/75">{`وباقي التحويلات ${moves.length - ROWS + 1}`}</li>}
+        </ul>
       ) : (
-        <>
-          <ul aria-label="نصيب كل واحد" className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4" onTouchStart={(x) => x.stopPropagation()}>
-            {people.map((b) => (
-              <li key={b.participantId} className="flex shrink-0 items-center gap-1.5 rounded-full bg-white/[0.07] py-1 pe-3 ps-1">
-                <Avatar name={b.displayName} size={26} />
-                <span className="leading-tight">
-                  <span className="block max-w-24 truncate text-2xs text-white/75" translate="no">{b.displayName}</span>
-                  <b className="num block text-xs">{formatAmount(b.owed, cur)}</b>
-                </span>
-              </li>
-            ))}
-          </ul>
-          {moves.length ? (
-            <ul aria-label="أقل التحويلات" className="mt-2 space-y-1">
-              {moves.slice(0, ROWS).map((m, i) => (
-                <li key={i} className="flex items-center gap-2 text-sm">
-                  <span className="min-w-0 truncate" translate="no">{name(m.fromParticipantId)}</span>
-                  <span aria-label="يحوّل إلى" role="img" className="deck-move shrink-0" />
-                  <span className="min-w-0 flex-1 truncate" translate="no">{name(m.toParticipantId)}</span>
-                  <b className="num">{formatMoney(m.amount, cur)}</b>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="mt-4 text-center text-sm font-semibold text-[#86e3b9]">الحساب متسوّي، ولا تحويل باقٍ.</p>
-          )}
-        </>
+        <p className="mt-4 text-center text-sm font-semibold text-[#86e3b9]">الحساب متسوّي، ولا تحويل باقٍ.</p>
       )}
-      <button type="button" onClick={onOpen} className="press relative mt-auto min-h-9 text-sm font-semibold text-white/85 underline underline-offset-4">
-        {moves.length > ROWS ? `كل التحويلات (${moves.length})` : "فتح الحدث"}
-      </button>
     </div>
   );
 }

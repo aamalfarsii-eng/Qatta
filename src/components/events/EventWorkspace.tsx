@@ -44,6 +44,7 @@ import { SubTabs } from "../FocusCard";
 import { myRole, seesAll, canLead, today } from "@/lib/project";
 import { Glyph, Icon, type IconName } from "../Icon";
 import { NavBar } from "../NavBar";
+import { guessCategory } from "@/lib/categoryGuess";
 import { amountDraft, takeQuickAdd } from "@/lib/quickAdd";
 
 type Tab = "work" | "budget" | "talk" | "people" | "qatta" | "import" | "planner" | "share" | "settings";
@@ -216,13 +217,13 @@ export function EventWorkspace({ taskFocus,startAtInvoices,onTaskSaved, openBill
   const openNew = (categoryKey?: CategoryKey, draft: ItemDraft = {}) =>
     setEditing({ draft: { ...draft, categoryKey: categoryKey ?? bundle.categories[0]?.key ?? "supplies", autoCategory: categoryKey == null && draft.categoryKey == null }, isNew: true });
 
-  const addManual = (amount: number | null) => openNew(undefined, { ...amountDraft(event, amount, today(), running), ...(running ? { dueDate: today() } : {}) });
+  const addManual = (amount: number | null, title = "") => openNew((title && guessCategory(title, bundle.categories)) || undefined, { ...amountDraft(event, amount, today(), running), ...(title ? { title } : {}), ...(running ? { dueDate: today() } : {}) });
   // إضافة بدأت من زر + في الصفحة الرئيسية: نكملها هنا مرة واحدة
   useEffect(() => {
     const q = takeQuickAdd(event.id);
     if (!q) return;
     if (ro) return notify(locked ? "هذا الشهر مقفل، فما نقدر نضيف فيه" : "صلاحيتك هنا مشاهدة فقط");
-    if (q.kind === "manual") addManual(q.amount);
+    if (q.kind === "manual") addManual(q.amount, q.title);
     else if (q.kind === "paste") setPasting(q.text);
     else openBills(q.files);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -471,7 +472,7 @@ export function EventWorkspace({ taskFocus,startAtInvoices,onTaskSaved, openBill
         title={monthly ? "إضافة مصروف للشهر" : running ? "إضافة دخل أو مصروف" : "إضافة مصروف"}
         currency={event.baseCurrency}
         onIncome={running ? (amount) => { setAdding(false); setIncomeForm({ date: today(), amount }); } : undefined}
-        onManual={(amount) => { setAdding(false); addManual(amount); }}
+        onManual={(amount, title) => { setAdding(false); addManual(amount, title); }}
         onFiles={(files) => { setAdding(false); openBills(files); }}
         onBills={() => { setAdding(false); openBills(); }}
         onPaste={(text) => { setAdding(false); setPasting(text); }}
