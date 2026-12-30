@@ -4,7 +4,7 @@ import { clearEarlyPhone, earlyPhone } from "@/lib/boot";
 import { firstLoginError, loginErrors, type LoginErrors, type LoginField } from "@/lib/loginErrors";
 import { recoveryRoute } from "@/lib/recovery";
 import { Mascot } from "@/components/art/Mascot";
-import { BrandSignature } from "@/components/brand/BrandMark";
+import { BrandWord } from "@/components/brand/BrandMark";
 import { useEffect, useRef, useState } from "react";
 import type { Profile } from "@/types/budget";
 import { COUNTRY_OPTIONS, DEFAULT_COUNTRY_CODE, formatPhoneDisplay, guessCountryCode, countryCodeOf, moreCountryOptions, isValidPhone, normalizePhone, phoneProblem, toLatinDigits } from "@/lib/phone";
@@ -131,7 +131,7 @@ export function PhoneLogin({ storage, onSignedIn, onRegistered, onDemo, initialM
       >
         <div className="login-intro">
         <h1 className="space-y-4">
-          <BrandSignature width={224} className="h-auto w-44 sm:w-56" priority />
+          <BrandWord size={64} />
           <span className="title-md block text-white">
             خطّط للميزانية، وقسّم المصاريف بالعدل.
           </span>

@@ -3199,6 +3199,21 @@ export const EN: Record<string, string> = {
   "ساعة التنبيه": "Alert time",
   "حفظ الموعد": "Save",
   "يوصلك أنت تنبيه بعدد اللي ما دفعوا، وتضغطه وتطلع لك رسائلهم جاهزة ترسلها من واتسابك. ويوقف لحاله إذا الكل دفع.": "You get an alert with how many people haven't paid. Tap it to find their messages ready to send from your WhatsApp. It stops by itself once everyone has paid.",
+  // هوية «سبج ونحاس»: كومة الأحداث، ورقة الإضافة، المظاريف، والخزينة
+  "سبج ونحاس": "Obsidian and copper", "أسود دافئ بلمسة نحاس ومرجان": "Warm black with copper and coral",
+  "سبج ونحاس في الوضع الداكن، وبحر في الفاتح": "Obsidian and copper in dark mode, Sea in light mode",
+  "لصق رسالة بنك": "Paste bank message", "مسح الفاتورة": "Scan bill", "مصروف في": "Expense in",
+  "المبلغ،": "Amount,", "امسح آخر رقم": "Delete last digit", "اصرف من مظروف": "Spend from an envelope",
+  "من المصروف كله": "Of all spending", "فئات المصروف": "Spending categories", "رجوع للبطاقة": "Back to card",
+  "تعذّر تحميل القطة. تحقق من الاتصال.": "Couldn't load the split. Check your connection.",
+  "راجع بيانات البنود قبل حساب القطة.": "Review the items before working out the split.",
+  "لا مصاريف مشتركة بعد، فلا أحد عليه شيء.": "No shared expenses yet, so nobody owes anything.",
+  "أقل التحويلات": "Fewest transfers", "يحوّل إلى": "pays", "نصيب كل واحد": "Each person's share",
+  "الحساب متسوّي، ولا تحويل باقٍ.": "All settled, no transfers left.",
+  "كل التحويلات ({0})": "All transfers ({0})", "فتح الحدث": "Open event",
+  "هذا الشهر مقفل، فما نقدر نضيف فيه": "This month is closed, so nothing can be added to it",
+  "صلاحيتك هنا مشاهدة فقط": "You have view-only access here",
+  "تجاوزت بـ": "Over by", "بلا سقف": "No cap", "خزينة الفائض": "Surplus treasury",
 };
 
 /** نصوص فيها أرقام أو أسماء متغيرة */

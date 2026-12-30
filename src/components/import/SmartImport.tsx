@@ -13,12 +13,14 @@ import { langHeaders } from "@/lib/i18n";
 import { getSupabase } from "@/lib/supabase";
 
 
-export function SmartImport({ event, onUse }: { event: BudgetEvent; onUse: (draft: ItemDraft) => void }) {
-  const [text, setText] = useState("");
+/** pasted: نص قرأناه من الحافظة. نستخرجه على الجهاز فورًا، ولا يُرسل لخادم إلا إذا ضغط «تحليل واستخراج» */
+export function SmartImport({ event, onUse, pasted = "" }: { event: Pick<BudgetEvent, "baseCurrency">; onUse: (draft: ItemDraft) => void; pasted?: string }) {
+  const [text, setText] = useState(pasted);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [warning, setWarning] = useState<string | null>(null);
-  const [result, setResult] = useState<ParsedExpense | null>(null);
+  const [found] = useState(() => { const r = pasted.trim() ? parseExpenseText(pasted) : null; return r?.amount != null ? r : null; });
+  const [warning, setWarning] = useState<string | null>(found ? "تم التحليل محلياً على الجهاز" : null);
+  const [result, setResult] = useState<ParsedExpense | null>(found);
 
   const analyze = async () => {
     setBusy(true);

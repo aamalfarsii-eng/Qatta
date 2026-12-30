@@ -24,6 +24,7 @@ export default function DemoPreview({ kind }: { kind: "home" | "bills" }) {
           <InHeader>
             <FocusCard
               title={formatMonth(monthKeyOf())}
+              moon={{ of: "demo", drops: groceries }}
               label="المتبقي الآن"
               value={money(4500 - groceries)}
               over={groceries > 4500}

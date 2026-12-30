@@ -44,6 +44,7 @@ import { SubTabs } from "../FocusCard";
 import { myRole, seesAll, canLead, today } from "@/lib/project";
 import { Glyph, Icon, type IconName } from "../Icon";
 import { NavBar } from "../NavBar";
+import { amountDraft, takeQuickAdd } from "@/lib/quickAdd";
 
 type Tab = "work" | "budget" | "talk" | "people" | "qatta" | "import" | "planner" | "share" | "settings";
 
@@ -154,9 +155,9 @@ export function EventWorkspace({ taskFocus,startAtInvoices,onTaskSaved, openBill
   const moneyTab = project && !limited && (running || (canLead(role!) && !viewOnlyAccess));
   const workTabs = moneyTab && (!running || workView === "phases" || hasBuild(full));
   // نموذج الدخل: سجل موجود أو جديد بتاريخ
-  const [incomeForm, setIncomeForm] = useState<{ item?: ExpenseItem; date?: string } | null>(null);
+  const [incomeForm, setIncomeForm] = useState<{ item?: ExpenseItem; date?: string; amount?: number | null } | null>(null);
   const [adding, setAdding] = useState(false);
-  const [pasting, setPasting] = useState(false);
+  const [pasting, setPasting] = useState<string | null>(null);
   const HEADER_KEYS: Tab[] = ["talk", "share", "settings"];
   const headerTabs = tabs.filter((t) => HEADER_KEYS.includes(t.key));
   const navTabs = tabs.filter((t) => !HEADER_KEYS.includes(t.key) && t.key !== "import");
@@ -215,6 +216,18 @@ export function EventWorkspace({ taskFocus,startAtInvoices,onTaskSaved, openBill
   const openNew = (categoryKey?: CategoryKey, draft: ItemDraft = {}) =>
     setEditing({ draft: { ...draft, categoryKey: categoryKey ?? bundle.categories[0]?.key ?? "supplies", autoCategory: categoryKey == null && draft.categoryKey == null }, isNew: true });
 
+  const addManual = (amount: number | null) => openNew(undefined, { ...amountDraft(event, amount, today(), running), ...(running ? { dueDate: today() } : {}) });
+  // إضافة بدأت من زر + في الصفحة الرئيسية: نكملها هنا مرة واحدة
+  useEffect(() => {
+    const q = takeQuickAdd(event.id);
+    if (!q) return;
+    if (ro) return notify(locked ? "هذا الشهر مقفل، فما نقدر نضيف فيه" : "صلاحيتك هنا مشاهدة فقط");
+    if (q.kind === "manual") addManual(q.amount);
+    else if (q.kind === "paste") setPasting(q.text);
+    else openBills(q.files);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [event.id]);
+
   // صورة إثبات التحويل: في السحابة تُرفع لحاوية الحدث الخاصة (يقرؤها أعضاؤه فقط)، ومحليًا تُحفظ صغيرة على الجهاز
   const proofs = useMemo(() => photoStore(storage.mode, full.event.id), [storage.mode, full.event.id]);
 
@@ -259,7 +272,7 @@ export function EventWorkspace({ taskFocus,startAtInvoices,onTaskSaved, openBill
 
       {/* الشريط ثابت أعلى الشاشة في الجوال والكمبيوتر */}
       {!limited && (
-        <VarianceBar onBack={onBack} away={headAway} running={running && !(tab === "work" && workView === "phases") ? netTotals(bundle) : undefined} totals={running ? computeTotals(build) : totals} currency={event.baseCurrency} contingencyPercent={event.contingencyPercent} className="rounded-b-[24px] shadow-[0_14px_30px_-22px_rgb(0_0_0/0.6)]" />
+        <VarianceBar onBack={onBack} away={headAway} running={running && !(tab === "work" && workView === "phases") ? netTotals(bundle) : undefined} totals={running ? computeTotals(build) : totals} currency={event.baseCurrency} contingencyPercent={event.contingencyPercent} of={`${event.id}${monthKey ?? ""}`} drops={bundle.items.length} className="overflow-hidden rounded-b-[24px] shadow-[0_14px_30px_-22px_rgb(0_0_0/0.6)]" />
       )}
 
       {limited && headAway && (
@@ -456,15 +469,16 @@ export function EventWorkspace({ taskFocus,startAtInvoices,onTaskSaved, openBill
         open={adding}
         onClose={() => setAdding(false)}
         title={monthly ? "إضافة مصروف للشهر" : running ? "إضافة دخل أو مصروف" : "إضافة مصروف"}
-        onIncome={running ? () => { setAdding(false); setIncomeForm({ date: today() }); } : undefined}
-        onManual={() => { setAdding(false); openNew(undefined, running ? { dueDate: today() } : {}); }}
+        currency={event.baseCurrency}
+        onIncome={running ? (amount) => { setAdding(false); setIncomeForm({ date: today(), amount }); } : undefined}
+        onManual={(amount) => { setAdding(false); addManual(amount); }}
         onFiles={(files) => { setAdding(false); openBills(files); }}
         onBills={() => { setAdding(false); openBills(); }}
-        onPaste={() => { setAdding(false); setPasting(true); }}
+        onPaste={(text) => { setAdding(false); setPasting(text); }}
       />
       <Sheet open={!!incomeForm} onClose={() => setIncomeForm(null)} title={incomeForm?.item ? "تعديل الدخل" : "دخل جديد"}>
         {incomeForm && (
-          <IncomeForm key={incomeForm.item?.id ?? "new"} event={event} participants={full.participants} meId={me?.id} initial={incomeForm.item} date={incomeForm.date}
+          <IncomeForm key={incomeForm.item?.id ?? "new"} event={event} participants={full.participants} meId={me?.id} initial={incomeForm.item} date={incomeForm.date} amount={incomeForm.amount}
             onSave={(item) => {
               const list = full.income ?? [];
               onFullChange({ ...full, income: list.some((i) => i.id === item.id) ? list.map((i) => (i.id === item.id ? item : i)) : [...list, item] });
@@ -478,8 +492,8 @@ export function EventWorkspace({ taskFocus,startAtInvoices,onTaskSaved, openBill
             } : undefined} />
         )}
       </Sheet>
-      <Sheet open={pasting} onClose={() => setPasting(false)} title="لصق رسالة أو حجز">
-        {pasting && <SmartImport event={event} onUse={(draft) => { setPasting(false); openNew(project ? bundle.categories[0]?.key : draft.categoryKey ?? "supplies", project ? { ...draft, categoryKey: undefined } : draft); }} />}
+      <Sheet open={pasting != null} onClose={() => setPasting(null)} title="لصق رسالة أو حجز">
+        {pasting != null && <SmartImport event={event} pasted={pasting} onUse={(draft) => { setPasting(null); openNew(project ? bundle.categories[0]?.key : draft.categoryKey ?? "supplies", project ? { ...draft, categoryKey: undefined } : draft); }} />}
       </Sheet>
 
       <Sheet open={moreOpen} onClose={() => setMoreOpen(false)} title="المزيد">

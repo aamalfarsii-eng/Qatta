@@ -318,7 +318,7 @@ export function PlanHome({
   if (loading)
     return (
       <>
-        <InHeader><FocusCard title={formatMonth(monthKey)} label="المتبقي الآن" value="…" pct={0} tiles={HOUSE_TILES.map((label) => ({ label, value: "…" }))} /></InHeader>
+        <InHeader><FocusCard moon={{ of: "wait", drops: 0 }} title={formatMonth(monthKey)} label="المتبقي الآن" value="…" pct={0} tiles={HOUSE_TILES.map((label) => ({ label, value: "…" }))} /></InHeader>
         <Card className="p-6 text-center text-sm text-ink-500">جارٍ تحميل مصروف البيت…</Card>
       </>
     );
@@ -326,7 +326,7 @@ export function PlanHome({
   if (!plan) {
     return (
       <>
-        <InHeader><FocusCard title={formatMonth(monthKey)} label="المتبقي الآن" value="—" pct={0} tiles={HOUSE_TILES.map((label) => ({ label, value: "—" }))} /></InHeader>
+        <InHeader><FocusCard moon={{ of: "wait", drops: 0 }} title={formatMonth(monthKey)} label="المتبقي الآن" value="—" pct={0} tiles={HOUSE_TILES.map((label) => ({ label, value: "—" }))} /></InHeader>
         <Card className="overflow-hidden">
           <EmptyState art={<Mascot mood="hello" size={150} className="mx-auto" />} title="مصروف البيت، شهراً بشهر">
             دخلك ومصاريفك الثابتة والمتغيرة، وكم تدّخر للطوارئ والاستثمار. وفي آخر الشهر يروح المتبقي للخزينة، وتشاركها عائلتك إذا حبيت.
@@ -420,6 +420,7 @@ export function PlanHome({
       <InHeader>
         <FocusCard
           title={formatMonth(monthKey)}
+          moon={{ of: plan.household.id + monthKey, drops: t.spent }}
           sub={
             <button type="button" onClick={() => setHousesOpen(true)} aria-haspopup="dialog" className="press relative inline-flex max-w-full items-center gap-1 rounded-full bg-white/10 px-3 py-0.5 text-xs font-semibold text-white after:absolute after:-inset-2.5 after:content-['']">
               <span translate="no" className="truncate">{plan.household.name}</span>

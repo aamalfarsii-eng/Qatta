@@ -1,6 +1,6 @@
 "use client";
 
-import { Mascot } from "@/components/art/Mascot";
+import { waterLevel } from "@/lib/water";
 import { useRef, useState } from "react";
 import type { MoneyTransfer, Pocket } from "@/types/plan";
 import { POCKET_KIND_LABELS } from "@/types/plan";
@@ -9,6 +9,7 @@ import { formatMonth } from "@/lib/monthly";
 import { AmountInput, Badge, Button, Card, Field, Segmented, Select, Sheet, TextInput, cx } from "../ui";
 import type { PlanCtx } from "./PlanHome";
 import { Glyph } from "../Icon";
+import { Tank } from "../visual/Tank";
 import { dateLocale } from "@/lib/i18n";
 
 const POCKET_ICON: Record<Pocket["kind"], string> = { treasury: "🪸", emergency: "🛟", investment: "🌱", custom: "🫙" };
@@ -30,14 +31,7 @@ export function PocketsView({ ctx }: { ctx: PlanCtx }) {
     <div className="space-y-4">
       {treasury && (
         <Card className="overflow-hidden">
-          <div className="flex items-center gap-4 p-4">
-            <Mascot mood="party" size={84} className="shrink-0" />
-            <div className="min-w-0">
-              <p className="text-xs font-semibold text-teal-700">الخزينة</p>
-              <p className="num font-display text-3xl font-bold text-teal-900">{money(pocketBalance(plan, treasury.id))}</p>
-              <p className="text-xs text-ink-500">متبقي كل شهر يتجمع هنا، ومنها تسد العجز أو تموّل حدث.</p>
-            </div>
-          </div>
+          <Treasury balance={pocketBalance(plan, treasury.id)} goal={treasury.goal} id={treasury.id} money={money} />
           <PocketActions ctx={ctx} pocket={treasury} onMove={setMove} onHistory={() => setOpen(open === treasury.id ? null : treasury.id)} historyOpen={open === treasury.id} />
           {open === treasury.id && <History ctx={ctx} pocket={treasury} />}
         </Card>
@@ -118,13 +112,29 @@ export function PocketsView({ ctx }: { ctx: PlanCtx }) {
   );
 }
 
+/** خزينة الفائض: بهدف يرتفع الماء بنسبته، وبلا هدف يقف في المنتصف لأن لا سقف نقيس عليه */
+function Treasury({ balance, goal, id, money }: { balance: number; goal: number | null; id: string; money: (v: number) => string }) {
+  const pct = goal ? (balance / goal) * 100 : balance > 0 ? 55 : 0;
+  return (
+    <div className="treasury grid place-items-center p-5 text-center">
+      <Tank level={waterLevel(pct, balance < 0, 0.08, 0.8)} over={balance < 0} of={id} drops={balance} />
+      <div className="relative">
+        <p className="text-sm font-semibold text-white/85">خزينة الفائض</p>
+        <p className="num text-4xl font-bold leading-tight">{money(balance)}</p>
+        {!!goal && <p className="text-xs text-white/85">الهدف <span className="num">{money(goal)}</span></p>}
+        <p className="mx-auto mt-1 max-w-[30ch] text-xs text-white/80">متبقي كل شهر يتجمع هنا، ومنها تسد العجز أو تموّل حدث.</p>
+      </div>
+    </div>
+  );
+}
+
 function Ring({ pct, icon }: { pct: number; icon: string }) {
   const r = 20;
   const c = 2 * Math.PI * r;
   return (
     <span className="relative grid size-14 shrink-0 place-items-center">
       <svg viewBox="0 0 48 48" className="absolute inset-0 -rotate-90" aria-hidden>
-        <circle cx="24" cy="24" r={r} fill="none" stroke="var(--color-teal-100)" strokeWidth="4" />
+        <circle cx="24" cy="24" r={r} fill="none" stroke="var(--ring-track, var(--color-teal-100))" strokeWidth="4" />
         <circle cx="24" cy="24" r={r} fill="none" stroke="var(--color-saffron-500)" strokeWidth="4" strokeLinecap="round" strokeDasharray={`${(pct / 100) * c} ${c}`} className="bar-fill" />
       </svg>
       <span className="text-xl" aria-hidden>

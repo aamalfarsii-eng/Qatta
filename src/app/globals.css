@@ -28,11 +28,10 @@
   --color-over-50: #fdf0ed;
   --color-save-600: #176742;
   --color-save-50: #eaf6ef;
-  /* خطوط المعرض: المسيري للعناوين (خط فني مستدير)، وIBM Plex Sans Arabic للنص (عرضه مضبوط فما يطلع برا المربعات)،
-     والأرقام بـ Readex Pro حتى تبقى المبالغ واضحة ومحاذية */
-  --font-sans: "IBM Plex Sans Arabic", "Readex Pro Variable", "Noto Sans Arabic", "Segoe UI", Tahoma, system-ui, sans-serif;
-  --font-display: "El Messiri Variable", "IBM Plex Sans Arabic", "Noto Kufi Arabic", system-ui, sans-serif;
-  --font-num: "Readex Pro Variable", "Noto Sans Arabic", system-ui, sans-serif;
+  /* خط واحد للتطبيق كله. الأرقام المالية بعرض ثابت (tabular-nums في .num) */
+  --font-sans: "IBM Plex Sans Arabic", "Noto Sans Arabic", "Segoe UI", Tahoma, system-ui, sans-serif;
+  --font-display: "IBM Plex Sans Arabic", "Noto Kufi Arabic", system-ui, sans-serif;
+  --font-num: "IBM Plex Sans Arabic", "Noto Sans Arabic", system-ui, sans-serif;
 
   /* سلّم أحجام واحد بنسبة متدرجة: 2xs شارات · xs تسميات · sm نص ثانوي · base نص · lg-4xl عناوين */
   --text-2xs: 0.75rem;
@@ -340,7 +339,7 @@ body::before {
   *, *::before, *::after { animation-duration: 1ms !important; animation-delay: 0ms !important; transition-duration: 1ms !important; }
 }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .nav-float .nav-glass { background: var(--hero-3); }
+  .nav-glass { background: #0f121a; }
   .glass { background: rgb(var(--surface-rgb) / 0.96); }
 }
 
@@ -399,7 +398,6 @@ body::before {
 .event-head .head-muted { color: var(--head-muted); }
 .event-head .head-accent { color: #f0a08e; }
 .event-head .head-title { font-family: var(--font-display); font-weight: 600; letter-spacing: 0; }
-.event-head .num { font-family: "Reem Kufi Variable", var(--font-num); }
 /* ما انتهى أو انقفل أو انْدفع يهدأ للرمادي، والفعّال يبقى واضح. يرجع لونه عند المرور أو التعديل */
 .is-done .num { color: var(--color-ink-500) !important; opacity: 0.75; }
 /* ألوان الأرقام مثل الأسهم: أخضر ضمن الخطة أو لك، أحمر تجاوز أو عليك */
@@ -678,39 +676,6 @@ h1, h2, h3, h4, p, li, figcaption { text-wrap: pretty; }
 [data-theme="lavender"] { --nav-glow: #cdb4ff; --nav-orb: #6d4cb5; }
 [data-theme="coffee"] { --nav-glow: #f3cf98; --nav-orb: #8f5f36; }
 
-.nav-float { padding-bottom: max(env(safe-area-inset-bottom), 0.75rem); }
-.nav-glass, .nav-edge, .nav-shadow { position: absolute; inset: 0; pointer-events: none; }
-/* الشكل نفسه (clip-path) يأتي من NavBar مع كل حركة */
-.nav-glass {
-  border-radius: 28px;
-  background:
-    linear-gradient(180deg, rgb(255 255 255 / 0.1), rgb(255 255 255 / 0) 45%, rgb(255 255 255 / 0.05)),
-    color-mix(in srgb, var(--hero-3) 86%, transparent);
-  -webkit-backdrop-filter: blur(18px) saturate(170%);
-  backdrop-filter: blur(18px) saturate(170%);
-}
-/* الظل تحت الشريط فقط، ثابت لا يعاد رسمه مع الحركة */
-.nav-shadow { top: 6px; border-radius: 28px; box-shadow: 0 16px 28px -10px rgb(6 18 38 / 0.55); }
-.nav-edge { overflow: visible; }
-.nav-orb {
-  position: absolute; left: -22px; top: -22px; width: 44px; height: 44px; border-radius: 999px; pointer-events: none;
-  background: radial-gradient(circle at 50% 22%, color-mix(in srgb, var(--nav-orb) 72%, var(--nav-glow)), var(--nav-orb) 58%, color-mix(in srgb, var(--nav-orb) 68%, #000));
-  box-shadow:
-    inset 0 0 0 1px color-mix(in srgb, var(--nav-glow) 55%, transparent),
-    inset 0 1px 1px rgb(255 255 255 / 0.35),
-    0 0 20px -2px color-mix(in srgb, var(--nav-glow) 60%, transparent),
-    0 6px 14px -6px rgb(6 18 38 / 0.6);
-}
-.nav-item { position: relative; color: rgb(255 255 255 / 0.8); transition: color 200ms ease; }
-.nav-item > * { position: relative; }
-.nav-item .ico { transition: transform 460ms var(--glide); }
-.nav-item.is-on { color: #fff; }
-/* الأيقونة تطلع داخل الكرة، ومساحة اللمس تطلع معها */
-.nav-item.is-on .ico { transform: translateY(-23px); }
-.nav-item.is-on::before { content: ""; position: absolute; inset: -22px 0 0; }
-.nav-item:focus-visible, .glass-tab:focus-visible { outline: 2px solid var(--nav-glow); outline-offset: -3px; border-radius: 18px; }
-@media (hover: hover) { .nav-item:not(.is-on):hover { color: var(--nav-glow); } }
-
 .glass-tabs {
   position: relative; display: flex; overflow: hidden; border-radius: 20px;
   background:
@@ -731,16 +696,11 @@ h1, h2, h3, h4, p, li, figcaption { text-wrap: pretty; }
   background: linear-gradient(180deg, color-mix(in srgb, var(--nav-glow) 52%, transparent), transparent 94%);
   clip-path: polygon(29% 0, 71% 0, 100% 100%, 0 100%);
 }
-@media (prefers-reduced-motion: reduce) { .nav-item .ico, .glass-tabs-beam { transition: none; } }
+.glass-tab:focus-visible { outline: 2px solid var(--nav-glow); outline-offset: -3px; border-radius: 18px; }
+@media (prefers-reduced-motion: reduce) { .glass-tabs-beam { transition: none; } }
 
-.nav-add {
-  position: relative;
-  color: var(--hero-3);
-  background: radial-gradient(120% 120% at 30% 20%, color-mix(in srgb, var(--color-saffron-500) 55%, #fff), var(--color-saffron-500) 55%, color-mix(in srgb, var(--color-saffron-500) 82%, #000));
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.55), 0 10px 22px -8px color-mix(in srgb, var(--color-saffron-500) 80%, transparent);
-}
 /* مسافة تحت المحتوى بقدر الشريط، فآخر بطاقة وأزرارها تبان كاملة */
-.pb-nav { padding-bottom: calc(max(env(safe-area-inset-bottom), 0.75rem) + 7rem); }
+.pb-nav { padding-bottom: calc(env(safe-area-inset-bottom) + 7rem); }
 
 .no-scrollbar { scrollbar-width: none; }
 .no-scrollbar::-webkit-scrollbar { display: none; }
@@ -963,22 +923,23 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { box-shadow: 
 [data-theme="night"] .hero-main[data-scene="home"] { --scene-1: #17594f; --scene-2: #0a2226; --scene-3: #040c0e; }
 
 /* الشعار ينكتب بالنور: نقطة ضوء تمشي على الحروف مرة عند فتح القسم، ثم لمعة هادئة كل حين */
-.ink { position: relative; display: block; width: 132px; height: 44px; }
+.brand-word { position: relative; display: inline-block; font-family: var(--font-sans); font-weight: 700; line-height: 1.5; letter-spacing: 0; color: #fff6e3; white-space: nowrap; }
+/* كسرة الحاء المرجانية، من الشعار الأصلي */
+.brand-word::after { content: ""; position: absolute; right: 0.36em; bottom: 0.02em; width: 0.26em; height: 0.085em; border-radius: 0.03em; background: #f0714f; transform: rotate(-24deg); }
+.ink { position: relative; display: block; width: max-content; }
 .ink-word { display: block; filter: drop-shadow(0 0 7px color-mix(in srgb, var(--nav-glow) 60%, transparent)); animation: ink-write 2.1s linear both; }
-.ink-word img { display: block; width: 132px; height: 44px; }
-@keyframes ink-write { from { clip-path: inset(-30% 0 -30% 100%); } to { clip-path: inset(-30% -10% -30% -10%); } }
-.ink-box { position: absolute; top: 0; left: 0; width: 236px; height: 80px; transform: scale(0.559); transform-origin: 0 0; pointer-events: none; }
-.ink-pen { position: absolute; top: -7px; left: -7px; width: 14px; height: 14px; border-radius: 50%; background: #eafff8; box-shadow: 0 0 12px 5px var(--nav-glow), 0 0 34px 12px color-mix(in srgb, var(--nav-glow) 40%, transparent); opacity: 0; animation: ink-pen 2.3s linear; }
-@keyframes ink-pen { 0% { transform: translate(236px, 6px); opacity: 1; } 13% { transform: translate(204px, 26px); } 23% { transform: translate(180px, 60px); } 33% { transform: translate(157px, 34px); } 46% { transform: translate(126px, 46px); } 59% { transform: translate(94px, 40px); } 67% { transform: translate(74px, 62px); } 79% { transform: translate(45px, 24px); } 92% { transform: translate(4px, 50px); opacity: 1; } 100% { transform: translate(-14px, 40px); opacity: 0; } }
-.ink-shine { position: absolute; inset: 0; overflow: hidden; -webkit-mask: url(/hisaab-signature.png?v=4) center / 100% 100% no-repeat; mask: url(/hisaab-signature.png?v=4) center / 100% 100% no-repeat; }
-.ink-shine i { position: absolute; inset: 0 auto 0 0; width: 40px; background: linear-gradient(100deg, transparent, #fff, transparent); opacity: 0; animation: ink-shine 8s 2.6s ease-in-out infinite; }
-@keyframes ink-shine { 0% { transform: translateX(142px); opacity: 1; } 16% { transform: translateX(-50px); opacity: 1; } 17%, 100% { transform: translateX(-50px); opacity: 0; } }
+@keyframes ink-write { from { clip-path: inset(-30% 0 -30% 100%); } to { clip-path: inset(-30% -15% -30% -15%); } }
+.ink-pen { position: absolute; top: 50%; right: 0; width: 7px; height: 7px; margin: -3px -3px 0 0; border-radius: 50%; background: #fffaf0; box-shadow: 0 0 8px 3px var(--nav-glow), 0 0 22px 8px color-mix(in srgb, var(--nav-glow) 40%, transparent); opacity: 0; animation: ink-pen 2.3s linear; }
+@keyframes ink-pen { 0% { right: 0; transform: translateY(-8px); opacity: 1; } 16% { transform: translateY(8px); } 30% { transform: translateY(0); } 44% { transform: translateY(6px); } 58% { transform: translateY(-2px); } 72% { transform: translateY(8px); } 84% { transform: translateY(-9px); } 92% { right: 100%; transform: translateY(4px); opacity: 1; } 100% { right: 108%; transform: translateY(2px); opacity: 0; } }
+.ink-shine { position: absolute !important; inset: 0; color: transparent; background: linear-gradient(100deg, transparent 42%, #fff 50%, transparent 58%) no-repeat 0 0 / 300% 100%; -webkit-background-clip: text; background-clip: text; opacity: 0; animation: ink-shine 8s 2.6s ease-in-out infinite; }
+.ink-shine::after { content: none; }
+@keyframes ink-shine { 0% { background-position: 0 0; opacity: 1; } 16% { background-position: 100% 0; opacity: 1; } 17%, 100% { background-position: 100% 0; opacity: 0; } }
 /* توهج ناعم بلون القسم خلف الشعار، بلا حواف */
 .ink-glow { position: absolute; z-index: -1; top: -70px; left: 50%; width: 340px; height: 230px; margin-left: -170px; pointer-events: none; background: radial-gradient(closest-side, rgb(255 255 255 / 0.17), transparent); animation: ink-breathe 7s ease-in-out infinite; }
 @keyframes ink-breathe { 50% { opacity: 0.55; } }
 @media (prefers-reduced-motion: reduce) {
   .hero-main { transition: none; }
-  .ink-word, .ink-pen, .ink-shine i, .ink-glow { animation: none !important; }
+  .ink-word, .ink-pen, .ink-shine, .ink-glow { animation: none !important; }
 }
 .aurora { position: absolute; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
 .aurora i { position: absolute; width: 70%; aspect-ratio: 1; border-radius: 50%; filter: blur(42px); opacity: 0.55; mix-blend-mode: screen; }
@@ -1050,8 +1011,6 @@ details[open] > summary .summary-chev { transform: translateY(2px) rotate(225deg
 /* قفل البصمة: لا يبان شي غير شاشة القفل */
 html.bio-locked body > *:not(.bio-lock) { visibility: hidden; }
 
-/* Avoid fetching separate display and numeral faces just for the login form. */
-.login-compact .title-md, .login-compact .num { font-family: var(--font-sans); }
 
 /* أول رسم: شاشة الدخول من HTML، أو شاشة الانتظار لمن له جلسة (ENTRY_BOOT) */
 html[data-boot="splash"] .boot-login, html:not([data-boot="splash"]) .boot-splash { display: none; }

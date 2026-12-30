@@ -1,6 +1,7 @@
 // الثيمات: تُحفظ في الجهاز وتُطبّق قبل أول رسم (انظر THEME_BOOT في layout)
 
 export const THEMES = [
+  { id: "obsidian", name: "سبج ونحاس", mood: "أسود دافئ بلمسة نحاس ومرجان", meta: "#0b0d12" },
   { id: "oasis", name: "واحة", mood: "فيروزي وزعفران، هدوء الواحة", meta: "#0c3a37" },
   { id: "night", name: "ليل الصحراء", mood: "داكن ومريح للعين في الليل", meta: "#0b1a20" },
   { id: "lavender", name: "خزامى", mood: "بنفسجي ناعم مع لمسة عسل", meta: "#34245c" },
@@ -10,19 +11,21 @@ export const THEMES = [
 
 export type ThemeId = (typeof THEMES)[number]["id"];
 
-export const THEME_KEY = "qatta:theme";
+// مفتاح جديد مع هوية «سبج ونحاس»: يبدأ الجميع بها، ومن أراد مظهره السابق يختاره من حسابي
+export const THEME_KEY = "qatta:theme2";
 
-/** الثيم الافتراضي لمن لم يختر ثيماً (يطابق :root في globals.css) */
-export const DEFAULT_THEME: ThemeId = "sea";
+/** الثيم الافتراضي لمن لم يختر ثيماً */
+export const DEFAULT_THEME: ThemeId = "obsidian";
 
-/** «تلقائي»: يتبع إعداد الجهاز، ليل الصحراء في الوضع الداكن والافتراضي في الفاتح */
+/** «تلقائي»: يتبع إعداد الجهاز، الهوية الداكنة في الوضع الداكن وبحر في الفاتح */
 export const AUTO_THEME = "auto";
-export const AUTO_DARK: ThemeId = "night";
+export const AUTO_DARK: ThemeId = "obsidian";
+export const AUTO_LIGHT: ThemeId = "sea";
 
 /** يُنفّذ في <head> قبل الرسم حتى لا يومض الثيم الافتراضي */
-export const THEME_BOOT = `(function(){try{var t=localStorage.getItem("${THEME_KEY}");var m=${JSON.stringify(
+export const THEME_BOOT = `(function(){document.documentElement.dataset.theme="${DEFAULT_THEME}";try{var t=localStorage.getItem("${THEME_KEY}");var m=${JSON.stringify(
   Object.fromEntries(THEMES.map((t) => [t.id, t.meta])),
-)};if(t==="${AUTO_THEME}"){t=matchMedia("(prefers-color-scheme: dark)").matches?"${AUTO_DARK}":"${DEFAULT_THEME}";}if(t&&m[t]){document.documentElement.dataset.theme=t;var x=document.querySelector('meta[name="theme-color"]');if(x)x.setAttribute("content",m[t]);}}catch(e){}})();`;
+)};if(t==="${AUTO_THEME}"){t=matchMedia("(prefers-color-scheme: dark)").matches?"${AUTO_DARK}":"${AUTO_LIGHT}";}if(!m[t])t="${DEFAULT_THEME}";document.documentElement.dataset.theme=t;var x=document.querySelector('meta[name="theme-color"]');if(x)x.setAttribute("content",m[t]);}catch(e){}})();`;
 
 /** الاختيار المحفوظ كما اختاره المستخدم، ومنه «تلقائي» */
 export function storedTheme(): ThemeId | typeof AUTO_THEME {
@@ -38,7 +41,7 @@ export function storedTheme(): ThemeId | typeof AUTO_THEME {
 
 /** تفعيل «تلقائي»: يطبّق الثيم المناسب الآن ويتابع تغيّر إعداد الجهاز */
 export function applyAutoTheme(origin?: { x: number; y: number }): void {
-  const pick = () => (window.matchMedia("(prefers-color-scheme: dark)").matches ? AUTO_DARK : DEFAULT_THEME);
+  const pick = () => (window.matchMedia("(prefers-color-scheme: dark)").matches ? AUTO_DARK : AUTO_LIGHT);
   applyTheme(pick(), origin, AUTO_THEME);
 }
 

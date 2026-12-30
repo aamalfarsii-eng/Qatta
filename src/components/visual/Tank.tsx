@@ -1,0 +1,245 @@
+"use client";
+
+import { useEffect, useRef } from "react";
+import { isStill, makeSurface, splash, stepSurface } from "@/lib/water";
+import { cx } from "../ui";
+import { reducedMotion } from "../motion";
+
+const COLS = 56;
+/** إيقاع الموج الهادئ. اللمس والعملة يرفعانه لإيقاع الشاشة حتى يسكن السطح */
+const IDLE_MS = 48;
+
+interface Coin { x: number; y: number; vy: number; spin: number; wet: number }
+
+/**
+ * ماء تفاعلي يملأ العنصر الذي يحويه: يتموّج من نقطة اللمس، ويحمرّ عند التجاوز، وتسقط فيه عملة كلما زاد `drops`.
+ * يقف الرسم تمامًا إذا خرج عن الشاشة أو اختفت الصفحة، ومع «تقليل الحركة» يُرسم مرة واحدة ساكنًا.
+ * زخرفة فقط: الأرقام مكتوبة فوقه، فهو مخفي عن قارئ الشاشة.
+ */
+export function Tank({ level, over = false, drops, of, className }: {
+  /** ارتفاع الماء بين 0 و1 */
+  level: number;
+  over?: boolean;
+  /** عدد المصاريف: زيادته تسقط عملة */
+  drops?: number;
+  /** ما الذي يعرضه الخزان (معرّف الحدث أو الشهر). تغيّره لا يُحسب إضافة */
+  of?: string;
+  className?: string;
+}) {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const want = useRef({ level, over });
+  const wake = useRef<() => void>(() => undefined);
+  const drop = useRef<() => void>(() => undefined);
+
+  useEffect(() => {
+    want.current = { level, over };
+    wake.current();
+  }, [level, over]);
+
+  const seen = useRef({ of, drops });
+  useEffect(() => {
+    const was = seen.current;
+    seen.current = { of, drops };
+    if (was.of !== of || was.drops == null || drops == null || drops <= was.drops) return;
+    // ننتظر نزول ورقة الإضافة حتى تُرى العملة
+    const t = window.setTimeout(() => drop.current(), 420);
+    return () => window.clearTimeout(t);
+  }, [of, drops]);
+
+  useEffect(() => {
+    const el = canvas.current;
+    const host = el?.parentElement;
+    const g = el?.getContext("2d");
+    if (!el || !host || !g) return;
+    const still = reducedMotion();
+    const s = makeSurface(COLS);
+    const coins: Coin[] = [];
+    let w = 0, h = 0, frame = 0, timer = 0, last = 0, clock = 0;
+    let shown = still, visible = true;
+    let lv = want.current.level, warn = want.current.over ? 1 : 0;
+    let rgb = "229 169 92", bad = "248 113 113", crest = "255 226 180";
+
+    const colors = () => {
+      const c = getComputedStyle(el);
+      rgb = c.getPropertyValue("--water").trim() || rgb;
+      bad = c.getPropertyValue("--water-warn").trim() || bad;
+      crest = c.getPropertyValue("--water-crest").trim() || crest;
+    };
+    const wave = (i: number) => (still ? 0 : Math.sin(clock * 0.9 + i * 0.21) * 1.5 + Math.sin(clock * 0.55 - i * 0.13) * 1.2);
+    const topAt = (i: number, lag = 0) => h * (1 - lv) + s.y[i] * (1 - lag) + (lag ? Math.sin(clock * 0.7 + i * 0.17 + 2) * (still ? 0 : 2) - 4 : wave(i));
+
+    const line = (lag: number) => {
+      g.beginPath();
+      g.moveTo(0, topAt(0, lag));
+      const dx = w / (COLS - 1);
+      for (let i = 1; i < COLS; i++) {
+        const x = (i - 0.5) * dx;
+        g.quadraticCurveTo((i - 1) * dx, topAt(i - 1, lag), x, (topAt(i - 1, lag) + topAt(i, lag)) / 2);
+      }
+      g.lineTo(w, topAt(COLS - 1, lag));
+    };
+    const body = (tone: string, a: number) => {
+      if (a <= 0.01) return;
+      g.globalAlpha = a;
+      const top = h * (1 - lv);
+      for (const lag of [0.6, 0]) {
+        const fill = g.createLinearGradient(0, top - 6, 0, h);
+        fill.addColorStop(0, `rgb(${tone} / ${lag ? 0.16 : 0.34})`);
+        fill.addColorStop(1, `rgb(${tone} / ${lag ? 0.04 : 0.09})`);
+        line(lag);
+        g.lineTo(w, h);
+        g.lineTo(0, h);
+        g.closePath();
+        g.fillStyle = fill;
+        g.fill();
+      }
+      g.globalAlpha = 1;
+    };
+    const paintCoin = (c: Coin) => {
+      const r = 11, k = Math.max(0.12, Math.abs(Math.cos(c.spin)));
+      g.save();
+      g.globalAlpha = 1 - c.wet;
+      g.translate(c.x * w, c.y);
+      g.scale(k, 1);
+      const gold = g.createLinearGradient(-r, -r, r, r);
+      gold.addColorStop(0, "#ffe2b0");
+      gold.addColorStop(0.5, "#e5a95c");
+      gold.addColorStop(1, "#9a6526");
+      g.fillStyle = gold;
+      g.beginPath();
+      g.arc(0, 0, r, 0, Math.PI * 2);
+      g.fill();
+      g.strokeStyle = "rgb(90 52 12 / 0.55)";
+      g.lineWidth = 1.4;
+      g.beginPath();
+      g.arc(0, 0, r - 3.2, 0, Math.PI * 2);
+      g.stroke();
+      g.restore();
+    };
+    const paint = () => {
+      if (!w || !h) return;
+      g.clearRect(0, 0, w, h);
+      for (const c of coins) paintCoin(c);
+      body(rgb, 1 - warn);
+      body(bad, warn);
+      line(0);
+      g.strokeStyle = `rgb(${warn > 0.5 ? bad : crest} / 0.6)`;
+      g.lineWidth = 1.25;
+      g.stroke();
+    };
+    const step = () => {
+      stepSurface(s);
+      const to = want.current;
+      lv += (to.level - lv) * 0.06;
+      warn += ((to.over ? 1 : 0) - warn) * 0.07;
+      for (let i = coins.length - 1; i >= 0; i--) {
+        const c = coins[i];
+        const surface = h * (1 - lv);
+        const under = c.y > surface;
+        c.vy = under ? c.vy * 0.86 + 0.09 : c.vy + 0.42;
+        const before = c.y;
+        c.y += c.vy;
+        c.spin += under ? 0.05 : 0.2;
+        if (before <= surface && c.y > surface) splash(s, c.x, 7, 2.4);
+        if (under) c.wet += 0.018;
+        if (c.wet >= 1 || c.y > h + 14) coins.splice(i, 1);
+      }
+    };
+    const busy = () => coins.length > 0 || !isStill(s) || Math.abs(want.current.level - lv) > 0.002 || Math.abs((want.current.over ? 1 : 0) - warn) > 0.02;
+    const stop = () => {
+      cancelAnimationFrame(frame);
+      window.clearTimeout(timer);
+      frame = timer = 0;
+    };
+    const tick = (t: number) => {
+      frame = 0;
+      // نفس السرعة على شاشات 60 و120، وفي الإيقاع الهادئ
+      const steps = last ? Math.max(1, Math.min(4, Math.round((t - last) / 16.7))) : 1;
+      clock += last ? Math.min(t - last, 64) / 1000 : 0;
+      last = t;
+      for (let i = 0; i < steps; i++) step();
+      paint();
+      next();
+    };
+    const next = () => {
+      if (frame || timer || still || !shown || !visible) return;
+      if (busy()) frame = requestAnimationFrame(tick);
+      else timer = window.setTimeout(() => { timer = 0; frame = requestAnimationFrame(tick); }, IDLE_MS);
+    };
+    const start = () => {
+      if (still) {
+        lv = want.current.level;
+        warn = want.current.over ? 1 : 0;
+        return paint();
+      }
+      if (timer) { window.clearTimeout(timer); timer = 0; }
+      next();
+    };
+    wake.current = start;
+    drop.current = () => {
+      if (still || !shown || !visible) return;
+      coins.push({ x: 0.3 + Math.random() * 0.4, y: -12, vy: 0.6, spin: Math.random() * 3, wet: 0 });
+      start();
+    };
+
+    const fit = () => {
+      const r = host.getBoundingClientRect();
+      // أبعاد التخطيط لا أبعاد ما بعد الدوران والتصغير
+      w = host.clientWidth || r.width;
+      h = host.clientHeight || r.height;
+      const d = Math.min(window.devicePixelRatio || 1, 2);
+      el.width = Math.round(w * d);
+      el.height = Math.round(h * d);
+      g.setTransform(d, 0, 0, d, 0, 0);
+      paint();
+    };
+    let lastX = -1;
+    const touch = (e: PointerEvent, force: number) => {
+      if (still) return;
+      const r = host.getBoundingClientRect();
+      if (!r.width) return;
+      splash(s, (e.clientX - r.left) / r.width, force);
+      start();
+    };
+    const onDown = (e: PointerEvent) => { lastX = e.clientX; touch(e, 5.5); };
+    const onMove = (e: PointerEvent) => {
+      if (Math.abs(e.clientX - lastX) < 14) return;
+      lastX = e.clientX;
+      touch(e, e.pointerType === "mouse" ? 0.9 : 2);
+    };
+    const onHide = () => {
+      visible = !document.hidden;
+      last = 0;
+      if (visible) start();
+      else stop();
+    };
+    colors();
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(host);
+    const io = new IntersectionObserver(([x]) => {
+      shown = x.isIntersecting;
+      last = 0;
+      if (shown) start();
+      else stop();
+    });
+    io.observe(el);
+    const mo = new MutationObserver(() => { colors(); paint(); });
+    mo.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+    host.addEventListener("pointerdown", onDown, { passive: true });
+    host.addEventListener("pointermove", onMove, { passive: true });
+    document.addEventListener("visibilitychange", onHide);
+    return () => {
+      stop();
+      ro.disconnect();
+      io.disconnect();
+      mo.disconnect();
+      host.removeEventListener("pointerdown", onDown);
+      host.removeEventListener("pointermove", onMove);
+      document.removeEventListener("visibilitychange", onHide);
+      wake.current = drop.current = () => undefined;
+    };
+  }, []);
+
+  return <canvas ref={canvas} aria-hidden className={cx("tank", className)} />;
+}

@@ -30,6 +30,9 @@ import { FeedbackForm } from "../talk/FeedbackForm";
 import { Glyph, Icon, IconChip } from "../Icon";
 import { GlassTabs } from "../GlassTabs";
 import { NavBar } from "../NavBar";
+import { AddChooser } from "./AddChooser";
+import { EventDeck } from "./EventDeck";
+import { startQuickAdd, type QuickStart } from "@/lib/quickAdd";
 import { Chevron, FocusCard, HeaderSlot, SubTabs } from "../FocusCard";
 import { toLatinDigits } from "@/lib/phone";
 import type { OtpAuth } from "@/lib/storage";
@@ -207,6 +210,15 @@ export function EventsDashboard({ openBills,
   );
   // فواتير المشروع الظاهر في البطاقة، في سطرها تحت القائمة
   const billsOf = projects && !loading && openProjectBills && pool[at] && !pool[at].projectStats?.restricted ? pool[at] : null;
+  // زر + يضيف مصروفًا للعنصر الظاهر، أو ينشئ جديدًا إن لم يوجد
+  const addTo = showList && !loading && !failed && pool[at] && !pool[at].projectStats?.restricted ? pool[at] : null;
+  const [quick, setQuick] = useState(false);
+  const addInto = (q: DistributiveOmit<QuickStart, "eventId">) => {
+    if (!addTo) return;
+    setQuick(false);
+    startQuickAdd({ ...q, eventId: addTo.id });
+    openOne(addTo.id);
+  };
   const title = isHome ? "الشهري" : projects ? "المشاريع" : "الأحداث";
 
   return (
@@ -214,23 +226,23 @@ export function EventsDashboard({ openBills,
       <header data-scene={isHome ? "home" : projects ? "projects" : "events"} className="hero-live hero-main relative overflow-hidden rounded-b-[32px] pb-3 text-white">
         <span aria-hidden className="aurora"><i /><i /><i /></span>
         <h1 className="sr-only">{title}</h1>
-        {/* الشعار نجم الرأس وحده، ينكتب بالنور كلما فُتح القسم، وزر واحد في كل جهة. اسم القسم ظاهر في الشريط السفلي */}
+        {/* الشعار ثابت أول السطر، ينكتب بالنور كلما فُتح القسم، والزران آخره. اسم القسم ظاهر في الشريط السفلي */}
         <div className="safe-top relative">
           <span aria-hidden className="ink-glow" />
-          <div className="grid grid-cols-[1fr_auto_1fr] items-center px-5 pb-1 pt-3">
-            <button type="button" aria-label="فواتيري" title="فواتيري" onClick={() => { openBills(); window.scrollTo(0, 0); }} className="press relative grid size-9 place-items-center justify-self-start rounded-full bg-white/10 shadow-[inset_0_1px_0_rgb(255_255_255/0.18)] after:absolute after:-inset-1 after:content-[''] hover:bg-white/20">
-              <Icon name="receipt" size={18} />
-            </button>
+          <div className="flex h-14 items-center justify-between px-5 pt-1.5">
             <LightLogo key={section} />
-            <div className="justify-self-end">
+            <div className="flex items-center gap-2.5">
+              <button type="button" aria-label="فواتيري" title="فواتيري" onClick={() => { openBills(); window.scrollTo(0, 0); }} className="press relative grid size-9 place-items-center rounded-full bg-white/10 shadow-[inset_0_1px_0_rgb(255_255_255/0.18)] after:absolute after:-inset-1 after:content-[''] hover:bg-white/20">
+                <Icon name="receipt" size={18} />
+              </button>
               {mode === "cloud" && <NotificationsBell userId={profile.id} onOpenEvent={onOpen} />}
             </div>
           </div>
         </div>
-        {isHome && !shared && <div ref={setSlot} className="min-h-[264px]" />}
+        {isHome && !shared && <div ref={setSlot} className="stage" />}
         {showList && loading && <FocusCard title="…" label="المتبقي من الميزانية" value="…" pct={0} tiles={FOCUS_TILES.map((label) => ({ label, value: "…" }))} />}
         {showList && !loading && pool.length > 0 && (
-          <EventFocus e={pool[at]} today={today} place={{ at, of: pool.length }} onOpen={() => openOne(pool[at].id)} onStep={pool.length > 1 ? step : undefined} />
+          <EventFocus pool={pool} load={loadBundle} e={pool[at]} today={today} place={{ at, of: pool.length }} onOpen={() => openOne(pool[at].id)} onStep={pool.length > 1 ? step : undefined} />
         )}
         {showList && !loading && !failed && !pool.length && visibleEvents.length > 0 && (
           <FocusCard title={TAB_EMPTY[listKind][tab].title} label={projects && tab === "second" ? "صافي هذا الشهر" : "المتبقي من الميزانية"} value="—" pct={0} tiles={(projects && tab === "second" ? RUN_TILES : FOCUS_TILES).map((label) => ({ label, value: "—" }))} />
@@ -337,10 +349,25 @@ export function EventsDashboard({ openBills,
           { key: "account", label: "حسابي", icon: "user", active: !!account, onClick: () => setAccount("menu") },
         ]}
         add={{
-          label: showList ? NEW_LABEL[listKind] : "إضافة لمصروف البيت",
+          label: showList ? (addTo ? "إضافة" : NEW_LABEL[listKind]) : "إضافة لمصروف البيت",
           // داخل مصروف البيت: الزر يضيف سطرًا للشهر نفسه، لا حدثًا أو مشروعًا جديدًا
-          onClick: () => (showList ? setCreating(listKind) : mode === "cloud" && !demoMode() ? window.dispatchEvent(new Event(PLAN_ADD_EVENT)) : setCreating("pick")),
+          onClick: () => (showList ? (addTo ? setQuick(true) : setCreating(listKind)) : mode === "cloud" && !demoMode() ? window.dispatchEvent(new Event(PLAN_ADD_EVENT)) : setCreating("pick")),
         }}
+      />
+
+      {/* المصروف يُضاف في العنصر الظاهر في البطاقة. نفتحه ونكمل فيه بنفس نماذجه وحفظه */}
+      <AddChooser
+        open={quick && !!addTo}
+        onClose={() => setQuick(false)}
+        title="إضافة"
+        currency={addTo?.baseCurrency ?? homeCurrency()}
+        into={addTo?.name}
+        newLabel={NEW_LABEL[listKind]}
+        onNew={() => { setQuick(false); setCreating(listKind); }}
+        onManual={(amount) => addInto({ kind: "manual", amount })}
+        onPaste={(text) => addInto({ kind: "paste", text })}
+        onFiles={(files) => addInto({ kind: "bills", files })}
+        onBills={() => addInto({ kind: "bills" })}
       />
 
       <Sheet open={!!actionsFor} onClose={() => setActionsFor(null)} title={actionsFor?.name ?? ""}>
@@ -471,7 +498,7 @@ const RUN_TILES = ["دخل الشهر", "مصاريف الشهر", "الصافي
 const FOCUS_TILES = ["الميزانية", "المصروف", "المشاركون"];
 
 /** البطاقة العلوية لحدث أو مشروع أو مصروف مشترك واحد */
-function EventFocus({ e, today, place, onOpen, onStep }: { e: EventSummary; today: string; place: { at: number; of: number }; onOpen: () => void; onStep?: (by: number) => void }) {
+function EventFocus({ e, pool, load, today, place, onOpen, onStep }: { pool: EventSummary[]; load?: (id: string) => Promise<EventBundle | null>; e: EventSummary; today: string; place: { at: number; of: number }; onOpen: () => void; onStep?: (by: number) => void }) {
   const when = e.archivedAt ? "منتهٍ" : e.type === "monthly" ? "آخر شهر" : whenLabel(e, today);
   const st = e.projectStats;
   const run = e.running;
@@ -495,18 +522,12 @@ function EventFocus({ e, today, place, onOpen, onStep }: { e: EventSummary; toda
     prevLabel: "السابق",
     nextLabel: "التالي",
     place,
+    ...(st || run ? { beacon: st?.progress ?? 100 } : {}),
   };
   // من لا يرى المبالغ يرى إنجاز مهامه فقط
   if (st?.restricted)
     return <FocusCard {...common} label="إنجاز مهامي" value={`${st.progress}٪`} pct={st.progress} tiles={[{ label: "مهامي", value: st.mine.length }, { label: "متأخرة", value: st.late }, { label: "بانتظار الاعتماد", value: st.review }]} />;
-  return (
-    <FocusCard
-      {...common}
-      label={label}
-      value={shown}
-      over={f.kind === "over"}
-      pct={f.pct}
-      tiles={run ? [
+  const tiles = run ? [
         { label: "دخل الشهر", value: amount(run.income) },
         { label: "مصاريف الشهر", value: amount(run.expenses) },
         { label: "الصافي الكلي", value: <bdi dir="ltr">{amount(run.totalNet)}</bdi> },
@@ -514,9 +535,10 @@ function EventFocus({ e, today, place, onOpen, onStep }: { e: EventSummary; toda
         { label: FOCUS_TILES[0], value: e.plannedTotal > 0 ? amount(e.plannedTotal) : "—" },
         { label: FOCUS_TILES[1], value: amount(e.actualTotal) },
         st ? { label: "الإنجاز", value: `${st.progress}٪` } : { label: FOCUS_TILES[2], value: e.participantCount },
-      ]}
-    />
-  );
+      ];
+  if (e.type !== "project")
+    return <EventDeck pool={pool} at={place.at} load={load} onOpen={onOpen} onStep={onStep} face={{ title: common.title, sub: common.sub, label, value: shown, over: f.kind === "over", pct: f.pct, tiles }} />;
+  return <FocusCard {...common} label={label} value={shown} over={f.kind === "over"} pct={f.pct} tiles={tiles} />;
 }
 
 /** سطر القائمة: كل العناصر بنظرة، وما يحتاج انتباهك مكتوب في سطره، والضغط يفتحه */
@@ -586,6 +608,7 @@ function EventRow({ e, i, today, flags = [], onOpen, onMore, onDelete }: { e: Ev
   );
 }
 
+type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
 type MonthlyTab = "house" | "shared";
 type NewKind = "event" | "project" | "monthly";
 const NEW_LABEL: Record<NewKind, string> = { event: "حدث جديد", project: "مشروع جديد", monthly: "مصروف مشترك جديد" };

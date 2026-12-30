@@ -32,8 +32,8 @@ const BASE = {
   scope: "/",
   display: "standalone" as const,
   orientation: "portrait" as const,
-  background_color: "#112e52",
-  theme_color: "#112e52",
+  background_color: "#0b0d12",
+  theme_color: "#0b0d12",
   icons: ICONS,
   // يتيح للصفحة أن تعرف أن حسبة مثبتة على الجوال (getInstalledRelatedApps)، فعندها يعرض التطبيق المثبت الإشعارات لا كروم
   related_applications: ["/manifest.webmanifest", MANIFEST_EN_PATH].map((p) => ({ platform: "webapp", url: "https://qatta.allinlingo.com" + p })),

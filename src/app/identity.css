@@ -1,0 +1,207 @@
+/* ============================================================
+   هوية «سبج ونحاس»: أسود دافئ، زجاج، نحاس ومرجان.
+   الجزء الأول ألوان المظهر، ثم القطع المشتركة بين كل المظاهر:
+   الشريط السفلي، الماء، كومة الأحداث، المنارة، القمر، المظاريف، وورقة الإضافة.
+   ============================================================ */
+:root {
+  --add-1: color-mix(in srgb, var(--color-saffron-500) 78%, #fff); --add-2: var(--color-saffron-500);
+  --water: 116 200 240; --water-crest: 225 245 255; --water-warn: 248 113 113;
+}
+[data-theme="obsidian"] {
+  color-scheme: dark;
+  /* درجات teal ألوان نص وتمييز في الواجهة، فهي هنا نحاسية فاتحة */
+  --color-teal-50: #221b13; --color-teal-100: #eadfce; --color-teal-600: #d6974a; --color-teal-700: #e5a95c;
+  --color-teal-800: #edbf82; --color-teal-900: #f6dcb4; --color-teal-950: #05060a;
+  --color-saffron-100: #321a14; --color-saffron-500: #ff7e5f; --color-saffron-800: #ffb8a3;
+  --color-sand-50: #0b0d12; --color-sand-100: #1b1e26; --color-sand-200: #282c36; --color-sand-300: #3d424f;
+  --color-ink-900: #f3f4f6; --color-ink-700: #cdd1d9; --color-ink-500: #9ca3af;
+  --color-surface: #161920;
+  --color-over-50: #2f1517; --color-over-600: #f87171; --color-save-50: #0c2a20; --color-save-600: #34d399;
+  --hero-1: #3a2a1a; --hero-2: #15151a; --hero-3: #0b0d12;
+  --btn-1: #ff7e5f; --btn-2: #e85d3f;
+  --blob: #e5a95c;
+  --tint-a: #e5a95c; --tint-b: #e85d3f; --tint-c: #15171f;
+  --surface-rgb: 22 25 32;
+  --shade-rgb: 0 0 0;
+  --hairline: rgb(255 255 255 / 0.09);
+  --glow-healthy: #e5a95c;
+  --gold: #e5a95c;
+  --nav-glow: #e5a95c; --nav-orb: #8a5a22;
+  --add-1: #ff7e5f; --add-2: #e85d3f;
+  --ring-track: rgb(255 255 255 / 0.1);
+  --water: 52 211 153; --water-crest: 190 247 221;
+  --card: rgb(255 255 255 / 0.045);
+  --card-line: rgb(255 255 255 / 0.09);
+}
+[data-theme="oasis"] { --water: 90 210 190; }
+[data-theme="lavender"] { --water: 176 148 245; }
+[data-theme="coffee"] { --water: 224 170 120; --water-crest: 255 236 214; }
+
+[data-theme="obsidian"] body::before { background: radial-gradient(circle at 50% -10%, rgb(229 169 92 / 0.14), transparent 50%), #0b0d12; }
+/* الخلفية ضوء واحد ثابت: الطبقات المتحركة المضبّبة خلف بطاقات الزجاج تثقل الجوال */
+[data-theme="obsidian"] .gallery-wall { display: none; }
+
+/* البطاقات: زجاج 4.5٪ بحد 9٪. الضباب على البطاقة نفسها دون ما بداخلها من بطاقات */
+[data-theme="obsidian"] :is(.frame, .glass) { background: var(--card); border: 1px solid var(--card-line); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); box-shadow: 0 18px 30px -24px rgb(0 0 0 / 0.9); }
+[data-theme="obsidian"] :is(.frame, .glass) :is(.frame, .glass) { -webkit-backdrop-filter: none; backdrop-filter: none; }
+[data-theme="obsidian"] .glass.animate-sheet { background: rgb(18 20 27 / 0.97) !important; }
+/* حافة لون النوع خط قصير مضيء بدل حافة الكتاب */
+[data-theme="obsidian"] .spine { border-radius: 20px !important; box-shadow: none !important; }
+[data-theme="obsidian"] .spine::before { content: ""; position: absolute; inset-block: 16px; inset-inline-start: 0; width: 3px; border-radius: 3px; background: var(--spine); }
+[data-theme="obsidian"] .is-done.spine { --spine: var(--color-sand-300); }
+[data-theme="obsidian"] .ico-chip { background: rgb(229 169 92 / 0.1); color: #edbf82; box-shadow: inset 0 0 0 1px rgb(229 169 92 / 0.32); }
+
+/* المرجاني للفعل الأساسي. نصه داكن لأن الأبيض عليه ضعيف التباين */
+[data-theme="obsidian"] .btn-primary { background: linear-gradient(135deg, #ff7e5f, #e85d3f); color: #210c05; box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.28), 0 10px 22px -12px rgb(232 93 63 / 0.7); }
+[data-theme="obsidian"] .btn-primary:active { box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.2); }
+[data-theme="obsidian"] .fab-core { background: linear-gradient(135deg, #ffcf93, #e5a95c 55%, #b9793a); color: #1c1006; box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.4); }
+[data-theme="obsidian"] .bg-surface\/70.text-teal-900 { background: rgb(255 255 255 / 0.05); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.12); }
+/* خلفية تحمل نصًا أبيض تحتاج درجة غامقة، لأن teal هنا فاتح */
+[data-theme="obsidian"] :is(.bg-teal-700, .bg-teal-800, .bg-teal-900).text-white,
+[data-theme="obsidian"] .bill-book :is(button.main, button[aria-pressed="true"]) { background: #7d4f1d; }
+[data-theme="obsidian"] .bg-teal-900\/\[0\.07\] { background: rgb(255 255 255 / 0.09); }
+[data-theme="obsidian"] :is(.divide-teal-900\/\[0\.06\] > *, .border-teal-900\/\[0\.06\]) { border-color: rgb(255 255 255 / 0.07); }
+[data-theme="obsidian"] .hover\:bg-\[\#fbe2dc\]:hover { background: #3a1a1c; }
+/* مربعات كانت بيضاء دائمًا */
+[data-theme="obsidian"] :is(li, textarea, input, button, select).bg-white:not([class*="text-[#"]) { background: var(--color-sand-100); }
+[data-theme="obsidian"] span.bg-white:is(.text-teal-800, .text-teal-900) { background: rgb(229 169 92 / 0.12); }
+[data-theme="obsidian"] .event-head button.bg-white { background: #e5a95c; color: #1c1006; }
+[data-theme="obsidian"] .bubble-mine { box-shadow: inset 0 0 0 1px rgb(229 169 92 / 0.18); }
+[data-theme="obsidian"] .composer { box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.12); }
+[data-theme="obsidian"] .skeleton::after { background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.07), transparent); }
+[data-theme="obsidian"] .glass-tabs { background: rgb(255 255 255 / 0.045); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.09); }
+[data-theme="obsidian"] .bill-book :is(article, section, details, .bill-item) { background: var(--card); border-color: var(--card-line); }
+[data-theme="obsidian"] .bill-book .bill-compact { background: var(--card) !important; box-shadow: none; }
+[data-theme="obsidian"] .bill-count { background: rgb(255 255 255 / 0.1); }
+
+/* الرأس: نفس الأسود الدافئ في كل قسم، والفرق في القطعة التي داخله لا في لون الخلفية */
+[data-theme="obsidian"] .hero-main { --scene-1: #2b2017; --scene-2: #14141a; --scene-3: #0d0f15; border-bottom: 1px solid rgb(229 169 92 / 0.16); }
+[data-theme="obsidian"] .aurora i { opacity: 0.16; animation: none; }
+[data-theme="obsidian"] .aurora i:nth-child(n + 2) { display: none; }
+[data-theme="obsidian"] .ink-glow { display: none; }
+[data-theme="obsidian"] .event-head { --head-bg: #14151b; --head-ink: #f3f4f6; }
+[data-theme="obsidian"] .event-head .head-up { color: #34d399; }
+[data-theme="obsidian"] .event-head .head-accent { color: #ffb9b4; }
+[data-theme="obsidian"] .envelope[data-over] .text-over-600 { color: #ffc4bf; }
+[data-theme="obsidian"] .head-fill { background: linear-gradient(to left, #e5a95c, #34d399); }
+[data-theme="obsidian"][dir="ltr"] :is(.head-fill, .stage-fill) { background: linear-gradient(to right, #e5a95c, #34d399); }
+[data-theme="obsidian"] .head-fill-over { background: #f87171; }
+
+/* ---------- الرأس المشترك ---------- */
+.stage { min-height: 300px; }
+.stage-fill { background: var(--color-saffron-500); }
+[data-theme="obsidian"] .stage-fill { background: linear-gradient(to left, #e5a95c, #34d399); }
+.stage-over { background: #f87171; }
+.stage-warn { color: #ffd2d0; }
+.stage-dot-on { background: #fff; }
+[data-theme="obsidian"] .stage-dot-on { background: #e5a95c; }
+.stage-arrow { color: #fff; background: rgb(255 255 255 / 0.08); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.09); }
+.stage-arrow svg { width: 18px; height: 18px; }
+.tank { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: inherit; pointer-events: none; }
+
+/* ---------- الشريط السفلي ---------- */
+.nav-bar { position: fixed; left: 50%; bottom: calc(10px + env(safe-area-inset-bottom)); z-index: 40; width: min(440px, calc(100% - 20px)); transform: translateX(-50%); isolation: isolate; }
+.nav-glass {
+  position: absolute; inset: 0; z-index: -1; pointer-events: none; border-radius: 26px; border: 1px solid color-mix(in srgb, var(--nav-glow) 24%, transparent);
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.055), transparent 46%), rgb(15 18 26 / 0.92);
+  -webkit-backdrop-filter: blur(24px); backdrop-filter: blur(24px);
+  box-shadow: 0 18px 40px rgb(0 0 0 / 0.55);
+}
+/* الحد النحاسي: يلمع في الوسط ويخفت عند الزاويتين مع انحنائهما */
+.nav-glass::before {
+  content: ""; position: absolute; inset: -1px; border-radius: inherit; border: 1px solid color-mix(in srgb, var(--nav-glow) 75%, transparent); border-bottom: 0;
+  -webkit-mask: linear-gradient(#000, transparent 30px); mask: linear-gradient(#000, transparent 30px);
+}
+.nav-row { position: relative; display: flex; height: 64px; }
+.nav-item { position: relative; display: flex; min-width: 0; flex: 1 1 0; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding-top: 5px; color: rgb(255 255 255 / 0.66); transition: color 260ms ease; }
+.nav-item .ico { transition: transform 420ms var(--glide); }
+.nav-item.is-on { color: #fff; }
+.nav-item.is-on .ico { color: var(--nav-glow); transform: translateY(-1px) scale(1.06); }
+.nav-item:focus-visible { outline: 2px solid var(--nav-glow); outline-offset: -5px; border-radius: 18px; }
+@media (hover: hover) { .nav-item:not(.is-on):hover { color: #fff; } }
+/* مؤشر التبويب: خط ضوء على الحد العلوي، وشعاعه ينزل على الأيقونة */
+.nav-lamp { position: absolute; inset-block: 0; pointer-events: none; transition: inset-inline-start 460ms var(--glide), width 460ms var(--glide); }
+.nav-lamp::before { content: ""; position: absolute; top: 0; left: 50%; width: 30px; height: 2.5px; margin-left: -15px; border-radius: 0 0 4px 4px; background: color-mix(in srgb, var(--nav-glow) 70%, #fff); box-shadow: 0 0 12px 1px var(--nav-glow); }
+.nav-lamp::after { content: ""; position: absolute; inset-block: 0; left: 50%; width: min(100%, 74px); transform: translateX(-50%); background: linear-gradient(180deg, color-mix(in srgb, var(--nav-glow) 34%, transparent), transparent 86%); clip-path: polygon(30% 0, 70% 0, 100% 100%, 0 100%); }
+/* بئر منحوتة يجلس فيها زر الإضافة، وإطاره بلون الخلفية كأن الشريط مقصوص حوله */
+.nav-well { position: relative; flex: 0 0 76px; display: grid; justify-items: center; }
+.nav-add { position: absolute; top: -18px; display: grid; place-items: center; width: 60px; height: 60px; border-radius: 21px; border: 4px solid #0b0d12; color: #210c05; background: linear-gradient(135deg, var(--add-1), var(--add-2)) padding-box, #0b0d12 border-box; box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.4), 0 0 0 1px color-mix(in srgb, var(--nav-glow) 38%, transparent), 0 12px 24px -10px color-mix(in srgb, var(--add-2) 85%, transparent); }
+.nav-add:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+@media (prefers-reduced-motion: reduce) { .nav-item .ico, .nav-lamp { transition: none; } }
+
+/* ---------- كومة الأحداث ---------- */
+.deck { position: relative; flex: 1; min-height: 252px; margin-top: 16px; perspective: 1100px; perspective-origin: 50% 0; }
+.deck-card { position: absolute; inset: 0; transform-style: preserve-3d; transform: translate3d(0, calc(var(--at) * -9px), calc(var(--at) * -62px)) rotateX(calc(var(--at) * -1.2deg)); transition: transform 460ms var(--glide); }
+.deck-card.is-front { animation: deck-in 460ms var(--glide); transform: translate3d(calc(var(--drag, 0) * 0.55px), 0, 0) rotateZ(calc(var(--drag, 0) * 0.018deg)) rotateY(calc(var(--drag, 0) * 0.03deg)); }
+@keyframes deck-in { from { transform: translate3d(0, -9px, -62px) rotateX(-1.2deg); } }
+.deck-card.is-gone { z-index: 3; pointer-events: none; animation: deck-out-next 400ms var(--glide) both; }
+.deck-card.is-gone[data-by="-1"] { animation-name: deck-out-prev; }
+@keyframes deck-out-next { to { transform: translate3d(calc(var(--side, 1) * 115%), 14px, 30px) rotateZ(calc(var(--side, 1) * 9deg)); opacity: 0; } }
+@keyframes deck-out-prev { to { transform: translate3d(calc(var(--side, 1) * -115%), 14px, 30px) rotateZ(calc(var(--side, 1) * -9deg)); opacity: 0; } }
+[dir="ltr"] .deck { --side: -1; }
+.deck-turn { position: absolute; inset: 0; transform-style: preserve-3d; transition: transform 640ms cubic-bezier(0.3, 0.9, 0.3, 1); }
+.deck-turn.is-back { transform: rotateY(180deg); }
+.deck-face { position: absolute; inset: 0; display: flex; flex-direction: column; overflow: hidden; border-radius: 26px; -webkit-backface-visibility: hidden; backface-visibility: hidden; border: 1px solid rgb(255 255 255 / 0.12); background: linear-gradient(165deg, rgb(255 255 255 / 0.1), rgb(255 255 255 / 0.035) 42%), color-mix(in srgb, var(--hero-3) 80%, var(--hero-1)); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.12), 0 22px 32px -24px rgb(0 0 0 / 0.9); }
+.deck-back { transform: rotateY(180deg); }
+.deck-open::after { content: ""; position: absolute; inset: 0; }
+.deck-flip { display: inline-flex; min-height: 34px; flex: none; align-items: center; gap: 0.35rem; padding-inline: 0.75rem; border-radius: 999px; font-size: 0.75rem; font-weight: 600; color: #fff; background: rgb(255 255 255 / 0.09); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--nav-glow) 45%, transparent); }
+.deck-flip::after { content: ""; position: absolute; inset: -6px -4px; }
+.deck-chips { position: relative; z-index: 10; display: flex; gap: 0.4rem; margin-top: auto; padding: 0 1rem 0.8rem; min-height: 50px; overflow-x: auto; }
+.deck-chip { position: relative; flex: none; overflow: hidden; min-height: 38px; padding-inline: 0.85rem; border-radius: 13px; font-size: 0.8125rem; font-weight: 500; color: #fff; background: rgb(10 12 17 / 0.5); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.14); }
+.deck-chip > span:not(.ripple) { position: relative; }
+.deck-chip i { position: absolute; inset-block: 0; inset-inline-start: 0; background: rgb(var(--water) / 0.26); transition: width 700ms var(--glide); }
+.deck-chip i[data-over] { background: rgb(var(--water-warn) / 0.34); }
+.deck-chip[aria-pressed="true"] { box-shadow: inset 0 0 0 1.5px var(--nav-glow); }
+.deck-move { position: relative; width: 26px; height: 10px; }
+.deck-move::before { content: ""; position: absolute; top: 4px; inset-inline: 0; height: 2px; border-radius: 2px; background: linear-gradient(to left, transparent, var(--nav-glow)); }
+.deck-move::after { content: ""; position: absolute; top: 2px; left: 0; width: 6px; height: 6px; border-left: 2px solid var(--nav-glow); border-bottom: 2px solid var(--nav-glow); transform: rotate(45deg); }
+[dir="ltr"] .deck-move { transform: scaleX(-1); }
+@media (prefers-reduced-motion: reduce) { .deck-card, .deck-turn { transition: none !important; animation: none !important; } .deck-card.is-gone { display: none; } }
+
+/* ---------- المنارة ---------- */
+.beacon { width: 150px; height: 220px; margin-inline-end: -8px; margin-bottom: -6px; overflow: visible; }
+.beacon-rays { transform-box: view-box; transform-origin: 85px 49px; animation: beacon-sway 9s ease-in-out infinite; }
+@keyframes beacon-sway { 0%, 100% { transform: rotate(-5deg); } 50% { transform: rotate(6deg); } }
+.beacon-sea { animation: beacon-sea 9s linear infinite; }
+.beacon-sea.is-slow { animation-duration: 14s; animation-direction: reverse; }
+@keyframes beacon-sea { to { transform: translateX(60px); } }
+.beacon-window { transition: opacity 900ms var(--glide); }
+@media (prefers-reduced-motion: reduce) { .beacon-rays, .beacon-sea { animation: none !important; } }
+
+/* ---------- القمر ---------- */
+.moon { position: relative; display: grid; place-items: center; width: 164px; height: 164px; flex: none; border-radius: 50%; isolation: isolate; color: #fff; }
+.moon::before { content: ""; position: absolute; inset: -26px; z-index: -1; border-radius: 50%; background: radial-gradient(closest-side, color-mix(in srgb, var(--nav-glow) 30%, transparent) 55%, transparent); }
+.moon[data-over]::before { background: radial-gradient(closest-side, rgb(248 113 113 / 0.32) 55%, transparent); }
+.moon-face, .moon-water, .moon-shade { position: absolute; inset: 0; border-radius: 50%; overflow: hidden; }
+.moon-face { background: radial-gradient(circle at 34% 26%, #5a4c40, #2a2523 46%, #121218 82%); }
+.moon-face i { position: absolute; border-radius: 50%; background: rgb(0 0 0 / 0.2); box-shadow: inset 1px 2px 3px rgb(0 0 0 / 0.35), 0 1px 0 rgb(255 235 205 / 0.09); }
+.moon-face i:nth-child(1) { width: 34px; height: 32px; top: 16px; right: 36px; }
+.moon-face i:nth-child(2) { width: 18px; height: 17px; top: 34px; left: 30px; }
+.moon-face i:nth-child(3) { width: 26px; height: 24px; bottom: 20px; left: 42px; }
+.moon-face i:nth-child(4) { width: 12px; height: 12px; bottom: 40px; right: 24px; }
+.moon-shade { pointer-events: none; box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--nav-glow) 55%, transparent), inset 7px 9px 16px -8px rgb(255 236 206 / 0.45), inset -14px -16px 30px -10px rgb(0 0 0 / 0.75); background: radial-gradient(circle at 50% 50%, rgb(10 11 16 / 0.42), transparent 62%); }
+.moon .num { text-shadow: 0 1px 6px rgb(0 0 0 / 0.7); }
+
+/* ---------- المظاريف السائلة ---------- */
+.envelopes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.65rem; padding: 0.9rem; }
+@media (min-width: 40rem) { .envelopes { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.envelope { position: relative; display: flex; flex-direction: column; min-height: 172px; overflow: hidden; border-radius: 18px; border: 1px solid color-mix(in srgb, var(--nav-orb) 34%, var(--color-sand-200)); background: var(--color-sand-100); content-visibility: auto; contain-intrinsic-size: auto 172px; }
+/* غطاء المظروف وختمه */
+.envelope-flap { position: absolute; inset: 0 0 auto; height: 46px; background: linear-gradient(180deg, color-mix(in srgb, var(--color-teal-700) 20%, var(--color-sand-100)), color-mix(in srgb, var(--color-teal-700) 9%, var(--color-sand-100))); clip-path: polygon(0 0, 100% 0, 50% 100%); }
+.envelope-water { position: absolute; inset: auto 0 0; transition: height 1000ms var(--glide); background: linear-gradient(180deg, rgb(var(--tone) / 0.36), rgb(var(--tone) / 0.13)); --tone: var(--water); }
+.envelope[data-over] .envelope-water { --tone: var(--water-warn); }
+.envelope-water::before { content: ""; position: absolute; bottom: 100%; left: 0; width: calc(100% + 80px); height: 7px; background: rgb(var(--tone) / 0.36); -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='7'%3E%3Cpath d='M0 7V4Q20 -2 40 4T80 4V7Z'/%3E%3C/svg%3E") repeat-x 0 0 / 80px 7px; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='7'%3E%3Cpath d='M0 7V4Q20 -2 40 4T80 4V7Z'/%3E%3C/svg%3E") repeat-x 0 0 / 80px 7px; animation: envelope-wave 5.5s linear infinite; }
+@keyframes envelope-wave { to { transform: translateX(-80px); } }
+@media (prefers-reduced-motion: reduce) { .envelope-water::before { animation: none !important; } .envelope-water { transition: none; } }
+
+/* ---------- الخزينة ---------- */
+.treasury { position: relative; min-height: 168px; overflow: hidden; color: #fff; background: radial-gradient(120% 100% at 50% -20%, var(--hero-1), var(--hero-3) 75%); }
+
+/* ---------- ورقة الإضافة ---------- */
+.pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.45rem; direction: ltr; }
+.pad button { min-height: 50px; border-radius: 15px; font-size: 1.35rem; font-weight: 500; color: var(--color-ink-900); background: var(--color-sand-100); font-variant-numeric: tabular-nums; }
+.pad button:active { background: var(--color-sand-200); }
+.quick-amount { width: 100%; border: 0; background: transparent; outline: none; box-shadow: none !important; text-align: center; direction: ltr; font-size: 2.5rem !important; font-weight: 700; line-height: 1.2; color: var(--color-ink-900); font-variant-numeric: tabular-nums; }
+.quick-amount::placeholder { color: var(--color-ink-500); opacity: 0.6; }
+.quick-way { display: grid; min-height: 74px; justify-items: center; align-content: center; gap: 0.35rem; padding: 0.4rem; border-radius: 17px; font-size: 0.8125rem; font-weight: 600; line-height: 1.3; text-align: center; color: var(--color-ink-900); background: var(--color-teal-50); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-teal-600) 30%, transparent); }
+.quick-way .ico { color: var(--color-teal-700); }
