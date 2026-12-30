@@ -13,9 +13,10 @@ import { splitsV2Enabled } from "@/lib/features";
 import { moneyFromMonth, activeParticipants, formatMonth, monthlyBalances, prevMonthKey, removeFromMonth, setWeightFrom, weightIn } from "@/lib/monthly";
 import { homeCountry, formatPhoneDisplay, isValidPhone, looksLikePhone, normalizePhone, toLatinDigits } from "@/lib/phone";
 import type { ContactResult, StorageAdapter } from "@/lib/storage";
-import { contactsSupported, inviteText, isIOS, pickContacts, pickProblem, smsTo, whatsappTo } from "@/lib/contacts";
+import { contactsSupported, type PickedContact, inviteText, isIOS, pickContacts, pickProblem, smsTo, whatsappTo } from "@/lib/contacts";
 import { Avatar, Badge, Button, Card, SectionTitle, Sheet, TextInput, cx } from "../ui";
 import { Icon } from "../Icon";
+import { JoinLink } from "../join/JoinLink";
 import { ApprovePerson, usePendingPeople } from "./ApprovePerson";
 
 export function ParticipantsManager({
@@ -69,6 +70,10 @@ export function ParticipantsManager({
       if (msg) notify(msg);
       return;
     }
+    addPeople(picked);
+  };
+  const addPeople = (picked: PickedContact[]) => {
+    if (!picked.length) return;
     const fresh: Participant[] = [];
     let skipped = 0;
     for (const c of picked) {
@@ -333,6 +338,7 @@ export function ParticipantsManager({
           )}
         </div>
       </Card>}
+      {!locked && !readOnly && storage.mode === "cloud" && event.ownerId === profile.id && <JoinLink eventId={event.id} eventName={event.name} has={alreadyIn} onAdd={addPeople} notify={notify} />}
 
       <Card>
         <div className="flex items-center justify-between border-b border-sand-100 px-4 py-3">
