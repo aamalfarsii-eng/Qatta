@@ -935,6 +935,8 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { box-shadow: 
 
 /* ============ الرأس الحي والخلفية الجديدة (بدل السحاب والشمس) ============ */
 .hero-live { background: linear-gradient(160deg, var(--hero-1) 0%, var(--hero-2) 55%, var(--hero-3) 100%); isolation: isolate; }
+/* شريط الهوية أعمق من الرأس وتحته خط، فلا يختلط الشعار بالقوائم */
+.brand-bar { background: color-mix(in srgb, var(--hero-3) 62%, transparent); border-bottom: 1px solid rgb(255 255 255 / 0.14); }
 .aurora { position: absolute; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
 .aurora i { position: absolute; width: 70%; aspect-ratio: 1; border-radius: 50%; filter: blur(42px); opacity: 0.55; mix-blend-mode: screen; }
 .aurora i:nth-child(1) { background: var(--hero-1); top: -40%; right: -15%; animation: aur-a 16s ease-in-out infinite alternate; }
