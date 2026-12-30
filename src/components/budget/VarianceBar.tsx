@@ -2,11 +2,30 @@
 
 import type { BudgetTotals } from "@/types/budget";
 import { currencySymbol, formatAmount, formatMoney, formatNumber } from "@/lib/format";
+import type { NetTotals } from "@/lib/income";
 import { cx } from "../ui";
 
 
 /** شريط الملخص الثابت: المخطط (شامل الاحتياطي) مقابل الفعلي، الانحراف، ونصيب الفرد */
-export function VarianceBar({ totals, currency, contingencyPercent, className, sticky = true }: { totals: BudgetTotals; currency: string; contingencyPercent: number; className?: string; sticky?: boolean }) {
+export function VarianceBar({ totals, currency, contingencyPercent, className, sticky = true, running }: { /** المشروع القائم: كل الدخل والمصاريف والصافي بدل الميزانية */ running?: NetTotals; totals: BudgetTotals; currency: string; contingencyPercent: number; className?: string; sticky?: boolean }) {
+  if (running) {
+    const share = running.income > 0 ? Math.min(100, (running.expenses / running.income) * 100) : running.expenses > 0 ? 100 : 0;
+    const loss = running.net < -0.004;
+    return (
+      <div className={cx(sticky && "sticky top-0 z-30", "event-head", className)}>
+        <div className="mx-auto grid max-w-[var(--bar-w,64rem)] grid-cols-3 gap-x-4 px-5 pb-4 pt-3">
+          <Stat label="كل الدخل" value={running.income} currency={currency} />
+          <Stat label="كل المصاريف" value={running.expenses} currency={currency} />
+          <Stat label="الصافي" value={running.net} currency={currency} tone={loss ? "over" : running.net > 0.004 ? "up" : undefined} />
+        </div>
+        <div className="mx-auto max-w-[var(--bar-w,64rem)] px-5 pb-4">
+          <div className="h-1 overflow-hidden rounded-full bg-white/10" role="progressbar" aria-valuenow={Math.round(share)} aria-valuemin={0} aria-valuemax={100} aria-label="نسبة المصاريف من الدخل">
+            <div className={cx("bar-fill h-full rounded-full", loss ? "head-fill-over" : "head-fill")} style={{ width: `${share}%` }} />
+          </div>
+        </div>
+      </div>
+    );
+  }
   const over = totals.variance > 0.004;
   const saved = totals.variance < -0.004;
   const pct = totals.plannedWithContingency > 0 ? Math.min(100, (totals.actualTotal / totals.plannedWithContingency) * 100) : totals.actualTotal > 0 ? 100 : 0;

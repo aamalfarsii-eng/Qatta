@@ -19,7 +19,7 @@ import { formatAmount, formatDate, formatMoney, parseAmountInput } from "@/lib/f
 import { homeCountry, formatPhoneDisplay, isValidPhone, normalizePhone } from "@/lib/phone";
 import { STUCK_PICK, contactsSupported, isNativeApp, parsePastedPeople, pickContacts, pickProblem, type PickedContact } from "@/lib/contacts";
 import { Mascot, MascotLoader } from "../art/Mascot";
-import { focusFigure, focusIndex, whenLabel } from "@/lib/heroStats";
+import { focusFigure, runningFigure, focusIndex, whenLabel } from "@/lib/heroStats";
 import { Badge, Button, canAutoFocus, Card, EmptyState, Field, Segmented, Select, Sheet, TextInput, cx } from "../ui";
 import { isoLocal } from "@/lib/quickDates";
 import { NotificationsBell } from "../talk/NotificationsBell";
@@ -411,13 +411,14 @@ const LIST_TITLE: Record<"event" | "project" | "monthly", string> = { event: "ك
 function EventFocus({ e, today, place, onOpen, onStep }: { e: EventSummary; today: string; place: { at: number; of: number }; onOpen: () => void; onStep?: (by: number) => void }) {
   const when = e.archivedAt ? "في الأرشيف" : e.type === "monthly" ? "آخر شهر" : whenLabel(e, today);
   const st = e.projectStats;
-  const f = focusFigure(e);
+  const run = e.running;
+  const f = run ? runningFigure(run) : focusFigure(e);
   const amount = (v: number) => formatAmount(v, e.baseCurrency);
   // الودجت في أندرويد يعرض آخر حدث شفته هنا
-  const label = st?.restricted ? "إنجاز مهامي" : f.kind === "over" ? "فوق الميزانية" : f.kind === "left" ? "المتبقي من الميزانية" : "المصروف حتى الآن";
+  const label = st?.restricted ? "إنجاز مهامي" : run ? (run.net < 0 ? "خسارة هذا الشهر" : "صافي هذا الشهر") : f.kind === "over" ? "فوق الميزانية" : f.kind === "left" ? "المتبقي من الميزانية" : "المصروف حتى الآن";
   const shown = st?.restricted ? `${st.progress}٪` : formatMoney(f.amount, e.baseCurrency);
   const pct = st?.restricted ? st.progress : f.pct;
-  const caption = st?.restricted || !e.plannedTotal ? tr(EVENT_TYPE_LABELS[e.type]) : tr("صرفتوا {a} من {b}", { a: amount(e.actualTotal), b: amount(e.plannedTotal) });
+  const caption = run && !st?.restricted ? tr("دخل {a} · مصاريف {b}", { a: amount(run.income), b: amount(run.expenses) }) : st?.restricted || !e.plannedTotal ? tr(EVENT_TYPE_LABELS[e.type]) : tr("صرفتوا {a} من {b}", { a: amount(e.actualTotal), b: amount(e.plannedTotal) });
   useEffect(() => {
     pushWidget({ eventId: e.id, title: e.name, label: tr(label), amount: shown, caption, pct, over: f.kind === "over", rtl: getLang() !== "en", quick: tr("قطة سريعة"), scan: tr("امسح رمز"), empty: tr("افتح حسبة لعرض ميزانيتك") });
   }, [e.id, e.name, label, shown, caption, pct, f.kind]);
@@ -442,7 +443,11 @@ function EventFocus({ e, today, place, onOpen, onStep }: { e: EventSummary; toda
       value={shown}
       over={f.kind === "over"}
       pct={f.pct}
-      tiles={[
+      tiles={run ? [
+        { label: "دخل الشهر", value: amount(run.income) },
+        { label: "مصاريف الشهر", value: amount(run.expenses) },
+        { label: "الصافي الكلي", value: <bdi dir="ltr">{amount(run.totalNet)}</bdi> },
+      ] : [
         { label: FOCUS_TILES[0], value: e.plannedTotal > 0 ? amount(e.plannedTotal) : "—" },
         { label: FOCUS_TILES[1], value: amount(e.actualTotal) },
         st ? { label: "الإنجاز", value: `${st.progress}٪` } : { label: FOCUS_TILES[2], value: e.participantCount },
@@ -454,7 +459,8 @@ function EventFocus({ e, today, place, onOpen, onStep }: { e: EventSummary; toda
 /** سطر القائمة: كل العناصر بنظرة، وما يحتاج انتباهك مكتوب في سطره، والضغط يفتحه */
 function EventRow({ e, i, today, flags = [], onOpen, onMore }: { e: EventSummary; i: number; today: string; flags?: Alert[]; onOpen: () => void; onMore?: () => void }) {
   const st = e.projectStats;
-  const f = focusFigure(e);
+  const run = e.running;
+  const f = run ? runningFigure(run) : focusFigure(e);
   const ended = !!e.archivedAt || (e.type !== "monthly" && !!e.endDate && e.endDate < today);
   const pct = st?.restricted ? st.progress : f.pct;
   const chip = "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold";
@@ -469,6 +475,10 @@ function EventRow({ e, i, today, flags = [], onOpen, onMore }: { e: EventSummary
             <div className="flex items-baseline justify-between gap-2">
               {st?.restricted ? (
                 <span className="text-xs text-ink-500"><span>إنجاز مهامي</span> <b className="num text-sm font-bold text-ink-900">{st.progress}٪</b></span>
+              ) : run ? (
+                <span className="min-w-0 truncate text-xs text-ink-500">
+                  <b className={cx("num text-sm font-bold", run.net < 0 ? "n-down" : "text-ink-900")}>{formatMoney(Math.abs(run.net), e.baseCurrency)}</b> <span>{run.net < 0 ? "خسارة هذا الشهر" : "صافي هذا الشهر"}</span>
+                </span>
               ) : (
                 <span className="min-w-0 truncate text-xs text-ink-500">
                   <b className={cx("num text-sm font-bold", f.kind === "over" ? "n-down" : "text-ink-900")}>{formatMoney(e.actualTotal, e.baseCurrency)}</b>
@@ -496,7 +506,7 @@ function EventRow({ e, i, today, flags = [], onOpen, onMore }: { e: EventSummary
                 <span>{a.text}</span> <bdi className="num">{formatMoney(a.amount, a.currency)}</bdi>
               </span>
             ))}
-            {st && !st.restricted && <span className={cx(chip, "bg-sand-100 text-ink-700")}><span>الإنجاز</span> <span className="num">{st.progress}٪</span></span>}
+            {st && !st.restricted && !run && <span className={cx(chip, "bg-sand-100 text-ink-700")}><span>الإنجاز</span> <span className="num">{st.progress}٪</span></span>}
             {!!st?.late && <span className={cx(chip, "bg-over-600/10 text-over-600")}><span>مهام متأخرة</span> <span className="num">{st.late}</span></span>}
             {!!st?.review && <span className={cx(chip, "bg-saffron-100 text-saffron-800")}><span>بانتظار الاعتماد</span> <span className="num">{st.review}</span></span>}
           </div>
@@ -519,6 +529,7 @@ const EMPTY: Record<NewKind, { title: string; body: string }> = {
 function NewEventForm({ onSubmit, kind }: { kind: NewKind; onSubmit: (input: NewEventInput) => void }) {
   const project = kind === "project";
   const [name, setName] = useState("");
+  const [running, setRunning] = useState(false);
   const [type, setType] = useState<EventType>(kind === "project" ? "project" : kind === "monthly" ? "monthly" : "trip");
   const [mode, setMode] = useState<"total" | "items">("total");
   const [total, setTotal] = useState("");
@@ -613,6 +624,7 @@ function NewEventForm({ onSubmit, kind }: { kind: NewKind; onSubmit: (input: New
       });
     const base = { name, type, ...(participants.length ? { participants } : {}), ...(!project && !monthly ? { baseCurrency: currency, startDate: from || null, endDate: to || from || null } : { baseCurrency: homeCurrency() }) };
     if (monthly) return onSubmit(base);
+    if (project && running) return onSubmit({ ...base, running: true });
     const amounts=mode==="total"?[total]:rows.map(row=>row.amount);
     if(amounts.some(raw=>raw.trim()&&parseAmountInput(raw)==null))return void tell("راجع المبالغ. اكتب الآلاف دون فواصل والكسور بنقطة.");
     if (mode === "total") {
@@ -660,6 +672,11 @@ function NewEventForm({ onSubmit, kind }: { kind: NewKind; onSubmit: (input: New
           enterKeyHint="next"
         />
       </Field>
+      {project && (
+        <Field group label="حالة المشروع" hint={running ? "يشتغل الآن: تسجل دخله ومصاريفه وتعرف صافي كل شهر" : "من البداية للتسليم: مراحل ومهام وميزانية"}>
+          <Segmented value={running ? "running" : "build"} onChange={(v) => setRunning(v === "running")} options={[{ value: "build", label: "تحت التنفيذ" }, { value: "running", label: "قائم وله دخل" }]} />
+        </Field>
+      )}
       {!monthly && !project && (
         <div className="grid grid-cols-2 gap-3">
           <Field label="من تاريخ">
@@ -677,7 +694,7 @@ function NewEventForm({ onSubmit, kind }: { kind: NewKind; onSubmit: (input: New
           </Field>
         </div>
       )}
-      {!monthly && (
+      {!monthly && !running && (
         <div className="space-y-3">
           <div className="flex items-center justify-between gap-3">
             <span className="text-sm font-semibold text-ink-700">الميزانية</span>

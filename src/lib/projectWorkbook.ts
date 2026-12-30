@@ -1,6 +1,8 @@
 import {strToU8,zipSync} from "fflate";
 import type {EventBundle} from "../types/budget.ts";
 import type {projectReport} from "./projectReport.ts";
+import {itemActualBase} from "./accounting.ts";
+import {entryDate,netTotals} from "./income.ts";
 import {WORK_STATUS,projectProgress} from "./project.ts";
 
 type Row=(string|number)[];
@@ -36,6 +38,14 @@ export function projectWorkbook(b:EventBundle,r:ReturnType<typeof projectReport>
   ["الدفعات المفتوحة",[["البند","المرحلة","الجهة","الموعد","المتبقي","العملة"],...r.payments.map(i=>[i.title,phase(i.phaseId),i.vendor||"",i.dueDate||"",r.due(i),cur])]],
   ["المهام",[["المهمة","المرحلة","الحالة","البداية","الموعد"],...(b.tasks??[]).map(t=>[t.title,phase(t.phaseId),WORK_STATUS[t.status],t.startDate||"",t.dueDate||""])]]
  ];
+ if(b.income){
+  const net=netTotals(b);
+  tables[0][1].push(["كل الدخل",net.income],["كل المصاريف",net.expenses],["الصافي",net.net]);
+  tables.splice(1,0,["الدخل والمصاريف",[["التاريخ","النوع","البيان","الجهة","المبلغ","العملة"],
+   ...[...b.income.map(i=>["دخل",i] as const),...b.items.map(i=>["مصروف",i] as const)].filter(([,i])=>i.actualAmount!=null)
+    .sort((x,y)=>entryDate(x[1]).localeCompare(entryDate(y[1])))
+    .map(([kind,i])=>[entryDate(i),kind,i.title,i.vendor||"",itemActualBase(i,cur)??0,cur])]]);
+ }
  const files:Record<string,Uint8Array>={};
  const relationships=(data:string)=>'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'+data+'</Relationships>';
  files["_rels/.rels"]=strToU8(relationships('<Relationship Id="rId1" Type="'+rel+'/officeDocument" Target="xl/workbook.xml"/>'));

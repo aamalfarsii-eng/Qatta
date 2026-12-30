@@ -41,11 +41,14 @@ export function ItemForm({
   onDelete,
   knownVendors = [],
   advancedSplits = true,
+  running = false,
 }: {
   /** أسماء الجهات المستخدمة سابقًا في الحدث، للاختيار بدل الكتابة (تجنّب جهة مكررة بخطأ إملائي) */
   knownVendors?: string[];
   /** صفحة المشاركة للضيوف لا تحفظ التقسيم المخصص */
   advancedSplits?: boolean;
+  /** المشروع القائم: المصروف مدفوع افتراضيًا ويمكن أن يتكرر كل شهر */
+  running?: boolean;
   event: BudgetEvent;
   participants: Participant[];
   categories?: BudgetCategory[];
@@ -65,7 +68,7 @@ export function ItemForm({
   const keptPlan = editing && !wasPaid && (initial?.plannedAmount ?? 0) > 0 ? initial!.plannedAmount! : null;
 
   const [title, setTitle] = useState(initial?.title ?? "");
-  const [paid, setPaid] = useState(editing ? wasPaid : initial?.actualAmount != null || (initial?.status!=="planned" && initial?.plannedAmount == null && startedAlready(event)));
+  const [paid, setPaid] = useState(editing ? wasPaid : initial?.actualAmount != null || (initial?.status!=="planned" && initial?.plannedAmount == null && (running || startedAlready(event))));
   const [partial,setPartial]=useState(event.type==="project" && wasPaid && initial?.status!=="paid");
   const entry = readEntry(wasPaid ? initial!.actualAmount : initial?.plannedAmount);
   const [amount, setAmount] = useState<number | null>(entry.amount);
@@ -119,7 +122,7 @@ export function ItemForm({
   const [dueDate, setDueDate] = useState(initial?.dueDate ?? "");
   const [phaseId, setPhaseId] = useState(initial?.phaseId ?? "");
   const [notes, setNotes] = useState(initial?.notes ?? "");
-  const [details, setDetails] = useState(event.type==="project"||!!initial?.splitRule||!!initial?.payers?.length);
+  const [details, setDetails] = useState((event.type==="project"&&!running)||!!initial?.splitRule||!!initial?.payers?.length);
   const [splitRule, setSplitRule] = useState<ItemSplitRule | null>(initial?.splitRule && initial.splitRule.mode !== "weight" ? initial.splitRule : null);
   const [payers, setPayers] = useState<ItemPayer[] | null>(initial?.payers?.length ? initial.payers : null);
   const [issue, setIssue] = useState<string | null>(null);
@@ -165,7 +168,7 @@ export function ItemForm({
       ...base,
       title: title.trim() || categoryName,
       ...(event.type === "project" ? { phaseId: phaseId || null } : {}),
-      ...(monthly ? { recurring } : {}),
+      ...(monthly || running ? { recurring } : {}),
       vendor: vendor.trim() || null,
       categoryKey,
       status: paid ? (isPartial?"booked":"paid") : initial?.status === "booked" ? "booked" : "planned",
@@ -281,7 +284,7 @@ export function ItemForm({
         {partial&&<p className="mt-1">أدخل إجمالي ما دفعه هذا الدافع حتى الآن، وسجّل كامل قيمة البند في المبلغ المخطط. إذا اختلف الدافع، قسّم التكلفة إلى بنود منفصلة.</p>}
         {invalidPartial&&<p className="n-down">يجب أن يكون المدفوع أكبر من صفر وأقل من المخطط. عند اكتمال الدفع ألغِ السداد الجزئي.</p>}
       </div>}
-      {monthly && (
+      {(monthly || running) && (
         <label className="flex cursor-pointer items-center gap-2 text-sm font-semibold text-ink-700">
           <input type="checkbox" checked={recurring} onChange={(e) => setRecurring(e.target.checked)} className="h-5 w-5 accent-teal-700" />
           يتكرر كل شهر

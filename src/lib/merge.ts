@@ -26,6 +26,7 @@ function canon(v: unknown): unknown {
     for (const k of Object.keys(v as object).sort()) {
       if (k === "updatedAt" || k === "createdAt") continue;
       const x = (v as Record<string, unknown>)[k];
+      if (k === "recurring" && x === false) continue; // الخادم يرجع غير المتكرر بلا الحقل
       if (x !== null && x !== undefined) out[k] = canon(x);
     }
     return out;
@@ -139,11 +140,16 @@ export function mergeBundles(base: EventBundle, mine: EventBundle, theirs: Event
     items: mergeList(base.items, mine.items, theirs.items, "item", conflicts),
     settlements: mergeSettlements(base.settlements, mine.settlements, theirs.settlements, conflicts),
   };
+  // المشروع القائم: يبقى مفعّلًا ما دام فيه دخل، وإلا يؤخذ قرار من غيّر التفعيل
+  const income = mergeList(base.income ?? [], mine.income ?? [], theirs.income ?? [], "item", conflicts);
+  const running = !!base.income !== !!mine.income ? !!mine.income : !!theirs.income;
+  if (running || income.length) bundle.income = income;
+  else delete bundle.income;
   if (base.tasks || mine.tasks || theirs.tasks) bundle.tasks = mergeList(base.tasks ?? [], mine.tasks ?? [], theirs.tasks ?? [], "task", conflicts);
   // بند يشير لمشارك حُذف عند الطرف الآخر: نُبقي المشارك حتى لا تختل الحسابات
   const ids = new Set(bundle.participants.map((p) => p.id));
   const missing = new Set<string>();
-  for (const i of bundle.items) for (const pid of [i.paidByParticipantId, ...(i.payers ?? []).map((p) => p.participantId)]) if (pid && !ids.has(pid)) missing.add(pid);
+  for (const i of [...bundle.items, ...(bundle.income ?? [])]) for (const pid of [i.paidByParticipantId, ...(i.payers ?? []).map((p) => p.participantId)]) if (pid && !ids.has(pid)) missing.add(pid);
   for (const s of bundle.settlements) for (const pid of [s.fromParticipantId, s.toParticipantId]) if (!ids.has(pid)) missing.add(pid);
   for (const pid of missing) {
     const back = mine.participants.find((p) => p.id === pid) ?? theirs.participants.find((p) => p.id === pid) ?? base.participants.find((p) => p.id === pid);
@@ -154,7 +160,7 @@ export function mergeBundles(base: EventBundle, mine: EventBundle, theirs: Event
 
 /** هل تغيّرت نسخة الخادم عن الأساس؟ (بالمحتوى، مع تجاهل الحقول المحسوبة للعرض) */
 export function bundleChanged(base: EventBundle, theirs: EventBundle): boolean {
-  const pick = (b: EventBundle) => ({ event: b.event, participants: b.participants, categories: b.categories, items: b.items, settlements: b.settlements, tasks: b.tasks ?? [] });
+  const pick = (b: EventBundle) => ({ event: b.event, participants: b.participants, categories: b.categories, items: b.items, settlements: b.settlements, income: b.income ?? null, tasks: b.tasks ?? [] });
   return !same(pick(base), pick(theirs));
 }
 

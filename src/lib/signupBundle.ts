@@ -33,12 +33,14 @@ export function completeBundle(existing: EventBundle, copy: EventBundle): EventB
     participants: add(existing.participants, copy.participants),
     categories: add(existing.categories, copy.categories),
     items: add(existing.items.map(i => i.excludedParticipantIds.length ? i : { ...i, excludedParticipantIds: original.get(i.id)?.excludedParticipantIds ?? [] }), copy.items),
-    settlements: add(existing.settlements, copy.settlements)
+    settlements: add(existing.settlements, copy.settlements),
+    ...(existing.income || copy.income ? { income: add(existing.income ?? [], copy.income ?? []) } : {})
   };
 }
 
 const missing = (saved: EventBundle | null, copy: EventBundle) => !saved || (["participants", "categories", "items", "settlements"] as const)
-  .some(k => copy[k].some((x: { id: string }) => !saved[k].some((y: { id: string }) => y.id === x.id)));
+  .some(k => copy[k].some((x: { id: string }) => !saved[k].some((y: { id: string }) => y.id === x.id))) ||
+  (!!copy.income && (!saved.income || copy.income.some(x => !saved.income!.some(y => y.id === x.id))));
 
 /** ينقل الحدث ومهامه للحساب ويتأكد من وصولها. إعادة المحاولة بعد الانقطاع آمنة. false: المعرّف لحدث يملكه غيره */
 export async function transferBundle(storage: Pick<StorageAdapter, "getBundle" | "saveBundle" | "saveTask">, copy: EventBundle): Promise<boolean> {

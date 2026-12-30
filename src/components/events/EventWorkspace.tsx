@@ -34,7 +34,11 @@ import { BudgetBreakdown } from "../budget/BudgetBreakdown";
 import { SuggestedItems } from "../planner/SuggestedItems";
 import { cancelSuggested } from "@/lib/suggested";
 import { ChatThread, EventSettings, EventTalk, ReceiptImport, SharePanel, SmartImport, SmartPlanner, TravelAssistant, prefetchEventTools } from "./lazyTools";
-import { myRole, seesAll, canLead } from "@/lib/project";
+import { netTotals, tracksIncome } from "@/lib/income";
+import { RunningBoard } from "../projects/RunningBoard";
+import { IncomeForm } from "../projects/IncomeForm";
+import { SubTabs } from "../FocusCard";
+import { myRole, seesAll, canLead, today } from "@/lib/project";
 import { Glyph, Icon, type IconName } from "../Icon";
 import { NavBar } from "../NavBar";
 
@@ -133,6 +137,10 @@ export function EventWorkspace({ taskFocus,onTaskSaved, openBills,incoming,clear
   // الشريط السفلي لصفحات المحتوى كلها ظاهرة (بدون «المزيد»)، والأدوات العامة (المحادثة، المشاركة والإعدادات) أيقونات أعلى الصفحة
   const [moreOpen, setMoreOpen] = useState(false);
   // زر + يفتح طرق الإضافة كلها في مكان واحد (يدوي، تصوير، ملف، من فواتيري، لصق رسالة)
+  const running = project && tracksIncome(full);
+  const [workView, setWorkView] = useState<"money" | "phases">(taskFocus ? "phases" : "money");
+  // نموذج الدخل: سجل موجود أو جديد بتاريخ
+  const [incomeForm, setIncomeForm] = useState<{ item?: ExpenseItem; date?: string } | null>(null);
   const [adding, setAdding] = useState(false);
   const [pasting, setPasting] = useState(false);
   const HEADER_KEYS: Tab[] = ["talk", "share", "settings"];
@@ -224,7 +232,7 @@ export function EventWorkspace({ taskFocus,onTaskSaved, openBills,incoming,clear
 
       {/* الشريط ثابت أعلى الشاشة في الجوال والكمبيوتر */}
       {!limited && (
-        <VarianceBar totals={totals} currency={event.baseCurrency} contingencyPercent={event.contingencyPercent} className="rounded-b-[24px] shadow-[0_14px_30px_-22px_rgb(0_0_0/0.6)]" />
+        <VarianceBar running={running ? netTotals(bundle) : undefined} totals={totals} currency={event.baseCurrency} contingencyPercent={event.contingencyPercent} className="rounded-b-[24px] shadow-[0_14px_30px_-22px_rgb(0_0_0/0.6)]" />
       )}
 
       <main key={tab} className="pb-nav settle mx-auto max-w-5xl space-y-4 px-4 pt-4">
@@ -253,7 +261,24 @@ export function EventWorkspace({ taskFocus,onTaskSaved, openBills,incoming,clear
             />
           </div>
         )}
-        {tab === "work" && project && <ProjectBoard paymentAction={ro?undefined:(item,vendor)=>item?setEditing({draft:item,isNew:false}):openNew(undefined,{vendor:vendor??null,status:"planned"})} taskFocus={initialTask} onTaskSaved={onTaskSaved} bundle={full} profile={profile} storage={storage} onChange={onFullChange} notify={notify} />}
+        {tab === "work" && running && !limited && (
+          <SubTabs label="أقسام المشروع" value={workView} onChange={setWorkView} tabs={[{ key: "money", label: "الدخل والمصاريف" }, { key: "phases", label: "المراحل والمهام" }]} />
+        )}
+        {tab === "work" && running && !limited && workView === "money" && (
+          <RunningBoard bundle={full} readOnly={ro} meId={me?.id} onChange={onFullChange} notify={notify}
+            onEntry={(kind, at) => {
+              if (kind === "income") return setIncomeForm(at);
+              if ("item" in at) setEditing({ draft: at.item, isNew: false });
+              else openNew(undefined, { dueDate: at.date });
+            }} />
+        )}
+        {tab === "work" && project && !running && canLead(role!) && !!event.phases?.length && !ro && (
+          <button type="button" onClick={() => { onFullChange({ ...full, income: [] }); notify("تقدر الآن تسجل دخل المشروع ومصاريفه"); }} className="press flex w-full items-center gap-3 rounded-2xl bg-surface p-3 text-start ring-1 ring-sand-200">
+            <Icon name="coins" size={20} className="shrink-0 text-teal-700" />
+            <span className="min-w-0 flex-1"><b className="block text-sm">المشروع بدأ يدخل؟</b><span className="block text-xs text-ink-500">فعّل الدخل والمصاريف واعرف صافي كل شهر</span></span>
+          </button>
+        )}
+        {tab === "work" && project && (!running || limited || workView === "phases") && <ProjectBoard paymentAction={ro?undefined:(item,vendor)=>item?setEditing({draft:item,isNew:false}):openNew(undefined,{vendor:vendor??null,status:"planned"})} taskFocus={initialTask} onTaskSaved={onTaskSaved} bundle={full} profile={profile} storage={storage} onChange={onFullChange} notify={notify} />}
         {tab === "budget" && (
           <>
             {!project&&!monthly&&<RecapButton bundle={bundle}/>}
@@ -368,18 +393,35 @@ export function EventWorkspace({ taskFocus,onTaskSaved, openBills,incoming,clear
               ? [{ key: "more", label: "المزيد", icon: "more" as IconName, active: moreTabs.some((t) => t.key === tab), onClick: () => setMoreOpen(true) }]
               : []),
         ]}
-        add={ro ? null : { label: monthly ? "إضافة مصروف للشهر" : "إضافة مصروف", onClick: () => setAdding(true) }}
+        add={ro ? null : { label: monthly ? "إضافة مصروف للشهر" : running ? "إضافة دخل أو مصروف" : "إضافة مصروف", onClick: () => setAdding(true) }}
       />
 
       <AddChooser
         open={adding}
         onClose={() => setAdding(false)}
-        title={monthly ? "إضافة مصروف للشهر" : "إضافة مصروف"}
-        onManual={() => { setAdding(false); openNew(); }}
+        title={monthly ? "إضافة مصروف للشهر" : running ? "إضافة دخل أو مصروف" : "إضافة مصروف"}
+        onIncome={running ? () => { setAdding(false); setIncomeForm({ date: today() }); } : undefined}
+        onManual={() => { setAdding(false); openNew(undefined, running ? { dueDate: today() } : {}); }}
         onFiles={(files) => { setAdding(false); openBills(files); }}
         onBills={() => { setAdding(false); openBills(); }}
         onPaste={() => { setAdding(false); setPasting(true); }}
       />
+      <Sheet open={!!incomeForm} onClose={() => setIncomeForm(null)} title={incomeForm?.item ? "تعديل الدخل" : "دخل جديد"}>
+        {incomeForm && (
+          <IncomeForm key={incomeForm.item?.id ?? "new"} event={event} participants={full.participants} meId={me?.id} initial={incomeForm.item} date={incomeForm.date}
+            onSave={(item) => {
+              const list = full.income ?? [];
+              onFullChange({ ...full, income: list.some((i) => i.id === item.id) ? list.map((i) => (i.id === item.id ? item : i)) : [...list, item] });
+              setIncomeForm(null);
+              notify(incomeForm.item ? "حُفظ الدخل" : "أُضيف الدخل");
+            }}
+            onDelete={incomeForm.item ? () => {
+              onFullChange({ ...full, income: (full.income ?? []).filter((i) => i.id !== incomeForm.item!.id) });
+              setIncomeForm(null);
+              notify("حُذف الدخل");
+            } : undefined} />
+        )}
+      </Sheet>
       <Sheet open={pasting} onClose={() => setPasting(false)} title="لصق رسالة أو حجز">
         {pasting && <SmartImport event={event} onUse={(draft) => { setPasting(false); openNew(project ? bundle.categories[0]?.key : draft.categoryKey ?? "supplies", project ? { ...draft, categoryKey: undefined } : draft); }} />}
       </Sheet>
@@ -461,6 +503,7 @@ export function EventWorkspace({ taskFocus,onTaskSaved, openBills,incoming,clear
             key={editing.draft.id ?? "new"}
             event={event}
             participants={monthly && monthKey ? activeParticipants(full, monthKey) : bundle.participants}
+            running={running}
             meParticipantId={me?.id}
             monthKey={monthKey}
             categories={event.type !== "trip" ? bundle.categories : undefined}
