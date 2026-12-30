@@ -14,6 +14,7 @@ import { AmountInput, Avatar, Button, Card, EmptyState, Field, SectionTitle, She
 import { Icon } from "../Icon";
 import { celebrate } from "../motion";
 import { splitsV2Enabled } from "@/lib/features";
+import { RemindSheet, type RemindOptions } from "./RemindSheet";
 
 export function SettlementView({
   bundle,
@@ -21,7 +22,10 @@ export function SettlementView({
   highlightParticipantId,
   onChange,
   proofs,
+  remind,
 }: {
+  /** يفتح «ذكّر اللي عليهم». غائب في صفحة الضيف وفي الشهر المقفل */
+  remind?: RemindOptions;
   /** صورة إثبات التحويل: رفعها وفتحها (السحابة: حاوية الحدث الخاصة؛ المحلي: على الجهاز) */
   proofs?: { upload: (file: File) => Promise<string>; open: (path: string) => Promise<string> };
   bundle: EventBundle;
@@ -32,6 +36,8 @@ export function SettlementView({
   const { event, participants } = bundle;
   const cur = event.baseCurrency;
   const [message,setMessage]=useState("");
+  // null مغلق، والنص الفارغ يفتح القائمة كلها، والمعرّف يبدأ بشخصه
+  const [reminding, setReminding] = useState<string | null>(null);
   const balances = computeBalances(bundle);
   const transfers = computeTransfers(bundle);
   const name = (id: string) => participants.find((p) => p.id === id)?.displayName ?? "—";
@@ -91,6 +97,9 @@ export function SettlementView({
           </EmptyState>
         ) : (
           <div className="space-y-2">
+            {remind && transfers.some((t) => t.fromParticipantId !== highlightParticipantId) && (
+              <Button variant="secondary" size="lg" className="w-full" onClick={() => setReminding("")}><Icon name="bell" size={17} /> ذكّر اللي عليهم</Button>
+            )}
             {transfers.map((t) => {
               const mine = highlightParticipantId && (t.fromParticipantId === highlightParticipantId || t.toParticipantId === highlightParticipantId);
               return (
@@ -112,7 +121,7 @@ export function SettlementView({
                     </span>
                   </div>
                   <div className="mt-3 flex items-center justify-between gap-2 border-t border-sand-100 pt-2.5">
-                    <button className="press inline-flex min-h-9 items-center gap-1 rounded-full px-3 text-xs font-semibold text-ink-700 hover:bg-sand-50" onClick={()=>setMessage("تذكير بتسوية "+event.name+" — "+name(t.fromParticipantId)+"، المبلغ المتبقي عليك لصالح "+name(t.toParticipantId)+" هو "+formatMoney(t.amount,cur)+". إذا تم التحويل أرسل التأكيد، وشكرًا.")}><Icon name="chat" size={14} /> تجهيز تذكير</button>
+                    <button className="press inline-flex min-h-9 items-center gap-1 rounded-full px-3 text-xs font-semibold text-ink-700 hover:bg-sand-50" onClick={()=>remind&&t.fromParticipantId!==highlightParticipantId?setReminding(t.fromParticipantId):setMessage("تذكير بتسوية "+event.name+" — "+name(t.fromParticipantId)+"، المبلغ المتبقي عليك لصالح "+name(t.toParticipantId)+" هو "+formatMoney(t.amount,cur)+". إذا تم التحويل أرسل التأكيد، وشكرًا.")}><Icon name="chat" size={14} /> تجهيز تذكير</button>
                     {!readOnly && (
                       <Button size="sm" onClick={() => setConfirming({ t, amount: t.amount, note: "" })}>
                         <Icon name="tick" size={15} /> تم التحويل
@@ -230,6 +239,7 @@ export function SettlementView({
           </ul>
         </Card>
       )}
+      {remind && <RemindSheet bundle={bundle} meId={highlightParticipantId} options={remind} first={reminding} open={reminding !== null} onClose={() => setReminding(null)} />}
       <Sheet open={!!confirming} onClose={() => setConfirming(null)} title="تم التحويل">
         {confirming && (
           <div className="space-y-4">
