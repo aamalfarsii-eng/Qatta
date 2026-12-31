@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import type { CategoryKey, EventBundle, ExpenseItem, PlannerScenario, ScenarioKey } from "@/types/budget";
 import { CATEGORY_ICONS, CATEGORY_KEYS, CATEGORY_LABELS } from "@/types/budget";
-import { computeTotals, currencyDecimals, eventDays, money, plannerRoom, fitsPlannerRoom } from "@/lib/accounting";
+import { computeTotals, currencyDecimals, eventDays, money, plannerBudget, plannerRoom, fitsPlannerRoom } from "@/lib/accounting";
 import { formatMoney } from "@/lib/format";
 import { generateScenarios, scenarioToItems } from "@/lib/planner";
 import { AmountInput, Button, Card, Field, SectionTitle, Sheet, TextInput, cx } from "../ui";
@@ -21,9 +21,9 @@ export function SmartPlanner({ bundle, onApply }: { bundle: EventBundle; onApply
   const totals = computeTotals(bundle);
   // السيناريو المفتوح للمراجعة: تُعدّل بنوده ومبالغه قبل إضافتها
   const [draft, setDraft] = useState<PlannerScenario | null>(null);
-  const suggested = event.budgetMode === "top_down" ? plannerRoom(bundle) : Math.max(0, totals.plannedBase - totals.actualTotal);
-
-  const [budget, setBudget] = useState<number | null>(suggested || null);
+  // يتبع المتاح كلما تغيّرت البنود، إلى أن يكتب المستخدم مبلغًا بنفسه
+  const [typed, setBudget] = useState<number | null | undefined>(undefined);
+  const budget = typed === undefined ? plannerBudget(bundle) : typed;
   const [days, setDays] = useState<number | null>(eventDays(event.startDate, event.endDate));
   // افتراضياً نتخطى التصنيفات التي فيها بنود محجوزة/مدفوعة
   const [skip, setSkip] = useState<CategoryKey[]>(() =>
@@ -40,7 +40,7 @@ export function SmartPlanner({ bundle, onApply }: { bundle: EventBundle; onApply
       <Card className="p-4">
         <SectionTitle hint="بدون إنترنت: نوزّع الميزانية المتبقية على الأيام ونقترح 3 سيناريوهات تتحول لبنود مخططة بضغطة واحدة">المساعد السريع</SectionTitle>
         <div className="grid grid-cols-2 gap-3">
-          <Field label={`الميزانية المتاحة (${cur})`} hint={event.budgetMode === "top_down" ? "المتاح للتخطيط دون الاحتياطي" : "المتبقي من المخطط"}>
+          <Field label={`الميزانية المتاحة (${cur})`} hint={event.budgetMode === "top_down" ? "المتاح للتخطيط دون الاحتياطي" : "مبلغ جديد يُضاف فوق بنودك الحالية"}>
             <AmountInput value={budget} onCommit={setBudget} nullable placeholder="0" />
           </Field>
           <Field label="عدد الأيام">

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { plannerRoom, fitsPlannerRoom } from "../src/lib/accounting.ts";
+import { plannerBudget, plannerRoom, fitsPlannerRoom } from "../src/lib/accounting.ts";
 import type { EventBundle, ExpenseItem } from "../src/types/budget.ts";
 const row=(plannedAmount:number,actualAmount:number|null=null)=>({plannedAmount,actualAmount,exchangeRate:1} as ExpenseItem);
 test("trip suggestions exclude contingency and count actual overruns",()=>{
@@ -24,4 +24,13 @@ test("Abha: paid savings offset overruns without releasing contingency or unspen
  assert.equal(plannerRoom(b),570);
  b.items[4]=row(450,100);
  assert.equal(plannerRoom(b),570);
+});
+
+test("a trip without a total budget offers nothing to split: its plan is already allocated",()=>{
+ const b={event:{budgetMode:"bottom_up",totalBudget:0,baseCurrency:"SAR",contingencyPercent:0},participants:[],items:[row(1420),row(2250,2250)]} as unknown as EventBundle;
+ assert.equal(plannerBudget(b),null);
+ b.event={...b.event,budgetMode:"top_down",totalBudget:6000};
+ assert.equal(plannerBudget(b),2330);
+ b.event={...b.event,totalBudget:3000};
+ assert.equal(plannerBudget(b),null);
 });

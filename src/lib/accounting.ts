@@ -681,6 +681,11 @@ export function plannerRoom(bundle: EventBundle): number {
   return Math.max(0, round2(totals.plannedBase - Math.max(totals.itemsPlanned, committed)));
 }
 
+/** المبلغ المقترح لتوزيع جديد. من غير ميزانية كلية لا يوجد متاح: الباقي من المخطط موزّع على بنوده أصلًا، وتوزيعه ثانية يكرره */
+export function plannerBudget(bundle: EventBundle): number | null {
+  return bundle.event.budgetMode === "top_down" ? plannerRoom(bundle) || null : null;
+}
+
 export interface BudgetParts {
   paid: number;
   booked: number;

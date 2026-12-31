@@ -5,7 +5,7 @@ import {PlanEditor} from "./PlanEditor";
 import { useEffect, useState } from "react";
 import type { CategoryKey, EventBundle, ExpenseItem } from "@/types/budget";
 import { CATEGORY_ICONS, CATEGORY_KEYS, CATEGORY_LABELS } from "@/types/budget";
-import { computeTotals, plannerRoom, fitsPlannerRoom } from "@/lib/accounting";
+import { computeTotals, plannerBudget, fitsPlannerRoom } from "@/lib/accounting";
 import { formatMoney } from "@/lib/format";
 import { getSupabase } from "@/lib/supabase";
 import {
@@ -39,14 +39,14 @@ export function TravelAssistant({ owner,bundle, onAdd, onCancel }: { owner:strin
   const { event, items, participants } = bundle;
   const cur = event.baseCurrency;
   const totals = computeTotals(bundle);
-  const suggested = event.budgetMode === "top_down" ? plannerRoom(bundle) : Math.max(0, totals.plannedBase - totals.actualTotal);
+  const suggested = plannerBudget(bundle);
 
   const [status, setStatus] = useState<Status>(null);
   const [destination, setDestination] = useState("");
   const [startDate, setStartDate] = useState(event.startDate ?? "");
   const [endDate, setEndDate] = useState(event.endDate ?? "");
   const [travelers, setTravelers] = useState<number | null>(Math.max(1, participants.length || Math.round(totals.totalWeight) || 1));
-  const [budget, setBudget] = useState<number | null>(suggested || null);
+  const [budget, setBudget] = useState<number | null>(suggested);
   const [notes, setNotes] = useState("");
   const [skip] = useState<CategoryKey[]>(() =>
     CATEGORY_KEYS.filter((k) => items.some((i) => i.categoryKey === k && i.status !== "planned")),
@@ -199,7 +199,9 @@ export function TravelAssistant({ owner,bundle, onAdd, onCancel }: { owner:strin
     if (!fitsPlannerRoom(bundle, rows)) { void tell("المبلغ يتجاوز المتاح دون الاحتياطي. عدّل الخطة أو الميزانية أولًا."); return; }
     onAdd(rows);
     const done=new Set([...added,...fresh]),linked={...links,...linkAdded(plan,fresh,rows)};
-    setMarked(done);setLinks(linked);if(active)void keep(plan,false,done,linked);
+    setMarked(done);setLinks(linked);
+    // من أضاف الخطة لميزانيته اعتمدها: تُحفظ معها حتى لا تضيع عند الخروج من الصفحة
+    void keep(plan,false,done,linked);
   };
 
   const total = plan ? planTotal(plan) : 0;
@@ -210,7 +212,7 @@ export function TravelAssistant({ owner,bundle, onAdd, onCancel }: { owner:strin
   return (
     <div className="space-y-4">
       <Card className="p-4"><SectionTitle>خططي المعتمدة · {saved.length}</SectionTitle>
-      {!saved.length&&<p>اعتمد الخطة بعد إنشائها لتجدها هنا داخل الرحلة.</p>}
+      {!saved.length&&<p>تُحفظ الخطة هنا إذا اعتمدتها أو أضفت بنودها للميزانية.</p>}
       {saved.map(r=><button className="my-2 flex w-full justify-between rounded-xl bg-teal-50 p-3 text-start text-teal-900" key={r.id} disabled={saving||busy||editing} onClick={()=>openPlan(r)}>
       <span>{r.payload.destination||event.name} · {r.payload.plan.days.length} أيام<small className="block">{r.payload.startDate} · {r.payload.plan.summary.slice(0,42)}</small></span>
       <b>{formatMoney(planTotal(r.payload.plan),r.payload.plan.currency)} ›</b></button>)}
@@ -232,7 +234,7 @@ export function TravelAssistant({ owner,bundle, onAdd, onCancel }: { owner:strin
           <Field label="عدد المسافرين">
             <AmountInput value={travelers} onCommit={(v) => setTravelers(v == null ? null : Math.max(1, Math.round(v)))} nullable placeholder="1" />
           </Field>
-          <Field label={`الميزانية (${cur})`} hint={event.budgetMode === "top_down" ? `المتاح دون الاحتياطي ${formatMoney(suggested, cur)}` : "اتركها فاضية لخطة متوسطة"}>
+          <Field label={`الميزانية (${cur})`} hint={event.budgetMode === "top_down" ? `المتاح دون الاحتياطي ${formatMoney(suggested ?? 0, cur)}` : "اتركها فاضية لخطة متوسطة"}>
             <AmountInput value={budget} onCommit={setBudget} nullable placeholder="0" />
           </Field>
           <Field label="وش تحبون؟" className="col-span-2" hint="اختياري: طبيعة، تسوق، أطفال، مطاعم حلال، فندق قريب من المترو...">
@@ -263,7 +265,7 @@ export function TravelAssistant({ owner,bundle, onAdd, onCancel }: { owner:strin
       </fieldset>
       <div id="approved-trip" className="scroll-mt-20">
       {plan&&<Card className="space-y-3 p-4">
-      <p>حفظ الخطة مستقل عن الميزانية. البنود المضافة تعدّلها أو تلغيها من قائمة «أضافها المساعد لميزانيتك».</p>
+      <p>إضافة البنود للميزانية تحفظ الخطة أيضًا. البنود المضافة تعدّلها أو تلغيها من قائمة «أضافها المساعد لميزانيتك».</p>
       {editing?<PlanEditor busy={saving} plan={plan} cancel={()=>{edit(false);say("")}} save={p=>void keep(p)}/>:<div className="flex flex-wrap gap-2">
       <Button disabled={saving} onClick={()=>void keep(plan,!!active)}>{active?"حفظ نسخة جديدة":"اعتماد وحفظ الخطة"}</Button>
       <Button disabled={saving} variant="secondary" onClick={()=>{say("");edit(true)}}>تعديل الخطة</Button>
