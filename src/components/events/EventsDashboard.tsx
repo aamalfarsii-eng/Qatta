@@ -3,7 +3,7 @@ import { ask, tell, askText } from "@/lib/dialog";
 
 import dynamic from "next/dynamic";
 import { LightLogo } from "@/components/brand/LightLogo";
-import { useEffect, useState, type ClipboardEvent, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ClipboardEvent, type CSSProperties, type ReactNode } from "react";
 import type { EventBundle, EventSummary, EventType, Profile } from "@/types/budget";
 import { EVENT_TYPE_ICONS, EVENT_TYPE_LABELS, SUPPORTED_CURRENCIES } from "@/types/budget";
 import type { NewEventInput } from "@/lib/factory";
@@ -20,6 +20,7 @@ import { homeCountry, formatPhoneDisplay, isValidPhone, normalizePhone } from "@
 import { STUCK_PICK, contactsSupported, isNativeApp, parsePastedPeople, pickContacts, pickProblem, picksInPage, type PickedContact } from "@/lib/contacts";
 import { Mascot, MascotLoader } from "../art/Mascot";
 import { focusFigure, runningFigure, focusIndex, whenLabel } from "@/lib/heroStats";
+import { dateRange, shortDate } from "@/lib/dateRange";
 import { Badge, Button, canAutoFocus, Card, EmptyState, Field, Segmented, Select, Sheet, TextInput, cx, DeleteIcon } from "../ui";
 import { isoLocal } from "@/lib/quickDates";
 import { finishedByItself, isFinished } from "@/lib/finished";
@@ -30,7 +31,12 @@ import { FeedbackForm } from "../talk/FeedbackForm";
 import { Glyph, Icon, IconChip } from "../Icon";
 import { GlassTabs } from "../GlassTabs";
 import { NavBar } from "../NavBar";
-import { Chevron, FocusCard, HeaderSlot, SubTabs } from "../FocusCard";
+import { reducedMotion } from "../motion";
+import { AddChooser } from "./AddChooser";
+import { EventItem, useDetails, type Details, type RowFace } from "./EventItem";
+import { startQuickAdd, type QuickStart } from "@/lib/quickAdd";
+import { BigMoney, Chevron, Scene, SubTabs, Tiles, type Stage, type Tile } from "../Scene";
+import { phaseProgress } from "@/lib/project";
 import { toLatinDigits } from "@/lib/phone";
 import type { OtpAuth } from "@/lib/storage";
 import { SmsCode } from "../auth/SmsCode";
@@ -52,9 +58,9 @@ import { ALERT_KINDS, readAlertPrefs, writeAlertPrefs, type AlertPrefs } from "@
 
 // لون حافة الكرت حسب النوع، مثل كتب AllinLingo
 const SPINE: Record<EventType, string> = {
-  trip: "var(--color-saffron-500)",
+  trip: "var(--type-trip, var(--color-saffron-500))",
   party: "var(--gold)",
-  birthday: "var(--color-saffron-500)",
+  birthday: "var(--type-birthday, var(--color-saffron-500))",
   occasion: "var(--color-teal-700)",
   project: "var(--color-teal-600)",
   monthly: "var(--gold)",
@@ -161,8 +167,11 @@ export function EventsDashboard({ openBills,
     setChosen((x) => ({ ...x, [listKind]: t }));
     setOpenFinished(false);
   };
+  const isEvents = !isHome && !projects;
+  // الأحداث المنتهية في تبويبها مع ما فات موعده وباقي حسابه. وفي غيرها تبقى مطوية آخر القائمة
+  const ended = isEvents && tab === "second";
   const listed = live.filter((e) => listTabOf(e, today) === tab);
-  const finished = visibleEvents.filter((e) => isFinished(e, today) && listTabOf(e, today) === tab);
+  const finished = visibleEvents.filter((e) => isFinished(e, today) && (isEvents ? ended : listTabOf(e, today) === tab));
   // النوع اللي ننشئه الحين، و«اختيار» لما يكون الزر في الشهري (مصروف البيت)
   const [creating, setCreating] = useState<NewKind | "pick" | null>(null);
   const [account, setAccount] = useState<AccountView | null>(null);
@@ -176,11 +185,13 @@ export function EventsDashboard({ openBills,
     history.replaceState(history.state, "", window.location.pathname + (rest ? "?" + rest : "") + window.location.hash);
     setCreating(k);
   }, []);
-  // البطاقة العلوية تعرض عنصرًا واحدًا من التبويب المفتوح. وإن لم يبقَ فيه إلا المنتهي عرضته
-  const pool = listed.length ? listed : finished;
+  const showFinished = finished.length > 0 && (ended || openFinished || !listed.length);
+  // المشهد أعلى الصفحة يعرض العنصر المختار من القائمة الظاهرة
+  const pool = showFinished ? [...listed, ...finished] : listed;
   const [picked, setPicked] = useState<Partial<Record<NewKind, string>>>(() => ({ ...lastFocus }));
   const pickedAt = pool.findIndex((e) => e.id === picked[listKind]);
-  const at = pickedAt >= 0 ? pickedAt : focusIndex(pool, today);
+  const at = pickedAt >= 0 ? pickedAt : focusIndex(listed.length ? listed : pool, today);
+  const cur = pool[at] ?? null;
   const pick = (id: string) => {
     lastFocus[listKind] = id;
     setPicked((x) => ({ ...x, [listKind]: id }));
@@ -196,47 +207,83 @@ export function EventsDashboard({ openBills,
   };
   const prefs = useAlertPrefs();
   const flags = alertsByEvent(dashboardAlerts(live).filter((a) => prefs[a.kind]));
-  const [slot, setSlot] = useState<HTMLElement | null>(null);
   // المنتهي يترتب وحده (lib/finished) ويبقى مطويًا آخر القائمة
   const finishedLabel = projects ? "المكتملة" : shared ? "المتوقفة" : "المنتهية";
-  const showFinished = finished.length > 0 && (openFinished || !listed.length);
-  const count = (t: ListTab) => live.filter((e) => listTabOf(e, today) === t).length;
+  const count = (t: ListTab) =>
+    isEvents && t === "second" ? visibleEvents.filter((e) => isFinished(e, today) || listTabOf(e, today) === t).length : live.filter((e) => listTabOf(e, today) === t).length;
   const listTabs = (["first", "second"] as const).map((key) => ({ key, label: count(key) ? `${tr(TAB_LABEL[listKind][key])} (${count(key)})` : TAB_LABEL[listKind][key] }));
+  const toolsOf = (e: EventSummary) => ({
+    onDelete: e.isOwner && onDeleteEvent ? () => void askDelete(e) : undefined,
+    onMore: e.isOwner && ((onDuplicate && e.type !== "monthly" && e.type !== "project") || (onRestore && e.archivedAt && !finishedByItself(e, today))) ? () => setActionsFor(e) : undefined,
+  });
+  // المختار من القائمة يظهر في المشهد أعلى الصفحة، والضغط عليه مرة ثانية يفتحه
+  const show = (e: EventSummary) => {
+    pick(e.id);
+    window.scrollTo({ top: 0, behavior: reducedMotion() ? "auto" : "smooth" });
+  };
+  // المختار يصعد أول القائمة (order في identity.css)، وتنزلق السطور إلى أماكنها الجديدة
+  const listRef = useRef<HTMLElement>(null);
+  const tops = useRef(new Map<Element, number>());
+  useLayoutEffect(() => {
+    const now = new Map<Element, number>();
+    const still = reducedMotion();
+    listRef.current?.querySelectorAll<HTMLElement>(".ev").forEach((li) => {
+      now.set(li, li.offsetTop);
+      const from = tops.current.get(li);
+      if (!still && from != null && Math.abs(from - li.offsetTop) > 2) li.animate([{ transform: `translateY(${from - li.offsetTop}px)` }, { transform: "none" }], { duration: 460, easing: "cubic-bezier(0.3, 0.9, 0.3, 1)" });
+    });
+    tops.current = now;
+  }, [cur?.id, listKind, tab, listed.length]);
+  const details = useDetails(showList && !loading ? cur : null, loadBundle);
   const rowOf = (e: EventSummary, i: number) => (
-    <EventRow key={e.id} e={e} i={i} today={today} flags={flags.get(e.id)} onOpen={() => openOne(e.id)} onDelete={e.isOwner && onDeleteEvent ? () => void askDelete(e) : undefined} onMore={e.isOwner && ((onDuplicate && e.type !== "monthly" && e.type !== "project") || (onRestore && e.archivedAt && !finishedByItself(e, today))) ? () => setActionsFor(e) : undefined} />
+    <EventItem
+      key={e.id} e={e} at={i} on={e.id === cur?.id} details={details} tone={SPINE[e.type]} face={rowFace(e, today, flags.get(e.id))}
+      onPick={() => show(e)} onOpen={() => openOne(e.id)}
+      onBills={projects && openProjectBills && !e.projectStats?.restricted ? () => { pick(e.id); openProjectBills(e.id); window.scrollTo(0, 0); } : undefined}
+      {...toolsOf(e)}
+    />
   );
-  // فواتير المشروع الظاهر في البطاقة، في سطرها تحت القائمة
-  const billsOf = projects && !loading && openProjectBills && pool[at] && !pool[at].projectStats?.restricted ? pool[at] : null;
+  const face = showList && !loading && cur ? sceneFace(cur) : null;
+  const scene = showList && !failed && (loading || visibleEvents.length > 0) && (
+    face
+      ? <EventScene e={cur!} face={face} details={details} today={today} card={shared} onOpen={() => openOne(cur!.id)} onStep={pool.length > 1 ? step : undefined} />
+      : <Scene of="none" card={shared} pct={50} name={loading ? undefined : TAB_EMPTY[listKind][tab].title} label={projects && tab === "second" ? "صافي هذا الشهر" : "المتبقي من الميزانية"} value={loading ? "…" : "—"} />
+  );
+  const tiles = face?.tiles ?? (projects && tab === "second" ? RUN_TILES : FOCUS_TILES).map((label) => ({ label, value: loading ? "…" : "—" }));
+  // دفعات العناصر الحالية بمواعيدها، الأقرب أولًا
+  const pays = showList && !loading ? live.flatMap((e) => (e.pays ?? []).map((p) => ({ ...p, e }))).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 8) : [];
+  // زر + يضيف مصروفًا للعنصر المختار، أو ينشئ جديدًا إن لم يوجد
+  const addTo = showList && !loading && !failed && cur && !cur.projectStats?.restricted ? cur : null;
+  const [quick, setQuick] = useState(false);
+  const addInto = (q: DistributiveOmit<QuickStart, "eventId">) => {
+    if (!addTo) return;
+    setQuick(false);
+    startQuickAdd({ ...q, eventId: addTo.id });
+    openOne(addTo.id);
+  };
   const title = isHome ? "الشهري" : projects ? "المشاريع" : "الأحداث";
 
   return (
     <div className="screen-back mx-auto min-h-dvh max-w-6xl">
-      <header data-scene={isHome ? "home" : projects ? "projects" : "events"} className="hero-live hero-main relative overflow-hidden rounded-b-[32px] pb-3 text-white">
+      <header data-over={face?.over || undefined} data-scene={isHome ? "home" : projects ? "projects" : "events"} className="hero-live hero-main relative overflow-hidden rounded-b-[32px] text-white">
         <span aria-hidden className="aurora"><i /><i /><i /></span>
         <h1 className="sr-only">{title}</h1>
-        {/* الشعار نجم الرأس وحده، ينكتب بالنور كلما فُتح القسم، وزر واحد في كل جهة. اسم القسم ظاهر في الشريط السفلي */}
+        {/* الشعار أول السطر وينكتب بالنور كلما فُتح القسم، والفواتير والتنبيهات آخره */}
         <div className="safe-top relative">
           <span aria-hidden className="ink-glow" />
-          <div className="grid grid-cols-[1fr_auto_1fr] items-center px-5 pb-1 pt-3">
-            <button type="button" aria-label="فواتيري" title="فواتيري" onClick={() => { openBills(); window.scrollTo(0, 0); }} className="press relative grid size-9 place-items-center justify-self-start rounded-full bg-white/10 shadow-[inset_0_1px_0_rgb(255_255_255/0.18)] after:absolute after:-inset-1 after:content-[''] hover:bg-white/20">
-              <Icon name="receipt" size={18} />
-            </button>
-            <LightLogo key={section} />
-            <div className="justify-self-end">
+          <div className="flex h-[70px] items-center justify-between px-4 pt-2">
+            <span className="brand-spot"><LightLogo key={section} /></span>
+            <div className="flex items-center gap-2.5">
+              <button type="button" aria-label="فواتيري" title="فواتيري" onClick={() => { openBills(); window.scrollTo(0, 0); }} className="head-btn press">
+                <Icon name="receipt" size={20} />
+              </button>
               {mode === "cloud" && <NotificationsBell userId={profile.id} onOpenEvent={onOpen} />}
             </div>
           </div>
         </div>
-        {isHome && !shared && <div ref={setSlot} className="min-h-[264px]" />}
-        {showList && loading && <FocusCard title="…" label="المتبقي من الميزانية" value="…" pct={0} tiles={FOCUS_TILES.map((label) => ({ label, value: "…" }))} />}
-        {showList && !loading && pool.length > 0 && (
-          <EventFocus e={pool[at]} today={today} place={{ at, of: pool.length }} onOpen={() => openOne(pool[at].id)} onStep={pool.length > 1 ? step : undefined} />
-        )}
-        {showList && !loading && !failed && !pool.length && visibleEvents.length > 0 && (
-          <FocusCard title={TAB_EMPTY[listKind][tab].title} label={projects && tab === "second" ? "صافي هذا الشهر" : "المتبقي من الميزانية"} value="—" pct={0} tiles={(projects && tab === "second" ? RUN_TILES : FOCUS_TILES).map((label) => ({ label, value: "—" }))} />
-        )}
+        {!isHome && scene}
         {showList && !loading && !failed && !visibleEvents.length && (
-          <p className="lede relative max-w-[34ch] px-5 pt-6 text-teal-100">
+          <p className="lede relative max-w-[34ch] px-5 pb-4 pt-5 text-teal-100">
             {isHome
               ? "مصروف بيتك ومصاريفك المشتركة مع أهلك وربعك، شهراً بشهر."
               : projects
@@ -247,19 +294,9 @@ export function EventsDashboard({ openBills,
       </header>
 
       <main className="pb-nav space-y-3 px-4 pt-3">
+        {!isHome && scene && <Tiles tiles={tiles} className="on-edge" />}
         {!isHome && !loading && !failed && visibleEvents.length > 0 && (
           <GlassTabs label={projects ? "قائمة المشاريع" : "قائمة الأحداث"} tabs={listTabs} value={tab} onChange={pickTab} />
-        )}
-        {billsOf && (
-          <button type="button" onClick={() => { pick(billsOf.id); openProjectBills!(billsOf.id); window.scrollTo(0, 0); }} className="press flex min-h-14 w-full items-center gap-3 rounded-2xl bg-surface px-3 py-2 text-start shadow-sm ring-1 ring-sand-200">
-            <span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-xl bg-saffron-100 text-saffron-800"><Icon name="receipt" size={20} /></span>
-            <span className="min-w-0 flex-1">
-              <b className="block text-sm text-ink-900">فواتير المشروع</b>
-              <span className="block truncate text-xs text-ink-500" translate="no">{billsOf.name}</span>
-            </span>
-            {!!billsOf.billIds?.length && <span className="num rounded-full bg-sand-100 px-2.5 py-1 text-sm font-bold text-ink-900">{billsOf.billIds.length}</span>}
-            <span className="shrink-0 text-ink-500"><Chevron to="end" /></span>
-          </button>
         )}
         {isHome && (
           <GlassTabs
@@ -272,13 +309,14 @@ export function EventsDashboard({ openBills,
             onChange={pickMonthlyTab}
           />
         )}
-        {isHome && !shared && <HeaderSlot.Provider value={slot}>{home}</HeaderSlot.Provider>}
-        {projects && projectsTop}
-        {showList && loading && <MascotLoader compact />}
-        {shared && !loading && !failed && visibleEvents.length > 0 && (
-          <SubTabs label="قائمة المصاريف المشتركة" tabs={listTabs} value={tab} onChange={pickTab} />
+        {isHome && !shared && home}
+        {shared && !failed && (loading || visibleEvents.length > 0) && (
+          <>
+            <SubTabs label="قائمة المصاريف المشتركة" tabs={listTabs} value={tab} onChange={pickTab} />
+            <div className="stage">{scene}<Tiles tiles={tiles} className="on-edge" /></div>
+          </>
         )}
-        {showList && !loading && <WarrantyCard owner={profile.id} openBills={openBills} projects={mode === "cloud" && projects ? live : NO_PROJECTS} onOpen={onOpen} />}
+        {showList && loading && <MascotLoader compact />}
         {showList && failed && (
           <EmptyState art={<Mascot mood="hello" size={150} className="mx-auto" />} title="تعذّر تحميل القائمة">
             <p>بياناتك محفوظة. تحقق من الاتصال ثم أعد المحاولة.</p>
@@ -303,27 +341,44 @@ export function EventsDashboard({ openBills,
           </div>
         )}
         {showList && (listed.length > 0 || (updating && visibleEvents.length > 0)) && (
-          <section aria-label={TAB_LABEL[listKind][tab]}>
-            <h2 className="mb-2 flex items-baseline gap-1.5 px-1 font-display text-lg font-bold text-teal-900">
-              {TAB_LABEL[listKind][tab]}
-              {updating && (
-                <span role="status" className="ms-auto font-sans text-xs font-semibold text-ink-500">
-                  {updating === "now" ? "جارٍ تحديث الأرقام…" : <button type="button" className="underline underline-offset-4" onClick={onRetry}>آخر نسخة محفوظة. تحديث</button>}
-                </span>
-              )}
-            </h2>
-            <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{listed.map(rowOf)}</ul>
+          <section ref={listRef} aria-label={TAB_LABEL[listKind][tab]}>
+            {updating && (
+              <p role="status" className="mb-2 px-1 text-end text-xs font-semibold text-ink-500">
+                {updating === "now" ? "جارٍ تحديث الأرقام…" : <button type="button" className="underline underline-offset-4" onClick={onRetry}>آخر نسخة محفوظة. تحديث</button>}
+              </p>
+            )}
+            <ul className="ev-list">{listed.map(rowOf)}</ul>
           </section>
         )}
         {showList && !loading && finished.length > 0 && (
           <section aria-label={finishedLabel}>
-            <button type="button" aria-expanded={showFinished} disabled={!listed.length} onClick={() => setOpenFinished((v) => !v)} className="flex min-h-11 w-full items-center justify-between px-1 text-sm font-semibold text-ink-700">
-              <span>{finishedLabel} <span className="num text-ink-500">{finished.length}</span></span>
-              {listed.length > 0 && <span aria-hidden className={cx("transition-transform", showFinished ? "rotate-90" : "-rotate-90")}><Chevron to="end" /></span>}
-            </button>
-            {showFinished && <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{finished.map(rowOf)}</ul>}
+            {!ended && (
+              <button type="button" aria-expanded={showFinished} disabled={!listed.length} onClick={() => setOpenFinished((v) => !v)} className="flex min-h-11 w-full items-center justify-between px-1 text-sm font-semibold text-ink-700">
+                <span>{finishedLabel} <span className="num text-ink-500">{finished.length}</span></span>
+                {listed.length > 0 && <span aria-hidden className={cx("transition-transform", showFinished ? "rotate-90" : "-rotate-90")}><Chevron to="end" /></span>}
+              </button>
+            )}
+            {showFinished && <ul className="ev-list">{finished.map((e, i) => rowOf(e, listed.length + i))}</ul>}
           </section>
         )}
+        {pays.length > 0 && (
+          <section aria-label="دفعات قادمة">
+            <h2 className="mb-2.5 mt-5 px-1 text-lg font-bold text-ink-900">دفعات قادمة</h2>
+            <ul className="no-scrollbar -mx-4 flex snap-x scroll-px-4 gap-2.5 overflow-x-auto px-4 pb-1">
+              {pays.map((p, i) => (
+                <li key={p.e.id + i} className="pay">
+                  <button type="button" onClick={() => openOne(p.e.id)} className="press block h-full w-full p-3.5 text-start">
+                    <span className="block truncate text-xs text-ink-500" translate="no">{p.e.name}</span>
+                    <b className="block text-xl leading-8 text-ink-900"><span className="num"><BigMoney text={formatMoney(p.amount, p.e.baseCurrency)} /></span></b>
+                    <span className="flex gap-1 text-xs text-ink-700"><span className="truncate" translate="no">{p.title}</span><span className="shrink-0"><span aria-hidden>· </span>{shortDate(p.date, today)}</span></span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+        {projects && projectsTop}
+        {showList && !loading && <WarrantyCard owner={profile.id} openBills={openBills} projects={mode === "cloud" && projects ? live : NO_PROJECTS} onOpen={onOpen} />}
         {mode === "local" && (
           <p className="pt-2 text-center text-xs text-ink-500">الوضع المحلي: البيانات محفوظة على هذا الجهاز فقط.</p>
         )}
@@ -332,15 +387,30 @@ export function EventsDashboard({ openBills,
       <NavBar
         items={[
           { key: "events", label: "الأحداث", icon: "party", active: section === "events", onClick: () => onSectionChange("events") },
-          { key: "projects", label: "المشاريع", icon: "steps", active: projects, onClick: () => onSectionChange("projects") },
-          { key: "home", label: "الشهري", icon: "home", active: isHome, onClick: () => onSectionChange("home") },
+          { key: "projects", label: "المشاريع", icon: "beacon", active: projects, onClick: () => onSectionChange("projects") },
+          { key: "home", label: "الشهري", icon: "moon", active: isHome, onClick: () => onSectionChange("home") },
           { key: "account", label: "حسابي", icon: "user", active: !!account, onClick: () => setAccount("menu") },
         ]}
         add={{
-          label: showList ? NEW_LABEL[listKind] : "إضافة لمصروف البيت",
+          open: quick || !!creating,
+          label: showList ? (addTo ? "إضافة" : NEW_LABEL[listKind]) : "إضافة لمصروف البيت",
           // داخل مصروف البيت: الزر يضيف سطرًا للشهر نفسه، لا حدثًا أو مشروعًا جديدًا
-          onClick: () => (showList ? setCreating(listKind) : mode === "cloud" && !demoMode() ? window.dispatchEvent(new Event(PLAN_ADD_EVENT)) : setCreating("pick")),
+          onClick: () => (showList ? (addTo ? setQuick(true) : setCreating(listKind)) : mode === "cloud" && !demoMode() ? window.dispatchEvent(new Event(PLAN_ADD_EVENT)) : setCreating("pick")),
         }}
+      />
+
+      {/* المصروف يُضاف في العنصر الظاهر في البطاقة. نفتحه ونكمل فيه بنفس نماذجه وحفظه */}
+      <AddChooser
+        open={quick && !!addTo}
+        onClose={() => setQuick(false)}
+        title={<>إضافة مصروف إلى <span className="text-teal-700" translate="no">{addTo?.name}</span></>}
+        currency={addTo?.baseCurrency ?? homeCurrency()}
+        newLabel={NEW_LABEL[listKind]}
+        onNew={() => { setQuick(false); setCreating(listKind); }}
+        onManual={(amount, title) => addInto({ kind: "manual", amount, title })}
+        onPaste={(text) => addInto({ kind: "paste", text })}
+        onFiles={(files) => addInto({ kind: "bills", files })}
+        onBills={() => addInto({ kind: "bills" })}
       />
 
       <Sheet open={!!actionsFor} onClose={() => setActionsFor(null)} title={actionsFor?.name ?? ""}>
@@ -450,7 +520,7 @@ const lastFocus: Partial<Record<NewKind, string>> = {};
 const lastTab: Partial<Record<NewKind, ListTab>> = {};
 const TAB_LABEL: Record<NewKind, Record<ListTab, string>> = {
   project: { first: "البناء والتنفيذ", second: "قائمة ولها دخل" },
-  event: { first: "الحالية", second: "باقي حسابها" },
+  event: { first: "الحالية", second: "المنتهية" },
   monthly: { first: "أديرها", second: "أشارك فيها" },
 };
 const TAB_EMPTY: Record<NewKind, Record<ListTab, { title: string; body: string }>> = {
@@ -460,7 +530,7 @@ const TAB_EMPTY: Record<NewKind, Record<ListTab, { title: string; body: string }
   },
   event: {
     first: { title: "لا أحداث حالية", body: "الأحداث القادمة والجارية تظهر هنا." },
-    second: { title: "لا شيء باقٍ", body: "الحدث الذي فات موعده وبقيت عليه دفعات أو تحويلات يظهر هنا حتى يتسوّى." },
+    second: { title: "لا أحداث منتهية", body: "الحدث الذي فات موعده ينتقل إلى هنا وحده، ومعه ما بقي عليه من دفعات أو تحويلات." },
   },
   monthly: {
     first: { title: "لا مصاريف تديرها", body: "المصاريف المشتركة التي أنشأتها أنت تظهر هنا." },
@@ -470,122 +540,103 @@ const TAB_EMPTY: Record<NewKind, Record<ListTab, { title: string; body: string }
 const RUN_TILES = ["دخل الشهر", "مصاريف الشهر", "الصافي الكلي"];
 const FOCUS_TILES = ["الميزانية", "المصروف", "المشاركون"];
 
-/** البطاقة العلوية لحدث أو مشروع أو مصروف مشترك واحد */
-function EventFocus({ e, today, place, onOpen, onStep }: { e: EventSummary; today: string; place: { at: number; of: number }; onOpen: () => void; onStep?: (by: number) => void }) {
-  const when = e.archivedAt ? "منتهٍ" : e.type === "monthly" ? "آخر شهر" : whenLabel(e, today);
+interface SceneFace { label: string; value: string; over: boolean; pct: number; tiles: Tile[] }
+
+/** أرقام المشهد والمربعات تحته */
+function sceneFace(e: EventSummary): SceneFace {
   const st = e.projectStats;
   const run = e.running;
   const f = run ? runningFigure(run) : focusFigure(e);
+  const over = f.kind === "over";
   const amount = (v: number) => formatAmount(v, e.baseCurrency);
-  // الودجت في أندرويد يعرض آخر حدث شفته هنا
-  const label = st?.restricted ? "إنجاز مهامي" : run ? (run.net < 0 ? "خسارة هذا الشهر" : "صافي هذا الشهر") : f.kind === "over" ? "فوق الميزانية" : f.kind === "left" ? "المتبقي من الميزانية" : "المصروف حتى الآن";
-  const shown = st?.restricted ? `${st.progress}٪` : formatMoney(f.amount, e.baseCurrency);
-  const pct = st?.restricted ? st.progress : f.pct;
-  const caption = run && !st?.restricted ? tr("دخل {a} · مصاريف {b}", { a: amount(run.income), b: amount(run.expenses) }) : st?.restricted || !e.plannedTotal ? tr(EVENT_TYPE_LABELS[e.type]) : tr("صرفتوا {a} من {b}", { a: amount(e.actualTotal), b: amount(e.plannedTotal) });
-  useEffect(() => {
-    pushWidget({ eventId: e.id, title: e.name, label: tr(label), amount: shown, caption, pct, over: f.kind === "over", rtl: getLang() !== "en", quick: tr("قطة سريعة"), scan: tr("امسح رمز"), empty: tr("افتح حسبة لعرض ميزانيتك") });
-  }, [e.id, e.name, label, shown, caption, pct, f.kind]);
-  const common = {
-    title: <span translate="no">{e.name}</span>,
-    sub: <><span>{EVENT_TYPE_LABELS[e.type]}</span>{when && <><span aria-hidden>·</span><span>{when}</span></>}</>,
-    onOpen,
-    openLabel: "فتح",
-    onPrev: onStep && (() => onStep(-1)),
-    onNext: onStep && (() => onStep(1)),
-    prevLabel: "السابق",
-    nextLabel: "التالي",
-    place,
-  };
   // من لا يرى المبالغ يرى إنجاز مهامه فقط
   if (st?.restricted)
-    return <FocusCard {...common} label="إنجاز مهامي" value={`${st.progress}٪`} pct={st.progress} tiles={[{ label: "مهامي", value: st.mine.length }, { label: "متأخرة", value: st.late }, { label: "بانتظار الاعتماد", value: st.review }]} />;
+    return { label: "إنجاز مهامي", value: `${st.progress}٪`, over: false, pct: st.progress, tiles: [{ label: "مهامي", value: st.mine.length }, { label: "متأخرة", value: st.late }, { label: "بانتظار الاعتماد", value: st.review }] };
+  return {
+    label: run ? (run.net < 0 ? "خسارة هذا الشهر" : "صافي هذا الشهر") : over ? "فوق الميزانية" : f.kind === "left" ? "المتبقي من الميزانية" : "المصروف حتى الآن",
+    value: formatMoney(f.amount, e.baseCurrency),
+    over,
+    pct: run || e.plannedTotal > 0 ? f.pct : 50,
+    tiles: run
+      ? [{ label: "دخل الشهر", value: amount(run.income) }, { label: "مصاريف الشهر", value: amount(run.expenses) }, { label: "الصافي الكلي", value: <bdi dir="ltr">{amount(run.totalNet)}</bdi> }]
+      : [{ label: FOCUS_TILES[0], value: e.plannedTotal > 0 ? amount(e.plannedTotal) : "—" }, { label: FOCUS_TILES[1], value: amount(e.actualTotal), tone: over ? "over" : undefined }, st ? { label: "الإنجاز", value: `${st.progress}٪` } : { label: FOCUS_TILES[2], value: e.participantCount }],
+  };
+}
+
+/** المشهد أعلى القسم: ماء الحدث أو منارة المشروع للعنصر المختار */
+function EventScene({ e, face, details, today, card, onOpen, onStep }: { e: EventSummary; face: SceneFace; details: Details; today: string; card: boolean; onOpen: () => void; onStep?: (by: number) => void }) {
+  const st = e.projectStats;
+  const run = e.running;
+  const { label, value, over, pct } = face;
+  const amount = (v: number) => formatAmount(v, e.baseCurrency);
+  const barPct = st?.restricted ? st.progress : run ? pct : focusFigure(e).pct;
+  // الودجت في أندرويد يعرض آخر حدث شفته هنا
+  const caption = run && !st?.restricted ? tr("دخل {a} · مصاريف {b}", { a: amount(run.income), b: amount(run.expenses) }) : st?.restricted || !e.plannedTotal ? tr(EVENT_TYPE_LABELS[e.type]) : tr("صرفتوا {a} من {b}", { a: amount(e.actualTotal), b: amount(e.plannedTotal) });
+  useEffect(() => {
+    pushWidget({ eventId: e.id, title: e.name, label: tr(label), amount: value, caption, pct: barPct, over, rtl: getLang() !== "en", quick: tr("قطة سريعة"), scan: tr("امسح رمز"), empty: tr("افتح حسبة لعرض ميزانيتك") });
+  }, [e.id, e.name, label, value, caption, barPct, over]);
+  const { bundle } = details;
+  const mine = bundle?.event.id === e.id ? bundle : null;
+  const project = e.type === "project";
+  const phases = project && !run ? (mine?.event.phases ?? []) : [];
+  const stages: Stage[] = phases.map((p) => {
+    const done = Math.round(phaseProgress(p, mine?.tasks ?? []) * 100);
+    return p.status === "done" || done >= 100 ? { id: p.id, title: p.title, state: "done", note: "مكتمل" }
+      : p.status === "paused" ? { id: p.id, title: p.title, state: "next", note: "متوقفة" }
+      : p.status === "active" || done > 0 ? { id: p.id, title: p.title, state: "active", note: done > 0 ? `${done}٪` : "جارية" }
+      : { id: p.id, title: p.title, state: "next", note: "قادمة" };
+  });
+  // مشروع قائم بلا مراحل بناء اكتمل بناؤه، فمنارته مضاءة كلها ولا نسبة تُكتب
+  const built = !!run && (!mine || (!mine.event.phases?.length && !mine.tasks?.length));
   return (
-    <FocusCard
-      {...common}
-      label={label}
-      value={shown}
-      over={f.kind === "over"}
-      pct={f.pct}
-      tiles={run ? [
-        { label: "دخل الشهر", value: amount(run.income) },
-        { label: "مصاريف الشهر", value: amount(run.expenses) },
-        { label: "الصافي الكلي", value: <bdi dir="ltr">{amount(run.totalNet)}</bdi> },
-      ] : [
-        { label: FOCUS_TILES[0], value: e.plannedTotal > 0 ? amount(e.plannedTotal) : "—" },
-        { label: FOCUS_TILES[1], value: amount(e.actualTotal) },
-        st ? { label: "الإنجاز", value: `${st.progress}٪` } : { label: FOCUS_TILES[2], value: e.participantCount },
-      ]}
+    <Scene
+      of={e.id} card={card} name={e.name} icon={<Glyph e={EVENT_TYPE_ICONS[e.type]} size={17} />}
+      note={project ? null : e.type === "monthly" ? "آخر شهر" : (dateRange(e.startDate, e.endDate, today) ?? EVENT_TYPE_LABELS[e.type])}
+      label={label} value={value} over={over} pct={pct} drops={mine?.items.length}
+      onOpen={onOpen} onPrev={onStep && (() => onStep(-1))} onNext={onStep && (() => onStep(1))}
+      beacon={project ? (built ? 100 : (st?.progress ?? 100)) : undefined} lit={!built} stages={stages}
     />
   );
 }
 
-/** سطر القائمة: كل العناصر بنظرة، وما يحتاج انتباهك مكتوب في سطره، والضغط يفتحه */
-function EventRow({ e, i, today, flags = [], onOpen, onMore, onDelete }: { e: EventSummary; i: number; today: string; flags?: Alert[]; onOpen: () => void; onMore?: () => void; onDelete?: () => void }) {
+/** سطر القائمة: الاسم والموعد والباقي بنظرة، وما يحتاج انتباهك مكتوب تحته */
+function rowFace(e: EventSummary, today: string, flags: Alert[] = []): RowFace {
   const st = e.projectStats;
   const run = e.running;
   const f = run ? runningFigure(run) : focusFigure(e);
-  const ended = isFinished(e, today);
-  const pct = st?.restricted ? st.progress : f.pct;
-  const chip = "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold";
-  return (
-    <li>
-      <Card className={cx("spine rise relative h-full cursor-pointer p-3", ended && "is-done")} style={{ "--spine": SPINE[e.type], "--d": `${Math.min(i, 8) * 40}ms` } as CSSProperties}>
-        <div className="flex items-start gap-2.5">
-          <IconChip e={EVENT_TYPE_ICONS[e.type]} size={18} className="sm" />
-          <div className="min-w-0 flex-1">
-            {/* الزر يغطي السطر كله، وزر الخيارات فوقه */}
-            <button type="button" onClick={onOpen} className={cx("block w-full truncate text-start font-display text-lg font-bold leading-snug text-ink-900 after:absolute after:inset-0 after:content-['']", onMore && onDelete ? "pe-20" : (onMore || onDelete) && "pe-10")}><span translate="no">{e.name}</span></button>
-            <div className="flex items-baseline justify-between gap-2">
-              {st?.restricted ? (
-                <span className="text-xs text-ink-500"><span>إنجاز مهامي</span> <b className="num text-sm font-bold text-ink-900">{st.progress}٪</b></span>
-              ) : run ? (
-                <span className="min-w-0 truncate text-xs text-ink-500">
-                  <b className={cx("num text-sm font-bold", run.net < 0 ? "n-down" : "text-ink-900")}>{formatMoney(Math.abs(run.net), e.baseCurrency)}</b> <span>{run.net < 0 ? "خسارة هذا الشهر" : "صافي هذا الشهر"}</span>
-                </span>
-              ) : (
-                <span className="min-w-0 truncate text-xs text-ink-500">
-                  <b className={cx("num text-sm font-bold", f.kind === "over" ? "n-down" : "text-ink-900")}>{formatMoney(e.actualTotal, e.baseCurrency)}</b>
-                  {e.plannedTotal > 0 && <> <span>من أصل</span> <span className="num">{formatAmount(e.plannedTotal, e.baseCurrency)}</span></>}
-                </span>
-              )}
-              <span role="img" aria-label={`عدد المشاركين ${e.participantCount}`} className="num inline-flex shrink-0 items-center gap-1 text-xs text-ink-500"><Icon name="users" size={14} />{e.participantCount}</span>
-            </div>
-          </div>
-          {(onMore || onDelete) && (
-            <div className="absolute end-1 top-0.5 z-10 flex">
-              {onMore && (
-                <button type="button" aria-label={`خيارات ${e.name}`} onClick={onMore} className="press grid h-11 w-10 place-items-center rounded-full text-ink-500 hover:bg-sand-100">
-                  <Icon name="more" size={20} />
-                </button>
-              )}
-              {onDelete && <DeleteIcon name={e.name} onClick={onDelete} />}
-            </div>
-          )}
-        </div>
-        <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-teal-900/[0.07]">
-          <div className={cx("bar-fill h-full rounded-full", f.kind === "over" && !st?.restricted ? "bg-over-600" : "bg-teal-700")} style={{ width: `${pct}%` }} />
-        </div>
-        {(flags.length > 0 || st || run || !e.isOwner || e.startDate || e.unsettled) && (
-          <div className="mt-2 flex flex-wrap gap-1.5">
-            {!e.isOwner && <Badge tone="saffron">مُضاف إليه</Badge>}
-            {run && <span className={cx(chip, "bg-save-600/10 text-save-600")}>قائم وله دخل</span>}
-            {e.startDate && <span className={cx(chip, "bg-sand-100 text-ink-700")}>{formatDate(e.startDate)}</span>}
-            {flags.map((a) => (
-              <span key={a.kind} className={cx(chip, a.kind === "due" ? "bg-saffron-100 text-saffron-800" : "bg-over-600/10 text-over-600")}>
-                <span>{a.text}</span> <bdi className="num">{formatMoney(a.amount, a.currency)}</bdi>
-              </span>
-            ))}
-            {!!e.unsettled && !e.archivedAt && <span className={cx(chip, "bg-saffron-100 text-saffron-800")}><span>فات موعده وباقي تحويلات</span> <span className="num">{e.unsettled}</span></span>}
-            {st && !st.restricted && !run && <span className={cx(chip, "bg-sand-100 text-ink-700")}><span>الإنجاز</span> <span className="num">{st.progress}٪</span></span>}
-            {!!st?.late && <span className={cx(chip, "bg-over-600/10 text-over-600")}><span>مهام متأخرة</span> <span className="num">{st.late}</span></span>}
-            {!!st?.review && <span className={cx(chip, "bg-saffron-100 text-saffron-800")}><span>بانتظار الاعتماد</span> <span className="num">{st.review}</span></span>}
-          </div>
-        )}
-      </Card>
-    </li>
-  );
+  const over = f.kind === "over" && !st?.restricted;
+  const done = isFinished(e, today);
+  const when = whenLabel(e, today);
+  const range = dateRange(e.startDate, e.endDate, today);
+  const moves = e.moves ?? 0;
+  const chips = [
+    over && !run && <span key="over" className={cx(FLAG, "bg-over-50 text-over-600")}>فوق الميزانية</span>,
+    ...flags.filter((a) => a.kind !== "over").map((a) => (
+      <span key={a.kind} className={cx(FLAG, a.kind === "due" ? "bg-saffron-100 text-saffron-800" : "bg-over-50 text-over-600")}><span>{a.text}</span> <bdi className="num">{formatMoney(a.amount, a.currency)}</bdi></span>
+    )),
+    moves > 0 && !e.archivedAt && <span key="moves" className={cx(FLAG, "bg-save-50 text-save-600")}>{moves === 1 ? "تحويل واحد يصفّي القطة" : moves === 2 ? "تحويلان يصفّيان القطة" : `${moves} تحويلات تصفّي القطة`}</span>,
+    !moves && !!e.unsettled && !e.archivedAt && <span key="check" className={cx(FLAG, "bg-over-50 text-over-600")}>راجع بنود القطة</span>,
+    done && e.type !== "project" && e.type !== "monthly" && !moves && e.actualTotal > 0 && <span key="done" className={cx(FLAG, "bg-save-50 text-save-600")}>تسوّت</span>,
+    !!st?.late && <span key="late" className={cx(FLAG, "bg-over-50 text-over-600")}><span>مهام متأخرة</span> <span className="num">{st.late}</span></span>,
+    !!st?.review && <span key="review" className={cx(FLAG, "bg-saffron-100 text-saffron-800")}><span>بانتظار الاعتماد</span> <span className="num">{st.review}</span></span>,
+    !e.isOwner && <Badge key="guest" tone="saffron">مُضاف إليه</Badge>,
+  ].filter(Boolean);
+  return {
+    note: st
+      ? (run ? <span>قائم وله دخل</span> : <span>الإنجاز <span className="num">{st.progress}٪</span></span>)
+      : <><span className="truncate">{e.type === "monthly" ? "كل شهر" : (range ?? EVENT_TYPE_LABELS[e.type])}</span>{(when === "الآن" || (!range && when)) && <><span aria-hidden>·</span><span>{when}</span></>}<span aria-hidden>·</span><span role="img" aria-label={`عدد المشاركين ${e.participantCount}`} className="num inline-flex shrink-0 items-center gap-1"><Icon name="users" size={13} />{e.participantCount}</span></>,
+    value: st?.restricted ? `${st.progress}٪` : formatMoney(f.amount, e.baseCurrency),
+    label: st?.restricted ? "إنجاز مهامي" : run ? (over ? "خسارة هذا الشهر" : "صافي هذا الشهر") : over ? "تجاوز" : f.kind === "left" ? "متبقي" : "المصروف",
+    over,
+    left: f.kind === "spent" ? 50 : 100 - f.pct,
+    progress: st ? (run ? 100 : st.progress) : undefined,
+    chips: chips.length ? chips : undefined,
+    done,
+  };
 }
 
+const FLAG = "inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold";
+type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
 type MonthlyTab = "house" | "shared";
 type NewKind = "event" | "project" | "monthly";
 const NEW_LABEL: Record<NewKind, string> = { event: "حدث جديد", project: "مشروع جديد", monthly: "مصروف مشترك جديد" };

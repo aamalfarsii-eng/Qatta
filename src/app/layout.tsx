@@ -1,11 +1,10 @@
 import type { Metadata, Viewport } from "next";
-import "@fontsource-variable/readex-pro";
-import "@fontsource-variable/reem-kufi";
-import "@fontsource-variable/el-messiri";
 import "@fontsource/ibm-plex-sans-arabic/400.css";
 import "@fontsource/ibm-plex-sans-arabic/500.css";
 import "@fontsource/ibm-plex-sans-arabic/600.css";
+import "@fontsource/ibm-plex-sans-arabic/700.css";
 import "./globals.css";
+import "./identity.css";
 import { siteIndexable } from "@/lib/seo";
 import { THEME_BOOT } from "@/lib/theme";
 import { GalleryWall } from "@/components/art/GalleryWall";
@@ -25,7 +24,7 @@ import { LiveTranslate } from "@/components/LiveTranslate";
 import { LANG_BOOT } from "@/lib/i18n";
 import { ENTRY_BOOT } from "@/lib/boot";
 
-// العناوين بخط المسيري (خط فني بروح المعارض)، والنص بـ IBM Plex Sans Arabic (مرتب ومتماسك)، والأرقام بـ Readex Pro
+// خط واحد: IBM Plex Sans Arabic للعناوين والنص والأرقام
 
 const metadataBase = new URL(process.env.NEXT_PUBLIC_SITE_URL || "https://qatta.allinlingo.com");
 
@@ -61,7 +60,7 @@ export const viewport: Viewport = {
   viewportFit: "cover",
   // الكيبورد في أندرويد يصغّر الصفحة نفسها، فالنوافذ والأزرار تبقى فوقه
   interactiveWidget: "resizes-content",
-  themeColor: "#112e52",
+  themeColor: "#0b0d12",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

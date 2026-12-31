@@ -9,17 +9,19 @@ import { nowIso } from "@/lib/ids";
 import { AmountInput, Button, Field, Select, TextInput, Toggle, canAutoFocus } from "../ui";
 
 /** سجل دخل للمشروع القائم: إيجار، مبيعات، دفعة عميل… بعملة المشروع */
-export function IncomeForm({ event, participants, meId, initial, date, onSave, onDelete }: {
+export function IncomeForm({ event, participants, meId, initial, date, amount: typed, onSave, onDelete }: {
   event: BudgetEvent;
   participants: Participant[];
   meId?: string | null;
   initial?: ExpenseItem;
   date?: string;
+  /** مبلغ كُتب في ورقة الإضافة */
+  amount?: number | null;
   onSave: (item: ExpenseItem) => void;
   onDelete?: () => void;
 }) {
   const [title, setTitle] = useState(initial?.title ?? "");
-  const [amount, setAmount] = useState<number | null>(initial ? initial.actualAmount ?? initial.plannedAmount : null);
+  const [amount, setAmount] = useState<number | null>(initial ? initial.actualAmount ?? initial.plannedAmount : typed ?? null);
   const [received, setReceived] = useState(initial ? initial.actualAmount != null : true);
   const [on, setOn] = useState(initial?.dueDate ?? date ?? "");
   const [from, setFrom] = useState(initial?.vendor ?? "");

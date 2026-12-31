@@ -4,7 +4,7 @@ import { useState } from "react";
 import { t } from "@/lib/i18n";
 import { formatAmount, formatMoney } from "@/lib/format";
 import { formatMonth, monthKeyOf } from "@/lib/monthly";
-import { FocusCard, InHeader } from "./FocusCard";
+import { MonthBar, MonthDial } from "./plan/MonthDial";
 
 const invoices: { title: string; number: string; lines: [string, number][] }[] = [
   { title: "متجر المنزل", number: "001", lines: [["غلاية", 140], ["أكواب", 60]] },
@@ -21,16 +21,20 @@ export default function DemoPreview({ kind }: { kind: "home" | "bills" }) {
       <p className="text-sm text-ink-700">مثال تفاعلي ببيانات افتراضية. لا يُحفظ أي تغيير هنا.</p>
       {kind === "home" ? (
         <>
-          <InHeader>
-            <FocusCard
-              title={formatMonth(monthKeyOf())}
-              label="المتبقي الآن"
-              value={money(4500 - groceries)}
-              over={groceries > 4500}
-              pct={Math.min(100, ((3500 + groceries) / 8000) * 100)}
-              tiles={[{ label: "الدخل", value: formatAmount(8000, "SAR") }, { label: "الإيجار والفواتير", value: formatAmount(3500, "SAR") }, { label: "المصروف", value: formatAmount(3500 + groceries, "SAR") }]}
-            />
-          </InHeader>
+          <MonthBar title={formatMonth(monthKeyOf())} />
+          <MonthDial
+            of="demo"
+            drops={groceries}
+            days={30}
+            today={12}
+            current
+            marks={[{ day: 1, kind: "income" }, { day: 5, kind: "paid" }, { day: 20, kind: "due" }]}
+            label="المتبقي الآن"
+            value={money(4500 - groceries)}
+            over={groceries > 4500}
+            pct={Math.min(100, ((3500 + groceries) / 8000) * 100)}
+            tiles={[{ label: "الدخل", value: formatAmount(8000, "SAR") }, { label: "الإيجار والفواتير", value: formatAmount(3500, "SAR") }, { label: "المصروف", value: formatAmount(3500 + groceries, "SAR") }]}
+          />
           <h2 className="title-md">ميزانية البيت لهذا الشهر</h2>
           <p>الدخل {money(8000)}</p>
           <p>الإيجار والفواتير {money(3500)}</p>

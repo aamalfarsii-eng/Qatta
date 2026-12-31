@@ -204,6 +204,24 @@ export function monthTotals(plan: PlanBundle, key: string): MonthTotals {
   };
 }
 
+/**
+ * ما على الشهر حتى نهايته: الثابت الذي لم يُدفع، والباقي من سقوف المتغير، ثم الحر بعدهما وبعد الادخار المخطط.
+ * دخل لم يصل بعد يُحسب، وإلا ظهر أول الشهر عجزًا قبل نزول الراتب.
+ */
+export function monthAhead(plan: PlanBundle, key: string): { fixed: number; variable: number; saving: number; income: number; free: number } {
+  const t = monthTotals(plan, key);
+  const own = plan.lines.filter((l) => l.monthKey === key);
+  const hidden = plan.hidden.filter((h) => h.monthKey === key);
+  const waiting = (kind: LineKind) =>
+    sumC(own.filter((l) => l.kind === kind && l.actual == null).map((l) => l.planned)) + sumC(hidden.filter((h) => h.kind === kind).map((h) => Math.max(0, h.planned - h.actual)));
+  const fixed = waiting("fixed");
+  const income = waiting("income");
+  const variable =
+    sumC(own.filter((l) => l.kind === "variable").map((l) => Math.max(0, l.planned - (l.actual ?? 0)))) + sumC(hidden.filter((h) => h.kind === "variable").map((h) => Math.max(0, h.planned - h.actual)));
+  const saving = Math.max(0, toCents(t.savingPlanned) - toCents(t.saved));
+  return { fixed: fromCents(fixed), variable: fromCents(variable), saving: fromCents(saving), income: fromCents(income), free: fromCents(toCents(t.remaining) + income - fixed - variable - saving) };
+}
+
 // ---------- دفعات الادخار ----------
 
 export interface SavingStatus {

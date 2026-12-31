@@ -260,7 +260,7 @@ function revealInside(body: HTMLElement, el: HTMLElement) {
   else if (r.top < b.top + 8) body.scrollBy({ top: r.top - b.top - 8, behavior: "smooth" });
 }
 
-export function Sheet({ open, onClose, title, children }: { open: boolean; onClose: () => void; title: string; children: ReactNode }) {
+export function Sheet({ open, onClose, title, children }: { open: boolean; onClose: () => void; title: ReactNode; children: ReactNode }) {
   const id = useId();
   // نبقي النافذة لحظة بعد الإغلاق حتى تنزل بنعومة، بآخر محتوى كان ظاهرًا
   const [leaving, setLeaving] = useState(false);

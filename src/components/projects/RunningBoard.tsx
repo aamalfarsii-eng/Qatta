@@ -1,6 +1,7 @@
 "use client";
 
 // المشروع القائم: دخل ومصاريف وصافي كل شهر، بدل متابعة مراحل البناء
+import { fit } from "@/lib/fit";
 import { useRef, useState } from "react";
 import type { EventBundle, ExpenseItem } from "@/types/budget";
 import { itemActualBase, itemPlannedBase } from "@/lib/accounting";
@@ -9,7 +10,7 @@ import { addMonths, formatMonth, monthKeyOf } from "@/lib/monthly";
 import { formatAmount, formatDate, formatMoney } from "@/lib/format";
 import { nowIso } from "@/lib/ids";
 import { today } from "@/lib/project";
-import { Chevron } from "../FocusCard";
+import { Chevron } from "../Scene";
 import { Icon } from "../Icon";
 import { ask, tell } from "@/lib/dialog";
 import { Button, Card, DeleteIcon, cx } from "../ui";
@@ -120,9 +121,9 @@ export function RunningBoard({ bundle, readOnly, meId, onChange, onEntry, notify
         </div>
         <div className="grid grid-cols-2 gap-2">
           {([["الدخل", m.income, "n-up"], ["المصاريف", m.expenses, "n-down"]] as const).map(([label, value, tone]) => (
-            <div key={label} className="min-w-0 rounded-2xl bg-sand-50 p-3">
+            <div key={label} className="fit-box min-w-0 rounded-2xl bg-sand-50 p-3">
               <p className="text-xs text-ink-500">{label}</p>
-              <p className={cx("num truncate text-base font-bold", value > 0 && tone)}>{formatMoney(value, cur)}</p>
+              <p style={fit(formatMoney(value, cur))} className={cx("num fit text-base font-bold [--max:1.1rem]", value > 0 && tone)}>{formatMoney(value, cur)}</p>
             </div>
           ))}
         </div>
@@ -141,13 +142,13 @@ export function RunningBoard({ bundle, readOnly, meId, onChange, onEntry, notify
             <b className="num text-lg text-teal-900">{backPct}٪</b>
           </div>
           <div className="mt-2 h-2 overflow-hidden rounded-full bg-teal-900/[0.07]" role="progressbar" aria-valuenow={backPct} aria-valuemin={0} aria-valuemax={100} aria-label="كم رجع من كلفة البناء؟">
-            <div className="bar-fill h-full rounded-full bg-save-600" style={{ width: `${backPct}%` }} />
+            <div className="bar-fill bar-in h-full rounded-full" style={{ width: `${backPct}%` }} />
           </div>
           <div className="mt-3 grid grid-cols-3 gap-2 text-center">
             {([["كلفة البناء", all.build], ["رجع لك", back], ["الباقي", Math.max(0, all.build - back)]] as const).map(([label, value]) => (
-              <div key={label} className="min-w-0">
+              <div key={label} className="fit-box min-w-0">
                 <p className="text-xs text-ink-500">{label}</p>
-                <p className="num truncate text-sm font-bold">{formatAmount(value, cur)}</p>
+                <p style={fit(formatAmount(value, cur))} className="num fit font-bold [--max:0.95rem]">{formatAmount(value, cur)}</p>
               </div>
             ))}
           </div>
@@ -184,23 +185,22 @@ export function RunningBoard({ bundle, readOnly, meId, onChange, onEntry, notify
 
       {months.some((x) => x.income || x.expenses) && (
         <Card className="p-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
             <h3 className="font-bold">آخر 6 شهور</h3>
             <p className="flex gap-3 text-xs text-ink-700">
-              <span className="inline-flex items-center gap-1"><i aria-hidden className="size-2.5 rounded-sm bg-save-600" />الدخل</span>
-              <span className="inline-flex items-center gap-1"><i aria-hidden className="size-2.5 rounded-sm bg-over-600" />المصاريف</span>
+              <span className="inline-flex items-center gap-1.5"><i aria-hidden className="dot-in" />الدخل <b className="num">{formatAmount(m.income, cur)}</b></span>
+              <span className="inline-flex items-center gap-1.5"><i aria-hidden className="dot-out" />المصاريف <b className="num">{formatAmount(m.expenses, cur)}</b></span>
             </p>
           </div>
-          <div className="mt-3 grid grid-cols-6 gap-1">
+          <div className="tubes">
             {months.map((x) => (
               <button key={x.key} type="button" onClick={() => setPicked(x.key)} aria-current={x.key === picked ? "true" : undefined}
-                aria-label={`${formatMonth(x.key)}: ${formatMoney(x.net, cur)}`}
-                className={cx("press min-w-0 rounded-xl px-0.5 pb-1.5 pt-2", x.key === picked && "bg-sand-100")}>
-                <span aria-hidden className="flex h-20 items-end justify-center gap-0.5">
-                  <i className="w-2.5 rounded-t bg-save-600" style={{ height: `${Math.max(x.income > 0 ? 3 : 0, (x.income / top) * 100)}%` }} />
-                  <i className="w-2.5 rounded-t bg-over-600" style={{ height: `${Math.max(x.expenses > 0 ? 3 : 0, (x.expenses / top) * 100)}%` }} />
+                aria-label={`${formatMonth(x.key)}: ${formatMoney(x.net, cur)}`} className="press">
+                <span aria-hidden className="tube-pair">
+                  <span className="tube"><i className="tube-in" style={{ height: `${x.income > 0 ? Math.max(9, (x.income / top) * 100) : 0}%` }} /></span>
+                  <span className="tube"><i className="tube-out" style={{ height: `${x.expenses > 0 ? Math.max(9, (x.expenses / top) * 100) : 0}%` }} /></span>
                 </span>
-                <span className="mt-1 block truncate text-center text-2xs text-ink-700">{formatMonth(x.key).split(" ")[0]}</span>
+                <span className="mt-2 block text-center text-2xs">{formatMonth(x.key).split(" ")[0]}</span>
               </button>
             ))}
           </div>

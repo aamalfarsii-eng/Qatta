@@ -6,6 +6,7 @@ export const PROTECTED_KEYS = new Set([
   "qatta:v1:db", // الأحداث في الوضع المحلي
   "qatta-plan-v1", // ميزانية البيت في الوضع المحلي
   "qatta:theme",
+  "qatta:theme2",
   "qatta-section",
   "qatta-monthly-tab",
   "qatta-plan-active",

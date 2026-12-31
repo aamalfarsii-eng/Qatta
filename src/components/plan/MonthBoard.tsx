@@ -2,7 +2,7 @@
 
 import { Mascot } from "@/components/art/Mascot";
 import {savingTips,spendingAlerts,upcomingFixed} from "@/lib/plan";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import type { LineKind, MoneyLine, MoneyLineEntry } from "@/types/plan";
 import { uuid } from "@/lib/ids";
 import { ask } from "@/lib/dialog";
@@ -28,6 +28,11 @@ import { participantSummary } from "@/lib/accounting";
 import { addMonths, formatMonth, monthView, prevMonthKey } from "@/lib/monthly";
 import { WaveRule } from "../art/SeaArt";
 import { AmountInput, Badge, Button, canAutoFocus, Card, DeleteIcon, EmptyState, Field, Segmented, Select, Sheet, TextInput, Toggle, cx } from "../ui";
+import { SmartImport } from "../events/lazyTools";
+import { QuickPad } from "../events/QuickPad";
+import { Envelope, EnvelopeLine } from "./Envelope";
+import { clipboardText, padAmount } from "@/lib/quickAdd";
+import { formatAmount } from "@/lib/format";
 import type { PlanCtx } from "./PlanHome";
 import { Icon, IconChip } from "../Icon";
 import { dateLocale } from "@/lib/i18n";
@@ -45,7 +50,7 @@ interface QattaSuggestion {
   amount: number;
 }
 
-export function MonthBoard({ ctx, lastKnown, addAsk = 0 }: { ctx: PlanCtx; lastKnown: string; addAsk?: number }) {
+export function MonthBoard({ ctx, lastKnown, choosing, setChoosing, closing, setClosing }: { ctx: PlanCtx; lastKnown: string; /** ورقة الإضافة وورقة الإقفال تفتحان من زر + ومن بطاقة القمر أيضًا */ choosing: boolean; setChoosing: (v: boolean) => void; closing: boolean; setClosing: (v: boolean) => void }) {
   const { plan, monthKey: key, money } = ctx;
   const closed = isClosed(plan, key);
   const t = monthTotals(plan, key);
@@ -61,12 +66,16 @@ export function MonthBoard({ ctx, lastKnown, addAsk = 0 }: { ctx: PlanCtx; lastK
   const diff=prior?Math.round((t.spent-prior.spent)*100)/100:0;
   const lines = plan.lines.filter((l) => l.monthKey === key);
   const [editing, setEditing] = useState<{ line: MoneyLine; isNew: boolean; deleting?: boolean } | null>(null);
-  const [paying, setPaying] = useState<MoneyLine | null>(null);
+  const [paying, setPayingLine] = useState<MoneyLine | null>(null);
+  const [typed, setTyped] = useState("");
+  const [payAmount, setPayAmount] = useState<number | null>(null);
+  const setPaying = (l: MoneyLine | null, amount: number | null = null) => { setPayAmount(amount); setPayingLine(l); };
+  const [pasting, setPasting] = useState<string | null>(null);
   const [saving, setSaving] = useState<"emergency" | "investment" | null>(null);
-  const [closing, setClosing] = useState(false);
   const [qatta, setQatta] = useState<QattaSuggestion[]>([]);
 
   const canEditLine = (l: MoneyLine) => ctx.canEdit && !closed && (ctx.manager || l.ownerId === ctx.meId);
+  const envelopes = lines.filter((l) => l.kind === "variable" && canEditLine(l));
   const hasEarlier = plan.lines.some((l) => l.monthKey < key && l.recurring);
   const needsStart = lines.length === 0 && hasEarlier && !closed;
 
@@ -110,16 +119,13 @@ export function MonthBoard({ ctx, lastKnown, addAsk = 0 }: { ctx: PlanCtx; lastK
   }, [monthlyEvents, key, ctx.storage, ctx.profile.id]);
   const qattaToAdd = qatta.filter((q) => !lines.some((l) => l.seriesId === q.eventId));
 
-  const addLine = (kind: LineKind) =>
-    setEditing({ isNew: true, line: newLine(plan, ctx.meId, { kind, monthKey: key, title: "", planned: 0 }) });
+  // مبلغ اللوحة: المصروف المتغير صُرف فعلًا، والثابت والدخل مبلغهما المخطط
+  const addLine = (kind: LineKind, amount: number | null = null, title = "") => {
+    const line = newLine(plan, ctx.meId, { kind, monthKey: key, title, planned: kind === "variable" ? 0 : amount ?? 0 });
+    setEditing({ isNew: true, line: kind === "variable" && amount ? { ...line, actual: amount } : line });
+  };
   // زر + السفلي: اختيار نوع السطر لهذا الشهر
-  const [choosing, setChoosing] = useState(false);
-  const seenAsk = useRef(addAsk);
-  useEffect(() => {
-    if (addAsk === seenAsk.current) return;
-    seenAsk.current = addAsk;
-    setChoosing(true);
-  }, [addAsk]);
+  useEffect(() => { if (choosing) setTyped(""); }, [choosing]);
 
   return (
     <div className="space-y-4">
@@ -228,7 +234,7 @@ export function MonthBoard({ ctx, lastKnown, addAsk = 0 }: { ctx: PlanCtx; lastK
           canEditLine={canEditLine}
           onAdd={() => addLine(kind)}
           onOpen={(l) => setEditing({ line: l, isNew: false })}
-          onPay={setPaying}
+          onPay={(l) => setPaying(l)}
           onDelete={(l) => setEditing({ line: l, isNew: false, deleting: true })}
         />
       ))}
@@ -263,8 +269,20 @@ export function MonthBoard({ ctx, lastKnown, addAsk = 0 }: { ctx: PlanCtx; lastK
 
       <Sheet open={choosing} onClose={() => setChoosing(false)} title={`إضافة إلى ${formatMonth(key)}`}>
         {!ctx.canEdit || closed ? <p className="text-sm text-ink-700">{closed ? "هذا الشهر مقفل. افتحه من أسفل الصفحة أو انتقل للشهر الجاي لإضافة سطر." : "صلاحيتك هنا مشاهدة فقط."}</p> : <div className="space-y-2">
+          <button type="button" onClick={() => void clipboardText().then((text) => { setChoosing(false); setPasting(text); })} className="quick-way is-paste press w-full !min-h-14 !grid-flow-col !content-center !justify-center !gap-2">
+            <Icon name="clipboard" size={20} /> لصق رسالة بنك
+          </button>
+          <QuickPad value={typed} currency={ctx.cur} onChange={setTyped} />
+          {envelopes.length > 0 && (
+            <div>
+              <p className="mb-1 text-xs font-semibold text-ink-700">اصرف من مظروف</p>
+              <div className="no-scrollbar -mx-5 flex gap-2 overflow-x-auto px-5">
+                {envelopes.map((l) => <button key={l.id} type="button" onClick={() => { setChoosing(false); setPaying(l, padAmount(typed)); }} className="press min-h-11 shrink-0 rounded-xl bg-teal-50 px-3.5 text-sm font-semibold text-teal-900">{l.title}</button>)}
+              </div>
+            </div>
+          )}
           {([["variable", "receipt", "مصروف (بقالة، بنزين، مطاعم…)"], ["fixed", "calendar", "مصروف ثابت (إيجار، فواتير، أقساط…)"], ["income", "coins", "دخل (راتب، دخل إضافي…)"]] as const).map(([k, ic, hint]) => (
-            <button key={k} onClick={() => { setChoosing(false); addLine(k); }} className="press flex w-full items-center gap-3 rounded-2xl bg-sand-100 px-4 py-3 text-start hover:bg-sand-200">
+            <button key={k} onClick={() => { setChoosing(false); addLine(k, padAmount(typed)); }} className="press flex w-full items-center gap-3 rounded-2xl bg-sand-100 px-4 py-3 text-start hover:bg-sand-200">
               <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-white text-teal-800"><Icon name={ic} size={19} /></span>
               <span className="min-w-0"><b className="block text-sm">{LINE_KIND_LABELS[k]}</b><span className="block text-xs text-ink-500">{hint}</span></span>
             </button>
@@ -275,7 +293,10 @@ export function MonthBoard({ ctx, lastKnown, addAsk = 0 }: { ctx: PlanCtx; lastK
         {editing && <LineForm key={editing.line.id} ctx={ctx} line={editing.line} isNew={editing.isNew} deleting={editing.deleting} onDone={() => setEditing(null)} />}
       </Sheet>
       <Sheet open={!!paying} onClose={() => setPaying(null)} title={paying?.kind === "income" ? "وصل الدخل" : paying?.kind === "variable" ? "سجّل صرف" : "سجّل الدفع"}>
-        {paying && <PayForm key={paying.id} ctx={ctx} line={paying} onDone={() => setPaying(null)} />}
+        {paying && <PayForm key={paying.id} ctx={ctx} line={paying} typed={payAmount} onDone={() => setPaying(null)} />}
+      </Sheet>
+      <Sheet open={pasting != null} onClose={() => setPasting(null)} title="لصق رسالة بنك">
+        {pasting != null && <SmartImport event={{ baseCurrency: ctx.cur }} pasted={pasting} onUse={(d) => { setPasting(null); addLine("variable", d.actualAmount != null ? Math.round(d.actualAmount * (d.exchangeRate ?? 1) * 100) / 100 : null, d.title ?? ""); }} />}
       </Sheet>
       <Sheet open={!!saving} onClose={() => setSaving(null)} title={saving === "emergency" ? "دفعة الطوارئ" : "دفعة الاستثمار"}>
         {saving && <SavingForm ctx={ctx} kind={saving} onDone={() => setSaving(null)} />}
@@ -313,6 +334,8 @@ function KindCard({
   onPay: (l: MoneyLine) => void;
 }) {
   const { money } = ctx;
+  const [chosen, setPicked] = useState<string | null>(null);
+  const picked = lines.some((l) => l.id === chosen) ? chosen : lines[0]?.id;
   if (lines.length === 0 && !hidden && !canAdd) return null;
   const planned = lines.reduce((a, l) => a + l.planned, 0) + (hidden?.planned ?? 0);
   const actual = lines.reduce((a, l) => a + (l.actual ?? 0), 0) + (hidden?.actual ?? 0);
@@ -325,7 +348,7 @@ function KindCard({
           <IconChip e={KIND_ART[kind]} size={18} className="sm" />
           <div>
             <h3 className="font-display text-lg font-bold leading-tight text-teal-900">{LINE_KIND_LABELS[kind]}</h3>
-            <p className="text-xs text-ink-500">{KIND_HINTS[kind]}</p>
+            <p className="text-xs text-ink-500">{kind === "variable" && lines.length > 0 ? "الماء = الباقي" : KIND_HINTS[kind]}</p>
           </div>
         </div>
         <div className="text-left">
@@ -335,11 +358,19 @@ function KindCard({
           </p>
         </div>
       </div>
-      <ul className="mt-3 divide-y divide-teal-900/[0.06]">
-        {lines.map((l) => {
+      {kind === "variable" && lines.length > 0 && (
+        <ul className="envelopes">
+          {lines.map((l, i) => (
+            <Fragment key={l.id}>
+              <Envelope line={l} at={i} open={l.id === picked} money={money} amount={(v) => formatAmount(v, ctx.cur)} onPick={() => setPicked(l.id)} />
+              {l.id === picked && <EnvelopeLine line={l} who={family ? ctx.nameOf(l.ownerId) : null} money={money} editable={canEditLine(l)} onOpen={() => onOpen(l)} onPay={() => onPay(l)} onDelete={() => onDelete(l)} />}
+            </Fragment>
+          ))}
+        </ul>
+      )}
+      <ul className={cx("divide-y divide-teal-900/[0.06]", kind !== "variable" && "mt-3")}>
+        {(kind === "variable" ? [] : lines).map((l) => {
           const editable = canEditLine(l);
-          const lineOver = l.kind === "variable" && (l.actual ?? 0) > l.planned && l.planned > 0;
-          const pct = l.kind === "variable" && l.planned > 0 ? Math.min(100, ((l.actual ?? 0) / l.planned) * 100) : 0;
           return (
             <li key={l.id} className="flex items-center gap-3 px-4 py-3">
               <button type="button" className="min-w-0 flex-1 text-start" onClick={() => editable && onOpen(l)} disabled={!editable}>
@@ -348,31 +379,21 @@ function KindCard({
                   {l.title}
                 </p>
                 <p className="text-xs text-ink-500">
-                  {[family ? ctx.nameOf(l.ownerId) : null, l.day ? `يوم ${l.day}` : null, l.recurring && l.kind !== "variable" ? "يتكرر" : null, l.note].filter(Boolean).join(" · ") || (l.kind === "variable" ? `السقف ${money(l.planned)}` : "")}
+                  {[family ? ctx.nameOf(l.ownerId) : null, l.day ? `يوم ${l.day}` : null, l.recurring ? "يتكرر" : null, l.note].filter(Boolean).join(" · ")}
                 </p>
-                {l.kind === "variable" && l.planned > 0 && (
-                  <span className="mt-1.5 block h-1 overflow-hidden rounded-full bg-teal-900/[0.07]">
-                    <span className={cx("bar-fill block h-full rounded-full", lineOver ? "bg-over-600" : "bg-teal-700")} style={{ width: `${pct}%` }} />
-                  </span>
-                )}
-                {lineOver && l.actual != null && l.planned > 0 && (
-                  <span role="status" className="mt-1 block text-xs font-semibold text-over-600">
-                    تجاوزت {l.kind === "variable" ? "السقف" : "المخطط"} بـ <span className="num">{money(l.actual - l.planned)}</span>
-                  </span>
-                )}
               </button>
               <div className="shrink-0 text-left">
                 {l.actual != null ? (
                   <>
-                    <p className={cx("num text-sm font-bold", lineOver ? "text-over-600" : "text-ink-900")}>{money(l.actual)}</p>
-                    {l.kind !== "variable" && l.actual !== l.planned && <p className="text-2xs text-ink-500">المخطط <span className="num">{money(l.planned)}</span></p>}
+                    <p className="num text-sm font-bold text-ink-900">{money(l.actual)}</p>
+                    {l.actual !== l.planned && <p className="text-2xs text-ink-500">المخطط <span className="num">{money(l.planned)}</span></p>}
                   </>
                 ) : (
                   <p className="num text-sm text-ink-500">{money(l.planned)}</p>
                 )}
-                {editable && (l.actual == null || l.kind === "variable") && (
+                {editable && l.actual == null && (
                   <button type="button" onClick={() => onPay(l)} className="press ms-auto mt-1 block min-h-8 rounded-full border border-sand-200 bg-surface px-3 text-xs font-semibold text-teal-800">
-                    {l.kind === "income" ? "+ سجّل الوصول" : l.kind === "variable" ? "+ صرف" : "+ سجّل الدفع"}
+                    {l.kind === "income" ? "+ سجّل الوصول" : "+ سجّل الدفع"}
                   </button>
                 )}
               </div>
@@ -546,9 +567,9 @@ function LineForm({ ctx, line, isNew, deleting = false, onDone }: { ctx: PlanCtx
 // ------------------------------------------------------------
 
 /** «وصل» و«تم الدفع» و«صرف»: المبلغ نفسه جاهز ويتعدّل */
-function PayForm({ ctx, line, onDone }: { ctx: PlanCtx; line: MoneyLine; onDone: () => void }) {
+function PayForm({ ctx, line, typed = null, onDone }: { /** مبلغ كُتب في ورقة الإضافة */ typed?: number | null; ctx: PlanCtx; line: MoneyLine; onDone: () => void }) {
   const variable = line.kind === "variable";
-  const [amount, setAmount] = useState<number | null>(variable ? null : line.actual ?? line.planned);
+  const [amount, setAmount] = useState<number | null>(variable ? typed : line.actual ?? line.planned);
   const [total, setTotal] = useState<number | null>(line.actual);
   const stamp = new Date().toISOString();
   const left = line.planned - (line.actual ?? 0);
