@@ -9,7 +9,7 @@ import { addMonths, formatMonth, monthKeyOf } from "@/lib/monthly";
 import { formatAmount, formatDate, formatMoney } from "@/lib/format";
 import { nowIso } from "@/lib/ids";
 import { today } from "@/lib/project";
-import { Chevron } from "../FocusCard";
+import { Chevron } from "../Scene";
 import { Icon } from "../Icon";
 import { ask, tell } from "@/lib/dialog";
 import { Button, Card, DeleteIcon, cx } from "../ui";

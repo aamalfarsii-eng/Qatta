@@ -30,6 +30,16 @@ export function dueInfo(bundle: EventBundle, today: Date = new Date()): DueInfo 
   return { overdue, soon: ms.length - overdue, amount: ms.reduce((s, m) => s + m.remainingBase, 0), next: ms[0].dueDate };
 }
 
+/** أقرب الدفعات التي لم يحن موعدها بعد، بموعد صريح فقط */
+export function upcomingPays(bundle: EventBundle, today: Date = new Date(), max = 3): { title: string; amount: number; date: string }[] {
+  if (bundle.event.archivedAt) return [];
+  const explicit = new Set(bundle.items.filter((i) => i.dueDate).map((i) => i.id));
+  return computeMilestones(bundle, today)
+    .filter((m) => explicit.has(m.itemId) && !!m.dueDate && !m.overdue)
+    .slice(0, max)
+    .map((m) => ({ title: m.title, amount: m.remainingBase, date: m.dueDate! }));
+}
+
 export type Alert = { eventId: string; kind: "overdue" | "due" | "over"; name: string; text: string; currency: string; amount: number };
 
 /** تنبيهات لوحة البداية، الأهم أولًا: المتأخر ثم القريب ثم التجاوز */

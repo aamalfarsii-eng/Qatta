@@ -4,11 +4,6 @@ export function BrandMark({ size = 40, className }: { size?: number; className?:
   return <Image src="/icon-192.png?v=5" unoptimized width={size} height={size} alt="" aria-hidden className={className} />;
 }
 
-/** كلمة الشعار بخط التطبيق (IBM Plex Sans Arabic)، بلونها الكريمي وكسرة الحاء المرجانية. size حجم الخط بالبكسل */
-export function BrandWord({ size = 32, className = "" }: { size?: number; className?: string }) {
-  return (
-    <span role="img" aria-label="حِسبة" translate="no" dir="rtl" className={`brand-word ${className}`} style={{ fontSize: size }}>
-      <span aria-hidden>حسبة</span>
-    </span>
-  );
+export function BrandSignature({ width = 112, className, priority = false }: { width?: number; className?: string; priority?: boolean }) {
+  return <Image src="/hisaab-signature.png?v=4" unoptimized width={width} height={Math.round(width * 188 / 560)} alt="حِسبة" className={className} priority={priority} />;
 }

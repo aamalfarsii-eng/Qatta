@@ -2,7 +2,7 @@
 
 import { netTotals } from "@/lib/income";
 import { Mascot, MascotLoader } from "@/components/art/Mascot";
-import { BrandWord } from "@/components/brand/BrandMark";
+import { BrandSignature } from "@/components/brand/BrandMark";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { EventBundle, ExpenseItem } from "@/types/budget";
 import { EVENT_TYPE_ICONS, EVENT_TYPE_LABELS } from "@/types/budget";
@@ -140,7 +140,7 @@ export function SharedEventView({ token }: { token: string }) {
     <div className="min-h-dvh pb-24">
       <header className="safe-top event-head px-5 pb-1 pt-7">
         <div className="relative mx-auto mb-3 max-w-3xl">
-          <BrandWord size={26} />
+          <BrandSignature width={70} />
           {/* فتحه من داخل حسبة المثبتة (مسح رمز مثلًا): ما فيه شريط متصفح يرجع منه */}
           {inApp && <a href="/" aria-label="رجوع" className="press absolute start-0 top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded-full bg-white/10"><Icon name="back" size={18} /></a>}
         </div>

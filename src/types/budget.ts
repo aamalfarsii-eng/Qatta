@@ -296,6 +296,10 @@ export interface EventSummary {
   bills?: { id: string; vendor: string; date: string | null; total: number; what: string }[];
   /** تحويلات باقية لتسوية حدث فات موعده */
   unsettled?: number;
+  /** أقل عدد من التحويلات يصفّي القطة الآن */
+  moves?: number;
+  /** أقرب الدفعات القادمة بموعد صريح */
+  pays?: { title: string; amount: number; date: string }[];
   /** دفعات متأخرة أو خلال 7 أيام (للتنبيهات) */
   due?: { overdue: number; soon: number; amount: number; next: string | null };
 }

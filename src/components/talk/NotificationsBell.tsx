@@ -59,7 +59,7 @@ export function NotificationsBell({ userId, onOpenEvent }: { userId: string; onO
     <>
       <button
         onClick={() => setOpen(true)}
-        className="press relative grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white/10 shadow-[inset_0_1px_0_rgb(255_255_255/0.18)] hover:bg-white/20"
+        className="head-btn press"
         aria-label={unread ? `الإشعارات، ${unread} جديد` : "الإشعارات"}
       >
         <BellIcon />

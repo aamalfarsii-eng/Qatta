@@ -1,0 +1,49 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { upcomingPays } from "../src/lib/alerts.ts";
+import { dateRange } from "../src/lib/dateRange.ts";
+import { buildDemoDb } from "../src/lib/demo.ts";
+import { monthAhead, monthTotals, newLine } from "../src/lib/plan.ts";
+import { sceneLevel } from "../src/lib/water.ts";
+import { DEFAULT_SETTINGS, type PlanBundle } from "../src/types/plan.ts";
+
+const demo = (type: string) => Object.values(buildDemoDb().bundles).find((b) => b.event.type === type)!;
+
+test("الدفعات القادمة: المواعيد الصريحة فقط، ولا شيء من المؤرشف", () => {
+  const b = demo("project");
+  const pays = upcomingPays(b);
+  assert.ok(pays.length >= 1 && pays.length <= 3);
+  assert.ok(pays.every((p) => p.amount > 0 && p.date));
+  assert.deepEqual(upcomingPays({ ...b, event: { ...b.event, archivedAt: "2026-01-01" } }), []);
+});
+
+test("حر لك = المتبقي والدخل المنتظر بعد الثابت والمتغير والادخار", () => {
+  const plan: PlanBundle = {
+    household: { id: "h", name: "بيت", ownerId: "u", currency: "SAR", settings: { ...DEFAULT_SETTINGS, savings: [] } as PlanBundle["household"]["settings"], createdAt: "" },
+    members: [], months: [], lines: [], pockets: [], transfers: [], hidden: [], activity: [],
+  };
+  const add = (kind: "income" | "fixed" | "variable", planned: number, actual: number | null) =>
+    plan.lines.push(newLine(plan, "u", { kind, monthKey: "2026-12", title: kind, planned, actual }));
+  add("income", 5000, 5000);
+  add("income", 1000, null);
+  add("fixed", 1500, 1500);
+  add("fixed", 700, null);
+  add("variable", 800, 300);
+  add("variable", 200, 260);
+  const a = monthAhead(plan, "2026-12"), t = monthTotals(plan, "2026-12");
+  assert.equal(a.fixed, 700);
+  assert.equal(a.variable, 500);
+  assert.equal(a.income, 1000);
+  assert.equal(a.free, t.remaining + 1000 - 700 - 500 - a.saving);
+});
+
+test("موعد الحدث مختصر", () => {
+  assert.equal(dateRange(null, null, "2026-12-30"), null);
+  assert.equal(dateRange("2026-12-29", "2026-12-31", "2026-12-30"), "29 – 31 ديسمبر");
+  assert.match(dateRange("2025-01-28", "2025-02-03", "2026-12-30")!, /2025/);
+});
+
+test("ماء المشهد ينزل مع الصرف ولا يغطي العنوان", () => {
+  assert.ok(sceneLevel(80) < sceneLevel(20));
+  for (const p of [-10, 0, 50, 100, 500, NaN]) assert.ok(sceneLevel(p) >= 0.2 && sceneLevel(p) <= 0.65);
+});

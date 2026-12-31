@@ -3,7 +3,7 @@
 // شاشة القفل بالبصمة داخل تطبيق الجوال: تطلع عند فتح التطبيق، وعند الرجوع له بعد دقيقة أو أكثر
 import { useCallback, useEffect, useRef, useState } from "react";
 import { BIO_CHANGED_EVENT, bioLockEnabled, bioSupport, inNativeApp, setBioLock, shouldRelock, verifyBio } from "@/lib/biometric";
-import { BrandWord } from "../brand/BrandMark";
+import { BrandSignature } from "../brand/BrandMark";
 import { Icon } from "../Icon";
 
 export function BiometricLock() {
@@ -75,7 +75,7 @@ export function BiometricLock() {
   if (!locked) return null;
   return (
     <div role="dialog" aria-modal="true" aria-label="حسبة مقفلة" className="bio-lock hero-bg fixed inset-0 z-[1000] flex flex-col items-center justify-center gap-6 p-8 text-center text-white">
-      <BrandWord size={48} />
+      <BrandSignature />
       <div className="grid size-20 place-items-center rounded-full bg-white/15">
         <Icon name="lock" size={36} />
       </div>

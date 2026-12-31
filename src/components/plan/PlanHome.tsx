@@ -12,19 +12,45 @@ import type { Household, HouseholdMember, MoneyLine, MoneyMonth, MoneyTransfer, 
 import type { StorageAdapter } from "@/lib/storage";
 import { expirePlan, markPlanServed, planServedRecently, planWarming, readPlanSnapshot, writePlanSnapshot } from "@/lib/planCache";
 import { getPlanStore, type PlanStore } from "@/lib/planStorage";
-import { isManager, memberFor, monthTotals, planMonthKeys, roleOf, canEdit as canEditRole, isClosed } from "@/lib/plan";
+import { isManager, memberFor, monthAhead, monthTotals, planMonthKeys, roleOf, canEdit as canEditRole, isClosed } from "@/lib/plan";
 import { activityText, addMonths, formatMonth, monthKeyOf } from "@/lib/monthly";
 import { formatAmount, formatMoney } from "@/lib/format";
 import { Badge, Button, Card, EmptyState, Sheet, cx } from "../ui";
-import { FocusCard, InHeader, SubTabs } from "../FocusCard";
+import { SubTabs, type Tile } from "../Scene";
 import { MonthBoard } from "./MonthBoard";
+import { MonthBar, MonthDial, type DayMark } from "./MonthDial";
 import { PocketsView } from "./PocketsView";
 import { FamilyView } from "./FamilyView";
 import { YearView } from "./YearView";
 import { SettingsForm, SetupForm, type SetupResult } from "./PlanForms";
 import { Icon, IconChip } from "../Icon";
 
-const HOUSE_TILES = ["الدخل", "المخطط", "المصروف"];
+const AHEAD_TILES = ["ثابت قادم", "مخطط للمتغير", "حر لك"];
+const PLAN_TABS = [
+  { key: "month" as const, label: "الشهر", icon: "moon" as const },
+  { key: "pockets" as const, label: "الفائض", icon: "coins" as const },
+  { key: "family" as const, label: "العائلة", icon: "users" as const },
+  { key: "year" as const, label: "السنة", icon: "chart" as const },
+];
+
+/** أيام الشهر وما مضى منه حتى اليوم */
+function monthDays(key: string): { days: number; today: number; current: boolean } {
+  const [y, m] = key.split("-").map(Number);
+  const days = new Date(y, m, 0).getDate();
+  const now = monthKeyOf();
+  return { days, today: key === now ? new Date().getDate() : key < now ? days : 0, current: key === now };
+}
+
+/** نفس شكل الشهر قبل وصول بياناته */
+function BlankMonth({ monthKey, value }: { monthKey: string; value: string }) {
+  return (
+    <>
+      <SubTabs label="أقسام مصروف البيت" tabs={PLAN_TABS} value="month" onChange={() => undefined} />
+      <MonthBar title={formatMonth(monthKey)} />
+      <MonthDial of="wait" label="المتبقي الآن" value={value} pct={50} {...monthDays(monthKey)} tiles={AHEAD_TILES.map((label) => ({ label, value }))} />
+    </>
+  );
+}
 
 export type PlanTab = "month" | "pockets" | "family" | "year";
 
@@ -320,7 +346,7 @@ export function PlanHome({
   if (loading)
     return (
       <>
-        <InHeader><FocusCard moon={{ of: "wait", drops: 0 }} title={formatMonth(monthKey)} label="المتبقي الآن" value="…" pct={0} tiles={HOUSE_TILES.map((label) => ({ label, value: "…" }))} /></InHeader>
+        <BlankMonth monthKey={monthKey} value="…" />
         <Card className="p-6 text-center text-sm text-ink-500">جارٍ تحميل مصروف البيت…</Card>
       </>
     );
@@ -328,7 +354,7 @@ export function PlanHome({
   if (!plan) {
     return (
       <>
-        <InHeader><FocusCard moon={{ of: "wait", drops: 0 }} title={formatMonth(monthKey)} label="المتبقي الآن" value="—" pct={0} tiles={HOUSE_TILES.map((label) => ({ label, value: "—" }))} /></InHeader>
+        <BlankMonth monthKey={monthKey} value="—" />
         <Card className="overflow-hidden">
           <EmptyState art={<Mascot mood="hello" size={150} className="mx-auto" />} title="مصروف البيت، شهراً بشهر">
             دخلك ومصاريفك الثابتة والمتغيرة، وكم تدّخر للطوارئ والاستثمار. وفي آخر الشهر يروح المتبقي للخزينة، وتشاركها عائلتك إذا حبيت.
@@ -393,7 +419,15 @@ export function PlanHome({
   const lastKnown = keys[keys.length - 1];
   const pool = t.income.actual + Math.max(0, t.prevCarry) + t.fromPockets;
   const spentPct = pool > 0 ? Math.min(100, (t.spent / pool) * 100) : 0;
-  const plannedOut = t.fixed.planned + t.variable.planned + t.savingPlanned;
+  const ahead = monthAhead(plan, monthKey);
+  const md = monthDays(monthKey);
+  const marks: DayMark[] = plan.lines
+    .filter((l) => l.monthKey === monthKey && l.day && l.kind !== "variable")
+    .map((l) => ({ day: Math.min(l.day!, md.days), kind: l.kind === "income" ? "income" as const : l.actual == null ? "due" as const : "paid" as const }));
+  // الشهر المقفل لا قادم فيه، فتظهر حصيلته
+  const tiles: Tile[] = closed
+    ? [{ label: "الدخل", value: formatAmount(t.income.actual, cur) }, { label: "المصروف", value: formatAmount(t.spent, cur) }, { label: "إلى الخزينة", value: formatAmount(t.toPockets, cur) }]
+    : [{ label: AHEAD_TILES[0], value: formatAmount(ahead.fixed, cur) }, { label: AHEAD_TILES[1], value: formatAmount(ahead.variable, cur) }, { label: AHEAD_TILES[2], value: <bdi dir="ltr">{formatAmount(ahead.free, cur)}</bdi>, tone: ahead.free < 0 ? "over" : "save" }];
 
   // تنبيه: أحد أفراد البيت أقفل شهراً بعد آخر زيارة لي
   const news = plan.activity.find((a) => a.action === "close" && a.actorId !== profile.id && a.at > seen);
@@ -406,6 +440,39 @@ export function PlanHome({
 
   return (
     <div className="space-y-3">
+      <SubTabs label="أقسام مصروف البيت" tabs={PLAN_TABS} value={tab} onChange={setTab} />
+      <MonthBar
+        title={formatMonth(monthKey)}
+        onPrev={() => setMonthKey(addMonths(monthKey, -1))}
+        onNext={() => setMonthKey(addMonths(monthKey, 1))}
+        sub={
+          <button type="button" onClick={() => setHousesOpen(true)} aria-haspopup="dialog" className="month-house press">
+            <span translate="no" className="truncate">{plan.household.name}</span>
+            <svg aria-hidden width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" className="shrink-0"><path d="m6 9 6 6 6-6" /></svg>
+          </button>
+        }
+      />
+      {tab === "month" && (
+        <MonthDial
+          of={plan.household.id + monthKey}
+          drops={t.spent}
+          label={store.mode === "cloud" && !fresh ? (stale ? "المتبقي · آخر نسخة محفوظة" : "المتبقي · جارٍ التحديث") : closed ? "أُقفل والمتبقي توزّع" : t.remaining < 0 ? "عجز الشهر" : "المتبقي من دخل الشهر"}
+          value={money(t.remaining)}
+          over={t.remaining < 0}
+          pct={spentPct}
+          {...md}
+          marks={marks}
+          tiles={tiles}
+          onPrev={() => setMonthKey(addMonths(monthKey, -1))}
+          onNext={() => setMonthKey(addMonths(monthKey, 1))}
+          caption={
+            <>
+              {closed ? <span>شهر مقفل</span> : md.current ? <span>{`اليوم ${md.today} من ${md.days}`}</span> : null}
+              {manager && !closed && <button type="button" onClick={() => setClosing(true)} className="month-close press">إقفال وتسوية الشهر</button>}
+            </>
+          }
+        />
+      )}
       {news && (
         <Card className="flex items-center gap-3 border-saffron-500/40 p-3">
           <IconChip name="moon" size={18} className="sm" />
@@ -418,53 +485,12 @@ export function PlanHome({
         </Card>
       )}
 
-      {/* بطاقة الشهر في رأس الصفحة، بنفس شكل بطاقة الأحداث والمشاريع */}
-      <InHeader>
-        <FocusCard
-          title={formatMonth(monthKey)}
-          moon={{ of: plan.household.id + monthKey, drops: t.spent }}
-          sub={
-            <button type="button" onClick={() => setHousesOpen(true)} aria-haspopup="dialog" className="press relative inline-flex max-w-full items-center gap-1 rounded-full bg-white/10 px-3 py-0.5 text-xs font-semibold text-white after:absolute after:-inset-2.5 after:content-['']">
-              <span translate="no" className="truncate">{plan.household.name}</span>
-              {closed && <span>· شهر مقفل</span>}
-              <svg aria-hidden width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="m6 9 6 6 6-6" /></svg>
-            </button>
-          }
-          prevLabel="الشهر السابق"
-          nextLabel="الشهر التالي"
-          onPrev={() => setMonthKey(addMonths(monthKey, -1))}
-          onNext={() => setMonthKey(addMonths(monthKey, 1))}
-          label={store.mode === "cloud" && !fresh ? (stale ? "المتبقي · آخر نسخة محفوظة" : "المتبقي · جارٍ التحديث") : closed ? "أُقفل والمتبقي توزّع" : "المتبقي الآن"}
-          value={money(t.remaining)}
-          over={t.remaining < 0}
-          action={manager && !closed ? { label: "إقفال وتسوية الشهر", run: () => { setTab("month"); setClosing(true); } } : undefined}
-          pct={spentPct}
-          tiles={[
-            { label: t.income.actual > 0 ? HOUSE_TILES[0] : "الدخل المتوقع", value: formatAmount(t.income.actual > 0 ? t.income.actual : t.income.planned, cur) },
-            { label: HOUSE_TILES[1], value: formatAmount(plannedOut, cur) },
-            { label: HOUSE_TILES[2], value: formatAmount(t.spent, cur) },
-          ]}
-        />
-      </InHeader>
-
       {pending > 0 && tab !== "pockets" && (
         <button onClick={() => setTab("pockets")} className="press flex w-full items-center justify-between rounded-2xl bg-saffron-100 px-4 py-3 text-sm font-semibold text-saffron-800">
           <span>{pending === 1 ? "طلب سحب ينتظر موافقتك" : `${pending} طلبات سحب تنتظر موافقتك`}</span>
           <span aria-hidden className="ltr:-scale-x-100">←</span>
         </button>
       )}
-
-      <SubTabs
-        label="أقسام مصروف البيت"
-        tabs={[
-          { key: "month", label: "الشهر" },
-          { key: "pockets", label: "الفائض" },
-          { key: "family", label: "العائلة" },
-          { key: "year", label: "السنة" },
-        ]}
-        value={tab}
-        onChange={setTab}
-      />
 
       {!closed && t.income.actual <= 0 && t.income.planned > 0 && (
         <p className="px-1 text-xs text-ink-500">

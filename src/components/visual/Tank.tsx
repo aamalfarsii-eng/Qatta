@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type RefObject } from "react";
 import { isStill, makeSurface, splash, stepSurface } from "@/lib/water";
 import { cx } from "../ui";
 import { reducedMotion } from "../motion";
@@ -8,6 +8,8 @@ import { reducedMotion } from "../motion";
 const COLS = 56;
 /** إيقاع الموج الهادئ. اللمس والعملة يرفعانه لإيقاع الشاشة حتى يسكن السطح */
 const IDLE_MS = 48;
+/** مشهد فيه قارب ورقم يطفوان: إيقاعه أنعم حتى لا تتقطع حركتهما */
+const SCENE_MS = 26;
 
 interface Coin { x: number; y: number; vy: number; spin: number; wet: number }
 
@@ -16,7 +18,7 @@ interface Coin { x: number; y: number; vy: number; spin: number; wet: number }
  * يقف الرسم تمامًا إذا خرج عن الشاشة أو اختفت الصفحة، ومع «تقليل الحركة» يُرسم مرة واحدة ساكنًا.
  * زخرفة فقط: الأرقام مكتوبة فوقه، فهو مخفي عن قارئ الشاشة.
  */
-export function Tank({ level, over = false, drops, of, className }: {
+export function Tank({ level, over = false, drops, of, className, alive = false, boat = false, rider }: {
   /** ارتفاع الماء بين 0 و1 */
   level: number;
   over?: boolean;
@@ -25,6 +27,12 @@ export function Tank({ level, over = false, drops, of, className }: {
   /** ما الذي يعرضه الخزان (معرّف الحدث أو الشهر). تغيّره لا يُحسب إضافة */
   of?: string;
   className?: string;
+  /** فقاعات ونقاط ضوء تسبح في الماء */
+  alive?: boolean;
+  /** قارب شراعي يركب الموج */
+  boat?: boolean;
+  /** نص يطفو مع السطح ويميل معه: داخل الماء، أو فوقه إذا كان الماء ضحلًا */
+  rider?: RefObject<HTMLElement | null>;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const want = useRef({ level, over });
@@ -60,6 +68,9 @@ export function Tank({ level, over = false, drops, of, className }: {
     let rgb = "229 169 92", bad = "248 113 113", crest = "255 226 180";
     // مظهر بماء عميق (--sea-1..3) يرسم جسمًا واحدًا داكنًا، وغيره يبقى ماءً شفافًا بلونه
     let sea: string[] | null = null;
+    const rnd = (n: number) => { const v = Math.sin(n * 91.7) * 4375.5; return v - Math.floor(v); };
+    const motes = alive ? Array.from({ length: 16 }, (_, i) => ({ x: rnd(i + 1), y: rnd(i + 40), r: 1 + rnd(i + 80) * 1.7, p: rnd(i + 120) * 6, green: i % 5 === 0 })) : [];
+    const bubbles = alive ? Array.from({ length: 13 }, (_, i) => ({ x: rnd(i + 7), y: rnd(i + 61), r: 1.4 + rnd(i + 33) * 2.6, up: 0.05 + rnd(i + 99) * 0.07 })) : [];
     const spray: { x: number; y: number; vx: number; vy: number }[] = [];
 
     const colors = () => {
@@ -136,10 +147,85 @@ export function Tank({ level, over = false, drops, of, className }: {
       g.stroke();
       g.restore();
     };
+    const surfaceAt = (x: number) => {
+      const f = Math.max(0, Math.min(COLS - 1, (x / w) * (COLS - 1)));
+      const i = Math.floor(f);
+      const j = Math.min(COLS - 1, i + 1);
+      return topAt(i) * (1 - f + i) + topAt(j) * (f - i);
+    };
+    const swim = () => {
+      const top = h * (1 - lv) + 10;
+      const deep = h - top;
+      if (deep < 16) return;
+      for (const m of motes) {
+        const x = ((m.x * w + clock * 5) % (w + 12)) - 6;
+        const y = top + 6 + m.y * (deep - 10) + Math.sin(clock * 0.6 + m.p) * 5;
+        const a = 0.35 + 0.35 * Math.sin(clock * 1.5 + m.p);
+        const tone = m.green ? "52 211 153" : crest;
+        for (const [k, o] of [[2.8, 0.3], [1, 0.9]]) {
+          g.fillStyle = `rgb(${tone} / ${Math.max(0, a * o)})`;
+          g.beginPath();
+          g.arc(x, y, m.r * k, 0, Math.PI * 2);
+          g.fill();
+        }
+      }
+      g.lineWidth = 1;
+      for (const b of bubbles) {
+        const up = (b.y + clock * b.up) % 1;
+        g.strokeStyle = `rgb(255 255 255 / ${0.4 * Math.min(1, (1 - up) * 5)})`;
+        g.beginPath();
+        g.arc(b.x * w + Math.sin(clock * 2 + b.x * 9) * 2, h - up * deep, b.r, 0, Math.PI * 2);
+        g.stroke();
+      }
+    };
+    const paintBoat = () => {
+      const x = w * 0.83;
+      g.save();
+      g.translate(x, surfaceAt(x) + 1);
+      g.rotate(Math.atan2(surfaceAt(x + 16) - surfaceAt(x - 16), 32));
+      g.fillStyle = "#f3ede2";
+      g.beginPath();
+      g.moveTo(-26, -5);
+      g.lineTo(27, -6);
+      g.quadraticCurveTo(21, 7, 9, 8);
+      g.lineTo(-14, 8);
+      g.quadraticCurveTo(-23, 5, -26, -5);
+      g.fill();
+      g.fillRect(-1, -45, 2, 41);
+      g.fillStyle = "#ff7e5f";
+      g.beginPath();
+      g.moveTo(3, -44);
+      g.quadraticCurveTo(22, -28, 24, -9);
+      g.lineTo(4, -9);
+      g.fill();
+      g.fillStyle = "#e6eefa";
+      g.beginPath();
+      g.moveTo(-2, -39);
+      g.lineTo(-2, -10);
+      g.lineTo(-18, -10);
+      g.fill();
+      g.fillStyle = "#ffd9a0";
+      g.shadowColor = "#e5a95c";
+      g.shadowBlur = 12;
+      g.beginPath();
+      g.arc(-20, -12, 2.5, 0, Math.PI * 2);
+      g.fill();
+      g.restore();
+    };
+    const carry = () => {
+      const node = rider?.current;
+      if (!node) return;
+      const y = surfaceAt(w / 2);
+      const air = y > h * 0.62;
+      const tilt = Math.atan2(surfaceAt(w / 2 + 60) - surfaceAt(w / 2 - 60), 120) * 0.6;
+      node.dataset.air = air ? "1" : "0";
+      node.style.transform = `translate3d(-50%, ${(air ? y - node.offsetHeight - 8 : y + 12).toFixed(1)}px, 0) rotate(${tilt.toFixed(4)}rad)`;
+    };
     const paint = () => {
       if (!w || !h) return;
       g.clearRect(0, 0, w, h);
       for (const c of coins) paintCoin(c);
+      if (boat) paintBoat();
       if (sea) {
         depth(sea, 1 - warn);
         depth([bad, "127 29 29", sea[2]], warn);
@@ -147,6 +233,7 @@ export function Tank({ level, over = false, drops, of, className }: {
         body(rgb, 1 - warn);
         body(bad, warn);
       }
+      if (alive) swim();
       line(0);
       g.strokeStyle = `rgb(${warn > 0.5 ? bad : crest} / ${sea ? 0.85 : 0.6})`;
       g.lineWidth = sea ? 2 : 1.25;
@@ -157,6 +244,7 @@ export function Tank({ level, over = false, drops, of, className }: {
         g.arc(d.x, d.y, 1.8, 0, Math.PI * 2);
         g.fill();
       }
+      carry();
     };
     const step = () => {
       stepSurface(s);
@@ -205,7 +293,7 @@ export function Tank({ level, over = false, drops, of, className }: {
     const next = () => {
       if (frame || timer || still || !shown || !visible) return;
       if (busy()) frame = requestAnimationFrame(tick);
-      else timer = window.setTimeout(() => { timer = 0; frame = requestAnimationFrame(tick); }, IDLE_MS);
+      else timer = window.setTimeout(() => { timer = 0; frame = requestAnimationFrame(tick); }, boat ? SCENE_MS : IDLE_MS);
     };
     const start = () => {
       if (still) {
@@ -280,6 +368,7 @@ export function Tank({ level, over = false, drops, of, className }: {
       document.removeEventListener("visibilitychange", onHide);
       wake.current = drop.current = () => undefined;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- شكل المشهد ثابت لكل مكان
   }, []);
 
   return <canvas ref={canvas} aria-hidden className={cx("tank", className)} />;

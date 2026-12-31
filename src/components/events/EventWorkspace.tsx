@@ -40,7 +40,7 @@ import { buildView, hasBuild, mergeBuildView, netTotals, startIncome, tracksInco
 import { RunningBoard } from "../projects/RunningBoard";
 import { IncomeForm } from "../projects/IncomeForm";
 import { ProjectInvoices } from "../projects/ProjectInvoices";
-import { SubTabs } from "../FocusCard";
+import { SubTabs } from "../Scene";
 import { myRole, seesAll, canLead, today } from "@/lib/project";
 import { Glyph, Icon, type IconName } from "../Icon";
 import { NavBar } from "../NavBar";

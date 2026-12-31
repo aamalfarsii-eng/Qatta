@@ -4,7 +4,7 @@ import { useState } from "react";
 import { buildYearClose, isYearClosed, pocketBalance, pocketOfKind, reopenYear, yearClosePreview, yearSummary } from "@/lib/plan";
 import { formatMonth } from "@/lib/monthly";
 import { AmountInput, Badge, Button, Card, Field, cx } from "../ui";
-import { Chevron } from "../FocusCard";
+import { Chevron } from "../Scene";
 import type { PlanCtx } from "./PlanHome";
 import { dateLocale, getLang, t } from "@/lib/i18n";
 import { downloadText, printHtml, tableCsv, tablePrintHtml } from "@/lib/tableExport";

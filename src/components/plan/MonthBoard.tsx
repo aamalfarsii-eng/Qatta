@@ -348,7 +348,7 @@ function KindCard({
           <IconChip e={KIND_ART[kind]} size={18} className="sm" />
           <div>
             <h3 className="font-display text-lg font-bold leading-tight text-teal-900">{LINE_KIND_LABELS[kind]}</h3>
-            <p className="text-xs text-ink-500">{KIND_HINTS[kind]}</p>
+            <p className="text-xs text-ink-500">{kind === "variable" && lines.length > 0 ? "الماء = الباقي" : KIND_HINTS[kind]}</p>
           </div>
         </div>
         <div className="text-left">

@@ -6,7 +6,7 @@
 // ============================================================
 
 import { packIncome, runningStats, unpackIncome } from "./income.ts";
-import { dueInfo } from "./alerts.ts";
+import { dueInfo, upcomingPays } from "./alerts.ts";
 import { LOCAL_DB_KEY } from "./boot.ts";
 import { DEMO_KEY, clearDemo, seedDemo } from "./demo.ts";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -176,9 +176,15 @@ export function summarize(bundle: EventBundle, profile: Profile | null): EventSu
   }
   const billIds = billIdsOf(bundle.items);
   const past = bundle.event.type !== "project" && bundle.event.type !== "monthly" && !bundle.event.archivedAt && pastDate(bundle.event, isoLocal(new Date()));
-  const unsettled = past ? computeTransfers(bundle).length || invalidSettlementItems(bundle).length : 0;
+  const shares = bundle.event.type !== "project" && bundle.event.type !== "monthly" && !bundle.event.archivedAt;
+  const invalid = shares ? invalidSettlementItems(bundle).length : 0;
+  const moves = shares && !invalid ? computeTransfers(bundle).length : 0;
+  const unsettled = past ? moves || invalid : 0;
+  const pays = bundle.event.type === "monthly" ? [] : upcomingPays(bundle);
   return {
     ...(unsettled ? { unsettled } : {}),
+    ...(moves ? { moves } : {}),
+    ...(pays.length ? { pays } : {}),
     ...(billIds.length ? { billIds, bills: projectInvoices(bundle).map((v) => ({ id: v.id, vendor: v.vendor, date: v.date, total: v.total, what: invoiceWhat(v) })) } : {}),
     projectStats,
     id: bundle.event.id,
