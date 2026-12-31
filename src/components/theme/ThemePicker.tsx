@@ -30,7 +30,7 @@ export function ThemePicker() {
         </span>
         <span aria-hidden className={cx("grid h-5 w-5 shrink-0 place-items-center rounded-full text-2xs font-bold", auto ? "btn-primary" : "border border-sand-300 text-transparent")}>✓</span>
       </button>
-      {THEMES.map((t, i) => {
+      {THEMES.map((t) => {
         const on = t.id === active;
         return (
           <button
@@ -44,8 +44,6 @@ export function ThemePicker() {
             }}
             className={cx(
               "press glass overflow-hidden rounded-[22px] !bg-surface p-1.5 text-start",
-              // البطاقة الأخيرة وحدها في صفها تأخذ العرض كله
-              i === THEMES.length - 1 && THEMES.length % 2 === 1 && "col-span-2",
               on && "outline outline-2 outline-offset-2 outline-[var(--color-saffron-500)]",
             )}
           >
