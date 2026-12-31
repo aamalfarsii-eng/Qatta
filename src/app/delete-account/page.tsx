@@ -17,7 +17,7 @@ export default function DeleteAccountPage() {
       <h2>بدون التطبيق</h2>
       <p>
         راسلنا من رقم الجوال المسجّل أو اذكره في الرسالة على البريد{" "}
-        <a href="mailto:hello@allinlingo.com?subject=%D8%B7%D9%84%D8%A8%20%D8%AD%D8%B0%D9%81%20%D8%AD%D8%B3%D8%A7%D8%A8%20%D8%AD%D8%B3%D8%A8%D8%A9" dir="ltr" className="font-semibold text-teal-700 underline">hello@allinlingo.com</a>
+        <a href="mailto:hello@gethisba.com?subject=%D8%B7%D9%84%D8%A8%20%D8%AD%D8%B0%D9%81%20%D8%AD%D8%B3%D8%A7%D8%A8%20%D8%AD%D8%B3%D8%A8%D8%A9" dir="ltr" className="font-semibold text-teal-700 underline">hello@gethisba.com</a>
         {" "}بعنوان «طلب حذف حساب حسبة». نتحقق أن الرقم لك ثم نحذف الحساب خلال 30 يومًا كحد أقصى ونرد عليك.
       </p>
       <h2>ما الذي يُحذف</h2>
