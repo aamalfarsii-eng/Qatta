@@ -22,7 +22,7 @@ import { copyEventPlan,createEventBundle, touch, type NewEventInput } from "@/li
 import { hasStoredSession, showSplash } from "@/lib/boot";
 import { signupBundle, transferBundle } from "@/lib/signupBundle";
 import { shareToken } from "@/lib/ids";
-import { canSpend, creationKind, forgetPoints, loadPoints, onSpent, tellSpent } from "@/lib/points";
+import { canSpend, claimGift, creationKind, forgetPoints, loadPoints, onSpent, tellSpent } from "@/lib/points";
 import { DEMO_KEY, type DemoDb } from "@/lib/demo";
 import { exitDemo, getDemoStorage, getStorage, summarize } from "@/lib/storage";
 import { runHousekeeping } from "@/lib/housekeeping";
@@ -620,10 +620,12 @@ export default function Home() {
         notify("تحقق من الحساب وبيانات التجربة قبل النقل.");
         return;
       }
+      if (!(await storage.getBundle(copy.event.id)) && !(await canSpend(creationKind(copy.event.type), true))) return;
       if (!(await transferBundle(storage, copy))) {
         notify("يوجد حدث بنفس المعرّف. لم نستبدل بياناته.");
         return;
       }
+      void tellSpent();
       sessionStorage.removeItem("qatta-created:" + id);
       if (!draftsFor(account).length) {
         sessionStorage.removeItem(draftKey);
@@ -724,7 +726,7 @@ export default function Home() {
     setProfile(account);
   }} onDemo={enterDemo} /></div>
   </>;
-  if (verifyPhone && storage.otp) return <VerifyPhone otp={storage.otp} profile={profile} onVerified={() => setVerifyPhone(false)} onSignOut={() => void signOut()} />;
+  if (verifyPhone && storage.otp) return <VerifyPhone otp={storage.otp} profile={profile} onVerified={() => { setVerifyPhone(false); void claimGift(); }} onSignOut={() => void signOut()} />;
   if (pinChoice && storage.otp) return <FirstSmsEntry otp={storage.otp} onDone={() => setPinChoice(false)} />;
 
   return (

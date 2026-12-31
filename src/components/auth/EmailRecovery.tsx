@@ -1,5 +1,6 @@
 "use client";
 
+import { claimGift } from "@/lib/points";
 import { useEffect, useRef, useState } from "react";
 import type { Profile } from "@/types/budget";
 import { looksLikeEmail, type EmailRecovery } from "@/lib/emailRecovery";
@@ -180,7 +181,7 @@ export function RecoveryEmail({ recovery, owner }: { recovery: EmailRecovery; ow
     );
   if (step === "code")
     return (
-      <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); void run(async () => { await recovery.confirm(code); dropPending("email-add"); setCurrent(email.trim().toLowerCase()); go("view"); }); }}>
+      <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); void run(async () => { await recovery.confirm(code); void claimGift(); dropPending("email-add"); setCurrent(email.trim().toLowerCase()); go("view"); }); }}>
         <p className="text-sm text-ink-700">أرسلنا رمزًا إلى <bdi dir="ltr" className="break-all font-semibold">{email.trim()}</bdi>. تفقّد الرسائل غير المرغوبة أيضًا.</p>
         <CodeInput value={code} onChange={(v) => { setCode(v); setError(null); }} />
         <ErrorLine text={error} />

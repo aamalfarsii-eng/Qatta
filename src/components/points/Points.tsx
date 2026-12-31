@@ -24,7 +24,7 @@ export function PointsLeft() {
 const day = (iso: string) => new Date(iso).toLocaleString(document.documentElement.lang === "en" ? "en-GB" : "ar-SA-u-ca-gregory-nu-latn", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
 
 /** حسابي ← نقاطي: الرصيد، وسعر كل استخدام، وسجل كل نقطة دخلت أو طلعت */
-export function PointsPanel() {
+export function PointsPanel({ onPick }: { onPick: (to: "sms" | "email" | "feedback") => void }) {
   const p = usePoints();
   const [rows, setRows] = useState<PointsRow[] | null>(null);
   const [more, setMore] = useState(false);
@@ -46,6 +46,13 @@ export function PointsPanel() {
         <p className="text-sm text-ink-500">رصيدك</p>
         <p className="num mt-1 font-display text-5xl font-bold text-teal-800">{p.balance.toLocaleString("en-US")}</p>
         <p className="mt-1 text-sm text-ink-700">نقطة</p>
+        {p.gift ? (
+          <Button className="mt-4 w-full" onClick={() => onPick(p.gift!.by === "phone" ? "sms" : "email")}>
+            {t(p.gift.by === "phone" ? "أكد رقمك وخذ {n} هدية" : "أكد بريدك وخذ {n} هدية", { n: pointsText(p.gift.points) })}
+          </Button>
+        ) : (
+          <Button variant="secondary" className="mt-4 w-full" onClick={() => onPick("feedback")}>اطلب زيادة نقاط</Button>
+        )}
       </Card>
       <Card className="overflow-hidden">
         <p className="border-b border-sand-100 px-4 py-3 font-bold">كم يأخذ كل استخدام</p>
