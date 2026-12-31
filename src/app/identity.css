@@ -121,7 +121,7 @@
 .scene-open { display: inline-flex; min-height: 44px; flex: none; align-items: center; gap: 0.3rem; padding-inline: 1rem 0.75rem; border-radius: 999px; font-size: 0.875rem; font-weight: 600; color: color-mix(in srgb, var(--nav-glow) 85%, #fff); background: rgb(255 255 255 / 0.06); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--nav-glow) 50%, transparent); }
 .scene-moon { position: absolute; top: 62px; left: 30px; width: 40px; height: 40px; border-radius: 50%; background: radial-gradient(circle at 40% 40%, #fff8ec, #f2dcb6 70%); box-shadow: inset -9px -3px 0 0 rgb(11 13 18 / 0.6), 0 0 46px 6px rgb(229 169 92 / 0.28); }
 .scene[data-card] .scene-moon { top: 72px; }
-.scene-float { position: absolute; top: 0; left: 50%; z-index: 1; text-align: center; white-space: nowrap; pointer-events: none; transform: translate3d(-50%, 170px, 0); will-change: transform; }
+.scene-float { position: absolute; top: 0; left: 50%; z-index: 1; text-align: center; white-space: nowrap; pointer-events: none; transform: translate3d(-50%, 84px, 0); will-change: transform; }
 .scene-float p { text-shadow: 0 1px 10px rgb(0 0 0 / 0.55); }
 .scene-float > p:first-child { color: rgb(255 255 255 / 0.8); }
 .scene-sum { font-size: min(2.3rem, calc((100vw - 150px) / (var(--w, 5) * 0.88))); font-weight: 600; letter-spacing: -0.02em; line-height: 1.2; animation: scene-in 420ms var(--glide); }

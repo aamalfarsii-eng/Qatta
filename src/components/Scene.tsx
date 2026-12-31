@@ -104,7 +104,8 @@ export function Scene({ of, icon, name, note, label, value, over = false, pct, d
     <section className="scene" data-over={over || undefined} data-card={card || undefined} data-build={build || undefined} {...swipe}>
       {!build && <span aria-hidden className="scene-moon" />}
       {build && <Beacon key={of} progress={beacon} className="beacon" />}
-      <Tank level={build ? 0.24 : sceneLevel(pct, over)} over={over} of={of} drops={drops} alive boat={!build} rider={build ? undefined : rider} />
+      {/* البحر بقارب ورقم يطفو، أو بمنارة: خزانان مختلفان، فلا يرث أحدهما الآخر عند الانتقال بين الأقسام */}
+      <Tank key={build ? "beacon" : "boat"} level={build ? 0.24 : sceneLevel(pct, over)} over={over} of={of} drops={drops} alive boat={!build} rider={build ? undefined : rider} />
       {name && (
         <div className="scene-bar">
           <p className="scene-name">{icon}<b className="min-w-0 truncate" translate="no">{name}</b>{note && <span className="scene-note truncate"><span aria-hidden>· </span>{note}</span>}</p>
