@@ -52,6 +52,8 @@ export function TravelAssistant({ owner,bundle, onAdd, onCancel }: { owner:strin
     CATEGORY_KEYS.filter((k) => items.some((i) => i.categoryKey === k && i.status !== "planned")),
   );
 
+  // بعد ظهور الخطة تنطوي خانات الطلب في سطر واحد فتكون الخطة أول ما يُرى
+  const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
   const [searches, setSearches] = useState<string[]>([]);
   const [note, setNote] = useState<string | null>(null);
@@ -103,7 +105,7 @@ export function TravelAssistant({ owner,bundle, onAdd, onCancel }: { owner:strin
   function openPlan(r:RecordPlan){
     const x=r.payload;
     
-    choose(r);setDestination(x.destination);setStartDate(x.startDate);setEndDate(x.endDate);setTravelers(x.travelers);setBudget(x.budget);setNotes(x.notes);setPlan(x.plan);setMarked(new Set(x.added));setLinks(x.links??{});edit(false);say("");setError(null);
+    choose(r);setDestination(x.destination);setStartDate(x.startDate);setEndDate(x.endDate);setTravelers(x.travelers);setBudget(x.budget);setNotes(x.notes);setPlan(x.plan);setAsking(false);setMarked(new Set(x.added));setLinks(x.links??{});edit(false);say("");setError(null);
     requestAnimationFrame(()=>document.getElementById("approved-trip")?.scrollIntoView({block:"start"}));
   }
   async function removePlan(r:RecordPlan){
@@ -129,6 +131,7 @@ export function TravelAssistant({ owner,bundle, onAdd, onCancel }: { owner:strin
     if(editing||saving)return;
     choose(null);say("");
     setBusy(true);
+    setAsking(false);
     setError(null);
     setPlan(null);
     setSearches([]);
@@ -209,16 +212,33 @@ export function TravelAssistant({ owner,bundle, onAdd, onCancel }: { owner:strin
   const over = plan && budget ? total > budget : false;
   const remainingIds = plan ? allItems(plan).filter((i) => i.amount > 0 && !added.has(i.id)).map((i) => i.id) : [];
 
+  // قبل فتح خطة تكون المحفوظة في الأعلى، وبعد فتحها تنزل تحتها
+  const savedPlans = saved.length > 0 && (
+    <Card className="p-4">
+      <SectionTitle>خططي المعتمدة · {saved.length}</SectionTitle>
+      {saved.map((r) => (
+        <button key={r.id} className="my-2 flex w-full justify-between gap-3 rounded-xl bg-teal-50 p-3 text-start text-teal-900" disabled={saving || busy || editing} onClick={() => openPlan(r)}>
+          <span>{r.payload.destination || event.name} · {r.payload.plan.days.length} أيام<small className="block">{r.payload.startDate} · {r.payload.plan.summary.slice(0, 42)}</small></span>
+          <b className="shrink-0">{formatMoney(planTotal(r.payload.plan), r.payload.plan.currency)} ›</b>
+        </button>
+      ))}
+    </Card>
+  );
+
   return (
     <div className="space-y-4">
-      <Card className="p-4"><SectionTitle>خططي المعتمدة · {saved.length}</SectionTitle>
-      {!saved.length&&<p>تُحفظ الخطة هنا إذا اعتمدتها أو أضفت بنودها للميزانية.</p>}
-      {saved.map(r=><button className="my-2 flex w-full justify-between rounded-xl bg-teal-50 p-3 text-start text-teal-900" key={r.id} disabled={saving||busy||editing} onClick={()=>openPlan(r)}>
-      <span>{r.payload.destination||event.name} · {r.payload.plan.days.length} أيام<small className="block">{r.payload.startDate} · {r.payload.plan.summary.slice(0,42)}</small></span>
-      <b>{formatMoney(planTotal(r.payload.plan),r.payload.plan.currency)} ›</b></button>)}
-      </Card>
+      {!plan && savedPlans}
       {status?.enabled===false&&<p>إنشاء خطة جديدة غير متاح حاليًا.</p>}
-      <fieldset disabled={saving||editing||status?.enabled===false}>
+      {plan && !asking && (
+        <Card className="flex items-center justify-between gap-3 p-4">
+          <div className="min-w-0">
+            <p className="truncate font-bold text-ink-900" translate="no">{destination || event.name}</p>
+            <p className="text-xs text-ink-500">{plan.days.length} أيام · {travelers ?? 1} مسافرين</p>
+          </div>
+          <Button variant="secondary" disabled={saving || editing} onClick={() => setAsking(true)}>خطة جديدة</Button>
+        </Card>
+      )}
+      <fieldset hidden={!!plan && !asking} disabled={saving||editing||status?.enabled===false}>
       <Card className="p-4">
         <SectionTitle hint="يبحث أسعار وأماكن حالية من الويب، ويبني خطة يوم بيوم مع مصدر كل سعر">مساعد السفر الذكي</SectionTitle>
         <div className="grid grid-cols-2 gap-3">
@@ -264,14 +284,8 @@ export function TravelAssistant({ owner,bundle, onAdd, onCancel }: { owner:strin
 
       </fieldset>
       <div id="approved-trip" className="scroll-mt-20">
-      {plan&&<Card className="space-y-3 p-4">
-      <p>إضافة البنود للميزانية تحفظ الخطة أيضًا. البنود المضافة تعدّلها أو تلغيها من قائمة «أضافها المساعد لميزانيتك».</p>
-      {editing?<PlanEditor busy={saving} plan={plan} cancel={()=>{edit(false);say("")}} save={p=>void keep(p)}/>:<div className="flex flex-wrap gap-2">
-      <Button disabled={saving} onClick={()=>void keep(plan,!!active)}>{active?"حفظ نسخة جديدة":"اعتماد وحفظ الخطة"}</Button>
-      <Button disabled={saving} variant="secondary" onClick={()=>{say("");edit(true)}}>تعديل الخطة</Button>
-      {active&&<Button disabled={saving} variant="danger" onClick={()=>void removePlan(active)}>حذف الخطة المحفوظة</Button>}</div>}
-      </Card>}
-      <p role="status">{saving?"جارٍ الحفظ…":message}</p></div>
+      {plan&&editing&&<Card className="p-4"><PlanEditor busy={saving} plan={plan} cancel={()=>{edit(false);say("")}} save={p=>void keep(p)}/></Card>}
+      <p role="status" className="text-sm text-save-600">{saving?"جارٍ الحفظ…":message}</p></div>
       {plan && !editing && (
         <>
           <Card className="p-4">
@@ -307,11 +321,19 @@ export function TravelAssistant({ owner,bundle, onAdd, onCancel }: { owner:strin
                 </li>
               ))}
             </ul>
-            {remainingIds.length > 0 && (
-              <Button variant="secondary" className="mt-4 w-full" onClick={() => add(remainingIds)}>
-                <Icon name="plus" size={16} /> أضف كل الخطة للميزانية
-              </Button>
+            {remainingIds.length > 0 ? (
+              <>
+                <Button size="lg" className="mt-4 w-full" disabled={saving} onClick={() => add(remainingIds)}>اعتمد الخطة وأضفها للميزانية</Button>
+                <p className="mt-2 text-center text-xs text-ink-500">تُحفظ في خططك، وتدخل بنودها ميزانية الرحلة. تقدر تلغي أي بند بعدها.</p>
+              </>
+            ) : (
+              <p className="mt-4 rounded-xl bg-save-50 p-3 text-center text-sm font-semibold text-save-600">الخطة معتمدة، وبنودها في ميزانيتك</p>
             )}
+            <div className="mt-3 flex flex-wrap justify-center gap-2">
+              <Button variant="secondary" disabled={saving} onClick={() => { say(""); edit(true); }}>تعديل الخطة</Button>
+              <Button variant="secondary" disabled={saving} onClick={() => void keep(plan, !!active)}>{active ? "حفظ نسخة جديدة" : "حفظ دون إضافة"}</Button>
+              {active && <Button variant="danger" disabled={saving} onClick={() => void removePlan(active)}>حذف الخطة</Button>}
+            </div>
           </Card>
 
           {plan.fixed.length > 0 && (
@@ -347,6 +369,7 @@ export function TravelAssistant({ owner,bundle, onAdd, onCancel }: { owner:strin
           )}
         </>
       )}
+      {plan && savedPlans}
     </div>
   );
 }
