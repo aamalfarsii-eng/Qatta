@@ -1,5 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
-import { codeMail, keyShape, mailConfig, OLD_FROM, replyMail, type MailConfig, type MailPurpose } from "@/lib/mail";
+import { codeMail, keyShape, mailConfig, replyMail, type MailConfig, type MailPurpose } from "@/lib/mail";
 import { cleanEnvValue, siteUrl } from "@/lib/supabase";
 
 export const runtime = "nodejs";
@@ -17,13 +17,7 @@ async function resend(cfg: MailConfig, body: unknown): Promise<{ ok: boolean; st
   return { ok: res.ok, status: res.status, why: `${data?.name ?? ""}: ${(data?.message ?? "").replace(/\S+@\S+/g, "[email]").slice(0, 160)}` };
 }
 
-/** يرسل من عنوان حسبة، ولو رفض Resend نطاقه (403) يعيد من العنوان القديم */
-async function send(cfg: MailConfig, mail: Record<string, unknown>) {
-  const first = await resend(cfg, { from: `حسبة <${cfg.from}>`, ...mail });
-  if (first.status !== 403 || cfg.from === OLD_FROM) return first;
-  console.error("mail-hook sender refused, using the old one", first.why);
-  return resend(cfg, { from: `حسبة <${OLD_FROM}>`, ...mail });
-}
+const send = (cfg: MailConfig, mail: Record<string, unknown>) => resend(cfg, { from: `حسبة <${cfg.from}>`, ...mail });
 
 let checked: { ready: boolean; at: number } | null = null;
 
