@@ -41,6 +41,8 @@ import type { OtpAuth } from "@/lib/storage";
 import { SmsCode } from "../auth/SmsCode";
 import { smsLoginEnabled } from "@/lib/smsFlag";
 import { alertsByEvent, contractWarranties, dashboardAlerts, warrantyAlerts, WARRANTY_WINDOW_DAYS, type Alert, type ContractWarranty, type WarrantyAlert } from "@/lib/alerts";
+import { afterBack } from "@/lib/backStack";
+import { useBackStep } from "@/lib/useBackStep";
 import { isFresh } from "@/lib/eventsCache";
 import { homeCurrency } from "@/lib/homeCurrency";
 import { getStorage } from "@/lib/storage";
@@ -281,28 +283,53 @@ export function EventsDashboard({ openBills,
     startQuickAdd({ ...q, eventId: addTo.id });
     openOne(addTo.id);
   };
-  const title = isHome ? "الشهري" : projects ? "المشاريع" : "الأحداث";
+  // «حسابي» قسم مثل غيره: نفس الرأس والمشهد والشريط السفلي، وصفحاته الداخلية تفتح في مكانها
+  const goAccount = (v: AccountView | null) => {
+    setAccount(v);
+    window.scrollTo({ top: 0, behavior: "instant" });
+  };
+  const goSection = (to: DashboardSection) => {
+    if (account) goAccount(null);
+    onSectionChange(to);
+  };
+  // ما يفتح صفحة لها خطوة رجوع ينتظر حتى تنشال خطوة «حسابي»
+  const leaveAccount = (then: () => void) => {
+    if (!account) return then();
+    setAccount(null);
+    void afterBack().then(then);
+  };
+  const countOf = (kind: NewKind) => (loading ? "…" : events.filter((e) => (e.type === "project" || e.type === "monthly" ? e.type : "event") === kind).length);
+  const title = account ? ACCOUNT_TITLES[account] : isHome ? "الشهري" : projects ? "المشاريع" : "الأحداث";
 
   return (
     <div className="screen-back mx-auto min-h-dvh max-w-6xl">
-      <header data-over={face?.over || undefined} data-scene={isHome ? "home" : projects ? "projects" : "events"} className="hero-live hero-main relative overflow-hidden rounded-b-[32px] text-white">
+      <header data-over={(!account && face?.over) || undefined} data-scene={isHome ? "home" : projects ? "projects" : "events"} className="hero-live hero-main relative overflow-hidden rounded-b-[32px] text-white">
         <span aria-hidden className="aurora"><i /><i /><i /></span>
         <h1 className="sr-only">{title}</h1>
         {/* الشعار أول السطر وينكتب بالنور كلما فُتح القسم، والفواتير والتنبيهات آخره */}
         <div className="safe-top relative">
           <span aria-hidden className="ink-glow" />
           <div className="flex h-[70px] items-center justify-between px-4 pt-2">
-            <span className="brand-spot"><LightLogo key={section} /></span>
+            <span className="brand-spot"><LightLogo key={account ? "account" : section} /></span>
             <div className="flex items-center gap-2.5">
-              <button type="button" aria-label="فواتيري" title="فواتيري" onClick={() => { openBills(); window.scrollTo(0, 0); }} className="head-btn press">
+              <button type="button" aria-label="فواتيري" title="فواتيري" onClick={() => leaveAccount(() => { openBills(); window.scrollTo(0, 0); })} className="head-btn press">
                 <Icon name="receipt" size={20} />
               </button>
-              {mode === "cloud" && <NotificationsBell userId={profile.id} onOpenEvent={onOpen} />}
+              {mode === "cloud" && <NotificationsBell userId={profile.id} onOpenEvent={(id, focus) => leaveAccount(() => onOpen(id, focus))} />}
             </div>
           </div>
         </div>
-        {!isHome && scene}
-        {showList && !loading && !failed && !visibleEvents.length && (
+        {account === "menu" && (
+          <div translate="no">
+            <Scene
+              of="account" pct={45} icon={<Icon name="user" size={17} />} name={formatPhoneDisplay(profile.phoneNormalized)}
+              label={tr("أهلًا")} value={profile.displayName.length > 22 ? profile.displayName.slice(0, 21).trimEnd() + "…" : profile.displayName}
+              onOpen={() => goAccount("name")} openLabel={tr("تعديل")}
+            />
+          </div>
+        )}
+        {!account && !isHome && scene}
+        {!account && showList && !loading && !failed && !visibleEvents.length && (
           <p className="lede relative max-w-[34ch] px-5 pb-4 pt-5 text-teal-100">
             {isHome
               ? "مصروف بيتك ومصاريفك المشتركة مع أهلك وربعك، شهراً بشهر."
@@ -313,6 +340,59 @@ export function EventsDashboard({ openBills,
         )}
       </header>
 
+      {account ? (
+        <main className="pb-nav space-y-3 px-4 pt-3">
+          <AccountBack onBack={() => goAccount(account === "menu" ? null : "menu")} />
+          {account === "menu" ? (
+            <>
+              <Tiles className="on-edge" tiles={[{ label: "الأحداث", value: countOf("event") }, { label: "المشاريع", value: countOf("project") }, { label: "المشتركة", value: countOf("monthly") }]} />
+              <AccountMenu
+                onExport={onExport}
+                onDeleteAccount={onDeleteAccount}
+                isAdmin={isAdmin}
+                canFeedback={mode === "cloud"}
+                canSms={!!otp && smsLoginEnabled()}
+                recovery={recovery}
+                onPick={goAccount}
+                onSignOut={() => {
+                  setAccount(null);
+                  onSignOut();
+                }}
+              />
+            </>
+          ) : (
+            <section aria-label={ACCOUNT_TITLES[account]} className="rise space-y-3">
+              <div className="flex items-center gap-3">
+                <button type="button" aria-label="رجوع لحسابي" onClick={() => goAccount("menu")} className="month-step press"><Chevron to="start" /></button>
+                <h2 className="text-lg font-bold text-ink-900">{ACCOUNT_TITLES[account]}</h2>
+              </div>
+              {account === "alerts" && <AlertSettings cloud={mode === "cloud"} />}
+              {account === "insights" && <InsightsPanel profile={profile} cloud={mode === "cloud"} events={events} loadBundle={loadBundle ?? ((id) => getStorage().getBundle(id))} />}
+              {account !== "alerts" && account !== "insights" && (
+                <Card className="p-4">
+                  {account === "theme" && <ThemePicker />}
+                  {account === "bio" && <BiometricSettings />}
+                  {account === "feedback" && <FeedbackForm />}
+                  {account === "password" && (
+                    <ChangePasswordForm
+                      onSubmit={onChangePassword}
+                      otp={otp}
+                      onDone={() => {
+                        goAccount("menu");
+                        onPasswordChanged?.();
+                      }}
+                    />
+                  )}
+                  {account === "email" && recovery && <RecoveryEmail recovery={recovery} owner={profile.id} />}
+                  {account === "sms" && otp && <SmsLink otp={otp} phone={profile.phoneNormalized} />}
+                  {account === "delete" && otp && onDeleteAccount && <DeleteAccount otp={otp} phone={profile.phoneNormalized} onDelete={onDeleteAccount} />}
+                  {account === "name" && <RenameForm current={profile.displayName} onSubmit={onRename} onDone={() => goAccount("menu")} />}
+                </Card>
+              )}
+            </section>
+          )}
+        </main>
+      ) : (
       <main className="pb-nav space-y-3 px-4 pt-3">
         {!isHome && scene && <Tiles tiles={tiles} className="on-edge" />}
         {!isHome && !loading && !failed && visibleEvents.length > 0 && (
@@ -403,19 +483,20 @@ export function EventsDashboard({ openBills,
           <p className="pt-2 text-center text-xs text-ink-500">الوضع المحلي: البيانات محفوظة على هذا الجهاز فقط.</p>
         )}
       </main>
+      )}
 
       <NavBar
         items={[
-          { key: "events", label: "الأحداث", icon: "party", active: section === "events", onClick: () => onSectionChange("events") },
-          { key: "projects", label: "المشاريع", icon: "beacon", active: projects, onClick: () => onSectionChange("projects") },
-          { key: "home", label: "الشهري", icon: "moon", active: isHome, onClick: () => onSectionChange("home") },
-          { key: "account", label: "حسابي", icon: "user", active: !!account, onClick: () => setAccount("menu") },
+          { key: "events", label: "الأحداث", icon: "party", active: !account && section === "events", onClick: () => goSection("events") },
+          { key: "projects", label: "المشاريع", icon: "beacon", active: !account && projects, onClick: () => goSection("projects") },
+          { key: "home", label: "الشهري", icon: "moon", active: !account && isHome, onClick: () => goSection("home") },
+          { key: "account", label: "حسابي", icon: "user", active: !!account, onClick: () => goAccount("menu") },
         ]}
         add={{
           open: quick || !!creating,
-          label: showList ? (addTo ? "إضافة" : NEW_LABEL[listKind]) : "إضافة لمصروف البيت",
+          label: account ? "إضافة جديد" : showList ? (addTo ? "إضافة" : NEW_LABEL[listKind]) : "إضافة لمصروف البيت",
           // داخل مصروف البيت: الزر يضيف سطرًا للشهر نفسه، لا حدثًا أو مشروعًا جديدًا
-          onClick: () => (showList ? (addTo ? setQuick(true) : setCreating(listKind)) : mode === "cloud" && !demoMode() ? window.dispatchEvent(new Event(PLAN_ADD_EVENT)) : setCreating("pick")),
+          onClick: () => (account ? setCreating("pick") : showList ? (addTo ? setQuick(true) : setCreating(listKind)) : mode === "cloud" && !demoMode() ? window.dispatchEvent(new Event(PLAN_ADD_EVENT)) : setCreating("pick")),
         }}
       />
 
@@ -459,49 +540,6 @@ export function EventsDashboard({ openBills,
               </p>
             )}
           </div>
-        )}
-      </Sheet>
-
-      <Sheet open={!!account} onClose={() => setAccount(null)} title={ACCOUNT_TITLES[account ?? "menu"]}>
-        {account === "menu" && (
-          <AccountMenu
-            onExport={onExport}
-            onDeleteAccount={onDeleteAccount}
-            profile={profile}
-            isAdmin={isAdmin}
-            canFeedback={mode === "cloud"}
-            canSms={!!otp && smsLoginEnabled()}
-            recovery={recovery}
-            onPick={setAccount}
-            onSignOut={() => {
-              setAccount(null);
-              onSignOut();
-            }}
-          />
-        )}
-        {account === "theme" && <ThemePicker />}
-        {account === "alerts" && <AlertSettings cloud={mode === "cloud"} />}
-        {account === "bio" && <BiometricSettings />}
-        {account === "insights" && <InsightsPanel profile={profile} cloud={mode === "cloud"} events={events} loadBundle={loadBundle ?? ((id) => getStorage().getBundle(id))} />}
-        {account === "feedback" && <FeedbackForm />}
-        {account === "password" && (
-          <ChangePasswordForm
-            onSubmit={onChangePassword}
-            otp={otp}
-            onDone={() => {
-              setAccount(null);
-              onPasswordChanged?.();
-            }}
-          />
-        )}
-        {account === "email" && recovery && <RecoveryEmail recovery={recovery} owner={profile.id} />}
-        {account === "sms" && otp && <SmsLink otp={otp} phone={profile.phoneNormalized} />}
-        {account === "delete" && otp && onDeleteAccount && <DeleteAccount otp={otp} phone={profile.phoneNormalized} onDelete={onDeleteAccount} />}
-        {account === "name" && <RenameForm current={profile.displayName} onSubmit={onRename} onDone={() => setAccount("menu")} />}
-        {account && account !== "menu" && (
-          <button onClick={() => setAccount("menu")} className="mt-4 w-full text-center text-xs font-semibold text-teal-700 hover:underline">
-            رجوع لحسابي
-          </button>
         )}
       </Sheet>
 
@@ -981,6 +1019,12 @@ function NewEventForm({ onSubmit, kind, startRunning = false }: { kind: NewKind;
   );
 }
 
+/** زر رجوع الجوال: من صفحة داخلية إلى «حسابي»، ومنه إلى القسم السابق */
+function AccountBack({ onBack }: { onBack: () => void }) {
+  useBackStep(onBack);
+  return null;
+}
+
 type AccountView = "menu" | "email" | "theme" | "password" | "name" | "feedback" | "sms" | "delete" | "alerts" | "insights" | "bio";
 
 /** ربط رقم الجوال بالحساب حتى يصير الدخول برسالة إلى نفس البيانات */
@@ -1078,20 +1122,11 @@ function DeleteAccount({ otp, phone, onDelete }: { otp: OtpAuth; phone: string; 
 }
 const ACCOUNT_TITLES: Record<AccountView, string> = { menu: "حسابي", theme: "المظهر", password: "تغيير الرمز السري", name: "تعديل الاسم", feedback: "اقترح علينا", sms: "الدخول برسالة SMS", email: "بريد الاستعادة", delete: "حذف الحساب", alerts: "التنبيهات", insights: "التحليل الذكي", bio: "القفل بالبصمة" };
 
-function AccountMenu({ profile, isAdmin, canFeedback, canSms, recovery, onPick, onSignOut, onExport, onDeleteAccount }: { profile: Profile; isAdmin: boolean; canFeedback: boolean; canSms: boolean; recovery?: EmailRecovery; onPick: (v: AccountView) => void; onSignOut: () => void; onExport?: () => Promise<void>; onDeleteAccount?: () => Promise<void> }) {
+function AccountMenu({ isAdmin, canFeedback, canSms, recovery, onPick, onSignOut, onExport, onDeleteAccount }: { isAdmin: boolean; canFeedback: boolean; canSms: boolean; recovery?: EmailRecovery; onPick: (v: AccountView) => void; onSignOut: () => void; onExport?: () => Promise<void>; onDeleteAccount?: () => Promise<void> }) {
   const row = "press flex w-full items-center gap-3 px-4 py-3.5 text-start text-sm font-semibold hover:bg-surface/60";
   const [exporting, setExporting] = useState(false);
   return (
     <div className="space-y-4">
-      <div className="hero-bg flex items-center gap-3 rounded-[20px] p-4 text-white">
-        <div className="fab-core font-display grid h-12 w-12 shrink-0 place-items-center rounded-full text-2xl font-bold">
-          {profile.displayName.trim().charAt(0) || "ح"}
-        </div>
-        <div className="min-w-0">
-          <p className="truncate text-lg font-bold">{profile.displayName}</p>
-          <p className="num text-xs text-teal-100">{formatPhoneDisplay(profile.phoneNormalized)}</p>
-        </div>
-      </div>
       <button type="button" onClick={() => onPick("insights")} className="press flex w-full items-center gap-3 rounded-[20px] border border-teal-600/30 bg-teal-50 px-4 py-3.5 text-start">
         <IconChip name="spark" size={18} className="sm" />
         <span className="min-w-0 flex-1">

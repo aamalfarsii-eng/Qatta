@@ -71,7 +71,7 @@ function nearStages(all: Stage[]): Stage[] {
  * مشهد العنصر المختار أعلى القسم، ويتغير كلما اخترت غيره من القائمة.
  * الحدث: قمر وقارب على ماء بقدر الباقي، والرقم يطفو فيه. المشروع: منارته على البحر ومراحله بجانبها.
  */
-export function Scene({ of, icon, name, note, label, value, over = false, pct, drops, onOpen, onPrev, onNext, beacon, lit = true, stages = [], lines = [], card = false }: {
+export function Scene({ of, icon, name, note, label, value, over = false, pct, drops, onOpen, openLabel = "افتح", onPrev, onNext, beacon, lit = true, stages = [], lines = [], card = false }: {
   /** معرّف العنصر المعروض */
   of: string;
   icon?: ReactNode;
@@ -86,6 +86,7 @@ export function Scene({ of, icon, name, note, label, value, over = false, pct, d
   /** عدد البنود: زيادته تسقط عملة */
   drops?: number;
   onOpen?: () => void;
+  openLabel?: string;
   onPrev?: () => void;
   onNext?: () => void;
   /** المشاريع: نسبة الإنجاز التي تضيء طوابق المنارة */
@@ -110,7 +111,7 @@ export function Scene({ of, icon, name, note, label, value, over = false, pct, d
       {name && (
         <div className="scene-bar">
           <p className="scene-name">{icon}<b className="min-w-0 truncate" translate="no">{name}</b>{note && <span className="scene-note truncate"><span aria-hidden>· </span>{note}</span>}</p>
-          {onOpen && <button type="button" onClick={onOpen} className="scene-open press">افتح <Chevron to="end" size={16} /></button>}
+          {onOpen && <button type="button" onClick={onOpen} className="scene-open press">{openLabel} <Chevron to="end" size={16} /></button>}
         </div>
       )}
       {build ? (
