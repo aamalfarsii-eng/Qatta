@@ -233,7 +233,7 @@ export function TravelAssistant({ owner,bundle, onAdd, onCancel }: { owner:strin
         <Card className="flex items-center justify-between gap-3 p-4">
           <div className="min-w-0">
             <p className="truncate font-bold text-ink-900" translate="no">{destination || event.name}</p>
-            <p className="text-xs text-ink-500">{plan.days.length} أيام · {travelers ?? 1} مسافرين</p>
+            <p className="text-xs text-ink-500">{`عدد الأيام ${plan.days.length} · عدد المسافرين ${travelers ?? 1}`}</p>
           </div>
           <Button variant="secondary" disabled={saving || editing} onClick={() => setAsking(true)}>خطة جديدة</Button>
         </Card>
