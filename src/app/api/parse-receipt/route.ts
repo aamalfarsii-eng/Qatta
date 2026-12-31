@@ -7,8 +7,9 @@
 
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
 import { z } from "zod";
+import { costMeter } from "@/lib/aiCost";
 import { normalizeReceipt } from "@/lib/receipt";
 import { isTaxLine, splitTax } from "@/lib/receiptTax";
 import { qtyField } from "@/lib/quantity";
@@ -109,9 +110,12 @@ export async function POST(req: Request) {
   );
   content.push({ type: "text", text: files.length > 1 ? `هذي ${files.length} صور لنفس الفاتورة. استخرج أسطرها والضريبة.` : "استخرج أسطر هذه الفاتورة والضريبة." });
 
+  const meter = costMeter(token, "receipt");
+  let ok = false;
+  after(() => meter.save(ok));
   try {
     const client = new Anthropic();
-    const response = await client.beta.messages.parse({
+    const response = meter.add(await client.beta.messages.parse({
       model: "claude-haiku-5-5",
       max_tokens: 8192,
       betas: ["server-side-fallback-2026-07-01"],
@@ -119,7 +123,7 @@ export async function POST(req: Request) {
       system: SYSTEM_PROMPT + (en ? EN_NOTE : ""),
       output_config: { format: betaZodOutputFormat(ReceiptSchema), effort: "low" },
       messages: [{ role: "user", content }],
-    });
+    }));
     if (response.stop_reason === "refusal" || !response.parsed_output) {
       return NextResponse.json({ error: "ما قدرت أقرأ الفاتورة، جرّب صورة أوضح" }, { status: 422 });
     }
@@ -129,6 +133,7 @@ export async function POST(req: Request) {
     // احتياط: لو رجع سطر ضريبة رغم التعليمات نطلعه من الأصناف ونحطه في tax
     const split=splitTax(raw.lines.filter(x=>x.amount>0&&x.title.trim()).map(x=>({name:x.title.trim(),printed:x.printed,price:String(x.amount),qty:qtyField(x.qty),sku:x.sku,serial:x.serial,months:x.months})),raw.tax,parsed.currency||"SAR");
     if(!split.products.length) return NextResponse.json({ error: "ما لقيت أسطر في الصورة، جرّب صورة أوضح" }, { status: 422 });
+    ok = true;
     return NextResponse.json({...parsed,lines:parsed.lines.filter(l=>!isTaxLine(l.title)),receipt:raw.receipt,invoiceNumber:raw.invoiceNumber,tax:split.tax,products:split.products});
   } catch (err) {
     const msg =

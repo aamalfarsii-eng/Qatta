@@ -7,8 +7,9 @@
 
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
 import { z } from "zod";
+import { costMeter } from "@/lib/aiCost";
 import { getSupabase } from "@/lib/supabase";
 import { aiGate, LIMIT_TEXT } from "@/lib/aiQuota";
 
@@ -91,10 +92,12 @@ export async function POST(req: Request) {
   if (gate !== "ok") return NextResponse.json({ error: "تعذّر التحقق من حد الاستخدام، جرّب بعد شوي" }, { status: 503 });
 
 
-
+  const meter = costMeter(token, "booking");
+  let ok = false;
+  after(() => meter.save(ok));
   try {
     const client = new Anthropic();
-    const response = await client.beta.messages.parse({
+    const response = meter.add(await client.beta.messages.parse({
       model: "claude-haiku-5-5",
       max_tokens: 4096,
       betas: ["server-side-fallback-2026-07-01"],
@@ -102,10 +105,11 @@ export async function POST(req: Request) {
       system: SYSTEM_PROMPT + (en ? EN_NOTE : ""),
       output_config: { format: betaZodOutputFormat(BookingSchema), effort: "low" },
       messages: [{ role: "user", content }],
-    });
+    }));
     if (response.stop_reason === "refusal" || !response.parsed_output) {
       return NextResponse.json({ error: "ما قدرت أقرأ الحجز، جرّب صورة أوضح أو الصق نص الإيميل" }, { status: 422 });
     }
+    ok = true;
     return NextResponse.json(response.parsed_output);
   } catch (err) {
     const msg =

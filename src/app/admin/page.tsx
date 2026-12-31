@@ -11,6 +11,7 @@ import { formatPhoneDisplay } from "@/lib/phone";
 import { getStorage } from "@/lib/storage";
 import { t } from "@/lib/i18n";
 import { AdminFeedback } from "@/components/talk/AdminFeedback";
+import { AdminCosts } from "@/components/talk/AdminCosts";
 import { Button, Card, EmptyState, Field, Sheet, TextInput, copyText } from "@/components/ui";
 
 type State = { kind: "loading" } | { kind: "denied"; reason: string } | { kind: "ready"; data: AdminOverview };
@@ -72,6 +73,7 @@ export default function AdminPage() {
 
             <CreateUser onCreate={(phone,name,pw)=>storage.adminCreateUser(phone,name,pw)} />
             <AdminFeedback />
+            <AdminCosts />
 
             <Card className="overflow-hidden">
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-sand-100 px-4 py-3">

@@ -11,6 +11,7 @@ import { createClient } from "@supabase/supabase-js";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { CATEGORY_KEYS, type CategoryKey } from "@/types/budget";
+import { costMeter } from "@/lib/aiCost";
 import { cleanEnvValue, getSupabase } from "@/lib/supabase";
 import { normalizeTravelPlan, riyadhToday, uniquePlaces, withCoords, type TravelPlan } from "@/lib/travelPlan";
 
@@ -194,6 +195,8 @@ export async function POST(req: Request) {
   const body = new ReadableStream<Uint8Array>({
     async start(controller) {
       const send = (obj: unknown) => controller.enqueue(enc.encode(JSON.stringify(obj) + "\n"));
+      const meter = costMeter(token, "travel");
+      let ok = false;
       try {
         const client = new Anthropic();
         let searchesUsed = 0;
@@ -229,7 +232,7 @@ export async function POST(req: Request) {
               if (typeof query === "string") send({ type: "search", query });
             }
           });
-          const msg = await stream.finalMessage();
+          const msg = meter.add(await stream.finalMessage());
           if (msg.container?.id) container = msg.container.id;
 
           if (msg.stop_reason === "refusal") throw new Error("refusal");
@@ -255,6 +258,7 @@ export async function POST(req: Request) {
           plan = withCoords(plan, coords);
           plan.mapImage = await staticMap([...coords.values()], mapToken);
         }
+        ok = true;
         send({ type: "plan", plan });
       } catch (err) {
         const error =
@@ -269,6 +273,7 @@ export async function POST(req: Request) {
                   : "ما قدرت أكمل الخطة، جرّب مرة ثانية";
         send({ type: "error", error });
       } finally {
+        await meter.save(ok);
         controller.close();
       }
     },
