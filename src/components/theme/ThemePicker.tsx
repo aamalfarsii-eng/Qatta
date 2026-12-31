@@ -26,7 +26,7 @@ export function ThemePicker() {
       >
         <span className="min-w-0">
           <span className="block font-bold text-ink-900">تلقائي حسب الجهاز</span>
-          <span className="block text-xs text-ink-500">سبج ونحاس في الوضع الداكن، وبحر في الفاتح</span>
+          <span className="block text-xs text-ink-500">ليل ونحاس في الوضع الداكن، وبحر في الفاتح</span>
         </span>
         <span aria-hidden className={cx("grid h-5 w-5 shrink-0 place-items-center rounded-full text-2xs font-bold", auto ? "btn-primary" : "border border-sand-300 text-transparent")}>✓</span>
       </button>
