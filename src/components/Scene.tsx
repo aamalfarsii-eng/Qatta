@@ -1,6 +1,7 @@
 "use client";
 
-import { useRef, type ReactNode, type TouchEvent } from "react";
+import { useLayoutEffect, useRef, useState, type ReactNode, type TouchEvent } from "react";
+import { createPortal } from "react-dom";
 import { fit } from "@/lib/fit";
 import { sceneLevel } from "@/lib/water";
 import { cx } from "./ui";
@@ -71,7 +72,7 @@ function nearStages(all: Stage[]): Stage[] {
  * مشهد العنصر المختار أعلى القسم، ويتغير كلما اخترت غيره من القائمة.
  * الحدث: قمر وقارب على ماء بقدر الباقي، والرقم يطفو فيه. المشروع: منارته على البحر ومراحله بجانبها.
  */
-export function Scene({ of, icon, name, note, label, value, over = false, pct, drops, onOpen, openLabel = "افتح", onPrev, onNext, beacon, lit = true, stages = [], lines = [], card = false }: {
+export function Scene({ of, icon, name, note, label, value, over = false, pct, drops, onOpen, openLabel = "افتح", onPrev, onNext, beacon, lit = true, stages = [], art, bar, foot }: {
   /** معرّف العنصر المعروض */
   of: string;
   icon?: ReactNode;
@@ -94,20 +95,24 @@ export function Scene({ of, icon, name, note, label, value, over = false, pct, d
   /** false: لا تُكتب النسبة على المنارة */
   lit?: boolean;
   stages?: Stage[];
-  /** بلا مراحل: أرقام المشروع مكانها */
-  lines?: Tile[];
-  /** داخل الصفحة لا في رأسها */
-  card?: boolean;
+  /** رسم آخر مكان المنارة: قمر الشهر */
+  art?: ReactNode;
+  /** بدل الاسم وزر الفتح */
+  bar?: ReactNode;
+  /** تحت الرقم مكان المراحل */
+  foot?: ReactNode;
 }) {
   const swipe = useSwipe({ onPrev, onNext });
   const rider = useRef<HTMLDivElement>(null);
-  const build = beacon != null;
+  const build = beacon != null || art != null;
   return (
-    <section className="scene" data-over={over || undefined} data-card={card || undefined} data-build={build || undefined} {...swipe}>
+    <section className="scene" data-over={over || undefined} data-build={build || undefined} {...swipe}>
       {!build && <span aria-hidden className="scene-moon" />}
-      {build && <Beacon key={of} progress={beacon} className="beacon" />}
+      {art}
+      {beacon != null && <Beacon key={of} progress={beacon} className="beacon" />}
       {/* البحر بقارب ورقم يطفو، أو بمنارة: خزانان مختلفان، فلا يرث أحدهما الآخر عند الانتقال بين الأقسام */}
       <Tank key={build ? "beacon" : "boat"} level={build ? 0.24 : sceneLevel(pct, over)} over={over} of={of} drops={drops} alive boat={!build} rider={build ? undefined : rider} />
+      {bar && <div className="scene-bar">{bar}</div>}
       {name && (
         <div className="scene-bar">
           <p className="scene-name">{icon}<b className="min-w-0 truncate" translate="no">{name}</b>{note && <span className="scene-note truncate"><span aria-hidden>· </span>{note}</span>}</p>
@@ -116,9 +121,10 @@ export function Scene({ of, icon, name, note, label, value, over = false, pct, d
       )}
       {build ? (
         <div className="scene-plan">
-          <p className="text-xs text-white/75">{label}</p>
-          <p className={cx("scene-left", over && "stage-warn")}><span className="num"><BigMoney text={value} /></span></p>
-          {stages.length > 0 ? (
+          <p className="truncate text-xs text-white/75">{label}</p>
+          <p className={cx("scene-left", over && "stage-warn")} style={fit(value)}><span className="num"><BigMoney text={value} /></span></p>
+          {foot}
+          {stages.length > 0 && (
             <ul aria-label="المراحل" className="mt-1.5 space-y-0.5">
               {nearStages(stages).map((x) => (
                 <li key={x.id} data-state={x.state} className="stage-step">
@@ -127,12 +133,8 @@ export function Scene({ of, icon, name, note, label, value, over = false, pct, d
                 </li>
               ))}
             </ul>
-          ) : (
-            <dl className="mt-1.5 space-y-0.5">
-              {lines.map((x) => <div key={x.label} className="flex gap-2 text-sm"><dt className="text-white/70">{x.label}</dt><dd className="font-semibold"><span className="num">{x.value}</span></dd></div>)}
-            </dl>
           )}
-          {lit && <span className="sr-only">{`الإنجاز ${Math.round(beacon)}٪`}</span>}
+          {beacon != null && lit && <span className="sr-only">{`الإنجاز ${Math.round(beacon)}٪`}</span>}
         </div>
       ) : (
         <div ref={rider} className="scene-float">
@@ -142,6 +144,14 @@ export function Scene({ of, icon, name, note, label, value, over = false, pct, d
       )}
     </section>
   );
+}
+
+/** مكان مشهد الشهر في رأس الصفحة ومكان مربعاته قبل التبويبات، مثل بقية الأقسام. بياناته تعيش داخل القسم نفسه */
+export const TOP_SLOT = { scene: "top-scene", tiles: "top-tiles" } as const;
+export function InSlot({ at, children }: { at: keyof typeof TOP_SLOT; children: ReactNode }) {
+  const [el, setEl] = useState<HTMLElement | null>(null);
+  useLayoutEffect(() => setEl(document.getElementById(TOP_SLOT[at])), [at]);
+  return el && createPortal(children, el);
 }
 
 /** أزرار المستوى الثاني تحت تبويبات الزجاج، بنفس الارتفاع في كل قسم */

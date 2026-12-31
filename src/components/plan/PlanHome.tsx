@@ -18,7 +18,7 @@ import { formatAmount, formatMoney } from "@/lib/format";
 import { Badge, Button, Card, EmptyState, Sheet, cx } from "../ui";
 import { SubTabs, type Tile } from "../Scene";
 import { MonthBoard } from "./MonthBoard";
-import { MonthBar, MonthDial, type DayMark } from "./MonthDial";
+import { MonthDial, type DayMark } from "./MonthDial";
 import { PocketsView } from "./PocketsView";
 import { FamilyView } from "./FamilyView";
 import { YearView } from "./YearView";
@@ -46,8 +46,7 @@ function BlankMonth({ monthKey, value }: { monthKey: string; value: string }) {
   return (
     <>
       <SubTabs label="أقسام مصروف البيت" tabs={PLAN_TABS} value="month" onChange={() => undefined} />
-      <MonthBar title={formatMonth(monthKey)} />
-      <MonthDial of="wait" label="المتبقي الآن" value={value} pct={50} {...monthDays(monthKey)} tiles={AHEAD_TILES.map((label) => ({ label, value }))} />
+      <MonthDial of="wait" title={formatMonth(monthKey)} label="المتبقي الآن" value={value} pct={50} {...monthDays(monthKey)} tiles={AHEAD_TILES.map((label) => ({ label, value }))} />
     </>
   );
 }
@@ -441,38 +440,32 @@ export function PlanHome({
   return (
     <div className="space-y-3">
       <SubTabs label="أقسام مصروف البيت" tabs={PLAN_TABS} value={tab} onChange={setTab} />
-      <MonthBar
+      <MonthDial
+        of={plan.household.id + monthKey}
         title={formatMonth(monthKey)}
-        onPrev={() => setMonthKey(addMonths(monthKey, -1))}
-        onNext={() => setMonthKey(addMonths(monthKey, 1))}
-        sub={
-          <button type="button" onClick={() => setHousesOpen(true)} aria-haspopup="dialog" className="month-house press">
+        house={
+          <button type="button" onClick={() => setHousesOpen(true)} aria-haspopup="dialog" className="scene-open month-house press">
             <span translate="no" className="truncate">{plan.household.name}</span>
             <svg aria-hidden width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" className="shrink-0"><path d="m6 9 6 6 6-6" /></svg>
           </button>
         }
+        drops={t.spent}
+        label={store.mode === "cloud" && !fresh ? (stale ? "المتبقي · آخر نسخة محفوظة" : "المتبقي · جارٍ التحديث") : closed ? "أُقفل والمتبقي توزّع" : t.remaining < 0 ? "عجز الشهر" : "المتبقي من دخل الشهر"}
+        value={money(t.remaining)}
+        over={t.remaining < 0}
+        pct={spentPct}
+        {...md}
+        marks={marks}
+        tiles={tiles}
+        onPrev={() => setMonthKey(addMonths(monthKey, -1))}
+        onNext={() => setMonthKey(addMonths(monthKey, 1))}
+        caption={
+          <>
+            {closed ? <span>شهر مقفل</span> : md.current ? <span>{`اليوم ${md.today} من ${md.days}`}</span> : null}
+            {manager && !closed && <button type="button" onClick={() => setClosing(true)} className="month-close press">إقفال وتسوية الشهر</button>}
+          </>
+        }
       />
-      {tab === "month" && (
-        <MonthDial
-          of={plan.household.id + monthKey}
-          drops={t.spent}
-          label={store.mode === "cloud" && !fresh ? (stale ? "المتبقي · آخر نسخة محفوظة" : "المتبقي · جارٍ التحديث") : closed ? "أُقفل والمتبقي توزّع" : t.remaining < 0 ? "عجز الشهر" : "المتبقي من دخل الشهر"}
-          value={money(t.remaining)}
-          over={t.remaining < 0}
-          pct={spentPct}
-          {...md}
-          marks={marks}
-          tiles={tiles}
-          onPrev={() => setMonthKey(addMonths(monthKey, -1))}
-          onNext={() => setMonthKey(addMonths(monthKey, 1))}
-          caption={
-            <>
-              {closed ? <span>شهر مقفل</span> : md.current ? <span>{`اليوم ${md.today} من ${md.days}`}</span> : null}
-              {manager && !closed && <button type="button" onClick={() => setClosing(true)} className="month-close press">إقفال وتسوية الشهر</button>}
-            </>
-          }
-        />
-      )}
       {news && (
         <Card className="flex items-center gap-3 border-saffron-500/40 p-3">
           <IconChip name="moon" size={18} className="sm" />

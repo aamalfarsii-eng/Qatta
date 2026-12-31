@@ -35,7 +35,7 @@ import { reducedMotion } from "../motion";
 import { AddChooser } from "./AddChooser";
 import { EventItem, stagesOf, useDetails, type Details, type RowFace } from "./EventItem";
 import { startQuickAdd, type QuickStart } from "@/lib/quickAdd";
-import { BigMoney, Chevron, Scene, SubTabs, Tiles, type Tile } from "../Scene";
+import { BigMoney, Chevron, Scene, SubTabs, Tiles, type Tile, TOP_SLOT } from "../Scene";
 import { toLatinDigits } from "@/lib/phone";
 import type { OtpAuth } from "@/lib/storage";
 import { SmsCode } from "../auth/SmsCode";
@@ -275,8 +275,8 @@ export function EventsDashboard({ openBills,
   const face = showList && !loading && cur ? sceneFace(cur) : null;
   const scene = showList && !failed && (loading || visibleEvents.length > 0) && (
     face
-      ? <EventScene e={cur!} face={face} details={details} today={today} card={shared} onOpen={() => openOne(cur!.id)} onStep={pool.length > 1 ? step : undefined} />
-      : <Scene of="none" card={shared} pct={50} name={loading ? undefined : TAB_EMPTY[listKind][tab].title} label={projects && tab === "second" ? "صافي هذا الشهر" : "المتبقي من الميزانية"} value={loading ? "…" : "—"} />
+      ? <EventScene e={cur!} face={face} details={details} today={today} onOpen={() => openOne(cur!.id)} onStep={pool.length > 1 ? step : undefined} />
+      : <Scene of="none" pct={50} name={loading ? undefined : TAB_EMPTY[listKind][tab].title} label={projects && tab === "second" ? "صافي هذا الشهر" : "المتبقي من الميزانية"} value={loading ? "…" : "—"} />
   );
   const tiles = face?.tiles ?? (projects && tab === "second" ? RUN_TILES : FOCUS_TILES).map((label) => ({ label, value: loading ? "…" : "—" }));
   // دفعات عناصر التبويب الظاهر وحده بمواعيدها، الأقرب أولًا
@@ -335,7 +335,8 @@ export function EventsDashboard({ openBills,
             />
           </div>
         )}
-        {!account && !isHome && scene}
+        {!account && scene}
+        {!account && isHome && !shared && <div id={TOP_SLOT.scene} className="scene-slot" />}
         {!account && showList && !loading && !failed && !visibleEvents.length && (
           <p className="lede relative max-w-[34ch] px-5 pb-4 pt-5 text-teal-100">
             {isHome
@@ -401,7 +402,8 @@ export function EventsDashboard({ openBills,
         </main>
       ) : (
       <main className="pb-nav space-y-3 px-4 pt-3">
-        {!isHome && scene && <Tiles tiles={tiles} className="on-edge" />}
+        {isHome && !shared && <div id={TOP_SLOT.tiles} className="tiles-slot" />}
+        {scene && <Tiles tiles={tiles} className="on-edge" />}
         {!isHome && !loading && !failed && visibleEvents.length > 0 && (
           <GlassTabs label={projects ? "قائمة المشاريع" : "قائمة الأحداث"} tabs={listTabs} value={tab} onChange={pickTab} />
         )}
@@ -418,10 +420,7 @@ export function EventsDashboard({ openBills,
         )}
         {isHome && !shared && home}
         {shared && !failed && (loading || visibleEvents.length > 0) && (
-          <>
-            <SubTabs label="قائمة المصاريف المشتركة" tabs={listTabs} value={tab} onChange={pickTab} />
-            <div className="stage">{scene}<Tiles tiles={tiles} className="on-edge" /></div>
-          </>
+          <SubTabs label="قائمة المصاريف المشتركة" tabs={listTabs} value={tab} onChange={pickTab} />
         )}
         {showList && loading && <MascotLoader compact />}
         {showList && failed && (
@@ -629,7 +628,7 @@ function sceneFace(e: EventSummary): SceneFace {
 }
 
 /** المشهد أعلى القسم: ماء الحدث أو منارة المشروع للعنصر المختار */
-function EventScene({ e, face, details, today, card, onOpen, onStep }: { e: EventSummary; face: SceneFace; details: Details; today: string; card: boolean; onOpen: () => void; onStep?: (by: number) => void }) {
+function EventScene({ e, face, details, today, onOpen, onStep }: { e: EventSummary; face: SceneFace; details: Details; today: string; onOpen: () => void; onStep?: (by: number) => void }) {
   const st = e.projectStats;
   const run = e.running;
   const { label, value, over, pct } = face;
@@ -648,7 +647,7 @@ function EventScene({ e, face, details, today, card, onOpen, onStep }: { e: Even
   const built = !!run && (!mine || (!mine.event.phases?.length && !mine.tasks?.length));
   return (
     <Scene
-      of={e.id} card={card} name={e.name} icon={<Glyph e={EVENT_TYPE_ICONS[e.type]} size={17} />}
+      of={e.id} name={e.name} icon={<Glyph e={EVENT_TYPE_ICONS[e.type]} size={17} />}
       note={project ? null : e.type === "monthly" ? "آخر شهر" : (dateRange(e.startDate, e.endDate, today) ?? EVENT_TYPE_LABELS[e.type])}
       label={label} value={value} over={over} pct={pct} drops={mine?.items.length}
       onOpen={onOpen} onPrev={onStep && (() => onStep(-1))} onNext={onStep && (() => onStep(1))}
