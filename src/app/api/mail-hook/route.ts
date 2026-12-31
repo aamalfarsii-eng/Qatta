@@ -1,5 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
-import { codeMail, keyShape, mailConfig, replyMail, type MailConfig, type MailPurpose } from "@/lib/mail";
+import { codeMail, keyShape, mailConfig, OLD_FROM, replyMail, type MailConfig, type MailPurpose } from "@/lib/mail";
 import { cleanEnvValue, siteUrl } from "@/lib/supabase";
 
 export const runtime = "nodejs";
@@ -15,6 +15,14 @@ async function resend(cfg: MailConfig, body: unknown): Promise<{ ok: boolean; st
   const data = (await res.json().catch(() => null)) as { name?: string; message?: string } | null;
   // نص الخطأ للسجل، بلا أي عنوان بريد
   return { ok: res.ok, status: res.status, why: `${data?.name ?? ""}: ${(data?.message ?? "").replace(/\S+@\S+/g, "[email]").slice(0, 160)}` };
+}
+
+/** يرسل من عنوان حسبة، ولو رفض Resend نطاقه (403) يعيد من العنوان القديم */
+async function send(cfg: MailConfig, mail: Record<string, unknown>) {
+  const first = await resend(cfg, { from: `حسبة <${cfg.from}>`, ...mail });
+  if (first.status !== 403 || cfg.from === OLD_FROM) return first;
+  console.error("mail-hook sender refused, using the old one", first.why);
+  return resend(cfg, { from: `حسبة <${OLD_FROM}>`, ...mail });
 }
 
 let checked: { ready: boolean; at: number } | null = null;
@@ -53,7 +61,7 @@ export async function POST(req: Request) {
       if (error) return fail(error.code === "42501" ? 403 : 503);
       if (!job) return Response.json({ sent: 0 });
       const { to, body, reply } = job as { to: string; body: string; reply: string };
-      const sent = await resend(cfg, { from: `حسبة <${cfg.from}>`, to: [to], ...replyMail(body, reply, siteUrl()) }).catch((e: Error) => ({ ok: false, status: 0, why: e.name }));
+      const sent = await send(cfg, { to: [to], ...replyMail(body, reply, siteUrl()) }).catch((e: Error) => ({ ok: false, status: 0, why: e.name }));
       await db.rpc("feedback_mail_done", { s: secret, n: feedback, ok: sent.ok });
       if (sent.ok) return Response.json({ sent: 1 });
       console.error("mail-hook reply", sent.status, sent.why, keyShape(process.env.RESEND_API_KEY));
@@ -63,7 +71,7 @@ export async function POST(req: Request) {
     if (error) return fail(error.code === "42501" ? 403 : 503);
     if (!job) return Response.json({ sent: 0 });
     const { to, purpose } = job as { to: string; purpose: MailPurpose };
-    const sent = await resend(cfg, { from: `حسبة <${cfg.from}>`, to: [to], ...codeMail(code, purpose) });
+    const sent = await send(cfg, { to: [to], ...codeMail(code, purpose) });
     if (!sent.ok) {
       // السبب فقط في السجل، دون عنوان المستلم أو الرمز
       console.error("mail-hook send", sent.status, sent.why, keyShape(process.env.RESEND_API_KEY));
