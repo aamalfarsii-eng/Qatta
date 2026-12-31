@@ -1,13 +1,15 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import type { EventBundle, EventSummary } from "@/types/budget";
+import type { EventBundle, EventSummary, Profile } from "@/types/budget";
 import { EVENT_TYPE_ICONS } from "@/types/budget";
-import { computeBalances, computeCategoryBreakdown, computeTransfers, invalidSettlementItems } from "@/lib/accounting";
+import { computeCategoryBreakdown, computeTransfers } from "@/lib/accounting";
+import { myParticipantIds } from "@/lib/project";
 import { formatAmount, formatMoney } from "@/lib/format";
+import { t } from "@/lib/i18n";
 import { BigMoney } from "../Scene";
 import { Glyph, Icon } from "../Icon";
-import { Avatar, DeleteIcon, cx } from "../ui";
+import { DeleteIcon, cx } from "../ui";
 
 export interface Details { bundle: EventBundle | null; failed: boolean }
 
@@ -88,10 +90,10 @@ const Tower = ({ progress }: { progress: number }) => (
 );
 
 /**
- * سطر في القائمة. الضغط يعرضه في المشهد أعلى الصفحة ويفتح تفاصيله هنا: فئات مصروفه، وخياراته، و«اقلب للقطة»
- * على نصيب كل واحد وأقل عدد من التحويلات. والضغط على المختار يفتحه. الأرقام من نفس حسابات صفحة الحدث.
+ * سطر في القائمة. الضغط يعرضه في المشهد ويفتح تفاصيله هنا في مكانه: فئات مصروفه، وخياراته، وظهره «من يدفع لمن؟»
+ * إن بقي تحويل. والضغط على المختار يفتحه. الأرقام من نفس حسابات صفحة الحدث.
  */
-export function EventItem({ e, at, face, tone, on, details, onPick, onOpen, onBills, onMore, onDelete }: {
+export function EventItem({ e, at, face, tone, on, me, details, onPick, onOpen, onBills, onMore, onDelete }: {
   e: EventSummary;
   at: number;
   face: RowFace;
@@ -99,6 +101,7 @@ export function EventItem({ e, at, face, tone, on, details, onPick, onOpen, onBi
   tone: string;
   /** هو المعروض في المشهد */
   on: boolean;
+  me: Profile;
   details?: Details;
   onPick: () => void;
   onOpen: () => void;
@@ -112,7 +115,7 @@ export function EventItem({ e, at, face, tone, on, details, onPick, onOpen, onBi
   const bundle = on ? (details?.bundle ?? null) : null;
   const project = e.type === "project";
   // المصروف المشترك لكل شهر تسويته، فلا نقلبه على رقم واحد
-  const canFlip = on && !project && e.type !== "monthly";
+  const canFlip = on && !project && e.type !== "monthly" && !!e.moves;
   const line = (
     <div className="ev-line">
       {face.progress != null ? <Tower progress={face.progress} /> : <Vial left={face.left} over={face.over} />}
@@ -134,14 +137,16 @@ export function EventItem({ e, at, face, tone, on, details, onPick, onOpen, onBi
     </div>
   );
   return (
-    <li className="ev rise" data-on={on || undefined} aria-current={on ? "true" : undefined} data-back={back || undefined} style={{ "--tone": face.over ? "var(--color-over-600)" : face.done ? "var(--color-save-600)" : tone, "--d": `${Math.min(at, 8) * 40}ms` } as CSSProperties}>
+    <li className="ev rise" data-ev={e.id} data-on={on || undefined} aria-current={on ? "true" : undefined} data-back={back || undefined} style={{ "--tone": face.over ? "var(--color-over-600)" : face.done ? "var(--color-save-600)" : tone, "--d": `${Math.min(at, 8) * 40}ms` } as CSSProperties}>
       <article className="ev-face" inert={back}>
         {line}
         {on && (
           <div className="ev-more">
-            {!project && bundle && <Cats bundle={bundle} cur={e.baseCurrency} spent={e.actualTotal > 0} />}
+            {!project && (bundle
+              ? <Cats bundle={bundle} cur={e.baseCurrency} spent={e.actualTotal > 0} />
+              : !details?.failed && (e.actualTotal > 0 || e.plannedTotal > 0) && <div aria-hidden className="h-[52px]" />)}
             <div className="ev-foot">
-              {canFlip && <button type="button" onClick={() => setFlipped(true)} className="ev-act press"><Icon name="swap" size={16} /> اقلب للقطة</button>}
+              {canFlip && <button type="button" onClick={() => setFlipped(true)} className="ev-act press"><Icon name="swap" size={16} /> من يدفع لمن؟</button>}
               {onBills && <button type="button" onClick={onBills} className="ev-act press"><Icon name="receipt" size={16} /> فواتير المشروع{!!e.billIds?.length && <span className="num text-xs">{e.billIds.length}</span>}</button>}
               <button type="button" onClick={onOpen} className="ev-act press">{project ? "افتح المشروع" : e.type === "monthly" ? "افتح المصروف" : "افتح الحدث"}</button>
               {onMore && <button type="button" aria-label={`خيارات ${e.name}`} onClick={onMore} className="ev-tool press"><Icon name="more" size={20} /></button>}
@@ -153,13 +158,13 @@ export function EventItem({ e, at, face, tone, on, details, onPick, onOpen, onBi
       {canFlip && (
         <article className="ev-face ev-back" inert={!back}>
           <div className="flex items-baseline justify-between gap-2">
-            <h3 className="shrink-0 text-sm font-bold text-save-600">القطة · أقل عدد تحويلات</h3>
+            <h3 className="shrink-0 text-sm font-bold text-save-600">من يدفع لمن؟</h3>
             <span className="min-w-0 truncate text-xs text-ink-500" translate="no">{e.name}</span>
           </div>
-          {bundle ? <Split bundle={bundle} /> : <p className="grid flex-1 place-items-center px-4 text-center text-sm text-ink-500">{details?.failed ? "تعذّر تحميل القطة. تحقق من الاتصال." : "لحظة…"}</p>}
+          {bundle ? <Pays bundle={bundle} me={me} /> : <p className="grid flex-1 place-items-center px-4 text-center text-sm text-ink-500">{details?.failed ? "تعذّر التحميل. تحقق من الاتصال." : "لحظة…"}</p>}
           <div className="ev-foot mt-auto">
             <button type="button" onClick={() => setFlipped(false)} className="ev-act press"><Icon name="undo" size={16} /> رجوع</button>
-            <button type="button" onClick={onOpen} className="ev-act press">التسوية داخل الحدث</button>
+            <button type="button" onClick={onOpen} className="ev-act press">افتح الحدث</button>
           </div>
         </article>
       )}
@@ -195,45 +200,29 @@ function Cats({ bundle, cur, spent }: { bundle: EventBundle; cur: string; spent:
   );
 }
 
-const ROWS = 2;
+const ROWS = 4;
 
-/** ظهر السطر: نصيب كل واحد، ثم أقل عدد من التحويلات */
-function Split({ bundle }: { bundle: EventBundle }) {
+/** ظهر السطر: كل تحويل باقٍ بجملة واضحة، وما يخصك أولًا */
+function Pays({ bundle, me }: { bundle: EventBundle; me: Profile }) {
   const cur = bundle.event.baseCurrency;
-  const broken = invalidSettlementItems(bundle).length > 0;
-  const people = broken ? [] : computeBalances(bundle).filter((b) => b.owed > 0 || b.paid > 0);
-  const moves = broken ? [] : computeTransfers(bundle);
+  const mine = myParticipantIds(bundle, me);
   const name = (id: string) => bundle.participants.find((p) => p.id === id)?.displayName ?? "—";
-  if (broken) return <p className="py-6 text-center text-sm text-ink-700">راجع بيانات البنود قبل حساب القطة.</p>;
-  if (!people.length) return <p className="py-6 text-center text-sm text-ink-700">لا مصاريف مشتركة بعد، فلا أحد عليه شيء.</p>;
+  const all = computeTransfers(bundle)
+    .map((m) => ({ ...m, side: mine.includes(m.fromParticipantId) ? "out" : mine.includes(m.toParticipantId) ? "in" : null }))
+    .sort((a, b) => Number(!!b.side) - Number(!!a.side));
+  const shown = all.slice(0, all.length > ROWS ? ROWS - 1 : ROWS);
+  if (!all.length) return <p className="py-6 text-center text-sm font-semibold text-save-600">الحساب متسوّي، ولا تحويل باقٍ.</p>;
   return (
-    <div className="min-h-0 pt-2">
-      <ul aria-label="نصيب كل واحد" className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4" onTouchStart={(x) => x.stopPropagation()}>
-        {people.map((b) => (
-          <li key={b.participantId} className="flex shrink-0 items-center gap-1.5 rounded-full ev-person py-1 pe-3 ps-1">
-            <Avatar name={b.displayName} size={26} />
-            <span className="leading-tight">
-              <span className="block max-w-24 truncate text-2xs text-ink-500" translate="no">{b.displayName}</span>
-              <b className="num block text-xs">{formatAmount(b.owed, cur)}</b>
-            </span>
-          </li>
-        ))}
-      </ul>
-      {moves.length ? (
-        <ul aria-label="أقل التحويلات" className="mt-2 space-y-1.5">
-          {moves.slice(0, moves.length > ROWS ? ROWS - 1 : ROWS).map((m, i) => (
-            <li key={i} className="deck-pay">
-              <span className="min-w-0 truncate" translate="no">{name(m.fromParticipantId)}</span>
-              <span aria-label="يحوّل إلى" role="img" className="deck-move shrink-0" />
-              <span className="min-w-0 flex-1 truncate" translate="no">{name(m.toParticipantId)}</span>
-              <b className="num shrink-0">{formatMoney(m.amount, cur)}</b>
-            </li>
-          ))}
-          {moves.length > ROWS && <li className="text-center text-xs text-ink-500">{`وباقي التحويلات ${moves.length - ROWS + 1}`}</li>}
-        </ul>
-      ) : (
-        <p className="mt-4 text-center text-sm font-semibold text-save-600">الحساب متسوّي، ولا تحويل باقٍ.</p>
-      )}
-    </div>
+    <ul aria-label="من يدفع لمن؟" className="mt-2 space-y-1.5">
+      {shown.map((m, i) => (
+        <li key={i} className="deck-pay" data-side={m.side ?? undefined}>
+          <span className="min-w-0 flex-1 truncate" translate="no">
+            {m.side === "out" ? t("عليك لـ {to}", { to: name(m.toParticipantId) }) : m.side === "in" ? t("لك عند {from}", { from: name(m.fromParticipantId) }) : t("من {from} إلى {to}", { from: name(m.fromParticipantId), to: name(m.toParticipantId) })}
+          </span>
+          <b className="num shrink-0">{formatMoney(m.amount, cur)}</b>
+        </li>
+      ))}
+      {all.length > shown.length && <li className="text-center text-xs text-ink-500">{`وباقي التحويلات ${all.length - shown.length}`}</li>}
+    </ul>
   );
 }

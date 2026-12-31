@@ -216,28 +216,30 @@ export function EventsDashboard({ openBills,
     onDelete: e.isOwner && onDeleteEvent ? () => void askDelete(e) : undefined,
     onMore: e.isOwner && ((onDuplicate && e.type !== "monthly" && e.type !== "project") || (onRestore && e.archivedAt && !finishedByItself(e, today))) ? () => setActionsFor(e) : undefined,
   });
-  // المختار من القائمة يظهر في المشهد أعلى الصفحة، والضغط عليه مرة ثانية يفتحه
-  const show = (e: EventSummary) => {
-    pick(e.id);
-    window.scrollTo({ top: 0, behavior: reducedMotion() ? "auto" : "smooth" });
-  };
-  // المختار يصعد أول القائمة (order في identity.css)، وتنزلق السطور إلى أماكنها الجديدة
+  // المختار من القائمة يبقى تحت الإصبع ويتفتح في مكانه (يتغير المشهد أعلى الصفحة دون أن نصعد إليه)، والضغط عليه ثانية يفتحه
   const listRef = useRef<HTMLElement>(null);
-  const tops = useRef(new Map<Element, number>());
+  const tapped = useRef<{ id: string; top: number } | null>(null);
+  const rowEl = (id: string) => [...(listRef.current?.querySelectorAll<HTMLElement>(".ev") ?? [])].find((li) => li.dataset.ev === id);
+  const show = (e: EventSummary) => {
+    const li = rowEl(e.id);
+    tapped.current = li ? { id: e.id, top: li.getBoundingClientRect().top } : null;
+    pick(e.id);
+  };
   useLayoutEffect(() => {
-    const now = new Map<Element, number>();
-    const still = reducedMotion();
-    listRef.current?.querySelectorAll<HTMLElement>(".ev").forEach((li) => {
-      now.set(li, li.offsetTop);
-      const from = tops.current.get(li);
-      if (!still && from != null && Math.abs(from - li.offsetTop) > 2) li.animate([{ transform: `translateY(${from - li.offsetTop}px)` }, { transform: "none" }], { duration: 460, easing: "cubic-bezier(0.3, 0.9, 0.3, 1)" });
-    });
-    tops.current = now;
-  }, [cur?.id, listKind, tab, listed.length]);
+    const was = tapped.current;
+    tapped.current = null;
+    const li = was && was.id === cur?.id ? rowEl(was.id) : null;
+    if (!was || !li) return;
+    // السابق انطوى فوقه فارتفع: نعيده مكانه، ثم نكمل إظهاره إن غطّى الشريط آخره
+    window.scrollBy({ top: li.getBoundingClientRect().top - was.top, behavior: "instant" });
+    const r = li.getBoundingClientRect();
+    const more = Math.min(r.bottom - (window.innerHeight - 112), r.top - 16);
+    if (more > 0) window.scrollBy({ top: more, behavior: reducedMotion() ? "instant" : "smooth" });
+  }, [cur?.id]);
   const details = useDetails(showList && !loading ? cur : null, loadBundle);
   const rowOf = (e: EventSummary, i: number) => (
     <EventItem
-      key={e.id} e={e} at={i} on={e.id === cur?.id} details={details} tone={SPINE[e.type]} face={rowFace(e, today, flags.get(e.id))}
+      key={e.id} e={e} at={i} on={e.id === cur?.id} me={profile} details={details} tone={SPINE[e.type]} face={rowFace(e, today, flags.get(e.id))}
       onPick={() => show(e)} onOpen={() => openOne(e.id)}
       onBills={projects && openProjectBills && !e.projectStats?.restricted ? () => { pick(e.id); openProjectBills(e.id); window.scrollTo(0, 0); } : undefined}
       {...toolsOf(e)}
@@ -250,8 +252,8 @@ export function EventsDashboard({ openBills,
       : <Scene of="none" card={shared} pct={50} name={loading ? undefined : TAB_EMPTY[listKind][tab].title} label={projects && tab === "second" ? "صافي هذا الشهر" : "المتبقي من الميزانية"} value={loading ? "…" : "—"} />
   );
   const tiles = face?.tiles ?? (projects && tab === "second" ? RUN_TILES : FOCUS_TILES).map((label) => ({ label, value: loading ? "…" : "—" }));
-  // دفعات العناصر الحالية بمواعيدها، الأقرب أولًا
-  const pays = showList && !loading ? live.flatMap((e) => (e.pays ?? []).map((p) => ({ ...p, e }))).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 8) : [];
+  // دفعات عناصر التبويب الظاهر وحده بمواعيدها، الأقرب أولًا
+  const pays = showList && !loading ? listed.flatMap((e) => (e.pays ?? []).map((p) => ({ ...p, e }))).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 8) : [];
   // زر + يضيف مصروفًا للعنصر المختار، أو ينشئ جديدًا إن لم يوجد
   const addTo = showList && !loading && !failed && cur && !cur.projectStats?.restricted ? cur : null;
   const [quick, setQuick] = useState(false);
@@ -614,7 +616,7 @@ function rowFace(e: EventSummary, today: string, flags: Alert[] = []): RowFace {
     ...flags.filter((a) => a.kind !== "over").map((a) => (
       <span key={a.kind} className={cx(FLAG, a.kind === "due" ? "bg-saffron-100 text-saffron-800" : "bg-over-50 text-over-600")}><span>{a.text}</span> <bdi className="num">{formatMoney(a.amount, a.currency)}</bdi></span>
     )),
-    moves > 0 && !e.archivedAt && <span key="moves" className={cx(FLAG, "bg-save-50 text-save-600")}>{moves === 1 ? "تحويل واحد يصفّي القطة" : moves === 2 ? "تحويلان يصفّيان القطة" : `${moves} تحويلات تصفّي القطة`}</span>,
+    moves > 0 && !e.archivedAt && <span key="moves" className={cx(FLAG, "bg-save-50 text-save-600")}>{moves === 1 ? "باقي تحويل واحد" : moves === 2 ? "باقي تحويلان" : `باقي ${moves} تحويلات`}</span>,
     !moves && !!e.unsettled && !e.archivedAt && <span key="check" className={cx(FLAG, "bg-over-50 text-over-600")}>راجع بنود القطة</span>,
     done && e.type !== "project" && e.type !== "monthly" && !moves && e.actualTotal > 0 && <span key="done" className={cx(FLAG, "bg-save-50 text-save-600")}>تسوّت</span>,
     !!st?.late && <span key="late" className={cx(FLAG, "bg-over-50 text-over-600")}><span>مهام متأخرة</span> <span className="num">{st.late}</span></span>,

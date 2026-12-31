@@ -1,6 +1,6 @@
 import { BrandSignature } from "./BrandMark";
 
-/** الشعار ينكتب بالنور مرة عند ظهوره، ثم لمعة هادئة كل حين. الحركة في globals.css وتقف مع «تقليل الحركة» */
+/** الشعار ينكتب بالنور عند ظهوره، ثم يبقى الضوء يمشي على حروفه. الحركة في globals.css وتقف مع «تقليل الحركة» */
 export function LightLogo() {
   return (
     <span className="ink" dir="ltr">
