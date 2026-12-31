@@ -4,6 +4,7 @@
 // مو كل ما ترجع له من تطبيق ثاني
 import { useCallback, useEffect, useRef, useState } from "react";
 import { BIO_CHANGED_EVENT, bioLockEnabled, bioSupport, inNativeApp, markUnlocked, setBioLock, unlockedThisRun, verifyBio } from "@/lib/biometric";
+import { STAY_EVENT } from "@/lib/moved";
 import { BrandSignature } from "../brand/BrandMark";
 import { Icon } from "../Icon";
 
@@ -40,7 +41,11 @@ export function BiometricLock() {
       return;
     }
     setLocked(true);
-    void unlock();
+    // إعلان الانتقال فوق القفل: لا نطلب البصمة إلا إذا اختار أن يكمل هنا
+    if (!document.documentElement.dataset.moved) return void unlock();
+    const go = () => void unlock();
+    window.addEventListener(STAY_EVENT, go, { once: true });
+    return () => window.removeEventListener(STAY_EVENT, go);
   }, [unlock]);
 
   useEffect(() => {

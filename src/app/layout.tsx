@@ -23,6 +23,8 @@ import { Interactions } from "@/components/motion";
 import { LiveTranslate } from "@/components/LiveTranslate";
 import { LANG_BOOT } from "@/lib/i18n";
 import { ENTRY_BOOT } from "@/lib/boot";
+import { MOVED_BOOT } from "@/lib/moved";
+import { MovedNotice } from "@/components/MovedNotice";
 
 // خط واحد: IBM Plex Sans Arabic للعناوين والنص والأرقام
 
@@ -67,6 +69,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="ar" dir="rtl" suppressHydrationWarning>
       <head>
+        <script dangerouslySetInnerHTML={{ __html: MOVED_BOOT }} />
         <script dangerouslySetInnerHTML={{ __html: THEME_BOOT }} />
         <script dangerouslySetInnerHTML={{ __html: LANG_BOOT }} />
         <script dangerouslySetInnerHTML={{ __html: ENTRY_BOOT }} />
@@ -83,6 +86,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <FreshVersion />
         <LiveTranslate />
         <BiometricLock />
+        <MovedNotice />
         <NativeBridge />
         <IntroTour />
         <QuickSplit />
