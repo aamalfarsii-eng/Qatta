@@ -2988,6 +2988,8 @@ export const EN: Record<string, string> = {
   "عددنا: {n}": "People: {n}", "على كل واحد: {v} ريال": "Each pays: {v} SAR", "كم شخص؟": "How many people?",
   "أكثر": "More", "إكرامية": "Tip", "قرّب للريال": "Round up", "على كل واحد": "Each pays",
   "يزيد {v} بسبب التقريب": "{v} extra from rounding", "أرسلها في واتساب": "Send on WhatsApp",
+  "افتحها بهز الجوال": "Open by shaking the phone", "الآيفون يسألك عن الإذن، اختر «سماح».": "Your iPhone asks for permission. Choose Allow.",
+  "ما وصلنا إذن الحركة. اقفل حسبة وافتحها من جديد، ثم فعّلها واختر «سماح».": "We didn't get motion access. Close and reopen Hisba, turn this on again and choose Allow.",
   "تلميح: هز الجوال في أي وقت يفتح القطة السريعة": "Tip: shake your phone anytime to open Quick split",
 
   // ملخص الرحلة المتحرك

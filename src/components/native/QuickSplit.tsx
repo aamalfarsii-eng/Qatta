@@ -1,10 +1,10 @@
 "use client";
 
-// «قطة سريعة»: هز الجوال (داخل التطبيق) أو اختصار الأيقونة يفتح حاسبة قسمة فورية،
+// «قطة سريعة»: هز الجوال (في المتصفح بعد تفعيله من النافذة نفسها) أو اختصار الأيقونة يفتح حاسبة قسمة فورية،
 // بدون حدث ولا حساب: المبلغ، كم شخص، إكرامية، وترسل النتيجة واتساب.
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Sheet, cx } from "../ui";
+import { Sheet, Toggle, cx } from "../ui";
 import { Icon } from "../Icon";
 import { celebrate, haptic, useCountUp } from "../motion";
 import { quickSplit } from "@/lib/quickSplit";
@@ -12,6 +12,7 @@ import { formatAmount, parseAmountInput } from "@/lib/format";
 import { whatsappLink } from "@/lib/whatsapp";
 import { isNative } from "@/lib/native";
 import { t } from "@/lib/i18n";
+import { allowShake, asksForShake, canShake, onIos, saveShake, shakeWanted } from "@/lib/shake";
 
 export const QUICK_SPLIT_EVENT = "hasba:quicksplit";
 const TIPS = [0, 10, 15];
@@ -51,6 +52,24 @@ export function QuickSplit() {
   const [tip, setTip] = useState(0);
   const [roundUp, setRoundUp] = useState(false);
 
+  // الهز: يعمل وحده داخل التطبيق، وفي المتصفح لمن فعّله
+  const [shake, setShake] = useState(false);
+  const [refused, setRefused] = useState(false);
+  useEffect(() => {
+    if (isNative()) return setShake(true);
+    if (!canShake() || !shakeWanted()) return;
+    if (!asksForShake()) return setShake(true);
+    const renew = () => void allowShake().then(setShake);
+    window.addEventListener("click", renew, { once: true, capture: true });
+    return () => window.removeEventListener("click", renew, { capture: true });
+  }, []);
+  const toggleShake = async (on: boolean) => {
+    const ok = on && (await allowShake());
+    setRefused(on && !ok);
+    setShake(ok);
+    saveShake(ok);
+  };
+
   const show = () => {
     haptic("success");
     setOpen(true);
@@ -59,7 +78,7 @@ export function QuickSplit() {
     // ما نفتحها فوق نافذة ثانية مفتوحة أو وقت الكتابة
     if (open || document.querySelector('[role="dialog"]') || document.activeElement?.matches("input, textarea")) return;
     show();
-  }, isNative());
+  }, shake);
 
   useEffect(() => {
     const onEvent = () => show();
@@ -154,6 +173,12 @@ export function QuickSplit() {
           <Icon name="chat" size={18} />
           {t("أرسلها في واتساب")}
         </button>
+        {!isNative() && open && canShake() && (
+          <div className="rounded-2xl border border-sand-200 px-4 py-3">
+            <Toggle checked={shake} onChange={(v) => void toggleShake(v)} label={t("افتحها بهز الجوال")} hint={onIos() ? t("الآيفون يسألك عن الإذن، اختر «سماح».") : undefined} />
+            {refused && <p role="alert" className="mt-2 text-xs text-over-600">{t("ما وصلنا إذن الحركة. اقفل حسبة وافتحها من جديد، ثم فعّلها واختر «سماح».")}</p>}
+          </div>
+        )}
         {isNative() && <p className="text-center text-xs text-ink-500">{t("تلميح: هز الجوال في أي وقت يفتح القطة السريعة")}</p>}
       </div>
     </Sheet>
