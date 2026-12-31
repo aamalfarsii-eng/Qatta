@@ -1612,6 +1612,7 @@ export const EN: Record<string, string> = {
   "التوقع ناقص الميزانية": "Forecast minus budget",
   "الإنجاز (%)": "Progress (%)",
   "من مساعد السفر": "From travel assistant",
+  "اليوم {0} من {1}": "Day {0} of {1}",
   "اليوم {0}": "Day {0}",
   "السعر قُرئ {0}": "Price read {0}",
   "اقتصادي": "Budget",

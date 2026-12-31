@@ -4,7 +4,7 @@ import { useState } from "react";
 import { t } from "@/lib/i18n";
 import { formatAmount, formatMoney } from "@/lib/format";
 import { formatMonth, monthKeyOf } from "@/lib/monthly";
-import { MonthBar, MonthDial } from "./plan/MonthDial";
+import { MonthDial } from "./plan/MonthDial";
 
 const invoices: { title: string; number: string; lines: [string, number][] }[] = [
   { title: "متجر المنزل", number: "001", lines: [["غلاية", 140], ["أكواب", 60]] },
@@ -21,9 +21,9 @@ export default function DemoPreview({ kind }: { kind: "home" | "bills" }) {
       <p className="text-sm text-ink-700">مثال تفاعلي ببيانات افتراضية. لا يُحفظ أي تغيير هنا.</p>
       {kind === "home" ? (
         <>
-          <MonthBar title={formatMonth(monthKeyOf())} />
           <MonthDial
             of="demo"
+            title={formatMonth(monthKeyOf())}
             drops={groceries}
             days={30}
             today={12}
