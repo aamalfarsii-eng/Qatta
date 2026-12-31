@@ -3232,6 +3232,9 @@ export const EN: Record<string, string> = {
   "تجاوزت بـ": "Over by", "بلا سقف": "No cap", "خزينة الفائض": "Surplus treasury",
   // الرد على ملاحظات المستخدمين
   "ملاحظات المستخدمين": "User feedback", "ما فيه ملاحظات": "No feedback", "ملاحظاتك السابقة": "Your earlier feedback", "ملاحظاتك والردود عليها": "Your feedback and replies",
+  "تكلفة الميزات الذكية": "Smart feature costs", "بالريال، آخر 90 يومًا. قياس فقط، ولا ينخصم شيء من أحد.": "In riyals, last 90 days. Measurement only; nobody is charged.", "ما فيه استخدام مسجل إلى الآن.": "No recorded use yet.",
+  "خطة سفر ذكية": "Smart trip plan", "التحليل الذكي للحسابات": "Smart account analysis", "تحليل مشروع": "Project analysis", "قراءة فاتورة": "Bill reading", "قراءة مصروف": "Expense reading", "قراءة حجز": "Booking reading", "سؤال عن الفواتير": "Bills question",
+  "الاستخدامات": "Uses", "الأعلى": "Highest", "المتوسط": "Average", "ما نجحت": "Failed",
   "تم الرد": "Replied", "رد حسبة": "Reply from Hasba", "ردك": "Your reply", "اكتب ردك": "Write your reply", "إرسال الرد": "Send reply", "تعديل الرد": "Edit reply", "رد": "Reply",
   "يوصله الرد في التطبيق وعلى بريده": "They get the reply in the app and at", "ما كتب بريده، فالرد يوصله في التطبيق فقط.": "They left no email, so the reply reaches them in the app only.",
   "الإيميل في الطريق": "Email on its way", "انرسل بالإيميل": "Sent by email", "ما انرسل الإيميل. راسله من بريدك": "The email wasn't sent. Write to them from your own email",

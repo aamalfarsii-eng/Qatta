@@ -8,6 +8,8 @@ import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { createClient } from "@supabase/supabase-js";
 import { z } from "zod";
+import { costMeter } from "@/lib/aiCost";
+import { after } from "next/server";
 import { cleanEnvValue } from "@/lib/supabase";
 import { INSIGHT_LIMITS } from "@/lib/insights";
 
@@ -95,8 +97,11 @@ export async function POST(req: Request) {
   if (typeof left === "number" && left < 0) return fail(429);
 
   const en = req.headers.get("x-hasba-lang") === "en";
+  const meter = costMeter(token, "insights");
+  let ok = false;
+  after(() => meter.save(ok));
   try {
-    const response = await new Anthropic({ maxRetries: 1, timeout: 50_000 }).beta.messages.parse({
+    const response = meter.add(await new Anthropic({ maxRetries: 1, timeout: 50_000 }).beta.messages.parse({
       model: process.env.INSIGHTS_AI_MODEL || "claude-opus-5-5",
       max_tokens: 4000,
       betas: ["server-side-fallback-2026-07-01"],
@@ -104,10 +109,11 @@ export async function POST(req: Request) {
       output_config: { effort: "medium", format: betaZodOutputFormat(ResultSchema) },
       system: en ? SYSTEM_EN : SYSTEM_AR,
       messages: [{ role: "user", content: JSON.stringify(digest) }],
-    });
+    }));
     if (response.stop_reason === "refusal") return fail(503);
     const out = response.parsed_output;
     if (!out || !out.points.length) return fail(503);
+    ok = true;
     return Response.json(
       { headline: out.headline, points: out.points.slice(0, 5), left: typeof left === "number" ? left : null },
       { headers: { "Cache-Control": "no-store" } },
