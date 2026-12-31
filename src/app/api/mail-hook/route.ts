@@ -1,5 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
-import { codeMail, keyShape, mailConfig, type MailConfig, type MailPurpose } from "@/lib/mail";
+import { codeMail, keyShape, mailConfig, replyMail, type MailConfig, type MailPurpose } from "@/lib/mail";
 import { cleanEnvValue } from "@/lib/supabase";
 
 export const runtime = "nodejs";
@@ -36,7 +36,7 @@ export async function GET() {
   return Response.json({ ready: checked.ready });
 }
 
-/** تستدعيه قاعدة البيانات عند إنشاء رمز. عنوان المستلم يُقرأ من القاعدة بالسرّ، ولا يأتي في الطلب */
+/** تستدعيه قاعدة البيانات عند إنشاء رمز، أو عند رد الأدمن على ملاحظة. عنوان المستلم يُقرأ من القاعدة بالسرّ، ولا يأتي في الطلب */
 export async function POST(req: Request) {
   const fail = (status: number) => Response.json({ error: status }, { status });
   const secret = req.headers.get("x-push-secret") ?? "";
@@ -44,9 +44,21 @@ export async function POST(req: Request) {
   const cfg = mailConfig(process.env);
   if (!cfg) return fail(503);
   try {
-    const { id, code } = JSON.parse((await req.text()).slice(0, 500));
-    if (typeof id !== "string" || !/^[0-9a-f-]{36}$/i.test(id) || typeof code !== "string" || !/^\d{6}$/.test(code)) return fail(400);
+    const { id, code, feedback } = JSON.parse((await req.text()).slice(0, 500));
+    const isReply = typeof feedback === "string" && /^[0-9a-f-]{36}$/i.test(feedback);
+    if (!isReply && (typeof id !== "string" || !/^[0-9a-f-]{36}$/i.test(id) || typeof code !== "string" || !/^\d{6}$/.test(code))) return fail(400);
     const db = createClient(cleanEnvValue(process.env.NEXT_PUBLIC_SUPABASE_URL), cleanEnvValue(process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY), { auth: { persistSession: false, autoRefreshToken: false } });
+    if (isReply) {
+      const { data: job, error } = await db.rpc("feedback_mail_job", { s: secret, n: feedback });
+      if (error) return fail(error.code === "42501" ? 403 : 503);
+      if (!job) return Response.json({ sent: 0 });
+      const { to, body, reply } = job as { to: string; body: string; reply: string };
+      const sent = await resend(cfg, { from: `حسبة <${cfg.from}>`, to: [to], ...replyMail(body, reply, new URL(req.url).origin) }).catch((e: Error) => ({ ok: false, status: 0, why: e.name }));
+      await db.rpc("feedback_mail_done", { s: secret, n: feedback, ok: sent.ok });
+      if (sent.ok) return Response.json({ sent: 1 });
+      console.error("mail-hook reply", sent.status, sent.why, keyShape(process.env.RESEND_API_KEY));
+      return fail(502);
+    }
     const { data: job, error } = await db.rpc("mail_job", { s: secret, n: id });
     if (error) return fail(error.code === "42501" ? 403 : 503);
     if (!job) return Response.json({ sent: 0 });

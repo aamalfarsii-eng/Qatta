@@ -50,6 +50,8 @@ export interface Feedback {
   body: string;
   status: FeedbackStatus;
   adminReply: string | null;
+  /** بريد صاحب الملاحظة إن كتبه: يوصله الرد عليه */
+  contactEmail: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -115,6 +117,7 @@ const toFeedback = (r: Row): Feedback => ({
   body: String(r.body ?? ""),
   status: r.status as FeedbackStatus,
   adminReply: s(r.admin_reply),
+  contactEmail: s(r.contact_email),
   createdAt: String(r.created_at),
   updatedAt: String(r.updated_at),
 });
@@ -266,11 +269,28 @@ export async function deleteSuggestion(id: string): Promise<void> {
 }
 
 // «اقترح علينا» -------------------------------------------------
-export async function sendFeedback(body: string): Promise<void> {
+export async function sendFeedback(body: string, email = ""): Promise<void> {
   const { data } = await db().auth.getUser();
-  check(await db().from("app_feedback").insert({ body: body.trim(), user_id: data.user?.id }));
+  check(await db().from("app_feedback").insert({ body: body.trim(), user_id: data.user?.id, ...(email.trim() ? { contact_email: email.trim() } : {}) }));
 }
-/** للمستخدم: اقتراحاته. للأدمن: كل الاقتراحات (السياسات تقرر) */
+/** هل الرد بالإيميل جاهز؟ قبل ترحيل 202612310003 لا عمود للبريد، فلا نعد المستخدم برسالة */
+export async function feedbackMailReady(): Promise<boolean> {
+  return !(await db().from("app_feedback").select("contact_email").limit(1)).error;
+}
+export type FeedbackMailState = "queued" | "sending" | "sent" | "failed";
+/** للأدمن: حالة رسالة الرد لكل ملاحظة */
+export async function feedbackMailStates(): Promise<Record<string, FeedbackMailState>> {
+  const { data } = await db().from("app_feedback_mail").select("feedback_id, state").limit(200);
+  return Object.fromEntries(((data ?? []) as Row[]).map((r) => [String(r.feedback_id), r.state as FeedbackMailState]));
+}
+/** ملاحظات صاحب الجلسة وحده، حتى لو كان أدمن */
+export async function myFeedback(): Promise<Feedback[]> {
+  const { data } = await db().auth.getSession();
+  const uid = data.session?.user.id;
+  if (!uid) return [];
+  return (check(await db().from("app_feedback").select("*").eq("user_id", uid).order("created_at", { ascending: false }).limit(50)) as Row[]).map(toFeedback);
+}
+/** للأدمن: كل الملاحظات (السياسات تقرر) */
 export async function listFeedback(): Promise<Feedback[]> {
   return (check(await db().from("app_feedback").select("*").order("created_at", { ascending: false }).limit(200)) as Row[]).map(toFeedback);
 }

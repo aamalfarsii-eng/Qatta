@@ -51,7 +51,7 @@ import {bundleChanged,mergeBundles} from "@/lib/merge";
 import {afterBack,pushBack} from "@/lib/backStack";
 import {getSupabase} from "@/lib/supabase";
 import {getLang, t} from "@/lib/i18n";
-import {pushTarget,syncPush} from "@/lib/push";
+import {opensFeedback,pushTarget,syncPush} from "@/lib/push";
 const DestinationReview=dynamic(()=>import("@/components/bills/DestinationReview"),{ssr:false});
 type SyncState = "idle" | "saving" | "saved" | "error" | "offline";
 
@@ -460,6 +460,7 @@ export default function Home() {
   // الضغط على إشعار والتطبيق مفتوح: نحفظ ما بيد المستخدم ثم نفتح الحدث دون إعادة تحميل
   const openPush = useRef<(url: string) => void>(() => undefined);
   openPush.current = (url) => {
+    if (opensFeedback(url)) return void flush().then(() => window.location.assign("/?open=feedback"));
     const to = pushTarget(url);
     if (!to) return;
     if (!profile || demo) {

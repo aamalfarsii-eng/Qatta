@@ -178,11 +178,18 @@ export function EventsDashboard({ openBills,
   useEffect(() => {
     const q = new URLSearchParams(window.location.search);
     const k = q.get("new");
+    // من رسالة الإيميل أو إشعار الجهاز: ملاحظات المستخدم والردود عليها
+    if (q.get("open") === "feedback" && mode === "cloud") {
+      q.delete("open");
+      history.replaceState(history.state, "", window.location.pathname + (q.size ? "?" + q : "") + window.location.hash);
+      return setAccount("replies");
+    }
     if (k !== "event" && k !== "project" && k !== "monthly") return;
     q.delete("new");
     const rest = q.toString();
     history.replaceState(history.state, "", window.location.pathname + (rest ? "?" + rest : "") + window.location.hash);
     setCreating(k);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const showFinished = finished.length > 0 && (ended || openFinished || !listed.length);
   // المشهد أعلى الصفحة يعرض العنصر المختار من القائمة الظاهرة
@@ -297,7 +304,7 @@ export function EventsDashboard({ openBills,
               <button type="button" aria-label="فواتيري" title="فواتيري" onClick={() => { openBills(); window.scrollTo(0, 0); }} className="head-btn press">
                 <Icon name="receipt" size={20} />
               </button>
-              {mode === "cloud" && <NotificationsBell userId={profile.id} onOpenEvent={onOpen} />}
+              {mode === "cloud" && <NotificationsBell userId={profile.id} onOpenEvent={onOpen} onOpenFeedback={() => setAccount("replies")} />}
             </div>
           </div>
         </div>
@@ -483,7 +490,8 @@ export function EventsDashboard({ openBills,
         {account === "alerts" && <AlertSettings cloud={mode === "cloud"} />}
         {account === "bio" && <BiometricSettings />}
         {account === "insights" && <InsightsPanel profile={profile} cloud={mode === "cloud"} events={events} loadBundle={loadBundle ?? ((id) => getStorage().getBundle(id))} />}
-        {account === "feedback" && <FeedbackForm />}
+        {account === "feedback" && <FeedbackForm recovery={recovery} />}
+        {account === "replies" && <FeedbackForm recovery={recovery} repliesFirst />}
         {account === "password" && (
           <ChangePasswordForm
             onSubmit={onChangePassword}
@@ -981,7 +989,7 @@ function NewEventForm({ onSubmit, kind, startRunning = false }: { kind: NewKind;
   );
 }
 
-type AccountView = "menu" | "email" | "theme" | "password" | "name" | "feedback" | "sms" | "delete" | "alerts" | "insights" | "bio";
+type AccountView = "menu" | "email" | "theme" | "password" | "name" | "feedback" | "replies" | "sms" | "delete" | "alerts" | "insights" | "bio";
 
 /** ربط رقم الجوال بالحساب حتى يصير الدخول برسالة إلى نفس البيانات */
 function SmsLink({ otp, phone }: { otp: OtpAuth; phone: string }) {
@@ -1076,7 +1084,7 @@ function DeleteAccount({ otp, phone, onDelete }: { otp: OtpAuth; phone: string; 
     </div>
   );
 }
-const ACCOUNT_TITLES: Record<AccountView, string> = { menu: "حسابي", theme: "المظهر", password: "تغيير الرمز السري", name: "تعديل الاسم", feedback: "اقترح علينا", sms: "الدخول برسالة SMS", email: "بريد الاستعادة", delete: "حذف الحساب", alerts: "التنبيهات", insights: "التحليل الذكي", bio: "القفل بالبصمة" };
+const ACCOUNT_TITLES: Record<AccountView, string> = { menu: "حسابي", theme: "المظهر", password: "تغيير الرمز السري", name: "تعديل الاسم", feedback: "اقترح علينا", replies: "ملاحظاتك والردود عليها", sms: "الدخول برسالة SMS", email: "بريد الاستعادة", delete: "حذف الحساب", alerts: "التنبيهات", insights: "التحليل الذكي", bio: "القفل بالبصمة" };
 
 function AccountMenu({ profile, isAdmin, canFeedback, canSms, recovery, onPick, onSignOut, onExport, onDeleteAccount }: { profile: Profile; isAdmin: boolean; canFeedback: boolean; canSms: boolean; recovery?: EmailRecovery; onPick: (v: AccountView) => void; onSignOut: () => void; onExport?: () => Promise<void>; onDeleteAccount?: () => Promise<void> }) {
   const row = "press flex w-full items-center gap-3 px-4 py-3.5 text-start text-sm font-semibold hover:bg-surface/60";
