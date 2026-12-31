@@ -3,7 +3,7 @@
 // GET  → { enabled, map } هل المساعد والخرائط مفعّلة (بدون كشف أي مفتاح)
 // POST → يبحث في الويب عن أسعار وأماكن حقيقية ويبني خطة يوم بيوم
 //        يرد بأسطر NDJSON: {type:"search",query} ثم {type:"plan",plan} أو {type:"error",error}
-// يحتاج ANTHROPIC_API_KEY، والخرائط تحتاج MAPBOX_TOKEN (اختياري)
+// يحتاج ANTHROPIC_API_KEY، والخرائط تحتاج MAPBOX_TOKEN، وأسعار الفنادق المباشرة SERPAPI_KEY (اختياريان)
 // ============================================================
 
 import Anthropic from "@anthropic-ai/sdk";
@@ -12,9 +12,10 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { CATEGORY_KEYS, type CategoryKey } from "@/types/budget";
 import { costMeter } from "@/lib/aiCost";
+import { applyHotel, chosenHotels, hotelOffer, searchHotels, validStay, type HotelOption } from "@/lib/hotelPrices";
 import { holdPoints } from "@/lib/pointsHold";
 import { cleanEnvValue, getSupabase } from "@/lib/supabase";
-import { PRICE_KINDS, normalizeTravelPlan, riyadhToday, uniquePlaces, withCoords, type TravelPlan } from "@/lib/travelPlan";
+import { PRICE_KINDS, allItems, normalizeTravelPlan, riyadhToday, uniquePlaces, withCoords, type TravelPlan } from "@/lib/travelPlan";
 
 export const runtime = "nodejs";
 export const maxDuration = 300;
@@ -22,6 +23,8 @@ export const maxDuration = 300;
 const DAILY_LIMIT = 8;
 const MAX_RESUMES = 2;
 const MAX_SEARCHES = 4;
+/** كل بحث فنادق يُحسب من باقة SerpApi الشهرية، ومعه بحث ثانٍ لرابط الحجز */
+const MAX_HOTEL_SEARCHES = 3;
 
 const RequestSchema = z.object({
   destination: z.string().trim().min(2).max(120),
@@ -37,7 +40,7 @@ const RequestSchema = z.object({
 const ITEM_SCHEMA = {
   type: "object",
   additionalProperties: false,
-  required: ["title", "categoryKey", "amount", "place", "sourceName", "sourceUrl", "note", "priceKind"],
+  required: ["title", "categoryKey", "amount", "place", "sourceName", "sourceUrl", "note", "priceKind", "hotelId"],
   properties: {
     title: { type: "string", description: "اسم البند بالعربي، قصير وواضح" },
     categoryKey: { type: "string", enum: [...CATEGORY_KEYS] },
@@ -47,6 +50,7 @@ const ITEM_SCHEMA = {
     sourceUrl: { type: ["string", "null"], description: "رابط الصفحة اللي فيها السعر، من نتائج البحث فقط" },
     note: { type: ["string", "null"], description: "ملاحظة قصيرة: تقدير، يحتاج حجز مسبق، سعر للشخص × العدد..." },
     priceKind: { type: "string", enum: [...PRICE_KINDS], description: "dated: المصدر يذكر السعر لنفس التواريخ المطلوبة. from: أقل سعر معلن أو متوسط من صفحة المصدر بلا تواريخ. estimate: تقديرك" },
+    hotelId: { type: ["string", "null"], description: "id الفندق المختار من نتائج hotel_prices، أو null" },
   },
 } as const;
 
@@ -80,6 +84,27 @@ const SUBMIT_PLAN_TOOL = {
     },
   },
 };
+
+const HOTEL_TOOL = {
+  name: "hotel_prices",
+  description: "أسعار فنادق مباشرة من مواقع الحجز لتواريخ محددة. groupTotal سعر المجموعة كاملة لكل الليالي والغرف مع الضريبة.",
+  strict: true,
+  input_schema: {
+    type: "object",
+    additionalProperties: false,
+    required: ["query", "checkIn", "checkOut", "cheapest"],
+    properties: {
+      query: { type: "string", description: "بالإنجليزي: فنادق في المدينة أو الحي، مثل Hotels in Sultanahmet Istanbul" },
+      checkIn: { type: "string", description: "YYYY-MM-DD" },
+      checkOut: { type: "string", description: "YYYY-MM-DD" },
+      cheapest: { type: "boolean", description: "true لترتيب النتائج بالأرخص إذا الميزانية ضيقة" },
+    },
+  },
+};
+
+const HOTEL_NOTE = `
+
+للفنادق استخدم أداة hotel_prices بدل بحث الويب: مرة واحدة لكل مدينة تبيتون فيها، بتواريخ المبيت فيها، وبحد أقصى ${MAX_HOTEL_SEARCHES} مرات. اختر فندقًا واحدًا لكل مدينة يناسب الميزانية وتقييمه جيد، وضع id في hotelId و groupTotal في amount، بند واحد لكل فندق داخل fixed. التطبيق يضيف رابط الحجز بنفسه. إذا رجعت الأداة بخطأ أو بلا نتائج فابحث في الويب كالمعتاد واجعل hotelId فارغًا.`;
 
 const SYSTEM_PROMPT = `أنت مساعد سفر لتطبيق حسبة (ميزانيات الرحلات الجماعية). المستخدمون عرب من الخليج.
 ابحث في الويب عن أسعار حالية وحقيقية: الطيران من مدينة المسافر إذا ذكرها، الفنادق للتواريخ المطلوبة، تذاكر المعالم، متوسط أسعار الأكل والمواصلات.
@@ -197,6 +222,9 @@ export async function POST(req: Request) {
   const currency = q.currency.toUpperCase();
   const today = riyadhToday();
   const mapToken = process.env.MAPBOX_TOKEN?.trim();
+  const hotelKey = process.env.SERPAPI_KEY?.trim();
+  // بلا تواريخ لا يوجد سعر حقيقي لفندق
+  const wantHotels = Boolean(hotelKey) && !q.skip.includes("lodging") && validStay(q.startDate, q.endDate, today);
   const enc = new TextEncoder();
 
   const body = new ReadableStream<Uint8Array>({
@@ -212,13 +240,18 @@ export async function POST(req: Request) {
         ];
         let container: string | undefined;
         let raw: unknown = null;
+        const hotels = new Map<string, HotelOption>();
+        let hotelCalls = 0;
+        let webPending = false;
 
-        for (let round = 0; round <= MAX_RESUMES + 1 && raw == null; round++) {
+        // جولات أداة الفنادق لا تُنقص من جولات الإكمال
+        for (let round = 0; round <= MAX_RESUMES + 1 + hotelCalls && raw == null; round++) {
           const searchesLeft = MAX_SEARCHES - searchesUsed;
           const tools = [
-            ...(searchesLeft > 0
-              ? [{ type: "web_search_20260318", name: "web_search", max_uses: searchesLeft }]
+            ...(searchesLeft > 0 || webPending
+              ? [{ type: "web_search_20260318", name: "web_search", max_uses: Math.max(1, searchesLeft) }]
               : []),
+            ...(wantHotels ? [HOTEL_TOOL] : []),
             SUBMIT_PLAN_TOOL,
           ] as unknown as Anthropic.Beta.BetaToolUnion[];
           const stream = client.beta.messages.stream({
@@ -226,7 +259,7 @@ export async function POST(req: Request) {
             max_tokens: 16000,
             betas: ["server-side-fallback-2026-07-01"],
             fallbacks: "default",
-            system: SYSTEM_PROMPT + (en ? EN_NOTE : ""),
+            system: SYSTEM_PROMPT + (wantHotels ? HOTEL_NOTE : "") + (en ? EN_NOTE : ""),
             output_config: { effort: "medium" },
             tools,
             messages,
@@ -251,6 +284,32 @@ export async function POST(req: Request) {
           }
           // الخادم وقف في نص البحث: نرجع رده كما هو ونكمل
           messages.push({ role: "assistant", content: msg.content });
+          const asks = msg.content.filter((b) => b.type === "tool_use" && b.name === "hotel_prices");
+          if (asks.length) {
+            // بحث ويب طُلب مع الأداة نفسها ينفذ في الجولة التالية، فلا نسحب أداته
+            const answered = new Set(msg.content.flatMap((b) => ("tool_use_id" in b ? [b.tool_use_id] : [])));
+            webPending = msg.content.some((b) => b.type === "server_tool_use" && !answered.has(b.id));
+            const results: Anthropic.Beta.BetaToolResultBlockParam[] = await Promise.all(
+              asks.map(async (b) => {
+                const tool = b as Anthropic.Beta.BetaToolUseBlock;
+                const reply = (content: string, is_error = false) => ({ type: "tool_result" as const, tool_use_id: tool.id, content, is_error });
+                const a = tool.input as { query?: unknown; checkIn?: unknown; checkOut?: unknown; cheapest?: unknown };
+                const query = typeof a.query === "string" ? a.query.trim().slice(0, 150) : "";
+                if (!query || !validStay(a.checkIn, a.checkOut, today)) return reply("تواريخ أو كلمة بحث غير صالحة", true);
+                if (hotelCalls >= MAX_HOTEL_SEARCHES) return reply("انتهى عدد مرات البحث عن الفنادق", true);
+                const n = ++hotelCalls;
+                send({ type: "search", query });
+                const stay = { checkIn: a.checkIn as string, checkOut: a.checkOut as string, travelers: q.travelers, currency };
+                const found = await searchHotels(query, a.cheapest === true, stay, hotelKey!, `h${n}-`);
+                if (!found) return reply("أسعار الفنادق المباشرة غير متاحة الآن. ابحث في الويب.", true);
+                found.forEach((h) => hotels.set(h.id, h));
+                return reply(found.length ? JSON.stringify(found.map(({ id, name, stars, rating, reviews, groupTotal }) => ({ id, name, stars, rating, reviews, groupTotal, currency }))) : "لا نتائج. ابحث في الويب.");
+              }),
+            );
+            messages.push({ role: "user", content: results });
+            continue;
+          }
+          webPending = false;
           if (msg.stop_reason !== "pause_turn") {
             if (msg.stop_reason === "max_tokens") throw new Error("too_long");
             messages.push({ role: "user", content: "سلّم الخطة الآن باستدعاء submit_plan." });
@@ -259,6 +318,20 @@ export async function POST(req: Request) {
         if (raw == null) throw new Error("no_plan");
 
         let plan: TravelPlan = normalizeTravelPlan(raw, { currency, today, skip: q.skip });
+        const picked = chosenHotels(raw, plan, hotels);
+        if (picked.size) {
+          send({ type: "status", text: "يقرأ أسعار الفنادق من مواقع الحجز" });
+          const priced = new Map(
+            await Promise.all(
+              allItems(plan).flatMap((it) => {
+                const h = picked.get(it.id);
+                return h ? [hotelOffer(h, hotelKey!).then((o) => [it.id, applyHotel(it, h, o, en)] as const)] : [];
+              }),
+            ),
+          );
+          const swap = <T extends { id: string }>(it: T) => (priced.get(it.id) as T | undefined) ?? it;
+          plan = { ...plan, fixed: plan.fixed.map(swap), days: plan.days.map((d) => ({ ...d, items: d.items.map(swap) })) };
+        }
         if (mapToken) {
           send({ type: "status", text: "أحدد الأماكن على الخريطة" });
           const coords = await geocode(uniquePlaces(plan).map((p) => p.name), q.destination, mapToken);

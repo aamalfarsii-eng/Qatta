@@ -414,7 +414,8 @@ function ItemList({
         const done = added.has(it.id);
         const undo = done ? undoId(it.id) : null;
         const mine = done ? budgetItem(it.id) : undefined;
-        const live = it.categoryKey === "lodging" ? stayLink(it, destination, stay, cur) : null;
+        const offer = it.priceKind === "live" && it.sourceUrl && /^https?:\/\//i.test(it.sourceUrl) ? it.sourceUrl : null;
+        const live = offer ?? (it.categoryKey === "lodging" ? stayLink(it, destination, stay, cur) : null);
         return (
           <li key={it.id} className="flex items-start gap-3 py-2.5">
             <Glyph e={CATEGORY_ICONS[it.categoryKey]} size={18} />
@@ -426,7 +427,7 @@ function ItemList({
                     <Icon name="pin" size={13} /> {it.place.name}
                   </a>
                 )}
-                {it.sourceUrl && /^https?:\/\//i.test(it.sourceUrl) ? (
+                {!offer && it.sourceUrl && /^https?:\/\//i.test(it.sourceUrl) ? (
                   <a href={it.sourceUrl} target="_blank" rel="noopener noreferrer nofollow" className="inline-flex items-center gap-1 hover:text-teal-800">
                     <Icon name="link" size={13} /> {it.sourceName || hostOf(it.sourceUrl)}
                   </a>
@@ -438,7 +439,7 @@ function ItemList({
               </div>
               {live && (
                 <a href={live} target="_blank" rel="noopener noreferrer nofollow" className="mt-1 inline-flex min-h-11 items-center gap-1 text-xs font-semibold text-teal-800 underline underline-offset-4">
-                  <Icon name="link" size={13} /> شوف سعره الآن لنفس التواريخ
+                  <Icon name="link" size={13} /> {offer ? "افتح الحجز بهذا السعر" : "شوف سعره الآن لنفس التواريخ"}
                 </a>
               )}
             </div>

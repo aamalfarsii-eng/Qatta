@@ -7,7 +7,7 @@ export function PlanEditor({plan,save,cancel,busy}:{plan:TravelPlan;save:(p:Trav
  function group(list:PlanItem[]){
  return <div className="space-y-2">{list.map((x,i)=><div key={x.id} className="rounded-xl bg-sand-50 p-3">
  <label>البند<TextInput value={x.title} onChange={e=>{x.title=e.target.value;refresh()}}/></label>
- <label>التكلفة · {plan.currency}<AmountInput value={x.amount} precision={3} onCommit={n=>{x.amount=n??0;refresh()}}/></label>
+ <label>التكلفة · {plan.currency}<AmountInput value={x.amount} precision={3} onCommit={n=>{if((n??0)!==x.amount)delete x.priceKind;x.amount=n??0;refresh()}}/></label>
  <label>ملاحظة<TextInput value={x.note||""} onChange={e=>{x.note=e.target.value;refresh()}}/></label>
  <button type="button" className="mt-2 text-over-600" onClick={()=>{list.splice(i,1);refresh()}}>إزالة من الخطة</button></div>)}
  <Button variant="secondary" onClick={()=>{list.push({id:crypto.randomUUID(),amount:0,title:"",note:null,categoryKey:"activities",place:null,sourceName:null,sourceUrl:null});refresh()}}>+ بند جديد</Button></div>
