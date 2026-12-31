@@ -320,7 +320,7 @@ export function EventsDashboard({ openBills,
   const title = account ? ACCOUNT_TITLES[account] : isHome ? "الشهري" : projects ? "المشاريع" : "الأحداث";
 
   return (
-    <div className="screen-back mx-auto min-h-dvh max-w-6xl">
+    <div className="dash screen-back mx-auto min-h-dvh max-w-6xl">
       <header data-over={(!account && face?.over) || undefined} data-scene={isHome ? "home" : projects ? "projects" : "events"} className="hero-live hero-main relative overflow-hidden rounded-b-[32px] text-white">
         <span aria-hidden className="aurora"><i /><i /><i /></span>
         <h1 className="sr-only">{title}</h1>
@@ -337,8 +337,9 @@ export function EventsDashboard({ openBills,
             </div>
           </div>
         </div>
-        {account === "menu" && (
-          <div translate="no">
+        {/* صفحات «حسابي» الداخلية: المشهد يبقى بجانبها على الكمبيوتر فقط */}
+        {account && (
+          <div translate="no" className={cx(account !== "menu" && "hidden lg:block")}>
             <Scene
               of="account" vista={<Vista kind="month" />} icon={<Icon name="user" size={17} />} name={formatPhoneDisplay(profile.phoneNormalized)}
               label={tr("أهلًا")} value={profile.displayName.length > 22 ? profile.displayName.slice(0, 21).trimEnd() + "…" : profile.displayName}
