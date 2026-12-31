@@ -3,7 +3,7 @@ import { ask, tell } from "@/lib/dialog";
 
 import {PlanEditor} from "./PlanEditor";
 import { useEffect, useState } from "react";
-import type { CategoryKey, EventBundle, ExpenseItem } from "@/types/budget";
+import type { Booking, CategoryKey, EventBundle, ExpenseItem } from "@/types/budget";
 import { CATEGORY_ICONS, CATEGORY_KEYS, CATEGORY_LABELS } from "@/types/budget";
 import { computeTotals, plannerBudget, fitsPlannerRoom } from "@/lib/accounting";
 import { formatMoney } from "@/lib/format";
@@ -16,12 +16,15 @@ import {
   planItemsToExpenses,
   planTotal,
   splitByCategory,
+  stayLink,
+  PRICE_KIND_LABELS,
   type PlanItem,
   type TravelPlan,
 } from "@/lib/travelPlan";
 import { AmountInput, Button, Card, Field, SectionTitle, TextInput, cx } from "../ui";
 import { Glyph, Icon, IconChip } from "../Icon";
 import { langHeaders } from "@/lib/i18n";
+import { awaitsBooking, itemPrice, kindForItem } from "@/lib/bookings";
 import { canCancelSuggested } from "@/lib/suggested";
 
 type Status = { enabled: boolean; map: boolean } | null;
@@ -35,7 +38,7 @@ const hostOf = (url: string): string => {
 };
 
 /** مساعد سفر حقيقي: يبحث أسعار وأماكن حالية ويبني خطة يوم بيوم */
-export function TravelAssistant({ owner,bundle, onAdd, onCancel }: { owner:string;bundle: EventBundle; onAdd: (items: ExpenseItem[]) => void; onCancel: (ids: string[]) => void }) {
+export function TravelAssistant({ owner,bundle, onAdd, onCancel, onBook }: { owner:string;bundle: EventBundle; onBook: (item: ExpenseItem) => void; onAdd: (items: ExpenseItem[]) => void; onCancel: (ids: string[]) => void }) {
   const { event, items, participants } = bundle;
   const cur = event.baseCurrency;
   const totals = computeTotals(bundle);
@@ -125,6 +128,7 @@ export function TravelAssistant({ owner,bundle, onAdd, onCancel }: { owner:strin
     }catch{say("لم تُحذف الخطة. تحقق من الاتصال وأعد المحاولة.")}
     finally{lock(false)}
   }
+  const budgetItem=(id:string)=>items.find(i=>i.id===links[id]);
   /** معرّف بند الميزانية إن كان إلغاؤه ممكنًا */
   const undoId=(id:string)=>{const it=items.find(i=>i.id===links[id]);return it&&canCancelSuggested(bundle,it)?it.id:null};
   const run = async () => {
@@ -339,7 +343,7 @@ export function TravelAssistant({ owner,bundle, onAdd, onCancel }: { owner:strin
           {plan.fixed.length > 0 && (
             <Card className="p-4">
               <p className="mb-2 font-display font-bold text-teal-900">حجوزات الرحلة</p>
-              <ItemList items={plan.fixed} cur={displayCurrency} destination={destination} added={added} onAdd={(id) => add([id])} undoId={undoId} onUndo={(id) => onCancel([id])} />
+              <ItemList items={plan.fixed} cur={displayCurrency} destination={destination} added={added} onAdd={(id) => add([id])} undoId={undoId} onUndo={(id) => onCancel([id])} budgetItem={budgetItem} onBook={onBook} bookings={event.bookings ?? []} stay={{ startDate, endDate, travelers: travelers ?? 1 }} />
             </Card>
           )}
 
@@ -351,7 +355,7 @@ export function TravelAssistant({ owner,bundle, onAdd, onCancel }: { owner:strin
                 </p>
                 <span className="num text-sm text-ink-700">{formatMoney(dayTotal(d), displayCurrency)}</span>
               </div>
-              <ItemList items={d.items} cur={displayCurrency} destination={destination} added={added} onAdd={(id) => add([id])} undoId={undoId} onUndo={(id) => onCancel([id])} />
+              <ItemList items={d.items} cur={displayCurrency} destination={destination} added={added} onAdd={(id) => add([id])} undoId={undoId} onUndo={(id) => onCancel([id])} budgetItem={budgetItem} onBook={onBook} bookings={event.bookings ?? []} stay={{ startDate, endDate, travelers: travelers ?? 1 }} />
             </Card>
           ))}
 
@@ -382,6 +386,10 @@ function ItemList({
   onAdd,
   undoId,
   onUndo,
+  budgetItem,
+  onBook,
+  stay,
+  bookings,
 }: {
   items: PlanItem[];
   cur: string;
@@ -390,12 +398,18 @@ function ItemList({
   onAdd: (id: string) => void;
   undoId: (id: string) => string | null;
   onUndo: (itemId: string) => void;
+  budgetItem: (id: string) => ExpenseItem | undefined;
+  onBook: (item: ExpenseItem) => void;
+  bookings: Booking[];
+  stay: { startDate: string; endDate: string; travelers: number };
 }) {
   return (
     <ul className="divide-y divide-sand-100">
       {items.map((it) => {
         const done = added.has(it.id);
         const undo = done ? undoId(it.id) : null;
+        const mine = done ? budgetItem(it.id) : undefined;
+        const live = it.categoryKey === "lodging" ? stayLink(it, destination, stay, cur) : null;
         return (
           <li key={it.id} className="flex items-start gap-3 py-2.5">
             <Glyph e={CATEGORY_ICONS[it.categoryKey]} size={18} />
@@ -414,15 +428,21 @@ function ItemList({
                 ) : it.sourceName ? (
                   <span>{it.sourceName}</span>
                 ) : null}
+                {it.priceKind && <span className="font-semibold text-ink-700">{PRICE_KIND_LABELS[it.priceKind]}</span>}
                 {it.note && <span>{it.note}</span>}
               </div>
+              {live && (
+                <a href={live} target="_blank" rel="noopener noreferrer nofollow" className="mt-1 inline-flex min-h-11 items-center gap-1 text-xs font-semibold text-teal-800 underline underline-offset-4">
+                  <Icon name="link" size={13} /> شوف سعره الآن لنفس التواريخ
+                </a>
+              )}
             </div>
             <div className="flex shrink-0 flex-col items-end gap-1">
-              <span className={cx("num text-sm", done ? "text-ink-500" : "text-ink-900")}>{formatMoney(it.amount, cur)}</span>
+              <span className={cx("num text-sm", done ? "text-ink-500" : "text-ink-900")}>{mine && mine.status !== "planned" ? formatMoney(itemPrice(mine), mine.currency) : formatMoney(it.amount, cur)}</span>
               {it.amount > 0 &&
                 (done ? (
                   <span className="stamp inline-flex items-center gap-1 text-xs text-ink-500">
-                    <Icon name="tick" size={13} /> أُضيف
+                    <Icon name="tick" size={13} /> {mine?.status === "paid" ? "مدفوع" : mine?.status === "booked" ? "محجوز" : "أُضيف"}
                     {undo && <button type="button" className="min-h-11 px-1 font-semibold text-over-600 underline underline-offset-4" onClick={() => onUndo(undo)}>إلغاء الإضافة</button>}
                   </span>
                 ) : (
@@ -430,6 +450,7 @@ function ItemList({
                     أضف للميزانية
                   </Button>
                 ))}
+              {mine && kindForItem(mine) && awaitsBooking(mine, bookings) && <Button size="sm" variant="secondary" onClick={() => onBook(mine)}>حجزته</Button>}
             </div>
           </li>
         );

@@ -13,7 +13,7 @@ import { z } from "zod";
 import { CATEGORY_KEYS, type CategoryKey } from "@/types/budget";
 import { costMeter } from "@/lib/aiCost";
 import { cleanEnvValue, getSupabase } from "@/lib/supabase";
-import { normalizeTravelPlan, riyadhToday, uniquePlaces, withCoords, type TravelPlan } from "@/lib/travelPlan";
+import { PRICE_KINDS, normalizeTravelPlan, riyadhToday, uniquePlaces, withCoords, type TravelPlan } from "@/lib/travelPlan";
 
 export const runtime = "nodejs";
 export const maxDuration = 300;
@@ -36,7 +36,7 @@ const RequestSchema = z.object({
 const ITEM_SCHEMA = {
   type: "object",
   additionalProperties: false,
-  required: ["title", "categoryKey", "amount", "place", "sourceName", "sourceUrl", "note"],
+  required: ["title", "categoryKey", "amount", "place", "sourceName", "sourceUrl", "note", "priceKind"],
   properties: {
     title: { type: "string", description: "اسم البند بالعربي، قصير وواضح" },
     categoryKey: { type: "string", enum: [...CATEGORY_KEYS] },
@@ -45,6 +45,7 @@ const ITEM_SCHEMA = {
     sourceName: { type: ["string", "null"], description: "اسم الموقع اللي أخذت منه السعر" },
     sourceUrl: { type: ["string", "null"], description: "رابط الصفحة اللي فيها السعر، من نتائج البحث فقط" },
     note: { type: ["string", "null"], description: "ملاحظة قصيرة: تقدير، يحتاج حجز مسبق، سعر للشخص × العدد..." },
+    priceKind: { type: "string", enum: [...PRICE_KINDS], description: "dated: المصدر يذكر السعر لنفس التواريخ المطلوبة. from: أقل سعر معلن أو متوسط من صفحة المصدر بلا تواريخ. estimate: تقديرك" },
   },
 } as const;
 
@@ -85,6 +86,8 @@ const SYSTEM_PROMPT = `أنت مساعد سفر لتطبيق حسبة (ميزا�
 قواعد:
 - كل المبالغ للمجموعة كاملة (عدد المسافرين) وبعملة الطلب. حوّل من العملات الأخرى بسعر صرف اليوم واذكر ذلك في note.
 - sourceUrl لازم يكون رابط صفحة ظهرت في نتائج بحثك، وإذا السعر تقدير بدون مصدر محدد فاجعله null واكتب «تقدير» في note.
+- الفندق: اختر فندقًا محددًا باسمه، لا وصفًا مثل «فندق 3 نجوم». ضع اسمه في place، ورابط صفحة هذا الفندق نفسه في sourceUrl. المبلغ لكل الليالي وكل الغرف (شخصان في الغرفة)، واكتب في note سعر الليلة × الليالي × الغرف، وهل يشمل الضريبة إن ذكرها المصدر.
+- priceKind صادق دائمًا: dated فقط إذا ذكر المصدر السعر لنفس التواريخ. إذا اختلف عدد الأشخاص أو التواريخ أو كان السعر «يبدأ من» فهو from. لا تجعل التقدير يبدو سعرًا مؤكدًا.
 - place اسم مكان حقيقي يُبحث عنه في الخرائط، بالإنجليزي إذا كان أوضح.
 - التزم بالميزانية إذا وُجدت، وإذا ما تكفي قل ذلك في summary واقترح الأوفر.
 - لا تضع بنوداً من التصنيفات المستبعدة.

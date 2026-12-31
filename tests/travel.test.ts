@@ -8,6 +8,7 @@ import {
   riyadhToday,
   safeUrl,
   splitByCategory,
+  stayLink,
   uniquePlaces,
   withCoords,
 } from "../src/lib/travelPlan.ts";
@@ -89,4 +90,14 @@ test("planItemsToExpenses: بنود مخططة بعملة الحدث مع الم
 
 test("riyadhToday", () => {
   assert.equal(riyadhToday(new Date("2026-12-13T22:30:00Z")), "2026-12-14");
+});
+
+test("دقة السعر: بلا مصدر يبقى تقديرًا، والقيمة الغريبة تُهمل", () => {
+  const item = (x: object) => ({ title: "فندق", categoryKey: "lodging", amount: 900, place: "Blue Hotel", ...x });
+  const p = normalizeTravelPlan({ summary: "", days: [], tips: [], fixed: [item({ priceKind: "dated", sourceUrl: "https://a.com/x" }), item({ priceKind: "dated" }), item({ priceKind: "sure" })] }, { currency: "SAR", today: "2026-12-31" });
+  assert.deepEqual(p.fixed.map((i) => i.priceKind), ["dated", "estimate", undefined]);
+  const stay = { startDate: "2027-02-10", endDate: "2027-02-13", travelers: 3 };
+  const u = new URL(stayLink(p.fixed[0], "إسطنبول", stay, "SAR")!);
+  assert.deepEqual(["ss", "checkin", "checkout", "group_adults", "no_rooms"].map((k) => u.searchParams.get(k)), ["Blue Hotel إسطنبول", "2027-02-10", "2027-02-13", "3", "2"]);
+  assert.equal(stayLink(p.fixed[0], "إسطنبول", { ...stay, endDate: "" }, "SAR"), null);
 });

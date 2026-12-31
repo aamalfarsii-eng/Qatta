@@ -24,6 +24,11 @@ export interface PlanPlace {
   lng: number | null;
 }
 
+/** دقة السعر: لنفس التواريخ والعدد، أو أقل سعر معلن، أو تقدير */
+export type PriceKind = "dated" | "from" | "estimate";
+export const PRICE_KINDS: PriceKind[] = ["dated", "from", "estimate"];
+export const PRICE_KIND_LABELS: Record<PriceKind, string> = { dated: "سعر لنفس التواريخ", from: "يبدأ من هذا السعر", estimate: "سعر تقديري" };
+
 export interface PlanItem {
   id: string;
   title: string;
@@ -34,6 +39,8 @@ export interface PlanItem {
   sourceName: string | null;
   sourceUrl: string | null;
   note: string | null;
+  /** غير موجود في الخطط المحفوظة قبل إضافته */
+  priceKind?: PriceKind;
 }
 
 export interface PlanDay {
@@ -84,6 +91,8 @@ function cleanItem(raw: unknown, id: string, skip: Set<CategoryKey>): PlanItem |
     : "supplies";
   if (!title || skip.has(categoryKey)) return null;
   const placeName = str(r.place, 120);
+  const sourceUrl = safeUrl(r.sourceUrl);
+  const kind = PRICE_KINDS.find((k) => k === r.priceKind);
   return {
     id,
     title,
@@ -91,8 +100,10 @@ function cleanItem(raw: unknown, id: string, skip: Set<CategoryKey>): PlanItem |
     amount,
     place: placeName ? { name: placeName, lat: null, lng: null } : null,
     sourceName: strOrNull(r.sourceName, 80),
-    sourceUrl: safeUrl(r.sourceUrl),
+    sourceUrl,
     note: strOrNull(r.note, 200),
+    // سعر بلا صفحة مصدر لا يُعرض كأنه مؤكد
+    ...(kind && amount > 0 ? { priceKind: sourceUrl ? kind : ("estimate" as const) } : {}),
   };
 }
 
@@ -176,6 +187,19 @@ export function withCoords(plan: TravelPlan, coords: Map<string, { lat: number; 
 export function mapsLink(place: PlanPlace, destination: string): string {
   const q = place.lat != null && place.lng != null ? `${place.lat},${place.lng}` : `${place.name} ${destination}`.trim();
   return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}`;
+}
+
+/** بحث حي عن الفندق بتواريخ الخطة وعدد المسافرين (رابط عادي بلا مفتاح)، أو null بلا تواريخ */
+export function stayLink(it: PlanItem, destination: string, stay: { startDate: string; endDate: string; travelers: number }, currency: string): string | null {
+  if (!isDate(stay.startDate) || !isDate(stay.endDate) || stay.endDate <= stay.startDate) return null;
+  const u = new URL("https://www.booking.com/searchresults.html");
+  u.searchParams.set("ss", `${it.place?.name ?? ""} ${destination}`.trim());
+  u.searchParams.set("checkin", stay.startDate);
+  u.searchParams.set("checkout", stay.endDate);
+  u.searchParams.set("group_adults", String(Math.max(1, Math.round(stay.travelers))));
+  u.searchParams.set("no_rooms", String(Math.max(1, Math.ceil(stay.travelers / 2))));
+  u.searchParams.set("selected_currency", currency);
+  return u.toString();
 }
 
 /** ملاحظة البند: المصدر وتاريخ قراءة السعر */

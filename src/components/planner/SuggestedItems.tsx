@@ -8,11 +8,12 @@ import { CATEGORY_ICONS } from "@/types/budget";
 import { itemPlannedBase, money } from "@/lib/accounting";
 import { ask } from "@/lib/dialog";
 import { formatMoney } from "@/lib/format";
+import { awaitsBooking, kindForItem } from "@/lib/bookings";
 import { canCancelSuggested, suggestedItems } from "@/lib/suggested";
 import { Button, Card, SectionTitle } from "../ui";
 import { Glyph } from "../Icon";
 
-export function SuggestedItems({ bundle, onCancel, onEdit }: { bundle: EventBundle; onCancel: (ids: string[]) => void; onEdit: (item: ExpenseItem) => void }) {
+export function SuggestedItems({ bundle, onCancel, onEdit, onBook }: { bundle: EventBundle; onBook: (item: ExpenseItem) => void; onCancel: (ids: string[]) => void; onEdit: (item: ExpenseItem) => void }) {
   const [all, setAll] = useState(false);
   const cur = bundle.event.baseCurrency;
   const list = suggestedItems(bundle);
@@ -22,7 +23,7 @@ export function SuggestedItems({ bundle, onCancel, onEdit }: { bundle: EventBund
   const shown = all ? list : list.slice(0, 5);
   return (
     <Card className="p-4">
-      <SectionTitle hint="عدّل أي بند أو ألغه. البنود المحجوزة أو المدفوعة تبقى في ميزانيتك.">{`أضافها المساعد لميزانيتك (${list.length})`}</SectionTitle>
+      <SectionTitle hint="إذا حجزت بندًا اضغط «حجزته» وأرفق التأكيد، فيصير حجزًا بسعره الحقيقي.">{`أضافها المساعد لميزانيتك (${list.length})`}</SectionTitle>
       <ul className="divide-y divide-sand-100">
         {shown.map((i) => (
           <li key={i.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2.5">
@@ -31,12 +32,15 @@ export function SuggestedItems({ bundle, onCancel, onEdit }: { bundle: EventBund
               <p className="break-words text-sm font-semibold text-ink-900" translate="no">{i.title}</p>
               <p className="num text-xs text-ink-500">{formatMoney(itemPlannedBase(i, cur), cur)}</p>
             </div>
+            <div className="flex w-full flex-wrap items-center justify-end gap-2">
+            {kindForItem(i) && awaitsBooking(i, bundle.event.bookings ?? []) && <Button size="sm" variant="secondary" className="min-h-11" onClick={() => onBook(i)}>حجزته</Button>}
             <Button size="sm" variant="ghost" className="min-h-11" onClick={() => onEdit(i)}>تعديل</Button>
             {canCancelSuggested(bundle, i) ? (
               <Button size="sm" variant="danger" className="min-h-11" onClick={() => onCancel([i.id])}>إلغاء البند</Button>
             ) : (
               <span className="text-xs font-semibold text-ink-500">محجوز أو مدفوع</span>
             )}
+            </div>
           </li>
         ))}
       </ul>

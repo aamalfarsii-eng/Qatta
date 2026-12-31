@@ -6,7 +6,7 @@ import { applyBookingFill, legTitle, normalizeBooking, type BookingLeg, type Raw
 import { getSupabase } from "@/lib/supabase";
 import { langHeaders } from "@/lib/i18n";
 import { useRate } from "../budget/useRate";
-import { BOOKING_KINDS, MAX_BOOKINGS, checkBooking, cityRoute, cityStays, looksPaid, mergeLegBookings, setItemPaid, nextLeg, cleanLegs, checkLegs, legsSpan, itemPrice, repriceItem, bookingTitle, routeText, stripMarks, nightsWithoutHotel, sortBookings, ticketRoute } from "@/lib/bookings";
+import { BOOKING_KINDS, MAX_BOOKINGS, checkBooking, cityRoute, cityStays, looksPaid, mergeLegBookings, setItemPaid, awaitsBooking, confirmItem, kindForItem, planItemFor, nextLeg, cleanLegs, checkLegs, legsSpan, itemPrice, repriceItem, bookingTitle, routeText, stripMarks, nightsWithoutHotel, sortBookings, ticketRoute } from "@/lib/bookings";
 import { createItem } from "@/lib/factory";
 import { formatDate, formatMoney, parseAmountInput } from "@/lib/format";
 import { photoStore } from "@/lib/photoStore";
@@ -24,7 +24,7 @@ const blank = (kind: BookingKind = "hotel"): Booking => ({ id: uuid(), kind, tit
 const kindOf = (k: BookingKind) => BOOKING_KINDS.find((x) => x.id === k)!;
 
 /** الحجوزات والمدن في الرحلة: طيران وفنادق وتذاكر وسيارات، مع مستند الحجز وربطه ببند في الميزانية */
-export function TripBookings({ bundle, readOnly, mode, onChange }: { bundle: EventBundle; readOnly: boolean; mode: string; onChange: (b: EventBundle) => void }) {
+export function TripBookings({ bundle, readOnly, mode, onChange, confirm, onConfirmOpened }: { bundle: EventBundle; readOnly: boolean; mode: string; onChange: (b: EventBundle) => void; /** بند خطة ضغط صاحبه «حجزته»: يُفتح تأكيده مباشرة */ confirm?: ExpenseItem | null; onConfirmOpened?: () => void }) {
   const { event } = bundle;
   // تذاكر قديمة انحفظت حجزًا لكل مسار تظهر حجزًا واحدًا، وتنحفظ كذا مع أول تعديل
   const list = useMemo(() => sortBookings(mergeLegBookings(event.bookings ?? [])), [event.bookings]);
@@ -86,6 +86,19 @@ export function TripBookings({ bundle, readOnly, mode, onChange }: { bundle: Eve
     setIsNew(!b);
     setDraft(b ? { ...b, title: bookingTitle(b) } : { ...blank(), startDate: event.startDate ?? "" });
   };
+  // ربط الحجز ببند خطة: السعر من التأكيد، ويبدأ بتقدير الخطة حتى يُقرأ أو يُكتب
+  const linkPlan = (i: ExpenseItem) => { setAmount(String(i.plannedAmount)); setCurrency(i.currency); };
+  useEffect(() => {
+    if (!confirm || readOnly) return;
+    const kind = kindForItem(confirm) ?? "other";
+    const dayNo = Number(confirm.notes?.match(/اليوم (\d+)/)?.[1] ?? 0);
+    const start = event.startDate ? new Date(Date.parse(event.startDate) + Math.max(0, dayNo - 1) * 86400_000).toISOString().slice(0, 10) : "";
+    open(null);
+    setDraft({ ...blank(kind), title: confirm.title, startDate: start, endDate: kind === "hotel" ? event.endDate : null, itemId: confirm.id });
+    linkPlan(confirm);
+    onConfirmOpened?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [confirm]);
   const patch = (x: Partial<Booking>) => setDraft((d) => (d ? { ...d, ...x } : d));
   const patchLeg = (i: number, x: Partial<BookingLeg>) => {
     setLegs((ls) => ls.map((l, j) => (j === i ? { ...l, ...x } : l)));
@@ -108,6 +121,9 @@ export function TripBookings({ bundle, readOnly, mode, onChange }: { bundle: Eve
     setLegs([]);
     if (l) patch({ fromCity: l.fromCity, city: l.city, startDate: l.startDate, startTime: l.startTime, endDate: l.endDate, endTime: l.endTime, title: draft && legs.length > 1 && stripMarks(draft.title) === stripMarks(ticketRoute(legs)) ? routeText([l.fromCity, l.city]) : draft?.title ?? "" });
   };
+
+  const savedItemId = list.find((b) => b.id === draft?.id)?.itemId;
+  const confirming = draft?.itemId && draft.itemId !== savedItemId ? bundle.items.find((i) => i.id === draft.itemId && awaitsBooking(i, event.bookings ?? [])) ?? null : null;
 
   const save = () => {
     if (!draft) return;
@@ -152,7 +168,13 @@ export function TripBookings({ bundle, readOnly, mode, onChange }: { bundle: Eve
       return;
     }
     let items = bundle.items;
-    if (value && !clean.itemId) {
+    if (confirming) {
+      const itemRate = currency === event.baseCurrency ? 1 : rate;
+      if (!value) { setErr({ error: "اكتب السعر من تأكيد الحجز", field: "amount" }); return; }
+      if (!itemRate) { setErr({ error: "سعر الصرف غير متوفر الآن. اكتب السعر بعملة الرحلة أو أعد المحاولة.", field: "amount" }); return; }
+      const done = confirmItem(confirming, { price: value, currency, rate: itemRate, title: clean.title, vendor: clean.provider ?? null, dueDate: clean.startDate, paid, payerId: payer || null }, nowIso());
+      items = items.map((i) => (i.id === done.id ? done : i));
+    } else if (value && !clean.itemId) {
       const foreign = currency !== event.baseCurrency;
       const item = createItem(event, { title: clean.title, vendor: clean.provider, categoryKey: CATEGORY[clean.kind], plannedAmount: value, status: paid ? "paid" : "planned", ...(paid ? { actualAmount: value, paidByParticipantId: payer || null } : {}), dueDate: clean.startDate, ...(foreign ? { currency, ...(rate ? { exchangeRate: rate } : {}) } : {}) });
       items = [...items, item];
@@ -188,7 +210,7 @@ export function TripBookings({ bundle, readOnly, mode, onChange }: { bundle: Eve
     }
     onChange({ ...bundle, items, event: { ...event, bookings: [...others, clean] } });
     setDraft(null);
-    say(clean.legs ? t("حُفظت التذكرة بـ {n} مسارات", { n: clean.legs.length }) : t("حُفظ «{x}»", { x: stripMarks(clean.title) }));
+    say(confirming ? t("صار «{x}» حجزًا في ميزانيتك بسعره الحقيقي", { x: stripMarks(clean.title) }) : clean.legs ? t("حُفظت التذكرة بـ {n} مسارات", { n: clean.legs.length }) : t("حُفظ «{x}»", { x: stripMarks(clean.title) }));
   };
 
   const remove = async (b: Booking) => {
@@ -225,9 +247,18 @@ export function TripBookings({ bundle, readOnly, mode, onChange }: { bundle: Eve
         // التذكرة متعددة المسارات حجز واحد يتسمى بمسارها كامل
         return fill.legs.length ? { ...next, title: ticketRoute(fill.legs) || next.title } : next;
       });
+      const kind = (fill.patch as Partial<Booking>).kind ?? draft?.kind ?? "hotel";
+      // تأكيد جديد لبند في الخطة: يحل محله بدل بند ثانٍ
+      const plan = confirming ?? (isNew && !draft?.itemId ? planItemFor(kind, bundle.items, event.bookings ?? []) : null);
+      const cur = fill.currency && (SUPPORTED_CURRENCIES as string[]).includes(fill.currency) ? fill.currency : event.baseCurrency;
       const linked = draft?.itemId ? bundle.items.find((i) => i.id === draft.itemId) : undefined;
       const sameCur = linked && (!fill.currency || fill.currency === linked.currency);
-      if (fill.amount && linked && sameCur) {
+      if (plan) {
+        patch({ itemId: plan.id });
+        // بلا سعر في المستند تبقى الخانة فارغة، حتى لا يُحفظ تقدير الخطة كأنه السعر الحقيقي
+        setAmount(fill.amount ?? "");
+        setCurrency(cur);
+      } else if (fill.amount && linked && sameCur) {
         // حجز معدّل: السعر الجديد يحدّث البند نفسه بدل بند ثاني
         setPrice(fill.amount);
         setExtra("");
@@ -235,7 +266,7 @@ export function TripBookings({ bundle, readOnly, mode, onChange }: { bundle: Eve
       } else if (fill.amount) {
         setAmount(fill.amount);
         patch({ itemId: null });
-        setCurrency(fill.currency && (SUPPORTED_CURRENCIES as string[]).includes(fill.currency) ? fill.currency : event.baseCurrency);
+        setCurrency(cur);
       }
       setLegs(fill.legs);
       if (looksPaid((data as RawBooking).status)) setPaid(true);
@@ -390,7 +421,7 @@ export function TripBookings({ bundle, readOnly, mode, onChange }: { bundle: Eve
         {msg && <p role="status" className="text-xs text-ink-700">{msg}</p>}
       </div>
 
-      <Sheet open={!!draft} onClose={() => setDraft(null)} title={isNew ? "حجز جديد" : "تعديل الحجز"}>
+      <Sheet open={!!draft} onClose={() => setDraft(null)} title={confirming ? "تأكيد حجز من الخطة" : isNew ? "حجز جديد" : "تعديل الحجز"}>
         {draft && (
           <div className="space-y-3">
             <div className="space-y-2 rounded-2xl bg-teal-50 p-3">
@@ -523,15 +554,15 @@ export function TripBookings({ bundle, readOnly, mode, onChange }: { bundle: Eve
               <input ref={fileRef} type="file" accept="image/*,application/pdf" hidden onChange={(e) => { void attach(e.target.files?.[0]); e.target.value = ""; }} />
             </Field>
             <Field label="البند في الميزانية">
-              <Select value={draft.itemId ?? ""} onChange={(e) => { const id = e.target.value || null; patch({ itemId: id }); if (id) setAmount(""); const it = id ? bundle.items.find((i) => i.id === id) : undefined; setPrice(it ? String(itemPrice(it)) : ""); setExtra(""); }}>
+              <Select value={draft.itemId ?? ""} onChange={(e) => { const id = e.target.value || null; patch({ itemId: id }); if (id) setAmount(""); const it = id ? bundle.items.find((i) => i.id === id) : undefined; if (it && awaitsBooking(it, event.bookings ?? [])) linkPlan(it); setPrice(it ? String(itemPrice(it)) : ""); setExtra(""); }}>
                 <option value="">بدون ربط</option>
                 {linkable.map((i: ExpenseItem) => (
                   <option key={i.id} value={i.id}>{i.title} · {fmt(i.actualAmount ?? i.plannedAmount)}</option>
                 ))}
               </Select>
             </Field>
-            {!draft.itemId && (
-              <Field label="أو أضف تكلفته للميزانية (اختياري)" hint={paid ? "يُضاف بند مدفوع بتاريخ الحجز" : "يُضاف بند مخطط بتاريخ الحجز"} error={err?.field === "amount" ? err.error : undefined}>
+            {(!draft.itemId || confirming) && (
+              <Field label={confirming ? "السعر في تأكيد الحجز" : "أو أضف تكلفته للميزانية (اختياري)"} hint={confirming ? t("تقدير الخطة {x}. يحل السعر الحقيقي محله في نفس البند، بلا تكرار.", { x: formatMoney(confirming.plannedAmount, confirming.currency) }) : paid ? "يُضاف بند مدفوع بتاريخ الحجز" : "يُضاف بند مخطط بتاريخ الحجز"} error={err?.field === "amount" ? err.error : undefined}>
                 <div className="grid grid-cols-[minmax(0,1fr)_6.5rem] gap-2">
                   <TextInput id="bk-amount" className={hl("amount")} inputMode="decimal" dir="ltr" value={amount} placeholder="0" onChange={(e) => setAmount(e.target.value)} />
                   <Select aria-label="عملة المبلغ" className={hl("currency")} value={currency} onChange={(e) => setCurrency(e.target.value)}>
@@ -541,7 +572,7 @@ export function TripBookings({ bundle, readOnly, mode, onChange }: { bundle: Eve
                 {currency !== event.baseCurrency && <p className="mt-1 text-xs text-ink-500">{rate && parseAmountInput(amount) ? "≈ " + fmt((parseAmountInput(amount) ?? 0) * rate) + " · " : ""}{rateHint}</p>}
               </Field>
             )}
-            {linkedItem && (
+            {linkedItem && !confirming && (
               <section aria-label={t("سعر الحجز")} className="space-y-2 rounded-2xl border border-sand-200 p-3">
                 <p className="text-sm font-bold text-ink-900">سعر الحجز</p>
                 <p className="text-xs text-ink-500">تغيّر الحجز أو عليه رسوم تعديل؟ عدّل السعر أو أضف الفرق، ويتحدث البند في الميزانية.</p>
@@ -579,7 +610,7 @@ export function TripBookings({ bundle, readOnly, mode, onChange }: { bundle: Eve
                   <input id="bk-paid" type="checkbox" role="switch" className="size-5 accent-teal-700" checked={paid} onChange={(e) => setPaid(e.target.checked)} />
                   <span className="flex-1">مدفوع</span>
                 </label>
-                <p className="text-xs text-ink-500">{paid ? "يتسجل في الميزانية مصروفًا مدفوعًا بالسعر الإجمالي." : "يبقى في الميزانية مخططًا لين تدفعه."}</p>
+                <p className="text-xs text-ink-500">{paid ? "يتسجل في الميزانية مصروفًا مدفوعًا بالسعر الإجمالي." : confirming ? "يتسجل محجوزًا بهذا السعر لين تدفعه." : "يبقى في الميزانية مخططًا لين تدفعه."}</p>
                 {paid && people.length > 1 && (
                   <Field label="مين دفع؟">
                     <Select value={payer} onChange={(e) => setPayer(e.target.value)}>
