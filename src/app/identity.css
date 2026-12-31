@@ -87,7 +87,6 @@
 [data-theme="obsidian"] .hero-main .aurora { display: none; }
 [data-theme="obsidian"] .aurora i { opacity: 0.16; animation: none; }
 [data-theme="obsidian"] .aurora i:nth-child(n + 2) { display: none; }
-[data-theme="obsidian"] .ink-glow { display: none; }
 [data-theme="obsidian"] .event-head { --head-bg: #14151b; --head-ink: #f3f4f6; }
 [data-theme="obsidian"] .event-head .head-up { color: #34d399; }
 [data-theme="obsidian"] .event-head .head-accent { color: #ffb9b4; }
@@ -99,10 +98,6 @@
 /* ---------- الرأس: الشعار وأزراره ---------- */
 .brand-spot { position: relative; transform: scale(0.92); transform-origin: right center; }
 [dir="ltr"] .brand-spot { transform-origin: left center; }
-.brand-spot::before { content: ""; position: absolute; z-index: -1; inset: -46px -64px; border-radius: 50%; pointer-events: none; background: radial-gradient(closest-side, color-mix(in srgb, var(--amb, var(--nav-glow)) 62%, transparent), transparent); opacity: 0.45; animation: brand-breathe 5.5s ease-in-out infinite; }
-.hero-main[data-over] { --amb: #f87171; }
-@keyframes brand-breathe { 50% { opacity: 0.25; } }
-@media (prefers-reduced-motion: reduce) { .brand-spot::before { animation: none; } }
 .head-btn { position: relative; display: grid; place-items: center; width: 44px; height: 44px; flex: none; border-radius: 50%; color: #fff; background: rgb(255 255 255 / 0.07); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.12); }
 
 /* ---------- المشهد ---------- */
