@@ -922,17 +922,18 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { box-shadow: 
 [data-theme="night"] .hero-main[data-scene="events"] { --scene-1: #7d3b31; --scene-2: #2c1526; --scene-3: #0c0711; }
 [data-theme="night"] .hero-main[data-scene="home"] { --scene-1: #17594f; --scene-2: #0a2226; --scene-3: #040c0e; }
 
-/* الشعار ينكتب بالنور: نقطة ضوء تمشي على الحروف مرة عند فتح القسم، ثم لمعة هادئة كل حين */
+/* الشعار ينكتب بالنور عند فتح القسم، ثم تبقى نقطة الضوء تمشي على حروفه وتلوّنها دورة بعد دورة */
 .ink { position: relative; display: block; width: 132px; height: 44px; }
 .ink-word { display: block; filter: drop-shadow(0 0 7px color-mix(in srgb, var(--nav-glow) 60%, transparent)); animation: ink-write 2.1s linear both; }
 .ink-word img { display: block; width: 132px; height: 44px; }
 @keyframes ink-write { from { clip-path: inset(-30% 0 -30% 100%); } to { clip-path: inset(-30% -10% -30% -10%); } }
 .ink-box { position: absolute; top: 0; left: 0; width: 236px; height: 80px; transform: scale(0.559); transform-origin: 0 0; pointer-events: none; }
-.ink-pen { position: absolute; top: -7px; left: -7px; width: 14px; height: 14px; border-radius: 50%; background: #eafff8; box-shadow: 0 0 12px 5px var(--nav-glow), 0 0 34px 12px color-mix(in srgb, var(--nav-glow) 40%, transparent); opacity: 0; animation: ink-pen 2.3s linear; }
+.ink-pen { position: absolute; top: -7px; left: -7px; width: 14px; height: 14px; border-radius: 50%; background: #eafff8; box-shadow: 0 0 12px 5px var(--nav-glow), 0 0 34px 12px color-mix(in srgb, var(--nav-glow) 40%, transparent); opacity: 0; animation: ink-pen 2.3s linear, ink-trace 4.4s 2.6s linear infinite; }
 @keyframes ink-pen { 0% { transform: translate(236px, 6px); opacity: 1; } 13% { transform: translate(204px, 26px); } 23% { transform: translate(180px, 60px); } 33% { transform: translate(157px, 34px); } 46% { transform: translate(126px, 46px); } 59% { transform: translate(94px, 40px); } 67% { transform: translate(74px, 62px); } 79% { transform: translate(45px, 24px); } 92% { transform: translate(4px, 50px); opacity: 1; } 100% { transform: translate(-14px, 40px); opacity: 0; } }
+@keyframes ink-trace { 0% { transform: translate(250px, 6px); opacity: 0; } 4% { transform: translate(236px, 6px); opacity: 1; } 13% { transform: translate(204px, 26px); } 21% { transform: translate(180px, 60px); } 29% { transform: translate(157px, 34px); } 39% { transform: translate(126px, 46px); } 49% { transform: translate(94px, 40px); } 55% { transform: translate(74px, 62px); } 64% { transform: translate(45px, 24px); } 74% { transform: translate(4px, 50px); opacity: 1; } 80%, 100% { transform: translate(-14px, 40px); opacity: 0; } }
 .ink-shine { position: absolute; inset: 0; overflow: hidden; -webkit-mask: url(/hisaab-signature.png?v=4) center / 100% 100% no-repeat; mask: url(/hisaab-signature.png?v=4) center / 100% 100% no-repeat; }
-.ink-shine i { position: absolute; inset: 0 auto 0 0; width: 40px; background: linear-gradient(100deg, transparent, #fff, transparent); opacity: 0; animation: ink-shine 8s 2.6s ease-in-out infinite; }
-@keyframes ink-shine { 0% { transform: translateX(142px); opacity: 1; } 16% { transform: translateX(-50px); opacity: 1; } 17%, 100% { transform: translateX(-50px); opacity: 0; } }
+.ink-shine i { position: absolute; inset: 0 auto 0 0; width: 64px; margin-left: -32px; background: linear-gradient(100deg, transparent, var(--nav-glow) 35%, #fff 50%, var(--nav-glow) 65%, transparent); opacity: 0; animation: ink-shine 4.4s 2.6s linear infinite; }
+@keyframes ink-shine { 0% { transform: translateX(140px); opacity: 0; } 4% { transform: translateX(132px); opacity: 1; } 74% { transform: translateX(2px); opacity: 1; } 84%, 100% { transform: translateX(-34px); opacity: 0; } }
 /* توهج ناعم بلون القسم خلف الشعار، بلا حواف */
 .ink-glow { position: absolute; z-index: -1; top: -70px; left: 50%; width: 340px; height: 230px; margin-left: -170px; pointer-events: none; background: radial-gradient(closest-side, rgb(255 255 255 / 0.17), transparent); animation: ink-breathe 7s ease-in-out infinite; }
 @keyframes ink-breathe { 50% { opacity: 0.55; } }
