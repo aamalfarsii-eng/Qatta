@@ -184,8 +184,16 @@
 @keyframes ev-open { from { opacity: 0; transform: translateY(-8px); } }
 .ev-foot { display: flex; min-height: 50px; align-items: center; gap: 0.5rem; margin-top: 0.35rem; padding-top: 0.35rem; border-top: 1px solid color-mix(in srgb, var(--color-ink-900) 9%, transparent); }
 .ev-act { display: inline-flex; min-width: 0; min-height: 42px; flex: 1; align-items: center; justify-content: center; gap: 0.35rem; padding-inline: 0.5rem; border-radius: 999px; font-size: 0.8125rem; font-weight: 600; white-space: nowrap; color: var(--color-ink-900); background: color-mix(in srgb, var(--color-ink-900) 6%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-ink-900) 11%, transparent); }
+.ev-stages { padding-block: 0.5rem 0.4rem; border-top: 1px solid color-mix(in srgb, var(--color-ink-900) 9%, transparent); animation: ev-open 360ms var(--glide); }
+.ev-stages .stage-step { min-height: 30px; color: var(--color-ink-500); }
+.ev-stages .stage-step::before { box-shadow: inset 0 0 0 1.5px var(--color-ink-500); }
+.ev-stages .stage-step[data-state="done"] { color: var(--color-ink-700); }
+.ev-stages .stage-step[data-state="active"] { color: var(--color-ink-900); }
+.ev-stages .stage-step:not([data-state="next"])::before { background: var(--nav-glow); }
+.ev-stages .stage-step[data-state="done"]::before { box-shadow: none; }
+.ev-stages .stage-step[data-state="active"]::before { box-shadow: 0 0 0 3px color-mix(in srgb, var(--nav-glow) 28%, transparent); }
 .ev-tool { display: grid; place-items: center; width: 36px; height: 44px; flex: none; color: var(--color-ink-500); }
-@media (prefers-reduced-motion: reduce) { .ev-face { transition: none; } .ev-more { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .ev-face { transition: none; } .ev-more, .ev-stages { animation: none; } }
 
 /* خزان السطر: ماؤه بقدر الباقي */
 .vial { position: relative; width: 44px; height: 60px; flex: none; overflow: hidden; border-radius: 13px 13px 17px 17px; border: 1px solid color-mix(in srgb, var(--color-ink-900) 13%, transparent); background: color-mix(in srgb, var(--color-ink-900) 4%, transparent); --v1: rgb(var(--water)); --v2: color-mix(in srgb, rgb(var(--water)) 60%, #0a2030); }
