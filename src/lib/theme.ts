@@ -1,7 +1,8 @@
 // الثيمات: تُحفظ في الجهاز وتُطبّق قبل أول رسم (انظر THEME_BOOT في layout)
 
 export const THEMES = [
-  { id: "obsidian", name: "سبج ونحاس", mood: "أسود دافئ بلمسة نحاس ومرجان", meta: "#0b0d12" },
+  { id: "dawn", name: "صبح", mood: "سماء ملوّنة ونور دافئ", meta: "#17213d" },
+  { id: "obsidian", name: "ليل", mood: "أسود دافئ بلمسة نحاس ومرجان", meta: "#0b0d12" },
   { id: "oasis", name: "واحة", mood: "فيروزي وزعفران، هدوء الواحة", meta: "#0c3a37" },
   { id: "night", name: "ليل الصحراء", mood: "داكن ومريح للعين في الليل", meta: "#0b1a20" },
   { id: "lavender", name: "خزامى", mood: "بنفسجي ناعم مع لمسة عسل", meta: "#34245c" },
@@ -15,17 +16,20 @@ export type ThemeId = (typeof THEMES)[number]["id"];
 export const THEME_KEY = "qatta:theme2";
 
 /** الثيم الافتراضي لمن لم يختر ثيماً */
-export const DEFAULT_THEME: ThemeId = "obsidian";
+export const DEFAULT_THEME: ThemeId = "dawn";
 
-/** «تلقائي»: يتبع إعداد الجهاز، الهوية الداكنة في الوضع الداكن وبحر في الفاتح */
+/** «تلقائي»: يتبع إعداد الجهاز، ليل في الوضع الداكن وصبح في الفاتح */
 export const AUTO_THEME = "auto";
 export const AUTO_DARK: ThemeId = "obsidian";
-export const AUTO_LIGHT: ThemeId = "sea";
+export const AUTO_LIGHT: ThemeId = "dawn";
+
+/** «صبح» هو «ليل» نفسه بسماء وألوان أفتح: نفس data-theme مع data-sky (آخر identity.css) */
+export const themeAttrs = (id: ThemeId) => (id === "dawn" ? { "data-theme": "obsidian", "data-sky": "dawn" } : { "data-theme": id });
 
 /** يُنفّذ في <head> قبل الرسم حتى لا يومض الثيم الافتراضي */
-export const THEME_BOOT = `(function(){document.documentElement.dataset.theme="${DEFAULT_THEME}";try{var t=localStorage.getItem("${THEME_KEY}");var m=${JSON.stringify(
+export const THEME_BOOT = `(function(){var d=document.documentElement.dataset;function s(t){if(t==="dawn"){d.theme="obsidian";d.sky=t;}else{d.theme=t;delete d.sky;}}s("${DEFAULT_THEME}");try{var t=localStorage.getItem("${THEME_KEY}");var m=${JSON.stringify(
   Object.fromEntries(THEMES.map((t) => [t.id, t.meta])),
-)};if(t==="${AUTO_THEME}"){t=matchMedia("(prefers-color-scheme: dark)").matches?"${AUTO_DARK}":"${AUTO_LIGHT}";}if(!m[t])t="${DEFAULT_THEME}";document.documentElement.dataset.theme=t;var x=document.querySelector('meta[name="theme-color"]');if(x)x.setAttribute("content",m[t]);}catch(e){}})();`;
+)};if(t==="${AUTO_THEME}"){t=matchMedia("(prefers-color-scheme: dark)").matches?"${AUTO_DARK}":"${AUTO_LIGHT}";}if(!m[t])t="${DEFAULT_THEME}";s(t);var x=document.querySelector('meta[name="theme-color"]');if(x)x.setAttribute("content",m[t]);}catch(e){}})();`;
 
 /** الاختيار المحفوظ كما اختاره المستخدم، ومنه «تلقائي» */
 export function storedTheme(): ThemeId | typeof AUTO_THEME {
@@ -57,7 +61,8 @@ export function watchAutoTheme(): () => void {
 
 export function currentTheme(): ThemeId {
   if (typeof document === "undefined") return DEFAULT_THEME;
-  const t = document.documentElement.dataset.theme;
+  const { theme, sky } = document.documentElement.dataset;
+  const t = sky ?? theme;
   return (THEMES.some((x) => x.id === t) ? t : DEFAULT_THEME) as ThemeId;
 }
 
@@ -68,7 +73,8 @@ export function applyTheme(id: ThemeId, origin?: { x: number; y: number }, persi
   const root = document.documentElement;
   const theme = THEMES.find((t) => t.id === id)!;
   const set = () => {
-    root.dataset.theme = id;
+    delete root.dataset.sky;
+    for (const [k, v] of Object.entries(themeAttrs(id))) root.setAttribute(k, v);
     try {
       localStorage.setItem(THEME_KEY, persist);
     } catch {

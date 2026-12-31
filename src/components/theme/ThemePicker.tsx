@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { AUTO_THEME, DEFAULT_THEME, THEMES, applyAutoTheme, applyTheme, storedTheme, type ThemeId } from "@/lib/theme";
+import { AUTO_THEME, DEFAULT_THEME, THEMES, applyAutoTheme, applyTheme, storedTheme, themeAttrs, type ThemeId } from "@/lib/theme";
 import { cx } from "../ui";
 
 /** منتقي المظهر: كل بطاقة تعرض نفسها بألوان ثيمها (data-theme على البطاقة) */
@@ -26,7 +26,7 @@ export function ThemePicker() {
       >
         <span className="min-w-0">
           <span className="block font-bold text-ink-900">تلقائي حسب الجهاز</span>
-          <span className="block text-xs text-ink-500">سبج ونحاس في الوضع الداكن، وبحر في الفاتح</span>
+          <span className="block text-xs text-ink-500">ليل في الوضع الداكن، وصبح في الفاتح</span>
         </span>
         <span aria-hidden className={cx("grid h-5 w-5 shrink-0 place-items-center rounded-full text-2xs font-bold", auto ? "btn-primary" : "border border-sand-300 text-transparent")}>✓</span>
       </button>
@@ -35,7 +35,7 @@ export function ThemePicker() {
         return (
           <button
             key={t.id}
-            data-theme={t.id}
+            {...themeAttrs(t.id)}
             role="radio"
             aria-checked={on}
             onClick={(e) => {

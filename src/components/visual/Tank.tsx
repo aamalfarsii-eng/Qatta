@@ -356,7 +356,7 @@ export function Tank({ level, over = false, drops, of, className, alive = false,
     });
     io.observe(el);
     const mo = new MutationObserver(() => { colors(); paint(); });
-    mo.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+    mo.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme", "data-sky"] });
     host.addEventListener("pointerdown", onDown, { passive: true });
     host.addEventListener("pointermove", onMove, { passive: true });
     document.addEventListener("visibilitychange", onHide);

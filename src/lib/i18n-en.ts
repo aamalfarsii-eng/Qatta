@@ -3263,8 +3263,8 @@ export const EN: Record<string, string> = {
   "حفظ الموعد": "Save",
   "يوصلك أنت تنبيه بعدد اللي ما دفعوا، وتضغطه وتطلع لك رسائلهم جاهزة ترسلها من واتسابك. ويوقف لحاله إذا الكل دفع.": "You get an alert with how many people haven't paid. Tap it to find their messages ready to send from your WhatsApp. It stops by itself once everyone has paid.",
   // هوية «سبج ونحاس»: كومة الأحداث، ورقة الإضافة، المظاريف، والخزينة
-  "سبج ونحاس": "Obsidian and copper", "أسود دافئ بلمسة نحاس ومرجان": "Warm black with copper and coral",
-  "سبج ونحاس في الوضع الداكن، وبحر في الفاتح": "Obsidian and copper in dark mode, Sea in light mode",
+  "صبح": "Morning", "سماء ملوّنة ونور دافئ": "Colourful sky and warm light", "ليل": "Night", "أسود دافئ بلمسة نحاس ومرجان": "Warm black with copper and coral",
+  "ليل في الوضع الداكن، وصبح في الفاتح": "Night in dark mode, Morning in light mode",
   "لصق رسالة بنك": "Paste bank message", "مسح الفاتورة": "Scan bill", "مصروف في": "Expense in",
   "المبلغ،": "Amount,", "امسح آخر رقم": "Delete last digit", "اصرف من مظروف": "Spend from an envelope",
   "من المصروف كله": "Of all spending", "فئات المصروف": "Spending categories", "رجوع للبطاقة": "Back to card",
