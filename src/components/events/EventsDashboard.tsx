@@ -326,7 +326,6 @@ export function EventsDashboard({ openBills,
         <h1 className="sr-only">{title}</h1>
         {/* الشعار أول السطر وينكتب بالنور كلما فُتح القسم، والفواتير والتنبيهات آخره */}
         <div className="safe-top relative">
-          <span aria-hidden className="ink-glow" />
           <div className="flex h-[70px] items-center justify-between px-4 pt-2">
             <span className="brand-spot"><LightLogo key={account ? "account" : section} /></span>
             <div className="flex items-center gap-2.5">
