@@ -248,9 +248,6 @@ export function Tank({ level, over = false, drops, of, className, alive = false,
     };
     const step = () => {
       stepSurface(s);
-      const to = want.current;
-      lv += (to.level - lv) * 0.06;
-      warn += ((to.over ? 1 : 0) - warn) * 0.07;
       for (let i = coins.length - 1; i >= 0; i--) {
         const c = coins[i];
         const surface = h * (1 - lv);
@@ -284,8 +281,12 @@ export function Tank({ level, over = false, drops, of, className, alive = false,
       frame = 0;
       // نفس السرعة على شاشات 60 و120، وفي الإيقاع الهادئ
       const steps = last ? Math.max(1, Math.min(4, Math.round((t - last) / 16.7))) : 1;
-      clock += last ? Math.min(t - last, 64) / 1000 : 0;
+      const dt = last ? Math.min(t - last, 400) : 16.7;
+      clock += last ? Math.min(dt, 64) / 1000 : 0;
       last = t;
+      // الارتفاع واللون يتبعان الوقت لا عدد الإطارات، فلا يتأخران على جوال بطيء
+      lv += (want.current.level - lv) * (1 - 0.92 ** (dt / 16.7));
+      warn += ((want.current.over ? 1 : 0) - warn) * (1 - 0.86 ** (dt / 16.7));
       for (let i = 0; i < steps; i++) step();
       paint();
       next();

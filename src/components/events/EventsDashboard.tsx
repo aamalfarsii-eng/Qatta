@@ -3,7 +3,7 @@ import { ask, tell, askText } from "@/lib/dialog";
 
 import dynamic from "next/dynamic";
 import { LightLogo } from "@/components/brand/LightLogo";
-import { useEffect, useState, type ClipboardEvent, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ClipboardEvent, type CSSProperties, type ReactNode } from "react";
 import type { EventBundle, EventSummary, EventType, Profile } from "@/types/budget";
 import { EVENT_TYPE_ICONS, EVENT_TYPE_LABELS, SUPPORTED_CURRENCIES } from "@/types/budget";
 import type { NewEventInput } from "@/lib/factory";
@@ -221,6 +221,19 @@ export function EventsDashboard({ openBills,
     pick(e.id);
     window.scrollTo({ top: 0, behavior: reducedMotion() ? "auto" : "smooth" });
   };
+  // المختار يصعد أول القائمة (order في identity.css)، وتنزلق السطور إلى أماكنها الجديدة
+  const listRef = useRef<HTMLElement>(null);
+  const tops = useRef(new Map<Element, number>());
+  useLayoutEffect(() => {
+    const now = new Map<Element, number>();
+    const still = reducedMotion();
+    listRef.current?.querySelectorAll<HTMLElement>(".ev").forEach((li) => {
+      now.set(li, li.offsetTop);
+      const from = tops.current.get(li);
+      if (!still && from != null && Math.abs(from - li.offsetTop) > 2) li.animate([{ transform: `translateY(${from - li.offsetTop}px)` }, { transform: "none" }], { duration: 460, easing: "cubic-bezier(0.3, 0.9, 0.3, 1)" });
+    });
+    tops.current = now;
+  }, [cur?.id, listKind, tab, listed.length]);
   const details = useDetails(showList && !loading ? cur : null, loadBundle);
   const rowOf = (e: EventSummary, i: number) => (
     <EventItem
@@ -328,7 +341,7 @@ export function EventsDashboard({ openBills,
           </div>
         )}
         {showList && (listed.length > 0 || (updating && visibleEvents.length > 0)) && (
-          <section aria-label={TAB_LABEL[listKind][tab]}>
+          <section ref={listRef} aria-label={TAB_LABEL[listKind][tab]}>
             {updating && (
               <p role="status" className="mb-2 px-1 text-end text-xs font-semibold text-ink-500">
                 {updating === "now" ? "جارٍ تحديث الأرقام…" : <button type="button" className="underline underline-offset-4" onClick={onRetry}>آخر نسخة محفوظة. تحديث</button>}

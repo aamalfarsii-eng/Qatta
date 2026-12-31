@@ -55,7 +55,12 @@ export function waterLevel(pct: number, over = false, low = 0.08, high = 0.72): 
 
 /** مشهد الرأس: الباقي بين قاع يُرى فوق المربعات وسطح يترك فوقه مكانًا للقارب والقمر */
 export function sceneLevel(spentPct: number, over = false): number {
-  if (over) return 0.24;
+  if (over) return 0.2;
   const spent = Math.max(0, Math.min(100, Number.isFinite(spentPct) ? spentPct : 0));
-  return 0.24 + 0.4 * (1 - spent / 100);
+  return 0.2 + 0.26 * (1 - spent / 100);
+}
+
+/** رأس الحدث المفتوح: الباقي داخل شريط الماء تحت الأرقام، فلا يقطعها خط الموج */
+export function headLevel(spentPct: number, over = false): number {
+  return 0.1 + 0.26 * (over ? 0.15 : remainLevel(spentPct));
 }

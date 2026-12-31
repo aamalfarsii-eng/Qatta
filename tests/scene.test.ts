@@ -4,7 +4,7 @@ import { upcomingPays } from "../src/lib/alerts.ts";
 import { dateRange } from "../src/lib/dateRange.ts";
 import { buildDemoDb } from "../src/lib/demo.ts";
 import { monthAhead, monthTotals, newLine } from "../src/lib/plan.ts";
-import { sceneLevel } from "../src/lib/water.ts";
+import { headLevel, sceneLevel } from "../src/lib/water.ts";
 import { DEFAULT_SETTINGS, type PlanBundle } from "../src/types/plan.ts";
 
 const demo = (type: string) => Object.values(buildDemoDb().bundles).find((b) => b.event.type === type)!;
@@ -46,4 +46,10 @@ test("موعد الحدث مختصر", () => {
 test("ماء المشهد ينزل مع الصرف ولا يغطي العنوان", () => {
   assert.ok(sceneLevel(80) < sceneLevel(20));
   for (const p of [-10, 0, 50, 100, 500, NaN]) assert.ok(sceneLevel(p) >= 0.2 && sceneLevel(p) <= 0.65);
+});
+
+test("موج رأس الحدث يبقى تحت الأرقام", () => {
+  for (const p of [-10, 0, 50, 100, 500, NaN]) assert.ok(headLevel(p) >= 0.1 && headLevel(p) <= 0.36);
+  assert.ok(headLevel(80) < headLevel(20));
+  assert.ok(headLevel(100, true) >= 0.1);
 });

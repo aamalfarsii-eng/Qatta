@@ -5,7 +5,7 @@ import { currencySymbol, formatAmount, formatMoney, formatNumber } from "@/lib/f
 import type { NetTotals } from "@/lib/income";
 import type { ReactNode } from "react";
 import { Icon } from "../Icon";
-import { remainLevel } from "@/lib/water";
+import { headLevel } from "@/lib/water";
 import { cx } from "../ui";
 import { Tank } from "../visual/Tank";
 
@@ -23,20 +23,16 @@ export function VarianceBar({ totals, currency, contingencyPercent, className, s
     const loss = running.net < -0.004;
     return (
       <div className={box}>
-        <Tank level={remainLevel(share, loss)} over={loss} of={of} drops={drops} />
-        <div className="relative mx-auto flex max-w-[var(--bar-w,64rem)] gap-x-3 px-5 pb-4 pt-3">
+        <Tank level={headLevel(share, loss)} over={loss} of={of} drops={drops} />
+        <div className="relative mx-auto flex max-w-[var(--bar-w,64rem)] gap-x-3 px-5 pb-11 pt-3">
           {back}
-          <div className="grid min-w-0 flex-1 grid-cols-3 gap-x-4">
+          <div className="grid min-w-0 flex-1 grid-cols-3 gap-x-3">
           <Stat label="كل الدخل" value={running.income} currency={currency} />
           <Stat label="كل المصاريف" value={running.expenses} currency={currency} />
           <Stat label="الصافي" value={running.net} currency={currency} tone={loss ? "over" : running.net > 0.004 ? "up" : undefined} />
           </div>
         </div>
-        <div className="relative mx-auto max-w-[var(--bar-w,64rem)] px-5 pb-4">
-          <div className="h-1 overflow-hidden rounded-full bg-white/10" role="progressbar" aria-valuenow={Math.round(share)} aria-valuemin={0} aria-valuemax={100} aria-label="نسبة المصاريف من الدخل">
-            <div className={cx("bar-fill h-full rounded-full", loss ? "head-fill-over" : "head-fill")} style={{ width: `${share}%` }} />
-          </div>
-        </div>
+        <div className="sr-only" role="progressbar" aria-valuenow={Math.round(share)} aria-valuemin={0} aria-valuemax={100} aria-label="نسبة المصاريف من الدخل" />
       </div>
     );
   }
@@ -50,10 +46,10 @@ export function VarianceBar({ totals, currency, contingencyPercent, className, s
   return (
     <div data-budget={state} className={box}>
       {/* ثلاثة أرقام فقط بلا هللات، والتفاصيل (الاحتياطي ونصيب الحصة) في تبويباتها */}
-      <Tank level={remainLevel(pct, over)} over={over} of={of} drops={drops} />
-      <div className="relative mx-auto flex max-w-[var(--bar-w,64rem)] gap-x-3 px-5 pb-4 pt-3">
+      <Tank level={headLevel(pct, over)} over={over} of={of} drops={drops} />
+      <div className="relative mx-auto flex max-w-[var(--bar-w,64rem)] gap-x-3 px-5 pb-11 pt-3">
         {back}
-        <div className="grid min-w-0 flex-1 grid-cols-3 gap-x-4 sm:grid-cols-4">
+        <div className="grid min-w-0 flex-1 grid-cols-3 gap-x-3 sm:grid-cols-4">
         <Stat label={contingencyPercent > 0 ? "مع الاحتياطي" : "المخطط"} value={totals.plannedWithContingency} currency={currency} />
         <Stat label="المدفوع" value={totals.actualTotal} currency={currency} tone={totals.actualTotal <= 0.004 ? undefined : over ? "over" : "up"} />
         <div className="hidden min-w-0 sm:block">
@@ -73,12 +69,8 @@ export function VarianceBar({ totals, currency, contingencyPercent, className, s
         <Stat label={"المتبقي"} value={totals.remainingBudget} currency={currency} tone={totals.remainingBudget < -0.004 ? "over" : totals.remainingBudget > 0.004 ? "up" : undefined} />
         </div>
       </div>
-      {/* شريط التقدم داخل الكتلة، رفيع وبحواف دائرية، لا يمتد للأطراف فلا يبدو خطاً فاصلاً */}
-      <div className="relative mx-auto max-w-[var(--bar-w,64rem)] px-5 pb-4">
-        <div className="h-1 overflow-hidden rounded-full bg-white/10" role="progressbar" aria-valuenow={Math.round(pct)} aria-valuemin={0} aria-valuemax={100} aria-label="نسبة المدفوع من المخطط">
-          <div className={cx("bar-fill h-full rounded-full", pct > 0 && "bar-grow", over ? "head-fill-over" : near ? "head-fill-near" : "head-fill")} style={{ width: `${pct}%` }} />
-        </div>
-      </div>
+      {/* الماء هو مؤشر الصرف، وتبقى النسبة لقارئ الشاشة */}
+      <div className="sr-only" role="progressbar" aria-valuenow={Math.round(pct)} aria-valuemin={0} aria-valuemax={100} aria-label="نسبة المدفوع من المخطط" />
     </div>
   );
 }
@@ -87,10 +79,9 @@ function Stat({ label, value, currency, tone }: { label: string; value: number; 
 
   return (
     <div className="min-w-0" title={formatMoney(value, currency)}>
-      <p className="head-muted truncate text-xs">{label}</p>
-      <p className={cx("num truncate text-xl font-semibold leading-snug", tone === "over" && "head-accent", tone === "up" && "head-up")}>
+      <p className="head-muted truncate text-xs"><span>{label}</span> <span>{currencySymbol(currency)}</span></p>
+      <p className={cx("num max-w-full truncate text-[clamp(1rem,4.7vw,1.25rem)] font-semibold leading-snug", tone === "over" && "head-accent", tone === "up" && "head-up")}>
         {formatAmount(value, currency)}
-        <span className="head-muted ms-1 text-2xs">{currencySymbol(currency)}</span>
       </p>
     </div>
   );
