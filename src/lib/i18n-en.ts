@@ -101,7 +101,7 @@ export const EN: Record<string, string> = {
   "ملف شخصي بلا أحداث": "Profile with no events", "حدث": "event", "أحداث": "events",
   ". هذه من نسخة سابقة للتطبيق ولا تظهر في حسابك. نزّلها إن احتجتها، ثم احذفها من الجهاز، خاصة إن كان الجهاز مشتركًا.": ". This is from an earlier version of the app and doesn't show in your account. Download it if you need it, then delete it from the device, especially on a shared device.",
   "اكتب اسمك": "Enter your name", "تعذّر حفظ الاسم": "Couldn't save the name", "اسمك كما يظهر للمشاركين": "Your name as participants see it",
-  "مثال: أحمد": "e.g. Ahmed", "حفظ الاسم": "Save name", "رجوع لحسابي": "Back to my account", "رقمك": "Your number",
+  "مثال: أحمد": "e.g. Ahmed", "حفظ الاسم": "Save name", "أهلًا": "Hello", "المشتركة": "Shared", "رجوع لحسابي": "Back to my account", "رقمك": "Your number",
   "مربوط. تقدر تدخل برسالة SMS وتصل لنفس بياناتك. الرمز السري يبقى يعمل.": "is linked. You can sign in by SMS and reach the same data. Your password still works.",
   "نرسل رمزًا إلى رقمك المسجل للتأكد أنه لك. بعدها تقدر تدخل برسالة بدل الرمز السري، وتبقى بياناتك كما هي.": "We'll text a code to your registered number to confirm it's yours. Then you can sign in by SMS instead of a password, and your data stays the same.",
   "الدخول برسالة متاح حاليًا للأرقام السعودية فقط.": "SMS sign-in is currently available for Saudi numbers only.",
