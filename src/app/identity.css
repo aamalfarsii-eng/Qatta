@@ -345,3 +345,44 @@ html:not([data-theme="obsidian"]) .head-vista { background: var(--hero-2); borde
 .tube i { position: absolute; inset: auto 0 0; border-radius: 7px; transition: height 900ms var(--glide); }
 .tube i::after { content: ""; position: absolute; inset: 4px auto 5px 3px; width: 2.5px; border-radius: 3px; background: rgb(255 255 255 / 0.42); }
 @media (prefers-reduced-motion: reduce) { .tube i { transition: none; } }
+
+/* ---------- إعلان الانتقال (العنوان القديم فقط) ---------- */
+/* ألوانه ثابتة مع كل المظاهر، لأن مشهد القرية ليلي */
+.moved { display: none; }
+html[data-moved] { overflow: hidden; }
+html[data-moved] body > *:not(.moved) { visibility: hidden !important; }
+html[data-moved] .moved { position: fixed; inset: 0; z-index: 1100; display: flex; flex-direction: column; overflow-y: auto; overscroll-behavior: contain; color: #f3f4f6; background: radial-gradient(90% 45% at 30% 8%, rgb(229 169 92 / 0.2), transparent), #0b0d12; --nav-glow: #e5a95c; }
+.moved-scene { position: relative; flex: 1 1 0; min-height: 170px; width: min(100%, 560px); margin-inline: auto; -webkit-mask-image: linear-gradient(#000 68%, transparent); mask-image: linear-gradient(#000 68%, transparent); }
+.moved-scene i { position: absolute; inset: 0; background-repeat: no-repeat; background-position: 0 100%; background-size: cover; }
+html[data-moved] .moved-off { background-image: url(/scenes/month-off.webp); }
+html[data-moved] .moved-on { background-image: url(/scenes/month-on.webp); animation: moved-light 2.6s 0.5s ease-out both; }
+.moved-scene .moved-moon { inset: 20% 15% auto auto; width: 74px; height: 74px; background-size: contain; animation: moved-rise 2.4s ease-out both; }
+html[data-moved] .moved-moon { background-image: url(/scenes/moon.webp); }
+.moved-logo { position: absolute; top: calc(1.1rem + env(safe-area-inset-top)); inset-inline: 0; display: grid; place-items: center; }
+.moved-body { display: flex; flex: none; flex-direction: column; align-items: center; gap: 0.85rem; width: min(100%, 430px); margin-inline: auto; padding: 0.25rem 1.25rem calc(1rem + env(safe-area-inset-bottom)); text-align: center; }
+.moved-body h1 { font-size: 1.5rem; font-weight: 700; line-height: 1.4; }
+.moved-address { display: flex; flex-direction: column; align-items: center; gap: 0.1rem; }
+.moved-address s { font-size: 0.875rem; color: #9ca3af; text-decoration-color: #e85d3f; text-decoration-thickness: 2px; }
+.moved-address b { font-size: 1.9rem; font-weight: 700; line-height: 1.3; color: #f6dcb4; text-shadow: 0 0 26px rgb(229 169 92 / 0.55); }
+.moved-text { font-size: 1rem; line-height: 1.7; color: #cdd1d9; }
+.moved-steps { width: 100%; padding: 0.35rem 1rem; border-radius: 20px; border: 1px solid rgb(255 255 255 / 0.1); background: rgb(255 255 255 / 0.05); text-align: start; counter-reset: step; }
+.moved-steps li { display: flex; align-items: center; gap: 0.75rem; padding-block: 0.5rem; font-size: 0.9375rem; line-height: 1.5; counter-increment: step; }
+.moved-steps li + li { border-top: 1px solid rgb(255 255 255 / 0.08); }
+.moved-steps li::before { content: counter(step); display: grid; flex: none; place-items: center; width: 26px; height: 26px; border-radius: 50%; font-size: 0.8125rem; font-weight: 700; color: #edbf82; box-shadow: inset 0 0 0 1px rgb(229 169 92 / 0.55); }
+.moved-go { display: grid; place-items: center; width: 100%; min-height: 54px; border-radius: 18px; font-size: 1.0625rem; font-weight: 700; color: #210c05; background: linear-gradient(135deg, #ff7e5f, #e85d3f); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.28), 0 14px 28px -14px rgb(232 93 63 / 0.8); }
+.moved-stay { min-height: 44px; padding-inline: 1.25rem; font-size: 0.9375rem; color: #cdd1d9; }
+.moved :is(a, button):focus-visible { outline: 2px solid #f6dcb4; outline-offset: 3px; }
+html:not([data-moved="web"]) .moved-web, html:not([data-moved="app"]) .moved-app, html[data-moved="app"] .moved-site, html:not([data-moved="pwa"]) .moved-steps.moved-pwa { display: none; }
+@media (max-height: 720px) {
+  .moved-logo { top: calc(0.4rem + env(safe-area-inset-top)); }
+  .moved-scene { min-height: 130px; margin-top: calc(50px + env(safe-area-inset-top)); }
+  .moved-scene i:not(.moved-moon) { background-position: 0 34%; }
+  .moved-scene .moved-moon { top: 4%; width: 54px; height: 54px; }
+  .moved-body { gap: 0.55rem; }
+}
+@media (min-width: 35rem) {
+  .moved-scene { --fade: linear-gradient(#000 68%, transparent), linear-gradient(90deg, transparent, #000 14%, #000 80%, transparent); -webkit-mask: var(--fade); -webkit-mask-composite: source-in; mask: var(--fade); mask-composite: intersect; }
+}
+@keyframes moved-light { 0% { opacity: 0; } 25% { opacity: 0.35; } 35% { opacity: 0.2; } 60% { opacity: 0.8; } 68% { opacity: 0.6; } 100% { opacity: 1; } }
+@keyframes moved-rise { from { opacity: 0; transform: translateY(70px); } }
+@media (prefers-reduced-motion: reduce) { .moved-scene i { animation: none !important; } }

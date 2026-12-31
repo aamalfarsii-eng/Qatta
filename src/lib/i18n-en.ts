@@ -2,6 +2,18 @@
 // نص ما له ترجمة هنا يبقى عربيًا، فالإضافة تدريجية وآمنة.
 
 export const EN: Record<string, string> = {
+  "حسبة انتقلت لبيتها الجديد": "Hasba has a new home",
+  "حسابك وبياناتك كلها هناك.": "Your account and all your data are there.",
+  "ادخل بنفس رقمك ورمزك.": "Sign in with the same number and PIN.",
+  "نزّل التطبيق الجديد وثبّته": "Download and install the new app",
+  "ادخل بنفس رقمك ورمزك": "Sign in with the same number and PIN",
+  "احذف التطبيق القديم": "Delete the old app",
+  "افتح العنوان الجديد وادخل برقمك ورمزك": "Open the new address and sign in with your number and PIN",
+  "من قائمة المتصفح اختر «إضافة إلى الشاشة الرئيسية»": "In the browser menu, choose “Add to Home Screen”",
+  "احذف الأيقونة القديمة": "Delete the old icon",
+  "نزّل التطبيق الجديد": "Download the new app",
+  "افتح حسبة الجديدة": "Open the new Hasba",
+  "أكمل هنا الآن": "Continue here for now",
   "أكثر صرف": "Most spent",
   "أكبر بند": "Biggest item",
   "دفعات قادمة": "Upcoming payments",

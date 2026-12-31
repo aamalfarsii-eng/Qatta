@@ -1009,7 +1009,7 @@ details[open] > summary .summary-chev { transform: translateY(2px) rotate(225deg
 [aria-expanded="true"] > .summary-chev { transform: translateY(2px) rotate(225deg); }
 
 /* قفل البصمة: لا يبان شي غير شاشة القفل */
-html.bio-locked body > *:not(.bio-lock) { visibility: hidden; }
+html.bio-locked body > *:not(.bio-lock):not(.moved) { visibility: hidden; }
 
 
 /* أول رسم: شاشة الدخول من HTML، أو شاشة الانتظار لمن له جلسة (ENTRY_BOOT) */
