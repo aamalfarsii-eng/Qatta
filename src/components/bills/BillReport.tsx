@@ -3,6 +3,8 @@ import {minorUnits} from "@/lib/minorUnits";
 import {useMemo,useState} from "react";
 import {localDay,remaining,normalize,paperLabel,type Bill} from "@/lib/bills";
 import {getSupabase} from "@/lib/supabase";
+import { canSpend, tellSpent } from "@/lib/points";
+import { PointsCost } from "../points/Points";
 import {digitsFor} from "@/lib/receiptReview";
 import {formatMoney} from "@/lib/format";
 export default function BillReport({rows,open}:{rows:Bill[],open:(b:Bill)=>void}){
@@ -15,16 +17,18 @@ export default function BillReport({rows,open}:{rows:Bill[],open:(b:Bill)=>void}
    if(/^(آخر فاتورة|أكبر فاتورة|عدد الفواتير)$/.test(query.trim())){
     result({term:"",month:"",intent:query.startsWith("آخر")?"latest":query.startsWith("أكبر")?"largest":"count"});show("نتيجة فورية من جهازك");return;
    }
+   if(!(await canSpend("bill-question")))return;
    lock(true);show("");result(null);
    try{
      const token=(await getSupabase()?.auth.getSession())?.data.session?.access_token;
      if(!token)throw Error();
      const res=await fetch("/api/bill-question",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},body:JSON.stringify({query,month:localDay().slice(0,7)}),signal:AbortSignal.timeout(18000)});
      if(res.status===429){show("وصلت حد أسئلة المساعد لليوم. هذه نتائج البحث المحلي.");return}
+     if(res.status===402){show((await res.json()).error);return}
      if(!res.ok)throw Error();
      result(await res.json());show("نتيجة المساعد");
    }catch{show("تعذّر الاتصال بالمساعد. هذه نتائج البحث المحلي.")}
-   finally{lock(false)}
+   finally{lock(false);void tellSpent()}
  }
  const warranty=answer?answer.intent==="warranty":/ضمان|ينتهي|تنتهي/.test(query);
  const term=normalize(answer?.term??query.replace(/آخر|اخر|أحدث|أكبر|اكبر|أعلى|عدد|متى|كم|صرفت|صرفنا|دفعت|اشتريت| في |على|علي |ضمان|ينتهي|تنتهي|فاتورة|فواتير|هذا الشهر|[؟?]/g," ")).replace(/^ال/,"");
@@ -40,7 +44,7 @@ export default function BillReport({rows,open}:{rows:Bill[],open:(b:Bill)=>void}
  <input type="search" enterKeyHint="search" disabled={busy} maxLength={300} aria-label="اسأل عن الفواتير" placeholder="كم دفعت في جرير؟ أو متى ينتهي ضمان الشاحن؟" value={query} onChange={e=>{ask(e.target.value);result(null);show("")}}/>
  <small>الأسئلة السريعة تُحسب على جهازك. الأسئلة الأخرى يُرسل نصها فقط إلى Claude عند الضغط على اسأل.</small>
  <div className="my-2 flex flex-wrap gap-2">{["آخر فاتورة","أكبر فاتورة","عدد الفواتير"].map((q,i)=><button key={q} disabled={busy} type="button" onClick={()=>{ask(q);result({term:"",month:"",intent:["latest","largest","count"][i]});show("نتيجة فورية من جهازك")}}>{q}</button>)}</div>
- <button type="submit" className="main w-full" disabled={busy||!query.trim()}>{busy?"جاري البحث…":"اسأل المساعد"}</button></form>
+ <button type="submit" className="main w-full" disabled={busy||!query.trim()}>{busy?"جاري البحث…":"اسأل المساعد"} <PointsCost kind="bill-question"/></button></form>
  <p role="status">{notice} · {period||"كل الأشهر"} · {hits.length} فاتورة</p>
  {!warranty&&<p>إجمالي الفواتير المطابقة بالكامل لكل عملة.</p>}
  {!hits.length&&<p>لا توجد نتائج مطابقة.</p>}

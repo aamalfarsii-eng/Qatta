@@ -5,6 +5,7 @@
 // الواجهات تتعامل مع StorageAdapter فقط ولا تعرف أي وضع يعمل.
 // ============================================================
 
+import { parseShort, shortText } from "./points.ts";
 import { packIncome, runningStats, unpackIncome } from "./income.ts";
 import { dueInfo, upcomingPays } from "./alerts.ts";
 import { LOCAL_DB_KEY } from "./boot.ts";
@@ -788,6 +789,8 @@ function fail(error: { message: string } | null, context: string): void {
   if (/invalid api key|no api key/i.test(error.message)) {
     throw new Error(`مفتاح Supabase غير صحيح في إعدادات Vercel. المفتاح الواصل: ${keyFingerprint()}`);
   }
+  const short = parseShort(error.message);
+  if (short) throw new Error(shortText(short.need, short.have));
   throw new Error(`${context}: ${error.message}`);
 }
 

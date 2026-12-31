@@ -12,6 +12,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { CATEGORY_KEYS, type CategoryKey } from "@/types/budget";
 import { costMeter } from "@/lib/aiCost";
+import { holdPoints } from "@/lib/pointsHold";
 import { cleanEnvValue, getSupabase } from "@/lib/supabase";
 import { normalizeTravelPlan, riyadhToday, uniquePlaces, withCoords, type TravelPlan } from "@/lib/travelPlan";
 
@@ -187,6 +188,9 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: `وصلت الحد اليومي (${DAILY_LIMIT} خطط). جرّب بكرة.` }, { status: 429 });
   }
 
+  const hold = await holdPoints(token, "travel");
+  if (!hold.ok) return NextResponse.json({ error: hold.error, code: "points" }, { status: hold.status });
+
   const currency = q.currency.toUpperCase();
   const today = riyadhToday();
   const mapToken = process.env.MAPBOX_TOKEN?.trim();
@@ -259,8 +263,11 @@ export async function POST(req: Request) {
           plan.mapImage = await staticMap([...coords.values()], mapToken);
         }
         ok = true;
+        // خطة بلا أي بحث في الويب أسعارها تقدير، فلا تُحسب عليه
+        await hold.settle(searchesUsed > 0);
         send({ type: "plan", plan });
       } catch (err) {
+        await hold.settle(false);
         const error =
           err instanceof Anthropic.AuthenticationError
             ? "مفتاح الذكاء الاصطناعي غير صالح"

@@ -22,6 +22,7 @@ import { copyEventPlan,createEventBundle, touch, type NewEventInput } from "@/li
 import { hasStoredSession, showSplash } from "@/lib/boot";
 import { signupBundle, transferBundle } from "@/lib/signupBundle";
 import { shareToken } from "@/lib/ids";
+import { canSpend, creationKind, forgetPoints, loadPoints, onSpent, tellSpent } from "@/lib/points";
 import { DEMO_KEY, type DemoDb } from "@/lib/demo";
 import { exitDemo, getDemoStorage, getStorage, summarize } from "@/lib/storage";
 import { runHousekeeping } from "@/lib/housekeeping";
@@ -461,6 +462,7 @@ export default function Home() {
   // الضغط على إشعار والتطبيق مفتوح: نحفظ ما بيد المستخدم ثم نفتح الحدث دون إعادة تحميل
   const openPush = useRef<(url: string) => void>(() => undefined);
   openPush.current = (url) => {
+    if (new URL(url, window.location.origin).searchParams.get("open") === "points") return void flush().then(() => window.location.assign("/?open=points"));
     if (opensFeedback(url)) return void flush().then(() => window.location.assign("/?open=feedback"));
     const to = pushTarget(url);
     if (!to) return;
@@ -490,16 +492,41 @@ export default function Home() {
     return () => clearTimeout(t);
   }, [uid, storage]);
 
-  // الحدث الجديد يظهر مباشرة، والحفظ يكمل بالخلفية
-  const createEvent = async (input: NewEventInput) => {
-    if (!profile) return;
-    const b = createEventBundle(profile, input);
+  // الرصيد مع فتح التطبيق، وبعد كل استخدام رسالة: كم راح وكم باقي
+  useEffect(() => {
+    if (!uid || storage.mode !== "cloud") return forgetPoints();
+    void loadPoints().catch(() => undefined);
+    return onSpent(notify);
+  }, [uid, storage, notify]);
+
+  // محاولة إنشاء لم يصل ردّها: إعادتها بنفس المعرّف حتى لا يُنشأ مرتين ولا يُخصم مرتين
+  const retry = useRef<{ key: string; b: EventBundle } | null>(null);
+  // الحدث الجديد يظهر مباشرة، والحفظ يكمل بالخلفية. وإذا كان ينخصم من نقاطه ننتظر الحفظ أولًا
+  const createEvent = async (input: NewEventInput): Promise<boolean> => {
+    if (!profile) return false;
+    const pay = demo || storage.mode !== "cloud" ? "free" : await canSpend(creationKind(input.type));
+    if (!pay) return false;
+    const key = profile.id + JSON.stringify(input);
+    const b = retry.current?.key === key ? retry.current.b : createEventBundle(profile, input);
+    if (pay === "paid") {
+      retry.current = { key, b };
+      try {
+        await storage.saveBundle(b);
+      } catch (e) {
+        notify(isNetworkError(e, navigator.onLine) ? "الإنشاء يحتاج اتصال بالإنترنت. جرّب مرة ثانية." : e instanceof Error ? e.message : "تعذّر إنشاء الحدث");
+        return false;
+      }
+      retry.current = null;
+      synced.current.set(b.event.id, b);
+      void tellSpent();
+    }
     if (demo) sessionStorage.setItem("qatta-created:" + b.event.id, profile.id);
     noteEvent(b, profile);
     setBundle(b);
     window.history.replaceState(window.history.state, "", `?event=${b.event.id}`);
     window.scrollTo(0, 0);
-    void persist(b, "تعذّر إنشاء الحدث");
+    if (pay === "free") void persist(b, "تعذّر إنشاء الحدث");
+    return true;
   };
 
   // الرجوع للقائمة فوراً، والحفظ الأخير وتحديث القائمة يكملون بالخلفية
@@ -797,7 +824,9 @@ export default function Home() {
               const source=await storage.getBundle(id);
               if(!source)throw Error("تعذر فتح الحدث الأصلي");
               const copy=copyEventPlan(profile,source,name);
+              if(!demo&&!(await canSpend(creationKind(copy.event.type),true)))return;
               await storage.saveBundle(copy);
+              void tellSpent();
               noteEvent(copy,profile);
               setTaskFocus(undefined);openAtInvoices(false);setBundle(copy);
               window.history.replaceState(window.history.state,"","?event="+copy.event.id);

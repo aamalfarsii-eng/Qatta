@@ -1,4 +1,6 @@
 "use client";
+import { canSpend, tellSpent } from "@/lib/points";
+import { PointsCost } from "../points/Points";
 import { ask, tell } from "@/lib/dialog";
 
 import {PlanEditor} from "./PlanEditor";
@@ -21,7 +23,7 @@ import {
 } from "@/lib/travelPlan";
 import { AmountInput, Button, Card, Field, SectionTitle, TextInput, cx } from "../ui";
 import { Glyph, Icon, IconChip } from "../Icon";
-import { langHeaders } from "@/lib/i18n";
+import { langHeaders, t } from "@/lib/i18n";
 import { canCancelSuggested } from "@/lib/suggested";
 
 type Status = { enabled: boolean; map: boolean } | null;
@@ -128,8 +130,9 @@ export function TravelAssistant({ owner,bundle, onAdd, onCancel }: { owner:strin
   /** معرّف بند الميزانية إن كان إلغاؤه ممكنًا */
   const undoId=(id:string)=>{const it=items.find(i=>i.id===links[id]);return it&&canCancelSuggested(bundle,it)?it.id:null};
   const run = async () => {
-    if(editing||saving)return;
+    if(editing||saving||busy||!(await canSpend("travel",true)))return;
     choose(null);say("");
+    let finished = false;
     setBusy(true);
     setAsking(false);
     setError(null);
@@ -180,6 +183,7 @@ export function TravelAssistant({ owner,bundle, onAdd, onCancel }: { owner:strin
           else if (ev.type === "plan") {
             setPlan(ev.plan);
             got = true;
+            finished = true;
           } else if (ev.type === "error") throw new Error(ev.error);
         }
         if (done) break;
@@ -190,6 +194,7 @@ export function TravelAssistant({ owner,bundle, onAdd, onCancel }: { owner:strin
     } finally {
       setBusy(false);
       setNote(null);
+      void tellSpent(finished ? t("هذي الخطة أسعارها تقدير بلا بحث، فما انخصمت نقاط.") : undefined);
     }
   };
 
@@ -267,7 +272,7 @@ export function TravelAssistant({ owner,bundle, onAdd, onCancel }: { owner:strin
           </p>
         )}
         <Button className="mt-4 w-full" disabled={busy || destination.trim().length < 2} onClick={run}>
-          <Icon name="spark" size={18} /> {busy ? "يبحث ويخطط..." : "خطط لي"}
+          <Icon name="spark" size={18} /> {busy ? "يبحث ويخطط..." : "خطط لي"} <PointsCost kind="travel" />
         </Button>
         {busy && (
           <ul className="mt-3 space-y-1 text-xs text-ink-500">
