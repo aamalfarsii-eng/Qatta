@@ -723,7 +723,7 @@ export const EN: Record<string, string> = {
   "حصتي في {0}": "My share in {0}",
   "إضافة: {0}": "Add: {0}",
   "المس الماء للتموج": "Touch the water", "الوصف": "Description", "الوصف أو المتجر": "Description or shop", "اضغط على شريحة الفئة لعرض التفاصيل": "Tap a colour for its category",
-  "من يدفع لمن؟": "Who pays whom?", "عليك لـ {to}": "You owe {to}", "لك عند {from}": "{from} owes you", "من {from} إلى {to}": "{from} pays {to}", "+ مصروف": "+ Expense", "القطة · أقل عدد تحويلات": "Split · fewest transfers", "التسوية داخل الحدث": "Settle in the event", "وباقي التحويلات {0}": "{0} more transfers",
+  "من يدفع لمن؟": "Who pays whom?", "اعرض الباقي ({0})": "Show the rest ({0})", "كل اللي لك": "Total owed to you", "كل اللي عليك": "Total you owe", "اعرض أقل": "Show less", "عليك لـ {to}": "You owe {to}", "لك عند {from}": "{from} owes you", "من {from} إلى {to}": "{from} pays {to}", "+ مصروف": "+ Expense", "القطة · أقل عدد تحويلات": "Split · fewest transfers", "التسوية داخل الحدث": "Settle in the event", "وباقي التحويلات {0}": "{0} more transfers",
   "إضافة مصروف إلى": "Add expense to", "مكتمل": "Done", "جارية": "In progress", "قادمة": "Next", "تجاوز": "Over", "تعديل {0}": "Edit {0}", "من الهدف": "of goal", "إقفال وتسوية الشهر": "Close the month",
   "إقفال {0}": "Close {0}",
   "يوم {0}": "Day {0}",
