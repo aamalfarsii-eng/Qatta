@@ -68,6 +68,9 @@ export interface WarrantyAlert {
   days: number;
 }
 
+/** يميز ضمان المنتج: لو تغيّر تاريخه صار تنبيهًا جديدًا */
+export const warrantyKey = (w: Pick<WarrantyAlert, "billId" | "product" | "until">) => [w.billId, w.product, w.until].join("|");
+
 /** ضمانات تنتهي خلال 30 يومًا (من أرشيف الفواتير على الجهاز) */
 export function warrantyAlerts(bills: { id: string; vendor: string; products: { name: string; until: string }[] }[], today: string): WarrantyAlert[] {
   const t = Date.parse(today);

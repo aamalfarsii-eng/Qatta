@@ -3,7 +3,8 @@
 import { useEffect, useState } from "react";
 import { listNotifications, markAllRead, markRead, notificationFocus, subscribeNotifications, timeAgo, unreadCount, type AppNotification, type TalkFocus } from "@/lib/talk";
 import { Button, Sheet, cx } from "../ui";
-import { Glyph } from "../Icon";
+import { Glyph, Icon } from "../Icon";
+import { useBellWarranties, warrantyText } from "../bills/WarrantyNotices";
 import { isFresh } from "@/lib/eventsCache";
 
 // آخر قائمة لهذا الحساب: يبقى عدد الجرس ثابتًا عند الرجوع من حدث، ولا نعيد الطلب إن وصل قبل ثوانٍ
@@ -24,11 +25,14 @@ const ICON: Record<AppNotification["kind"], string> = {
 };
 
 /** جرس الإشعارات داخل التطبيق: الإشارات والإعلانات والاقتراحات وردود الأدمن */
-export function NotificationsBell({ userId, onOpenEvent, onOpenFeedback, onOpenPoints }: { onOpenPoints?: () => void; userId: string; onOpenFeedback?: () => void; onOpenEvent: (id: string, focus?: TalkFocus) => void }) {
+export function NotificationsBell({ userId, onOpenEvent, onOpenFeedback, onOpenPoints, onOpenBills }: { onOpenBills?: () => void; onOpenPoints?: () => void; userId: string; onOpenFeedback?: () => void; onOpenEvent: (id: string, focus?: TalkFocus) => void }) {
   const [list, setList] = useState<AppNotification[]>(() => (last?.userId === userId ? last.list : []));
   const [open, setOpen] = useState(false);
   const [onlyUnread,filter]=useState(false);
   const unread = unreadCount(list);
+  const bills = useBellWarranties(userId);
+  const warranties = onOpenBills ? bills.list : [];
+  const badge = unread + (onOpenBills ? bills.fresh : 0);
 
   useEffect(() => {
     let alive = true;
@@ -59,24 +63,37 @@ export function NotificationsBell({ userId, onOpenEvent, onOpenFeedback, onOpenP
   return (
     <>
       <button
-        onClick={() => setOpen(true)}
+        onClick={() => { setOpen(true); bills.markSeen(); }}
         className="head-btn press"
-        aria-label={unread ? `الإشعارات، ${unread} جديد` : "الإشعارات"}
+        aria-label={badge ? `الإشعارات، ${badge} جديد` : "الإشعارات"}
       >
         <BellIcon />
-        {unread > 0 && <span className="bell-dot num absolute -end-1 -top-1 rounded-full bg-saffron-500 px-1 text-center text-white">{unread > 9 ? "9+" : unread}</span>}
+        {badge > 0 && <span className="bell-dot num absolute -end-1 -top-1 rounded-full bg-saffron-500 px-1 text-center text-white">{badge > 9 ? "9+" : badge}</span>}
       </button>
       <Sheet open={open} onClose={() => setOpen(false)} title="الإشعارات">
         <div className="space-y-3">
           {!!list.length&&<button className="rounded-xl bg-teal-50 p-2 text-sm font-bold text-teal-900" aria-pressed={onlyUnread} onClick={()=>filter(v=>!v)}>{onlyUnread?"عرض الكل":"غير المقروءة فقط ("+unread+")"}</button>}
           {onlyUnread&&list.length>0&&!unread&&<p>قرأت كل الإشعارات.</p>}
-          {!list.length && <p className="py-8 text-center text-sm text-ink-500">ما فيه إشعارات. لما أحد يشير لك أو يرد على ملاحظتك، يوصلك هنا.</p>}
+          {!list.length && !warranties.length && <p className="py-8 text-center text-sm text-ink-500">ما فيه إشعارات. لما أحد يشير لك أو يرد على ملاحظتك، يوصلك هنا.</p>}
           {unread > 0 && (
             <Button size="sm" variant="ghost" onClick={readAll}>
               تعليم الكل كمقروء
             </Button>
           )}
           <ul className="divide-y divide-sand-100">
+            {!onlyUnread && warranties.map((w) => (
+              <li key={"w" + w.billId + w.product + w.until}>
+                <button type="button" className="flex w-full items-start gap-3 py-3 text-start" onClick={() => { setOpen(false); onOpenBills?.(); }}>
+                  <span aria-hidden className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-saffron-100 text-sm text-saffron-800">
+                    <Icon name="receipt" size={16} />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-sm text-ink-900">{warrantyText(w.days)}</span>
+                    <span className="mt-0.5 block truncate text-xs text-ink-500">{w.product}{w.vendor ? " · " + w.vendor : ""}</span>
+                  </span>
+                </button>
+              </li>
+            ))}
             {list.filter(n=>!onlyUnread||!n.readAt).map((n) => (
               <li key={n.id}>
                 <button

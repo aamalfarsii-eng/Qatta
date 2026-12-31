@@ -63,7 +63,7 @@ export const EN: Record<string, string> = {
   "المتبقي من الميزانية": "Left in budget", "فوق الميزانية": "Over budget", "فتح": "Open", "آخر شهر": "Latest month",
   "قائمة المشاريع": "Projects list", "قائمة الأحداث": "Events list",
   "كل الأحداث": "All events", "كل المشاريع": "All projects", "كل المصاريف المشتركة": "All shared expenses",
-  "يظهر كل تنبيه في سطر الحدث أو المشروع نفسه. الإعداد محفوظ على هذا الجهاز.": "Each alert shows on its own event or project row. This setting is saved on this device.",
+  "يظهر كل تنبيه في سطر الحدث أو المشروع نفسه، وضمان الفواتير في قسم الفواتير والجرس. الإعداد محفوظ على هذا الجهاز.": "Each alert shows on its own event or project row, and bill warranties show in Bills and the bell. This setting is saved on this device.",
   "انتهى موعده": "Ended", "· شهر مقفل": "· Closed month", "الدخل المتوقع": "Expected income",
   "الأحداث": "Events", "المشاريع": "Projects", "الشهري": "Monthly", "حسابي": "Account", "إضافة جديد": "Add new",
   "أحداثك": "Your events", "مشاريعك": "Your projects",

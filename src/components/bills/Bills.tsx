@@ -10,6 +10,7 @@ import { t } from "@/lib/i18n";
 import {IconChip} from "../Icon";
 import BillReport from "./BillReport";
 import BillViewer from "./BillViewer";
+import {useAlertPrefs,WarrantyList} from "./WarrantyNotices";
 import { useMemo, useEffect, useRef, useState } from "react";
 import { SUPPORTED_CURRENCIES } from "@/types/budget";
 import { toLatinDigits } from "@/lib/phone";
@@ -231,7 +232,8 @@ export default function Bills({owner,close,openEvent,events=[],current,initialFi
   const matches=(b:Bill,i:number)=>i===0||(!b.products.length&&i===4)||b.products.some(p=>hits(p,i));
   const todayKey=localDay();
   const duplicates=useMemo(()=>duplicateGroups(rows),[rows]);
-  const alerts=draft?[]:rows.flatMap(b=>b.products.map(p=>({b,p,days:remaining(p.until,todayKey)}))).filter(a=>a.days!==null&&a.days>=0&&a.days<=30).sort((a,b)=>a.days!-b.days!);
+  const prefs=useAlertPrefs();
+  const alerts=draft||!prefs.warranty?[]:rows.flatMap(b=>b.products.map(p=>({b,p,days:remaining(p.until,todayKey)}))).filter(a=>a.days!==null&&a.days>=0&&a.days<=30).sort((a,b)=>a.days!-b.days!);
   const mineOnly=useMemo(()=>personalBills(rows,events),[rows,events]);
   const inProjects=useMemo(()=>billPlaces(rows,events,true),[rows,events]);
   const inEvents=useMemo(()=>billPlaces(rows,events,false),[rows,events]);
@@ -306,6 +308,7 @@ export default function Bills({owner,close,openEvent,events=[],current,initialFi
       {!draft?<><div className="flex items-center gap-2"><input className="min-w-0 flex-1" type="search" aria-label="بحث الفواتير" placeholder="المتجر، المنتج، الرقم، مكان الورقة…" value={q} onChange={e=>search(e.target.value)}/>
         <BarcodeScan label="ابحث بباركود المنتج" onCode={c=>search(c)} onMessage={say}/></div>
         {rows.length+placed>0&&!q&&<nav aria-label="أقسام الفواتير" className="no-scrollbar -mx-1 my-3 flex gap-2 overflow-x-auto px-1 text-sm">{sections.map(([key,name,n])=><button type="button" key={key} aria-pressed={tab===key} className={cx("bill-filter shrink-0",!n&&tab!==key&&"opacity-60")} onClick={()=>{go(key);select(0)}}>{name} <span className="bill-count num">{n}</span></button>)}</nav>}
+        {tab==="all"&&!q&&<WarrantyList max={3} rows={alerts.map(({b,p,days},i)=>({key:b.id+i,days:days!,until:p.until,name:p.name||"منتج",by:b.vendor,open:()=>open(b)}))} onMore={()=>{go("warranty");select(2)}}/>}
         {tab==="warranty"&&!q&&warranties.length>0&&<div className="my-3 grid grid-cols-2 gap-2 text-sm">{filters.slice(0,4).map((f,i)=><button type="button" key={i} aria-pressed={filter===i} className="bill-filter" onClick={()=>select(i)}>{f} <span className="bill-count num">{warranties.filter(b=>matches(b,i)).length}</span></button>)}</div>}
         {places.map(({place,bills,total})=><div key={place.id} className="my-4">
           <div className="mb-2 flex items-center justify-between gap-2"><h2 className="min-w-0 !text-lg"><span className="block truncate" translate="no">{place.name}</span></h2>

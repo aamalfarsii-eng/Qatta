@@ -29,6 +29,7 @@ import { isoLocal } from "@/lib/quickDates";
 import { finishedByItself, isFinished } from "@/lib/finished";
 import { listTabOf, openingTab, type ListTab } from "@/lib/listTabs";
 import { NotificationsBell } from "../talk/NotificationsBell";
+import { useAlertPrefs, WarrantyList } from "../bills/WarrantyNotices";
 import type { TalkFocus } from "@/lib/talkCore";
 import { FeedbackForm } from "../talk/FeedbackForm";
 import { Glyph, Icon, IconChip } from "../Icon";
@@ -43,7 +44,7 @@ import { toLatinDigits } from "@/lib/phone";
 import type { OtpAuth } from "@/lib/storage";
 import { SmsCode } from "../auth/SmsCode";
 import { smsLoginEnabled } from "@/lib/smsFlag";
-import { alertsByEvent, contractWarranties, dashboardAlerts, warrantyAlerts, WARRANTY_WINDOW_DAYS, type Alert, type ContractWarranty, type WarrantyAlert } from "@/lib/alerts";
+import { alertsByEvent, contractWarranties, dashboardAlerts, WARRANTY_WINDOW_DAYS, type Alert, type ContractWarranty } from "@/lib/alerts";
 import { Vista } from "../visual/Vista";
 import { shopLights, vistaOf } from "@/lib/vista";
 import { afterBack } from "@/lib/backStack";
@@ -332,7 +333,7 @@ export function EventsDashboard({ openBills,
               <button type="button" aria-label="فواتيري" title="فواتيري" onClick={() => leaveAccount(() => { openBills(); window.scrollTo(0, 0); })} className="head-btn press">
                 <Icon name="receipt" size={20} />
               </button>
-              {mode === "cloud" && <NotificationsBell userId={profile.id} onOpenEvent={(id, focus) => leaveAccount(() => onOpen(id, focus))} onOpenFeedback={() => goAccount("replies")} onOpenPoints={() => goAccount("points")} />}
+              {mode === "cloud" && <NotificationsBell userId={profile.id} onOpenEvent={(id, focus) => leaveAccount(() => onOpen(id, focus))} onOpenFeedback={() => goAccount("replies")} onOpenPoints={() => goAccount("points")} onOpenBills={() => leaveAccount(() => { openBills(); window.scrollTo(0, 0); })} />}
             </div>
           </div>
         </div>
@@ -495,7 +496,7 @@ export function EventsDashboard({ openBills,
           </section>
         )}
         {projects && projectsTop}
-        {showList && !loading && <WarrantyCard owner={profile.id} openBills={openBills} projects={mode === "cloud" && projects ? live : NO_PROJECTS} onOpen={onOpen} />}
+        {projects && showList && !loading && mode === "cloud" && <ContractCard owner={profile.id} projects={live} onOpen={onOpen} />}
         {mode === "local" && (
           <p className="pt-2 text-center text-xs text-ink-500">الوضع المحلي: البيانات محفوظة على هذا الجهاز فقط.</p>
         )}
@@ -1361,16 +1362,6 @@ function RenameForm({ current, onSubmit, onDone }: { current: string; onSubmit: 
   );
 }
 
-function useAlertPrefs(): AlertPrefs {
-  const [p, set] = useState<AlertPrefs>(() => readAlertPrefs());
-  useEffect(() => {
-    const on = () => set(readAlertPrefs());
-    window.addEventListener("qatta-alert-prefs", on);
-    return () => window.removeEventListener("qatta-alert-prefs", on);
-  }, []);
-  return p;
-}
-
 const demoMode = () => typeof window !== "undefined" && window.sessionStorage.getItem("qatta-demo") === "1";
 
 /** إشعارات على هذا الجهاز (Web Push): رسائل المحادثة والإشارات والإعلانات تصل والتطبيق مغلق */
@@ -1494,37 +1485,11 @@ function AlertSettings({ cloud }: { cloud: boolean }) {
           </label>
         ))}
       </Card>
-      <p className="text-xs leading-relaxed text-ink-500">يظهر كل تنبيه في سطر الحدث أو المشروع نفسه. الإعداد محفوظ على هذا الجهاز.</p>
+      <p className="text-xs leading-relaxed text-ink-500">يظهر كل تنبيه في سطر الحدث أو المشروع نفسه، وضمان الفواتير في قسم الفواتير والجرس. الإعداد محفوظ على هذا الجهاز.</p>
     </div>
   );
 }
 
-/** ضمانات قريبة الانتهاء من الفواتير المحفوظة على هذا الجهاز (لا يُنشئ قاعدتها إن لم توجد) */
-function useWarranties(owner: string): WarrantyAlert[] {
-  const [list, setList] = useState<WarrantyAlert[]>([]);
-  useEffect(() => {
-    if (!owner || typeof indexedDB === "undefined" || window.sessionStorage.getItem("qatta-demo") === "1") return;
-    let live = true;
-    void (async () => {
-      const name = "hasba-bills-v1:" + owner;
-      if (typeof indexedDB.databases === "function" && !(await indexedDB.databases()).some((d) => d.name === name)) return;
-      const bills = await import("@/lib/bills");
-      const db = await bills.openArchive(owner);
-      try {
-        const rows = await bills.list(db);
-        if (live) setList(warrantyAlerts(rows, bills.localDay()));
-      } finally {
-        db.close();
-      }
-    })().catch(() => undefined);
-    return () => {
-      live = false;
-    };
-  }, [owner]);
-  return list;
-}
-
-const NO_PROJECTS: EventSummary[] = [];
 // ضمانات العقود تتغير نادرًا: طلب واحد يكفي عشر دقائق
 let contractRows: { owner: string; at: number; rows: Parameters<typeof contractWarranties>[0] } | null = null;
 
@@ -1550,34 +1515,9 @@ function useContractWarranties(owner: string, projects: EventSummary[]): Contrac
   return contractWarranties(rows, new Set(projects.map((p) => p.id)), isoLocal(new Date()));
 }
 
-/** ضمانات قريبة الانتهاء: من الفواتير في كل الأقسام، ومن عقود المشاريع في قسم المشاريع */
-function WarrantyCard({ owner, openBills, projects, onOpen }: { owner: string; openBills: () => void; projects: EventSummary[]; onOpen: (id: string) => void }) {
+/** ضمانات عقود المشاريع القريبة، في قسم المشاريع فقط. ضمانات الفواتير مكانها قسم الفواتير والجرس */
+function ContractCard({ owner, projects, onOpen }: { owner: string; projects: EventSummary[]; onOpen: (id: string) => void }) {
   const prefs = useAlertPrefs();
-  const contracts = useContractWarranties(owner, projects);
-  const warranties = [
-    ...contracts.map((c) => ({ key: c.id, days: c.days, until: c.until, name: c.title, by: [c.contractor, projects.find((p) => p.id === c.eventId)?.name].filter(Boolean).join(" · "), open: () => onOpen(c.eventId) })),
-    ...useWarranties(owner).map((w) => ({ key: w.billId + w.product + w.until, days: w.days, until: w.until, name: w.product, by: w.vendor, open: openBills })),
-  ].filter(() => prefs.warranty).sort((a, b) => a.days - b.days);
-  if (!warranties.length) return null;
-  const wShown = warranties.slice(0, 4);
-  return (
-    <section aria-label="تنبيهات مالية" className="rounded-2xl border border-saffron-500/40 bg-saffron-100/70 p-3">
-      <h2 className="mb-1 flex items-center gap-2 text-sm font-bold text-saffron-800">
-        <Icon name="bell" size={16} /> تنبيهات ({warranties.length})
-      </h2>
-      <ul className="divide-y divide-saffron-500/20">
-        {wShown.map((w) => (
-          <li key={w.key}>
-            <button type="button" onClick={() => { w.open(); window.scrollTo(0, 0); }} className="press flex min-h-11 w-full items-center justify-between gap-3 py-2 text-start text-sm">
-              <span className="min-w-0">
-                <b className="block text-saffron-800">{w.days === 0 ? "ينتهي الضمان اليوم" : `ينتهي الضمان بعد ${w.days} ${w.days === 1 ? "يوم" : w.days <= 10 ? "أيام" : "يومًا"}`}</b>
-                <span className="block truncate text-xs text-ink-700">{w.name}{w.by ? " · " + w.by : ""}</span>
-              </span>
-              <bdi className="num shrink-0 text-xs text-ink-700">{w.until}</bdi>
-            </button>
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
+  const rows = useContractWarranties(owner, projects).map((c) => ({ key: c.id, days: c.days, until: c.until, name: c.title, by: [c.contractor, projects.find((p) => p.id === c.eventId)?.name].filter(Boolean).join(" · "), open: () => { onOpen(c.eventId); window.scrollTo(0, 0); } }));
+  return prefs.warranty ? <WarrantyList rows={rows} /> : null;
 }

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { dashboardAlerts, dueInfo } from "../src/lib/alerts.ts";
+import { dashboardAlerts, dueInfo, warrantyKey } from "../src/lib/alerts.ts";
 import { buildDemoDb } from "../src/lib/demo.ts";
 import type { EventSummary } from "../src/types/budget.ts";
 
@@ -37,4 +37,10 @@ test("warrantyAlerts lists warranties ending within 30 days", async () => {
   ];
   const out = warrantyAlerts(bills, "2026-12-17");
   assert.deepEqual(out.map((a) => [a.billId, a.product, a.days]), [["b2", "منتج", 3], ["b1", "ثلاجة", 13]]);
+});
+
+test("ضمان الفاتورة في الجرس: نفس الضمان له نفس العلامة، وتغيير تاريخه تنبيه جديد", () => {
+  const w = { billId: "B1", product: "غسالة", until: "2027-01-10" };
+  assert.equal(warrantyKey(w), warrantyKey({ ...w }));
+  assert.notEqual(warrantyKey(w), warrantyKey({ ...w, until: "2028-01-10" }));
 });
