@@ -1,15 +1,22 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { BIO_GRACE_MS, shouldRelock } from "../src/lib/biometric.ts";
+import { forgetUnlock, markUnlocked, unlockedThisRun } from "../src/lib/biometric.ts";
 
-test("لا يقفل لو ما طلع من التطبيق", () => {
-  assert.equal(shouldRelock(null, 1_000_000), false);
+const store = () => { const m = new Map<string, string>(); return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k) }; };
+
+test("التشغيل الجديد يطلب البصمة", () => {
+  assert.equal(unlockedThisRun(store()), false);
 });
 
-test("لا يقفل لو رجع قبل دقيقة", () => {
-  assert.equal(shouldRelock(1_000_000, 1_000_000 + BIO_GRACE_MS - 1), false);
+test("بعد البصمة ما يطلبها مرة ثانية في نفس التشغيل (رجوع من تطبيق ثاني أو إعادة تحميل)", () => {
+  const s = store();
+  markUnlocked(s);
+  assert.equal(unlockedThisRun(s), true);
 });
 
-test("يقفل لو رجع بعد دقيقة أو أكثر", () => {
-  assert.equal(shouldRelock(1_000_000, 1_000_000 + BIO_GRACE_MS), true);
+test("الخروج من الحساب يرجّع طلب البصمة", () => {
+  const s = store();
+  markUnlocked(s);
+  forgetUnlock(s);
+  assert.equal(unlockedThisRun(s), false);
 });

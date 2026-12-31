@@ -3,8 +3,11 @@
 // القفل طبقة على الجهاز: الحساب نفسه يبقى بجلسته، والقفل يمنع من يمسك الجوال مفتوح من فتح حسبة.
 
 export const BIO_KEY = "hasba.bioLock";
-/** كم يبقى التطبيق مفتوح بعد ما تطلع منه قبل ما يطلب البصمة مرة ثانية */
-export const BIO_GRACE_MS = 60_000;
+/**
+ * فتح التطبيق بالبصمة يبقى طول ما التطبيق شغال، حتى لو طلعت منه ورجعت أو انفتحت صفحة ثانية.
+ * sessionStorage في التطبيق يبقى مع إعادة تحميل الصفحة، وينمسح لما ينقفل التطبيق، فالبصمة تنطلب عند الفتح من جديد فقط.
+ */
+export const BIO_SESSION_KEY = "hasba.bioOpen";
 /** رابط آخر نسخة أندرويد (تُبنى تلقائياً من GitHub) */
 export const ANDROID_APK_URL = "https://github.com/aamalfarsii-eng/qatta/releases/download/android/hisba.apk";
 export const BIO_CHANGED_EVENT = "hasba:biolock";
@@ -108,10 +111,20 @@ export async function verifyBio(reason = "افتح حسبة"): Promise<boolean> 
   }
 }
 
-/** هل يلزم القفل لما يرجع المستخدم للتطبيق؟ */
-export function shouldRelock(hiddenAt: number | null, now: number, grace = BIO_GRACE_MS): boolean {
-  return hiddenAt != null && now - hiddenAt >= grace;
+type SessionStore = Pick<Storage, "getItem" | "setItem" | "removeItem">;
+const session = (): SessionStore | null => { try { return typeof window === "undefined" ? null : window.sessionStorage; } catch { return null; } };
+
+/** هل انفتح التطبيق بالبصمة في هذا التشغيل؟ */
+export function unlockedThisRun(store: Pick<Storage, "getItem"> | null = session()): boolean {
+  try { return store?.getItem(BIO_SESSION_KEY) === "1"; } catch { return false; }
+}
+export function markUnlocked(store: SessionStore | null = session()): void {
+  try { store?.setItem(BIO_SESSION_KEY, "1"); } catch { /* التخزين ممنوع */ }
+}
+/** الخروج من الحساب: الفتح الجاي يطلب البصمة */
+export function forgetUnlock(store: SessionStore | null = session()): void {
+  try { store?.removeItem(BIO_SESSION_KEY); } catch { /* التخزين ممنوع */ }
 }
 
 /** يخفي الصفحة قبل أول رسم لو القفل مفعّل، عشان ما يبان شي قبل البصمة */
-export const BIO_BOOT = `(function(){try{var c=window.Capacitor;if(c&&c.isNativePlatform&&c.isNativePlatform()&&localStorage.getItem("${BIO_KEY}")==="1")document.documentElement.classList.add("bio-locked");}catch(e){}})();`;
+export const BIO_BOOT = `(function(){try{var c=window.Capacitor;if(c&&c.isNativePlatform&&c.isNativePlatform()&&localStorage.getItem("${BIO_KEY}")==="1"&&sessionStorage.getItem("${BIO_SESSION_KEY}")!=="1")document.documentElement.classList.add("bio-locked");}catch(e){}})();`;
