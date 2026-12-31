@@ -20,9 +20,9 @@ export type AppManifest = {
 };
 
 const ICONS: Icon[] = [
-  { src: "/icon-192.png?v=5", sizes: "192x192", type: "image/png", purpose: "any" },
-  { src: "/icon-512.png?v=5", sizes: "512x512", type: "image/png", purpose: "any" },
-  { src: "/icon-512.png?v=5", sizes: "512x512", type: "image/png", purpose: "maskable" },
+  { src: "/icon-192.png?v=6", sizes: "192x192", type: "image/png", purpose: "any" },
+  { src: "/icon-512.png?v=6", sizes: "512x512", type: "image/png", purpose: "any" },
+  { src: "/icon-512.png?v=6", sizes: "512x512", type: "image/png", purpose: "maskable" },
 ];
 
 export const MANIFEST_EN_PATH = "/manifest-en.webmanifest";

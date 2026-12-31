@@ -34,7 +34,7 @@ export function QrCode({ text, size = 248 }: { text: string; size?: number }) {
       {finder(0, n - 7, "b")}
       {finder(n - 7, 0, "c")}
       <rect x={lo + pad - 0.3} y={lo + pad - 0.3} width={logo + 0.6} height={logo + 0.6} rx={logo * 0.28} fill="#fff" />
-      <image href="/icon-192.png" x={lo + pad + 0.4} y={lo + pad + 0.4} width={logo - 0.8} height={logo - 0.8} />
+      <image href="/icon-192.png?v=6" x={lo + pad + 0.4} y={lo + pad + 0.4} width={logo - 0.8} height={logo - 0.8} />
     </svg>
   );
 }
