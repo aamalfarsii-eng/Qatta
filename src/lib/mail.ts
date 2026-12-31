@@ -18,6 +18,20 @@ export const keyShape = (raw: string | undefined) => `length=${raw?.length ?? 0}
 
 export type MailPurpose = "add" | "reset";
 
+const esc = (v: string) => v.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
+/** رد صاحب التطبيق على ملاحظة مستخدم. النصان كتبهما أشخاص، فيُهرَّبان قبل وضعهما في HTML */
+export function replyMail(body: string, reply: string, appUrl: string): { subject: string; text: string; html: string } {
+  const quote = body.length > 500 ? body.slice(0, 500) + "…" : body;
+  const link = `${appUrl}/?open=feedback`;
+  const box = (v: string, style: string) => `<div dir="auto" style="white-space:pre-wrap;${style}">${esc(v)}</div>`;
+  return {
+    subject: "رد على ملاحظتك في حسبة · Reply to your Hasba feedback",
+    text: ["وصلك رد على ملاحظتك في حسبة:", "", reply, "", "ملاحظتك:", quote, "", `افتح حسبة: ${link}`].join("\n"),
+    html: `<div dir="rtl" style="font-family:Tahoma,Arial,sans-serif;font-size:16px;line-height:1.7;color:#14213d;max-width:480px;margin:auto;padding:16px"><p>وصلك رد على ملاحظتك في حسبة:</p>${box(reply, "background:#f4f1ea;border-radius:12px;padding:12px 16px")}<p style="color:#5b6472;margin:20px 0 4px">ملاحظتك:</p>${box(quote, "color:#5b6472")}<p style="margin-top:24px"><a href="${esc(link)}">افتح حسبة · Open Hasba</a></p></div>`,
+  };
+}
+
 /** الرسالة بالعربية ثم الإنجليزية: لا نعرف لغة المستلم وقت الإرسال */
 export function codeMail(code: string, purpose: MailPurpose): { subject: string; text: string; html: string } {
   const ar = purpose === "reset"

@@ -21,6 +21,9 @@ export function pushTarget(url: string): { event: string; talk?: TalkView } | nu
   return talk === "chat" || talk === "ideas" || talk === "dm" || talk === "people" || talk === "remind" ? { event, talk } : { event };
 }
 
+/** إشعار الرد على ملاحظة: يفتح ملاحظات المستخدم والردود عليها */
+export const opensFeedback = (url: string) => new URL(url, "https://x.invalid").searchParams.get("open") === "feedback";
+
 /** خوادم إشعارات المتصفحات المعروفة فقط: العنوان يأتي من جهاز المستخدم، فلا نرسل طلبًا لأي مكان آخر */
 const PUSH_HOSTS = [".googleapis.com", ".google.com", ".push.apple.com", ".notify.windows.com", ".mozilla.com"];
 export function pushEndpointOk(endpoint: string): boolean {
@@ -35,7 +38,7 @@ export function pushMessage(job: PushJob, lang: string) {
   const title = (lang === "en" ? EN_KIND[job.kind] ?? "Hisba" : job.title || "حسبة").slice(0, 120);
   const body = (lang === "en" ? [job.title, job.body].filter(Boolean).join(" · ") : job.body).slice(0, 240);
   const talk = TALK[job.kind];
-  return { title, body, url: job.event_id ? `/?event=${job.event_id}${talk ? "&talk=" + talk : ""}` : "/", tag: job.event_id ?? job.kind };
+  return { title, body, url: job.event_id ? `/?event=${job.event_id}${talk ? "&talk=" + talk : ""}` : job.kind === "feedback_status" ? "/?open=feedback" : "/", tag: job.event_id ?? job.kind };
 }
 
 /** مفتاح VAPID العام بصيغة base64url إلى بايتات */

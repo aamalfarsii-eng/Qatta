@@ -13,6 +13,7 @@ test("نص الإشعار: العربي كما هو، والإنجليزي بع�
   assert.equal(en.title, "New message"); assert.equal(en.body, "أحمد في رحلة أبها · وصلت الفاتورة");
   assert.equal(pushMessage({ ...job, event_id: null, body: "x".repeat(400) }, "ar").body.length, 240);
   assert.equal(pushMessage({ ...job, event_id: null }, "ar").url, "/");
+  assert.equal(pushMessage({ ...job, kind: "feedback_status", event_id: null }, "ar").url, "/?open=feedback");
 });
 
 test("مفتاح VAPID العام يتحول لبايتات، والطلب المشفّر يُبنى بمفاتيح حقيقية", () => {

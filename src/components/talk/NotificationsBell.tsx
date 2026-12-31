@@ -23,7 +23,7 @@ const ICON: Record<AppNotification["kind"], string> = {
 };
 
 /** جرس الإشعارات داخل التطبيق: الإشارات والإعلانات والاقتراحات وردود الأدمن */
-export function NotificationsBell({ userId, onOpenEvent }: { userId: string; onOpenEvent: (id: string, focus?: TalkFocus) => void }) {
+export function NotificationsBell({ userId, onOpenEvent, onOpenFeedback }: { userId: string; onOpenFeedback?: () => void; onOpenEvent: (id: string, focus?: TalkFocus) => void }) {
   const [list, setList] = useState<AppNotification[]>(() => (last?.userId === userId ? last.list : []));
   const [open, setOpen] = useState(false);
   const [onlyUnread,filter]=useState(false);
@@ -69,7 +69,7 @@ export function NotificationsBell({ userId, onOpenEvent }: { userId: string; onO
         <div className="space-y-3">
           {!!list.length&&<button className="rounded-xl bg-teal-50 p-2 text-sm font-bold text-teal-900" aria-pressed={onlyUnread} onClick={()=>filter(v=>!v)}>{onlyUnread?"عرض الكل":"غير المقروءة فقط ("+unread+")"}</button>}
           {onlyUnread&&list.length>0&&!unread&&<p>قرأت كل الإشعارات.</p>}
-          {!list.length && <p className="py-8 text-center text-sm text-ink-500">ما فيه إشعارات. لما أحد يشير لك أو يرد على اقتراحك، يوصلك هنا.</p>}
+          {!list.length && <p className="py-8 text-center text-sm text-ink-500">ما فيه إشعارات. لما أحد يشير لك أو يرد على ملاحظتك، يوصلك هنا.</p>}
           {unread > 0 && (
             <Button size="sm" variant="ghost" onClick={readAll}>
               تعليم الكل كمقروء
@@ -88,6 +88,9 @@ export function NotificationsBell({ userId, onOpenEvent }: { userId: string; onO
                     if (n.eventId) {
                       setOpen(false);
                       onOpenEvent(n.eventId, notificationFocus(n) ?? undefined);
+                    } else if (n.kind === "feedback_status" && onOpenFeedback) {
+                      setOpen(false);
+                      onOpenFeedback();
                     }
                   }}
                 >
