@@ -69,7 +69,7 @@ function nearStages(all: Stage[]): Stage[] {
  * مشهد العنصر المختار أعلى القسم، ويتغير كلما اخترت غيره من القائمة: صورة بعرض الشاشة تقول نوعه وحاله
  * (components/visual/Vista)، والرقم وما تحته في جهتها الهادئة.
  */
-export function Scene({ of, vista, icon, name, note, label, value, over = false, onOpen, openLabel = "افتح", onPrev, onNext, progress, stages = [], bar, foot }: {
+export function Scene({ of, vista, icon, name, note, label, value, over = false, onOpen, openLabel, onPrev, onNext, progress, stages = [], bar, foot }: {
   /** معرّف العنصر المعروض */
   of: string;
   vista: ReactNode;
@@ -81,6 +81,7 @@ export function Scene({ of, vista, icon, name, note, label, value, over = false,
   value: string;
   over?: boolean;
   onOpen?: () => void;
+  /** زر مكتوب بدل فتح المشهد كله بضغطة */
   openLabel?: string;
   onPrev?: () => void;
   onNext?: () => void;
@@ -93,14 +94,17 @@ export function Scene({ of, vista, icon, name, note, label, value, over = false,
   foot?: ReactNode;
 }) {
   const swipe = useSwipe({ onPrev, onNext });
+  // الضغطة على أي مكان في المشهد تفتح العنصر
+  const tap = !!onOpen && !openLabel;
   return (
     <section className="scene" data-over={over || undefined} {...swipe}>
       {vista}
+      {tap && <button type="button" onClick={onOpen} className="scene-hit"><span className="sr-only">فتح {name}</span></button>}
       {bar && <div className="scene-bar">{bar}</div>}
       {name && (
         <div className="scene-bar">
-          <p className="scene-name">{icon}<b className="min-w-0 truncate" translate="no">{name}</b>{note && <span className="scene-note truncate"><span aria-hidden>· </span>{note}</span>}</p>
-          {onOpen && <button type="button" onClick={onOpen} className="scene-open press">{openLabel} <Chevron to="end" size={16} /></button>}
+          <p className="scene-name">{icon}<b className="min-w-0 truncate" translate="no">{name}</b>{note && <span className="scene-note truncate"><span aria-hidden>· </span>{note}</span>}{tap && <Chevron to="end" size={15} />}</p>
+          {onOpen && openLabel && <button type="button" onClick={onOpen} className="scene-open press">{openLabel} <Chevron to="end" size={16} /></button>}
         </div>
       )}
       <div key={of} className="scene-plan">

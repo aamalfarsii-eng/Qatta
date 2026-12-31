@@ -42,7 +42,7 @@ import { SmsCode } from "../auth/SmsCode";
 import { smsLoginEnabled } from "@/lib/smsFlag";
 import { alertsByEvent, contractWarranties, dashboardAlerts, warrantyAlerts, WARRANTY_WINDOW_DAYS, type Alert, type ContractWarranty, type WarrantyAlert } from "@/lib/alerts";
 import { Vista } from "../visual/Vista";
-import { vistaOf } from "./EventItem";
+import { shopLights, vistaOf } from "@/lib/vista";
 import { afterBack } from "@/lib/backStack";
 import { useBackStep } from "@/lib/useBackStep";
 import { isFresh } from "@/lib/eventsCache";
@@ -278,7 +278,7 @@ export function EventsDashboard({ openBills,
   const scene = showList && !failed && (loading || visibleEvents.length > 0) && (
     face
       ? <EventScene e={cur!} face={face} details={details} today={today} onOpen={() => openOne(cur!.id)} onStep={pool.length > 1 ? step : undefined} />
-      : <Scene of="none" vista={<Vista kind={projects ? "build" : shared ? "month" : "trip"} />} name={loading ? undefined : TAB_EMPTY[listKind][tab].title} label={projects && tab === "second" ? "صافي هذا الشهر" : "المتبقي من الميزانية"} value={loading ? "…" : "—"} />
+      : <Scene of="none" vista={<Vista kind={projects ? "build" : shared ? "flat" : "trip"} />} name={loading ? undefined : TAB_EMPTY[listKind][tab].title} label={projects && tab === "second" ? "صافي هذا الشهر" : "المتبقي من الميزانية"} value={loading ? "…" : "—"} />
   );
   const tiles = face?.tiles ?? (projects && tab === "second" ? RUN_TILES : FOCUS_TILES).map((label) => ({ label, value: loading ? "…" : "—" }));
   // دفعات عناصر التبويب الظاهر وحده بمواعيدها، الأقرب أولًا
@@ -629,11 +629,6 @@ function sceneFace(e: EventSummary): SceneFace {
   };
 }
 
-const monthNow = () => {
-  const d = new Date();
-  return { days: new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate(), today: d.getDate() };
-};
-
 /** المشهد أعلى القسم: مشهد نوع الحدث أو مبنى المشروع للعنصر المختار */
 function EventScene({ e, face, details, today, onOpen, onStep }: { e: EventSummary; face: SceneFace; details: Details; today: string; onOpen: () => void; onStep?: (by: number) => void }) {
   const st = e.projectStats;
@@ -650,18 +645,15 @@ function EventScene({ e, face, details, today, onOpen, onStep }: { e: EventSumma
   const mine = bundle?.event.id === e.id ? bundle : null;
   const project = e.type === "project";
   const stages = mine && project && !run ? stagesOf(mine) : [];
-  // مشروع قائم بلا مراحل بناء اكتمل بناؤه، فمبناه جاهز ومضيء ولا نسبة تُكتب
-  const built = !!run && (!mine || (!mine.event.phases?.length && !mine.tasks?.length));
-  const done = built ? 100 : (st?.progress ?? 100);
   return (
     <Scene
       of={e.id} name={e.name} icon={<Glyph e={EVENT_TYPE_ICONS[e.type]} size={17} />}
       note={project ? null : e.type === "monthly" ? "آخر شهر" : (dateRange(e.startDate, e.endDate, today) ?? EVENT_TYPE_LABELS[e.type])}
       label={label} value={value} over={over}
-      vista={project ? <Vista kind="build" progress={done} /> : <Vista kind={vistaOf(e.type)} left={over ? 0 : 1 - pct / 100} {...(e.type === "monthly" ? monthNow() : {})} />}
+      vista={<Vista kind={vistaOf(e.type, !!run)} progress={st?.progress ?? 0} left={run ? shopLights(run.income, run.expenses) : over ? 0 : 1 - pct / 100} />}
       foot={!project && e.plannedTotal > 0 && <p className="mt-0.5 text-xs text-white/75">{caption}</p>}
       onOpen={onOpen} onPrev={onStep && (() => onStep(-1))} onNext={onStep && (() => onStep(1))}
-      progress={project && !built ? done : undefined} stages={stages}
+      progress={project && !run ? st?.progress : undefined} stages={stages}
     />
   );
 }

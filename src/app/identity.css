@@ -111,6 +111,10 @@
 .hero-main { isolation: isolate; }
 .scene { position: relative; color: #fff; touch-action: pan-y; }
 .scene > :not(.vista) { position: relative; z-index: 1; }
+.scene > .scene-hit { position: absolute; inset: 0; border-radius: 0 0 32px 32px; }
+.scene > .scene-hit ~ * { pointer-events: none; }
+.scene > .scene-hit ~ * :is(button, a) { pointer-events: auto; }
+.scene > .scene-hit:focus-visible { outline: 2px solid var(--nav-glow); outline-offset: -4px; }
 .scene-bar { position: relative; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 6px 16px 0; }
 .scene-name { display: flex; min-width: 0; min-height: 42px; align-items: center; gap: 0.4rem; padding-inline: 0.95rem; border-radius: 999px; font-size: 0.875rem; color: rgb(255 255 255 / 0.72); background: rgb(255 255 255 / 0.07); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.11); }
 .scene-name b { font-weight: 600; color: #fff; }
@@ -170,7 +174,7 @@
 .ev-sum { flex: none; font-weight: 600; letter-spacing: -0.01em; line-height: 1.6; color: var(--color-ink-900); }
 .ev-more { padding: 0 1rem 0.45rem; animation: ev-open 360ms var(--glide); }
 @keyframes ev-open { from { opacity: 0; transform: translateY(-8px); } }
-.ev-foot { display: flex; min-height: 50px; align-items: center; gap: 0.5rem; margin-top: 0.35rem; padding-top: 0.35rem; border-top: 1px solid color-mix(in srgb, var(--color-ink-900) 9%, transparent); }
+.ev-foot { display: flex; justify-content: flex-end; min-height: 50px; align-items: center; gap: 0.5rem; margin-top: 0.35rem; padding-top: 0.35rem; border-top: 1px solid color-mix(in srgb, var(--color-ink-900) 9%, transparent); }
 .ev-act { display: inline-flex; min-width: 0; min-height: 42px; flex: 1; align-items: center; justify-content: center; gap: 0.35rem; padding-inline: 0.5rem; border-radius: 999px; font-size: 0.8125rem; font-weight: 600; white-space: nowrap; color: var(--color-ink-900); background: color-mix(in srgb, var(--color-ink-900) 6%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-ink-900) 11%, transparent); }
 .ev-stages { padding-block: 0.5rem 0.4rem; border-top: 1px solid color-mix(in srgb, var(--color-ink-900) 9%, transparent); animation: ev-open 360ms var(--glide); }
 .ev-stages .stage-step { min-height: 30px; color: var(--color-ink-500); }
@@ -208,15 +212,27 @@
 .month-close { position: relative; min-height: 34px; padding-inline: 0.9rem; border-radius: 999px; font-size: 0.75rem; font-weight: 600; white-space: nowrap; color: color-mix(in srgb, var(--nav-glow) 85%, #fff); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--nav-glow) 50%, transparent); }
 .month-close::after { content: ""; position: absolute; inset: -5px 0; }
 /* ---------- مشاهد الأقسام ---------- */
-/* تبدأ من أعلى الرأس خلف الشعار، والصورة عند آخر السطر وتذوب في جهة الأرقام */
-.vista { position: absolute; z-index: -1; inset: -70px 0 0; overflow: hidden; border-radius: 0 0 32px 32px; pointer-events: none; }
-.vista::after { content: ""; position: absolute; inset: 0; background: radial-gradient(75% 62% at 92% 66%, rgb(9 11 16 / 0.62), transparent), linear-gradient(0deg, rgb(9 11 16 / 0.5), transparent 26%); }
+/* تبدأ من أعلى الرأس خلف الشعار، وأرضها تنزل خلف المربعات وتذوب في الصفحة بلا حد.
+   الصورة عند آخر السطر وتذوب أيضًا في جهة الأرقام */
+.vista { position: absolute; z-index: -1; inset: -70px 0 0; overflow: hidden; border-radius: 0 0 32px 32px; pointer-events: none; --drop: 63px; }
+.vista::after { content: ""; position: absolute; inset: 0; background: radial-gradient(75% 52% at 92% 56%, rgb(9 11 16 / 0.6), transparent); }
 [dir="ltr"] .vista::after { transform: scaleX(-1); }
-.vista-art { position: absolute; bottom: 0; left: 0; width: min(100%, 480px); aspect-ratio: 1050 / 672; -webkit-mask: linear-gradient(90deg, #000 74%, transparent), linear-gradient(transparent 6%, #000 24%); -webkit-mask-composite: source-in; mask: linear-gradient(90deg, #000 74%, transparent), linear-gradient(transparent 6%, #000 24%); mask-composite: intersect; }
+.vista-art { position: absolute; bottom: calc(var(--drop) * -1 - var(--low, 0px)); left: 0; width: min(100%, 480px); aspect-ratio: 1050 / 842; --side: linear-gradient(90deg, #000 74%, transparent); --sky: linear-gradient(#000, #000); -webkit-mask: var(--side), var(--sky); -webkit-mask-composite: source-in; mask: var(--side), var(--sky); mask-composite: intersect; }
 [dir="ltr"] .vista-art { left: auto; right: 0; transform: scaleX(-1); }
-.is-build .vista-art, .is-month .vista-art, .is-party .vista-art { -webkit-mask-image: linear-gradient(90deg, #000 74%, transparent), linear-gradient(#000, #000); mask-image: linear-gradient(90deg, #000 74%, transparent), linear-gradient(#000, #000); }
-.is-build .vista-art { bottom: -22px; }
-.is-month .vista-art { bottom: -10px; }
+.is-trip .vista-art { --sky: linear-gradient(transparent 5%, #000 19%); }
+.is-build { --low: 22px; }
+.is-month { --low: 10px; }
+[data-theme="obsidian"] .vista { bottom: -63px; --drop: 0px; border-radius: 0; -webkit-mask-image: linear-gradient(#000 calc(100% - 125px), transparent calc(100% - 6px)); mask-image: linear-gradient(#000 calc(100% - 125px), transparent calc(100% - 6px)); }
+/* داخل الحدث والمشروع: نفس المشهد خلف العنوان، والأرقام لوح زجاج تحته */
+.in-scene { position: relative; isolation: isolate; }
+.head-vista { position: absolute; inset: 0 0 auto; height: calc(264px + env(safe-area-inset-top)); z-index: -1; }
+.head-vista .vista { top: 0; }
+.head-vista .vista::after { background: radial-gradient(82% 40% at 78% 16%, rgb(9 11 16 / 0.72) 40%, transparent); }
+.in-scene > header.event-head { background: none !important; padding-bottom: 86px; }
+.bar-glass:not(.is-away) { margin-inline: 1rem; border-radius: 22px; background: rgb(18 20 27 / 0.66) !important; -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.1); }
+.bar-glass.is-away { border-radius: 0 0 24px 24px; box-shadow: 0 14px 30px -22px rgb(0 0 0 / 0.6), inset 0 -1px 0 color-mix(in srgb, var(--gold, #e5a95c) 35%, transparent); }
+html:not([data-theme="obsidian"]) .bar-glass:not(.is-away) { background: color-mix(in srgb, var(--hero-2) 94%, transparent) !important; }
+html:not([data-theme="obsidian"]) .head-vista { background: var(--hero-2); border-radius: 0 0 32px 32px; }
 .vista-img { position: absolute; inset: 0; width: 100%; height: 100%; animation: vista-in 700ms ease both; }
 @keyframes vista-in { from { opacity: 0; } }
 .vista-lit { animation: vista-in 900ms 250ms ease both, vista-glow 4.5s 1200ms ease-in-out infinite alternate; }

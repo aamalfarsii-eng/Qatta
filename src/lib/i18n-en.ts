@@ -2,9 +2,6 @@
 // نص ما له ترجمة هنا يبقى عربيًا، فالإضافة تدريجية وآمنة.
 
 export const EN: Record<string, string> = {
-  "افتح المشروع": "Open project",
-  "افتح المصروف": "Open expense",
-  "افتح الحدث": "Open event",
   "أكثر صرف": "Most spent",
   "أكبر بند": "Biggest item",
   "دفعات قادمة": "Upcoming payments",

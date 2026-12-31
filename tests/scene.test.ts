@@ -5,8 +5,7 @@ import { upcomingPays } from "../src/lib/alerts.ts";
 import { dateRange } from "../src/lib/dateRange.ts";
 import { buildDemoDb } from "../src/lib/demo.ts";
 import { monthAhead, monthTotals, newLine } from "../src/lib/plan.ts";
-import { buildStage, lampsLeft } from "../src/lib/vista.ts";
-import { headLevel } from "../src/lib/water.ts";
+import { buildStage, lampsLeft, shopLights, vistaOf } from "../src/lib/vista.ts";
 import { DEFAULT_SETTINGS, type PlanBundle } from "../src/types/plan.ts";
 
 const demo = (type: string) => Object.values(buildDemoDb().bundles).find((b) => b.event.type === type)!;
@@ -58,10 +57,16 @@ test("مبنى المشروع يرتفع مع الإنجاز، ولا يكتمل
   assert.deepEqual([0, 5, 20, 44, 60, 99, 100].map(buildStage), [0, 1, 2, 3, 4, 5, 6]);
 });
 
-test("موج رأس الحدث يبقى تحت الأرقام", () => {
-  for (const p of [-10, 0, 50, 100, 500, NaN]) assert.ok(headLevel(p) >= 0.1 && headLevel(p) <= 0.36);
-  assert.ok(headLevel(80) < headLevel(20));
-  assert.ok(headLevel(100, true) >= 0.1);
+test("المحل الرابح منوّر والخسران منطفئ، ولكل نوع مشهده", () => {
+  assert.equal(shopLights(0, 0), 1);
+  assert.equal(shopLights(100, 100), 0.5);
+  assert.equal(shopLights(100, 50), 0.75);
+  assert.equal(shopLights(100, 101), 0);
+  assert.equal(shopLights(0, 10), 0);
+  assert.equal(vistaOf("project"), "build");
+  assert.equal(vistaOf("project", true), "shop");
+  assert.equal(vistaOf("monthly"), "flat");
+  assert.equal(vistaOf("trip"), "trip");
 });
 
 test("المبلغ الأطول يأخذ عرضًا أكبر فيصغر خطه", () => {
