@@ -102,7 +102,7 @@ const Tower = ({ progress }: { progress: number }) => (
  * سطر في القائمة. الضغط يعرضه في المشهد ويفتح تفاصيله هنا في مكانه: فئات مصروفه، وخياراته، وظهره «من يدفع لمن؟»
  * إن بقي تحويل. والضغط على المختار يفتحه. الأرقام من نفس حسابات صفحة الحدث.
  */
-export function EventItem({ e, at, face, tone, on, me, details, onPick, onOpen, onBills, onMore, onDelete }: {
+export function EventItem({ e, at, face, tone, on, first, me, details, onPick, onOpen, onBills, onMore, onDelete }: {
   e: EventSummary;
   at: number;
   face: RowFace;
@@ -110,6 +110,8 @@ export function EventItem({ e, at, face, tone, on, me, details, onPick, onOpen, 
   tone: string;
   /** هو المعروض في المشهد */
   on: boolean;
+  /** طلع أول القائمة باللف في المشهد */
+  first?: boolean;
   me: Profile;
   details?: Details;
   onPick: () => void;
@@ -148,7 +150,7 @@ export function EventItem({ e, at, face, tone, on, me, details, onPick, onOpen, 
     </div>
   );
   return (
-    <li className="ev rise" data-ev={e.id} data-on={on || undefined} aria-current={on ? "true" : undefined} data-back={back || undefined} style={{ "--tone": face.over ? "var(--color-over-600)" : face.done ? "var(--color-save-600)" : tone, "--d": `${Math.min(at, 8) * 40}ms` } as CSSProperties}>
+    <li className="ev rise" data-ev={e.id} data-on={on || undefined} data-first={first || undefined} aria-current={on ? "true" : undefined} data-back={back || undefined} style={{ "--tone": face.over ? "var(--color-over-600)" : face.done ? "var(--color-save-600)" : tone, "--d": `${Math.min(at, 8) * 40}ms` } as CSSProperties}>
       <article className="ev-face" inert={back}>
         {line}
         {on && (
@@ -229,9 +231,17 @@ function Pays({ bundle, me }: { bundle: EventBundle; me: Profile }) {
   const all = computeTransfers(bundle)
     .map((m) => ({ ...m, side: mine.includes(m.fromParticipantId) ? "out" : mine.includes(m.toParticipantId) ? "in" : null }))
     .sort((a, b) => Number(!!b.side) - Number(!!a.side));
-  const shown = all.slice(0, all.length > ROWS ? ROWS - 1 : ROWS);
+  const [open, setOpen] = useState(false);
+  const shown = open ? all : all.slice(0, all.length > ROWS ? ROWS - 1 : ROWS);
+  // ما لك وما عليك في هذا الحدث كله، ولو كان بعضه في التحويلات المطوية
+  const total = (side: "in" | "out") => all.filter((m) => m.side === side).reduce((n, m) => n + m.amount, 0);
+  const mineAll = all.filter((m) => m.side).length > 1 && (["in", "out"] as const).filter((side) => total(side) > 0);
   if (!all.length) return <p className="py-6 text-center text-sm font-semibold text-save-600">الحساب متسوّي، ولا تحويل باقٍ.</p>;
   return (
+    <>
+    {mineAll && mineAll.map((side) => (
+      <p key={side} className="mt-1.5 flex justify-between gap-2 text-sm font-semibold"><span>{side === "in" ? "كل اللي لك" : "كل اللي عليك"}</span><b className={cx("num", side === "in" ? "text-save-600" : "text-over-600")}>{formatMoney(total(side), cur)}</b></p>
+    ))}
     <ul aria-label="من يدفع لمن؟" className="mt-2 space-y-1.5">
       {shown.map((m, i) => (
         <li key={i} className="deck-pay" data-side={m.side ?? undefined}>
@@ -241,7 +251,10 @@ function Pays({ bundle, me }: { bundle: EventBundle; me: Profile }) {
           <b className="num shrink-0">{formatMoney(m.amount, cur)}</b>
         </li>
       ))}
-      {all.length > shown.length && <li className="text-center text-xs text-ink-500">{`وباقي التحويلات ${all.length - shown.length}`}</li>}
     </ul>
+    {all.length > ROWS && (
+      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="ev-act press mt-2 w-full">{open ? "اعرض أقل" : `اعرض الباقي (${all.length - shown.length})`}</button>
+    )}
+    </>
   );
 }

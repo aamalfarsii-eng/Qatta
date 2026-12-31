@@ -195,7 +195,14 @@ export function EventsDashboard({ openBills,
     lastFocus[listKind] = id;
     setPicked((x) => ({ ...x, [listKind]: id }));
   };
-  const step = (by: number) => pick(pool[(at + by + pool.length) % pool.length].id);
+  // اللف في المشهد يطلّع بطاقة المختار أول القائمة. والاختيار من القائمة نفسها لا يغيّر ترتيبها
+  const [lifted, setLifted] = useState<Partial<Record<NewKind, string>>>({});
+  const step = (by: number) => {
+    const { id } = pool[(at + by + pool.length) % pool.length];
+    tops.current = new Map(rows().map((li) => [li, li.offsetTop]));
+    setLifted((x) => ({ ...x, [listKind]: id }));
+    pick(id);
+  };
   // الحذف من القائمة مباشرة، لصاحب الحدث فقط وبعد التأكيد
   const askDelete = async (e: EventSummary) => {
     if (await ask(`حذف «${e.name}» نهائياً؟ تُحذف كل بنوده ومشاركيه وتسوياته، ولا يمكن إرجاعه.`)) onDeleteEvent?.(e.id);
@@ -218,7 +225,19 @@ export function EventsDashboard({ openBills,
   // المختار من القائمة يبقى تحت الإصبع ويتفتح في مكانه (يتغير المشهد أعلى الصفحة دون أن نصعد إليه)، والضغط عليه ثانية يفتحه
   const listRef = useRef<HTMLElement>(null);
   const tapped = useRef<{ id: string; top: number } | null>(null);
-  const rowEl = (id: string) => [...(listRef.current?.querySelectorAll<HTMLElement>(".ev") ?? [])].find((li) => li.dataset.ev === id);
+  const rows = () => [...(listRef.current?.querySelectorAll<HTMLElement>(".ev") ?? [])];
+  const rowEl = (id: string) => rows().find((li) => li.dataset.ev === id);
+  // السطور تنزلق إلى أماكنها الجديدة بعد اللف
+  const tops = useRef<Map<HTMLElement, number> | null>(null);
+  useLayoutEffect(() => {
+    const was = tops.current;
+    tops.current = null;
+    if (!was || reducedMotion()) return;
+    rows().forEach((li) => {
+      const by = (was.get(li) ?? li.offsetTop) - li.offsetTop;
+      if (Math.abs(by) > 2) li.animate([{ transform: `translateY(${by}px)` }, { transform: "none" }], { duration: 460, easing: "cubic-bezier(0.3, 0.9, 0.3, 1)" });
+    });
+  }, [cur?.id]);
   const show = (e: EventSummary) => {
     const li = rowEl(e.id);
     tapped.current = li ? { id: e.id, top: li.getBoundingClientRect().top } : null;
@@ -238,7 +257,7 @@ export function EventsDashboard({ openBills,
   const details = useDetails(showList && !loading ? cur : null, loadBundle);
   const rowOf = (e: EventSummary, i: number) => (
     <EventItem
-      key={e.id} e={e} at={i} on={e.id === cur?.id} me={profile} details={details} tone={SPINE[e.type]} face={rowFace(e, today, flags.get(e.id))}
+      key={e.id} e={e} at={i} on={e.id === cur?.id} first={e.id === lifted[listKind]} me={profile} details={details} tone={SPINE[e.type]} face={rowFace(e, today, flags.get(e.id))}
       onPick={() => show(e)} onOpen={() => openOne(e.id)}
       onBills={projects && openProjectBills && !e.projectStats?.restricted ? () => { pick(e.id); openProjectBills(e.id); window.scrollTo(0, 0); } : undefined}
       {...toolsOf(e)}
