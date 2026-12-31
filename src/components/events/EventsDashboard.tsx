@@ -1,5 +1,5 @@
 "use client";
-import { creationKind } from "@/lib/points";
+import { claimGift, creationKind, loadPoints } from "@/lib/points";
 import { usePoints } from "@/lib/usePoints";
 import { PointsCost, PointsLeft, PointsPanel } from "../points/Points";
 import { ask, tell, askText } from "@/lib/dialog";
@@ -386,7 +386,7 @@ export function EventsDashboard({ openBills,
                 <button type="button" aria-label="رجوع لحسابي" onClick={() => goAccount("menu")} className="month-step press"><Chevron to="start" /></button>
                 <h2 className="text-lg font-bold text-ink-900">{ACCOUNT_TITLES[account]}</h2>
               </div>
-              {account === "points" && <PointsPanel />}
+              {account === "points" && <PointsPanel onPick={goAccount} />}
               {account === "alerts" && <AlertSettings cloud={mode === "cloud"} />}
               {account === "insights" && <InsightsPanel profile={profile} cloud={mode === "cloud"} events={events} loadBundle={loadBundle ?? ((id) => getStorage().getBundle(id))} />}
               {account !== "alerts" && account !== "insights" && (
@@ -1073,7 +1073,7 @@ function SmsLink({ otp, phone }: { otp: OtpAuth; phone: string }) {
     <div className="space-y-3">
       <p className="text-sm leading-relaxed text-ink-700">نرسل رمزًا إلى رقمك المسجل للتأكد أنه لك. بعدها تقدر تدخل برسالة بدل الرمز السري، وتبقى بياناتك كما هي.</p>
       {/^\+9665\d{8}$/.test(phone) ? (
-        <SmsCode otp={otp} purpose="link" initialPhone={phone} onLinked={() => setLinked(phone)} />
+        <SmsCode otp={otp} purpose="link" initialPhone={phone} onLinked={() => { setLinked(phone); void claimGift(); }} />
       ) : (
         <p className="rounded-xl bg-sand-100 px-3 py-2 text-sm">الدخول برسالة متاح حاليًا للأرقام السعودية فقط.</p>
       )}
@@ -1151,6 +1151,7 @@ function AccountMenu({ isAdmin, canFeedback, canSms, recovery, onPick, onSignOut
   const row = "press flex w-full items-center gap-3 px-4 py-3.5 text-start text-sm font-semibold hover:bg-surface/60";
   const [exporting, setExporting] = useState(false);
   const points = usePoints();
+  useEffect(() => void loadPoints().catch(() => undefined), []);
   return (
     <div className="space-y-4">
       {points && (

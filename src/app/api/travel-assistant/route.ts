@@ -339,8 +339,8 @@ export async function POST(req: Request) {
           plan.mapImage = await staticMap([...coords.values()], mapToken);
         }
         ok = true;
-        // خطة بلا أي بحث في الويب أسعارها تقدير، فلا تُحسب عليه
-        await hold.settle(searchesUsed > 0);
+        // خطة بلا أي بحث (الويب أو أسعار الفنادق) أسعارها تقدير، فلا تُحسب عليه
+        await hold.settle(searchesUsed > 0 || hotels.size > 0);
         send({ type: "plan", plan });
       } catch (err) {
         await hold.settle(false);

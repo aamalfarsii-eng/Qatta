@@ -80,7 +80,10 @@ export default function AdminPage() {
 
             <Card className="overflow-hidden">
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-sand-100 px-4 py-3">
-                <p className="font-bold">المستخدمون ({state.data.users.length})</p>
+                <div>
+                  <p className="font-bold">المستخدمون ({state.data.users.length})</p>
+                  {points?.gifts != null && <p className="text-xs text-ink-500">هدايا الترحيب هذا الشهر <b className="num text-ink-700">{points.gifts}</b></p>}
+                </div>
                 <input
                   value={q}
                   onChange={(e) => setQ(e.target.value)}

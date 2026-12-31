@@ -8,7 +8,7 @@ import { pointsText } from "@/lib/points";
 import { toLatinDigits } from "@/lib/phone";
 import { Button, Field, TextInput } from "../ui";
 
-export type AdminPointsInfo = { mode: "off" | "pilot" | "on"; balances: Record<string, number> };
+export type AdminPointsInfo = { mode: "off" | "pilot" | "on"; gifts?: number; balances: Record<string, number> };
 /** null ما دام ملف النقاط لم يُشغَّل في القاعدة */
 export function useAdminPoints(): [AdminPointsInfo | null, () => void] {
   const [info, setInfo] = useState<AdminPointsInfo | null>(null);
