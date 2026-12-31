@@ -6,6 +6,8 @@ import {createPortal} from "react-dom";
 import type {EventBundle} from "@/types/budget";
 import type {projectReport} from "@/lib/projectReport";
 import {getSupabase} from "@/lib/supabase";
+import { canSpend, tellSpent } from "@/lib/points";
+import { PointsCost } from "../points/Points";
 import {formatMoney} from "@/lib/format";
 import {projectProgress} from "@/lib/project";
 import {langHeaders} from "@/lib/i18n";
@@ -21,6 +23,7 @@ export function Analysis({bundle,r,topic,keep}:Props&{topic:number;keep:(v:strin
  }});
  useEffect(()=>{setOk(false);setBusy(false);setAnswer("");return ()=>{active.current?.abort();active.current=null}},[body]);
  async function analyze(){
+  if(busy||!(await canSpend("project-analysis")))return;
   const ctl=new AbortController();active.current=ctl;
   setOk(false);setBusy(true);setAnswer("");
   const timer=setTimeout(()=>ctl.abort(),25000);
@@ -31,13 +34,13 @@ export function Analysis({bundle,r,topic,keep}:Props&{topic:number;keep:(v:strin
    const res=await fetch("/api/project-analysis",{method:"POST",body,signal:ctl.signal,headers:{"Content-Type":"application/json",Authorization:"Bearer "+token,...langHeaders()}});
    const data=await res.json();
    if(!ctl.signal.aborted)setOk(res.ok);
-   if(!ctl.signal.aborted)setAnswer(res.ok?data.answer:res.status===429&&data.daily?"وصلت حد التحليل لليوم. يتجدد بكرة.":res.status===429?"انتظر 12 ثانية ثم أعد المحاولة.":res.status===403?"التحليل متاح لمالك المشروع ومديره.":res.status===401?"أعد تسجيل الدخول.":"تعذر التحليل السحابي. التوصية المحلية متاحة أعلاه.");
+   if(!ctl.signal.aborted)setAnswer(res.ok?data.answer:res.status===402?data.error:res.status===429&&data.daily?"وصلت حد التحليل لليوم. يتجدد بكرة.":res.status===429?"انتظر 12 ثانية ثم أعد المحاولة.":res.status===403?"التحليل متاح لمالك المشروع ومديره.":res.status===401?"أعد تسجيل الدخول.":"تعذر التحليل السحابي. التوصية المحلية متاحة أعلاه.");
   }catch{if(!ctl.signal.aborted)setAnswer("تعذر الاتصال. حاول مجددًا.")}
-  finally{clearTimeout(timer);if(active.current===ctl){setBusy(false);if(ctl.signal.aborted)setAnswer("انتهت مهلة الاتصال.")}}
+  finally{clearTimeout(timer);if(active.current===ctl){setBusy(false);if(ctl.signal.aborted)setAnswer("انتهت مهلة الاتصال.")}void tellSpent()}
  }
  return <div className="mt-3 border-t border-sand-200 pt-3">
  <p className="text-xs">عند الطلب تُرسل مؤشرات المشروع المالية والتنفيذية للذكاء الاصطناعي دون الأسماء أو ملفات الفواتير.</p>
- <button disabled={busy} onClick={analyze} className="my-2 rounded-xl bg-teal-800 px-3 py-2 text-white">{busy?"جارٍ التحليل…":"تحليل بالذكاء الاصطناعي"}</button>
+ <button disabled={busy} onClick={analyze} className="my-2 rounded-xl bg-teal-800 px-3 py-2 text-white">{busy?"جارٍ التحليل…":"تحليل بالذكاء الاصطناعي"} <PointsCost kind="project-analysis"/></button>
  <p role="status" className="whitespace-pre-wrap break-words">{answer}</p>{ok&&answer&&<button className="py-2 font-bold text-teal-800" onClick={()=>keep(answer)}>مراجعة وحفظ التوصية</button>}</div>
 }
 

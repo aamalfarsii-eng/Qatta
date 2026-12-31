@@ -9,6 +9,7 @@ import { DEFAULT_SETTINGS } from "@/types/plan";
 import { newLine } from "@/lib/plan";
 import { currencySymbol, formatMoney } from "@/lib/format";
 import { monthKeyOf } from "@/lib/monthly";
+import { PointsCost, PointsLeft } from "../points/Points";
 import { AmountInput, Button, Field, Segmented, Select, TextInput, cx } from "../ui";
 
 export interface SetupResult {
@@ -110,8 +111,9 @@ export function SetupForm({ profile, onSubmit }: { profile: Profile; onSubmit: (
       )}
 
       <Button size="lg" className="w-full" disabled={busy} onClick={submit}>
-        {busy ? "جارٍ التجهيز…" : "جهّز خطة الشهر"}
+        {busy ? "جارٍ التجهيز…" : "جهّز خطة الشهر"} <PointsCost kind="home" />
       </Button>
+      <PointsLeft />
     </div>
   );
 }

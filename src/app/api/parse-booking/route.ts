@@ -10,6 +10,7 @@ import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { NextResponse, after } from "next/server";
 import { z } from "zod";
 import { costMeter } from "@/lib/aiCost";
+import { holdPoints } from "@/lib/pointsHold";
 import { getSupabase } from "@/lib/supabase";
 import { aiGate, LIMIT_TEXT } from "@/lib/aiQuota";
 
@@ -92,6 +93,8 @@ export async function POST(req: Request) {
   if (gate !== "ok") return NextResponse.json({ error: "تعذّر التحقق من حد الاستخدام، جرّب بعد شوي" }, { status: 503 });
 
 
+  const hold = await holdPoints(token, "booking");
+  if (!hold.ok) return NextResponse.json({ error: hold.error, code: "points" }, { status: hold.status });
   const meter = costMeter(token, "booking");
   let ok = false;
   after(() => meter.save(ok));
@@ -121,5 +124,7 @@ export async function POST(req: Request) {
             ? `خطأ من خدمة الذكاء الاصطناعي (${err.status})`
             : "تعذّر قراءة الحجز";
     return NextResponse.json({ error: msg }, { status: 502 });
+  } finally {
+    await hold.settle(ok);
   }
 }

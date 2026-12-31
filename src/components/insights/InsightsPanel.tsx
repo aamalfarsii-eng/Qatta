@@ -3,6 +3,8 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 import type { EventBundle, EventSummary, Profile } from "@/types/budget";
 import { getPlanStore } from "@/lib/planStorage";
 import { getSupabase } from "@/lib/supabase";
+import { canSpend, tellSpent } from "@/lib/points";
+import { PointsCost } from "../points/Points";
 import { langHeaders } from "@/lib/i18n";
 import { formatDate } from "@/lib/format";
 import { localDay } from "@/lib/bills";
@@ -90,7 +92,7 @@ export function InsightsPanel({ profile, cloud, events, loadBundle }: { profile:
   }, [profile.id]);
 
   async function analyze() {
-    if (!digest) return;
+    if (!digest || busy || !(await canSpend("insights", true))) return;
     const ctl = new AbortController();
     active.current = ctl;
     const timer = setTimeout(() => ctl.abort(), 60000);
@@ -109,13 +111,14 @@ export function InsightsPanel({ profile, cloud, events, loadBundle }: { profile:
           window.localStorage.setItem(keyOf(profile.id), JSON.stringify(next));
         } catch { /* التخزين قد يكون ممتلئًا: يكفي العرض */ }
       } else {
-        setError(res.status === 429 ? "وصلت الحد اليومي (5 تحليلات). جرّب بكرة." : res.status === 401 ? "أعد تسجيل الدخول ثم جرّب." : res.status === 413 ? "البيانات كثيرة على التحليل. احذف ما لا تحتاجه من الأحداث القديمة ثم جرّب." : "تعذّر التحليل الآن. جرّب بعد شوي.");
+        setError(res.status === 402 ? String(data?.error ?? "") : res.status === 429 ? "وصلت الحد اليومي (5 تحليلات). جرّب بكرة." : res.status === 401 ? "أعد تسجيل الدخول ثم جرّب." : res.status === 413 ? "البيانات كثيرة على التحليل. احذف ما لا تحتاجه من الأحداث القديمة ثم جرّب." : "تعذّر التحليل الآن. جرّب بعد شوي.");
       }
     } catch {
       setError(ctl.signal.aborted ? "انتهت مهلة التحليل. جرّب مرة ثانية." : "تعذّر الاتصال. تحقق من الإنترنت.");
     } finally {
       clearTimeout(timer);
       if (active.current === ctl) setBusy(false);
+      void tellSpent();
     }
   }
 
@@ -144,7 +147,7 @@ export function InsightsPanel({ profile, cloud, events, loadBundle }: { profile:
           <p className="rounded-xl bg-sand-100 px-3 py-2 text-sm">ما فيه أرقام كافية بعد. سجّل مصاريف في حدث أو في مصروف البيت ثم ارجع هنا.</p>
         ) : (
           <Button className="w-full" disabled={busy || loading || !digest} onClick={analyze}>
-            <Icon name="spark" size={16} /> {busy ? "جارٍ التحليل…" : saved ? "حلّل من جديد" : "حلّل مصاريفي"}
+            <Icon name="spark" size={16} /> {busy ? "جارٍ التحليل…" : saved ? "حلّل من جديد" : "حلّل مصاريفي"} <PointsCost kind="insights" />
           </Button>
         )}
         {error && <p role="alert" className="text-sm font-semibold text-over-600">{error}</p>}

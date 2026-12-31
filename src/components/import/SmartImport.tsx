@@ -11,6 +11,8 @@ import { Badge, Button, Card, SectionTitle, Segmented, cx } from "../ui";
 import { IconChip } from "../Icon";
 import { langHeaders } from "@/lib/i18n";
 import { getSupabase } from "@/lib/supabase";
+import { tellSpent } from "@/lib/points";
+import { PointsCost } from "../points/Points";
 
 
 /** pasted: نص قرأناه من الحافظة. نستخرجه على الجهاز فورًا، ولا يُرسل لخادم إلا إذا ضغط «تحليل واستخراج» */
@@ -46,6 +48,7 @@ export function SmartImport({ event, onUse, pasted = "" }: { event: Pick<BudgetE
       }
     } finally {
       setBusy(false);
+      void tellSpent();
     }
   };
 
@@ -78,7 +81,7 @@ export function SmartImport({ event, onUse, pasted = "" }: { event: Pick<BudgetE
             className="w-full rounded-xl border border-sand-200 bg-sand-50 p-3 text-sm outline-none focus:border-teal-600 focus:bg-surface focus:ring-2 focus:ring-teal-100"
           />
         <Button className="mt-3 w-full" onClick={analyze} disabled={busy || !text.trim()}>
-          {busy ? "جارٍ التحليل…" : "تحليل واستخراج"}
+          {busy ? "جارٍ التحليل…" : "تحليل واستخراج"} <PointsCost kind="expense" />
         </Button>
         {error && <p className="mt-2 text-sm font-semibold text-over-600">{error}</p>}
       </Card>

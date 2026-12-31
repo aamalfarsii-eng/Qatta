@@ -1,5 +1,7 @@
 "use client";
 
+import { canSpend, tellSpent } from "@/lib/points";
+import { PointsCost } from "../points/Points";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { SUPPORTED_CURRENCIES, type Booking, type BookingChange, type BookingKind, type CategoryKey, type EventBundle, type ExpenseItem } from "@/types/budget";
 import { applyBookingFill, legTitle, normalizeBooking, type BookingLeg, type RawBooking } from "@/lib/bookingParse";
@@ -225,6 +227,7 @@ export function TripBookings({ bundle, readOnly, mode, onChange, confirm, onConf
     setReadMsg("");
     const token = (await getSupabase()?.auth.getSession().catch(() => null))?.data.session?.access_token;
     if (!token) { setReadMsg(t("التعبئة التلقائية تحتاج حسابًا سحابيًا. عبّي الخانات يدويًا.")); return; }
+    if (!(await canSpend("booking"))) return;
     setReading(true);
     try {
       const form = new FormData();
@@ -428,13 +431,13 @@ export function TripBookings({ bundle, readOnly, mode, onChange, confirm, onConf
               <p className="text-sm font-bold text-teal-900">عبّي الحجز تلقائيًا</p>
               <p className="text-xs text-ink-700">نقرأ السعر ورقم الحجز والتواريخ والجهة والمسافرين والحالة من تأكيد الحجز، وتراجعها قبل الحفظ.</p>
               <div className="flex flex-wrap gap-2">
-                <Button type="button" size="sm" disabled={busy || reading} onClick={() => fileRef.current?.click()}><Icon name="upload" size={15} /> صورة أو PDF</Button>
+                <Button type="button" size="sm" disabled={busy || reading} onClick={() => fileRef.current?.click()}><Icon name="upload" size={15} /> صورة أو PDF <PointsCost kind="booking" /></Button>
                 <Button type="button" size="sm" variant="secondary" disabled={reading} onClick={() => setPaste(paste === null ? "" : null)}><Icon name="clipboard" size={15} /> نص الإيميل</Button>
               </div>
               {paste !== null && (
                 <div className="space-y-2">
                   <textarea aria-label="نص إيميل الحجز" className="min-h-28 w-full rounded-xl border border-sand-200 bg-white p-2 text-sm" value={paste} maxLength={20000} placeholder="الصق نص إيميل تأكيد الحجز هنا" onChange={(e) => setPaste(e.target.value)} />
-                  <Button type="button" size="sm" disabled={reading || !paste.trim()} onClick={() => void readBooking({ text: paste })}>اقرأ الإيميل</Button>
+                  <Button type="button" size="sm" disabled={reading || !paste.trim()} onClick={() => void readBooking({ text: paste })}>اقرأ الإيميل <PointsCost kind="booking" /></Button>
                 </div>
               )}
               {reading && <p role="status" className="flex items-center gap-2 text-xs font-semibold text-teal-900"><span className="size-4 animate-spin rounded-full border-2 border-teal-700 border-t-transparent" />جارٍ قراءة الحجز…</p>}

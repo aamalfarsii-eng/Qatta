@@ -22,6 +22,7 @@ import { MonthDial } from "./MonthDial";
 import { PocketsView } from "./PocketsView";
 import { FamilyView } from "./FamilyView";
 import { YearView } from "./YearView";
+import { canSpend, tellSpent } from "@/lib/points";
 import { SettingsForm, SetupForm, type SetupResult } from "./PlanForms";
 import { Icon, IconChip } from "../Icon";
 
@@ -319,8 +320,10 @@ export function PlanHome({
   };
 
   const createFromSetup = async (r: SetupResult) => {
+    if (!(await canSpend("home"))) return;
     try {
       const id = await store.createHousehold(profile, { name: r.name, currency: r.currency, settings: { ...r.settings, setupDone: true } });
+      void tellSpent();
       const p = await store.loadPlan(id);
       if (!p) throw new Error("تعذّر فتح الميزانية الجديدة");
       const me = memberFor(p, profile);

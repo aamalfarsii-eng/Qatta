@@ -31,7 +31,7 @@ export function AdminCosts() {
     <Card className="overflow-hidden">
       <div className="border-b border-sand-100 px-4 py-3">
         <p className="font-bold">تكلفة الميزات الذكية</p>
-        <p className="mt-0.5 text-xs text-ink-500">بالريال، آخر 90 يومًا. قياس فقط، ولا ينخصم شيء من أحد.</p>
+        <p className="mt-0.5 text-xs text-ink-500">بالريال، آخر 90 يومًا. التكلفة الفعلية عليك، لا نقاط المستخدمين.</p>
       </div>
       {!rows.length && <p className="px-4 py-6 text-center text-sm text-ink-500">ما فيه استخدام مسجل إلى الآن.</p>}
       <ul className="divide-y divide-sand-100">

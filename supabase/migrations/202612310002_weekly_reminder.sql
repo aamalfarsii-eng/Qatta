@@ -9,7 +9,7 @@ create extension if not exists pg_cron with schema pg_catalog;
 
 alter table public.notifications drop constraint if exists notifications_kind_check;
 alter table public.notifications add constraint notifications_kind_check
-  check (kind in ('message','dm','mention','announcement','comment','suggestion','suggestion_status','feedback_status','join','remind'));
+  check (kind in ('message','dm','mention','announcement','comment','suggestion','suggestion_status','feedback_status','join','remind','points'));
 
 create table if not exists public.event_reminders (
   event_id   uuid primary key references public.events (id) on delete cascade,

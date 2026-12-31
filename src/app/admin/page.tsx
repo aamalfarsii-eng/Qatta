@@ -12,6 +12,7 @@ import { getStorage } from "@/lib/storage";
 import { t } from "@/lib/i18n";
 import { AdminFeedback } from "@/components/talk/AdminFeedback";
 import { AdminCosts } from "@/components/talk/AdminCosts";
+import { AddPoints, useAdminPoints } from "@/components/talk/AdminPoints";
 import { Button, Card, EmptyState, Field, Sheet, TextInput, copyText } from "@/components/ui";
 
 type State = { kind: "loading" } | { kind: "denied"; reason: string } | { kind: "ready"; data: AdminOverview };
@@ -22,6 +23,8 @@ export default function AdminPage() {
   const [q, setQ] = useState("");
   const [resetFor, setResetFor] = useState<AdminUserRow | null>(null);
   const [deleteFor, setDeleteFor] = useState<AdminUserRow | null>(null);
+  const [pointsFor, setPointsFor] = useState<AdminUserRow | null>(null);
+  const [points, reloadPoints] = useAdminPoints();
 
   useEffect(() => {
     document.title = "لوحة الأدمن — حسبة";
@@ -109,6 +112,16 @@ export default function AdminPage() {
                         <button onClick={async () => { try { await storage.adminActivateUser(u.phone); alert(t("تم تفعيل {name}", { name: u.displayName })); } catch (e) { alert(t(e instanceof Error ? e.message : "تعذّر التفعيل")); } }} className="press rounded-full bg-teal-50 px-3 py-1 font-semibold text-teal-800 hover:bg-teal-100">
                           تفعيل
                         </button>
+                        {points && (
+                          <>
+                            <span>
+                              نقاطه <b className="num text-ink-700">{points.balances[u.phone] ?? 0}</b>
+                            </span>
+                            <button onClick={() => setPointsFor(u)} className="press rounded-full bg-sand-100 px-3 py-1 font-semibold text-teal-800 hover:bg-teal-50">
+                              إضافة نقاط
+                            </button>
+                          </>
+                        )}
                         <button onClick={() => setResetFor(u)} className="press rounded-full bg-sand-100 px-3 py-1 font-semibold text-teal-800 hover:bg-teal-50">
                           إعادة تعيين الرمز
                         </button>
@@ -127,6 +140,10 @@ export default function AdminPage() {
 
       <Sheet open={!!resetFor} onClose={() => setResetFor(null)} title="إعادة تعيين الرمز">
         {resetFor && <ResetPassword user={resetFor} onReset={(pw) => storage.adminResetPassword(resetFor.phone, pw)} />}
+      </Sheet>
+
+      <Sheet open={!!pointsFor} onClose={() => setPointsFor(null)} title="إضافة نقاط">
+        {pointsFor && points && <AddPoints key={pointsFor.phone} user={pointsFor} balance={points.balances[pointsFor.phone] ?? 0} pilot={points.mode === "pilot"} onDone={reloadPoints} />}
       </Sheet>
 
       <Sheet open={!!deleteFor} onClose={() => setDeleteFor(null)} title="حذف مستخدم">

@@ -1,4 +1,7 @@
 "use client";
+import { creationKind } from "@/lib/points";
+import { usePoints } from "@/lib/usePoints";
+import { PointsCost, PointsLeft, PointsPanel } from "../points/Points";
 import { ask, tell, askText } from "@/lib/dialog";
 
 import dynamic from "next/dynamic";
@@ -126,7 +129,7 @@ export function EventsDashboard({ openBills,
   /** حذف نهائي من القائمة (للمالك) */
   onDeleteEvent?: (id: string) => void;
   onDuplicate?:(id:string,name:string)=>Promise<void>;
-  onCreate: (input: NewEventInput) => void;
+  onCreate: (input: NewEventInput) => Promise<boolean>;
   onSignOut: () => void;
   isAdmin?: boolean;
   onChangePassword: (current: string, next: string) => Promise<void>;
@@ -187,6 +190,11 @@ export function EventsDashboard({ openBills,
       q.delete("open");
       history.replaceState(history.state, "", window.location.pathname + (q.size ? "?" + q : "") + window.location.hash);
       return setAccount("replies");
+    }
+    if (q.get("open") === "points" && mode === "cloud") {
+      q.delete("open");
+      history.replaceState(history.state, "", window.location.pathname + (q.size ? "?" + q : "") + window.location.hash);
+      return setAccount("points");
     }
     if (k !== "event" && k !== "project" && k !== "monthly") return;
     q.delete("new");
@@ -324,7 +332,7 @@ export function EventsDashboard({ openBills,
               <button type="button" aria-label="فواتيري" title="فواتيري" onClick={() => leaveAccount(() => { openBills(); window.scrollTo(0, 0); })} className="head-btn press">
                 <Icon name="receipt" size={20} />
               </button>
-              {mode === "cloud" && <NotificationsBell userId={profile.id} onOpenEvent={(id, focus) => leaveAccount(() => onOpen(id, focus))} onOpenFeedback={() => goAccount("replies")} />}
+              {mode === "cloud" && <NotificationsBell userId={profile.id} onOpenEvent={(id, focus) => leaveAccount(() => onOpen(id, focus))} onOpenFeedback={() => goAccount("replies")} onOpenPoints={() => goAccount("points")} />}
             </div>
           </div>
         </div>
@@ -376,6 +384,7 @@ export function EventsDashboard({ openBills,
                 <button type="button" aria-label="رجوع لحسابي" onClick={() => goAccount("menu")} className="month-step press"><Chevron to="start" /></button>
                 <h2 className="text-lg font-bold text-ink-900">{ACCOUNT_TITLES[account]}</h2>
               </div>
+              {account === "points" && <PointsPanel />}
               {account === "alerts" && <AlertSettings cloud={mode === "cloud"} />}
               {account === "insights" && <InsightsPanel profile={profile} cloud={mode === "cloud"} events={events} loadBundle={loadBundle ?? ((id) => getStorage().getBundle(id))} />}
               {account !== "alerts" && account !== "insights" && (
@@ -568,9 +577,9 @@ export function EventsDashboard({ openBills,
             key={creating}
             kind={creating}
             startRunning={projects && tab === "second"}
-            onSubmit={(input) => {
+            onSubmit={async (input) => {
+              if (!(await onCreate(input))) return;
               if (input.type === "project") lastTab.project = input.running ? "second" : "first";
-              onCreate(input);
               setCreating(null);
             }}
           />
@@ -706,10 +715,11 @@ const EMPTY: Record<NewKind, { title: string; body: string }> = {
 };
 
 /** حدث جديد: الاسم والنوع فقط. التواريخ والعملة والميزانية لاحقاً من «تعديل الخطة» والإعدادات */
-function NewEventForm({ onSubmit, kind, startRunning = false }: { kind: NewKind; startRunning?: boolean; onSubmit: (input: NewEventInput) => void }) {
+function NewEventForm({ onSubmit, kind, startRunning = false }: { kind: NewKind; startRunning?: boolean; onSubmit: (input: NewEventInput) => Promise<void> }) {
   const project = kind === "project";
   const [name, setName] = useState("");
   const [running, setRunning] = useState(startRunning);
+  const [busy, setBusy] = useState(false);
   const [type, setType] = useState<EventType>(kind === "project" ? "project" : kind === "monthly" ? "monthly" : "trip");
   const [mode, setMode] = useState<"total" | "items">("total");
   const [total, setTotal] = useState("");
@@ -794,8 +804,8 @@ function NewEventForm({ onSubmit, kind, startRunning = false }: { kind: NewKind;
   const amountOf = (t: string) => Math.max(0, parseAmountInput(t) ?? 0);
   const itemsSum = rows.reduce((a, r) => a + amountOf(r.amount), 0);
 
-  const create = () => {
-    if (!name.trim() || badPhone || badDates) return;
+  const create = async () => {
+    if (busy || !name.trim() || badPhone || badDates) return;
     const participants = people
       .filter((p) => p.name.trim() || p.phone.trim())
       .map((p) => {
@@ -803,16 +813,20 @@ function NewEventForm({ onSubmit, kind, startRunning = false }: { kind: NewKind;
         return { name: p.name.trim() || formatPhoneDisplay(ph), phoneNormalized: ph };
       });
     const base = { name, type, ...(participants.length ? { participants } : {}), ...(!project && !monthly ? { baseCurrency: currency, startDate: from || null, endDate: to || from || null } : { baseCurrency: homeCurrency() }) };
-    if (monthly) return onSubmit(base);
-    if (project && running) return onSubmit({ ...base, running: true });
+    const submit = async (input: NewEventInput) => {
+      setBusy(true);
+      await onSubmit(input).finally(() => setBusy(false));
+    };
+    if (monthly) return submit(base);
+    if (project && running) return submit({ ...base, running: true });
     const amounts=mode==="total"?[total]:rows.map(row=>row.amount);
     if(amounts.some(raw=>raw.trim()&&parseAmountInput(raw)==null))return void tell("راجع المبالغ. اكتب الآلاف دون فواصل والكسور بنقطة.");
     if (mode === "total") {
       const t = amountOf(total);
-      return onSubmit({ ...base, ...(t > 0 ? { budgetMode: "top_down" as const, totalBudget: t } : {}) });
+      return submit({ ...base, ...(t > 0 ? { budgetMode: "top_down" as const, totalBudget: t } : {}) });
     }
     const items = rows.filter((r) => r.title.trim() || amountOf(r.amount) > 0).map((r) => ({ title: r.title, plannedAmount: amountOf(r.amount) }));
-    onSubmit({ ...base, items });
+    return submit({ ...base, items });
   };
   const setRow = (id: number, patch: Partial<{ title: string; amount: string }>) => setRows((xs) => xs.map((r) => (r.id === id ? { ...r, ...patch } : r)));
 
@@ -821,7 +835,7 @@ function NewEventForm({ onSubmit, kind, startRunning = false }: { kind: NewKind;
       className="space-y-4"
       onSubmit={(e) => {
         e.preventDefault();
-        create();
+        void create();
       }}
     >
       {kind === "event" && (
@@ -1019,9 +1033,10 @@ function NewEventForm({ onSubmit, kind, startRunning = false }: { kind: NewKind;
       </div>
       {/* زر الإنشاء يبقى ظاهر تحت النافذة حتى والكيبورد مفتوح */}
       <div className="sticky bottom-0 z-10 -mx-5 -mb-5 bg-surface/95 px-5 pb-5 pt-3">
-        <Button type="submit" size="lg" className="h-14 w-full text-lg" disabled={!name.trim() || badPhone}>
-          إنشاء
+        <Button type="submit" size="lg" className="h-14 w-full text-lg" disabled={busy || !name.trim() || badPhone}>
+          {busy ? "لحظة…" : "إنشاء"} <PointsCost kind={creationKind(type)} />
         </Button>
+        <PointsLeft />
       </div>
     </form>
   );
@@ -1033,7 +1048,7 @@ function AccountBack({ onBack }: { onBack: () => void }) {
   return null;
 }
 
-type AccountView = "menu" | "email" | "theme" | "password" | "name" | "feedback" | "replies" | "sms" | "delete" | "alerts" | "insights" | "bio";
+type AccountView = "menu" | "email" | "theme" | "password" | "name" | "feedback" | "replies" | "sms" | "delete" | "alerts" | "insights" | "bio" | "points";
 
 /** ربط رقم الجوال بالحساب حتى يصير الدخول برسالة إلى نفس البيانات */
 function SmsLink({ otp, phone }: { otp: OtpAuth; phone: string }) {
@@ -1128,13 +1143,25 @@ function DeleteAccount({ otp, phone, onDelete }: { otp: OtpAuth; phone: string; 
     </div>
   );
 }
-const ACCOUNT_TITLES: Record<AccountView, string> = { menu: "حسابي", theme: "المظهر", password: "تغيير الرمز السري", name: "تعديل الاسم", feedback: "اقترح علينا", replies: "ملاحظاتك والردود عليها", sms: "الدخول برسالة SMS", email: "بريد الاستعادة", delete: "حذف الحساب", alerts: "التنبيهات", insights: "التحليل الذكي", bio: "القفل بالبصمة" };
+const ACCOUNT_TITLES: Record<AccountView, string> = { menu: "حسابي", theme: "المظهر", password: "تغيير الرمز السري", name: "تعديل الاسم", feedback: "اقترح علينا", replies: "ملاحظاتك والردود عليها", sms: "الدخول برسالة SMS", email: "بريد الاستعادة", delete: "حذف الحساب", alerts: "التنبيهات", insights: "التحليل الذكي", bio: "القفل بالبصمة", points: "نقاطي" };
 
 function AccountMenu({ isAdmin, canFeedback, canSms, recovery, onPick, onSignOut, onExport, onDeleteAccount }: { isAdmin: boolean; canFeedback: boolean; canSms: boolean; recovery?: EmailRecovery; onPick: (v: AccountView) => void; onSignOut: () => void; onExport?: () => Promise<void>; onDeleteAccount?: () => Promise<void> }) {
   const row = "press flex w-full items-center gap-3 px-4 py-3.5 text-start text-sm font-semibold hover:bg-surface/60";
   const [exporting, setExporting] = useState(false);
+  const points = usePoints();
   return (
     <div className="space-y-4">
+      {points && (
+        <button type="button" onClick={() => onPick("points")} className="press flex w-full items-center gap-3 rounded-[20px] border border-teal-600/30 bg-teal-50 px-4 py-3.5 text-start">
+          <IconChip name="coins" size={18} className="sm" />
+          <span className="min-w-0 flex-1">
+            <b className="block text-sm text-teal-900">نقاطي</b>
+            <span className="block text-xs text-ink-700">الأسعار وسجل الاستخدام</span>
+          </span>
+          <b className="num text-xl text-teal-900">{points.balance.toLocaleString("en-US")}</b>
+          <Icon name="forward" size={16} className="text-teal-800" />
+        </button>
+      )}
       <button type="button" onClick={() => onPick("insights")} className="press flex w-full items-center gap-3 rounded-[20px] border border-teal-600/30 bg-teal-50 px-4 py-3.5 text-start">
         <IconChip name="spark" size={18} className="sm" />
         <span className="min-w-0 flex-1">
