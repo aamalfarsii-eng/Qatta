@@ -56,7 +56,7 @@ export default function PrivacyPage() {
       <h2>التواصل</h2>
       <p>
         لأي سؤال أو طلب يخص بياناتك راسلنا على البريد:{" "}
-        <a href="mailto:hello@allinlingo.com" dir="ltr" className="font-semibold text-teal-700 underline">hello@allinlingo.com</a>
+        <a href="mailto:hello@gethisba.com" dir="ltr" className="font-semibold text-teal-700 underline">hello@gethisba.com</a>
       </p>
       <p>وإذا كنت داخل التطبيق، تصلنا رسالتك أيضًا من «اقترح علينا» في صفحة «حسابي».</p>
     </LegalPage>

@@ -23,7 +23,7 @@ export async function POST(req: Request) {
     const { data: job, error } = await db.rpc("push_job", { s: secret, n: id });
     if (error) return fail(error.code === "42501" ? 403 : 503);
     if (!job) return Response.json({ sent: 0 });
-    if (pub && priv) webpush.setVapidDetails(cleanEnvValue(process.env.VAPID_SUBJECT) || "mailto:hello@allinlingo.com", pub, priv);
+    if (pub && priv) webpush.setVapidDetails(cleanEnvValue(process.env.VAPID_SUBJECT) || "mailto:hello@gethisba.com", pub, priv);
     const gone: string[] = [];
     let sent = 0;
     await Promise.all((job.subs as { endpoint: string; p256dh: string; auth: string; lang: string }[]).filter((s) => pushEndpointOk(s.endpoint)).map(async (s) => {

@@ -57,7 +57,7 @@ export async function POST(req: Request) {
       return Response.json({ sent: 1 }, { headers: { "Cache-Control": "no-store" } });
     }
     if (!pub || !priv) return fail(503);
-    webpush.setVapidDetails(cleanEnvValue(process.env.VAPID_SUBJECT) || "mailto:hello@allinlingo.com", pub, priv);
+    webpush.setVapidDetails(cleanEnvValue(process.env.VAPID_SUBJECT) || "mailto:hello@gethisba.com", pub, priv);
     try {
       const sent = await webpush.sendNotification({ endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } }, JSON.stringify(message), { TTL: 600, urgency: "high", timeout: 8000 });
       await keep("sent:" + sent.statusCode);

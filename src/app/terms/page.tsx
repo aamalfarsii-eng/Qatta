@@ -35,7 +35,7 @@ export default function TermsPage() {
       <h2>التواصل</h2>
       <p>
         لأي سؤال عن هذه الشروط راسلنا على البريد:{" "}
-        <a href="mailto:hello@allinlingo.com" dir="ltr" className="font-semibold text-teal-700 underline">hello@allinlingo.com</a>
+        <a href="mailto:hello@gethisba.com" dir="ltr" className="font-semibold text-teal-700 underline">hello@gethisba.com</a>
       </p>
     </LegalPage>
   );
