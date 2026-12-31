@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { bookingsOn, checkBooking, cityOn, cityRoute, cityStays, nightsWithoutHotel, sortBookings } from "../src/lib/bookings.ts";
+import { bookingsOn, checkBooking, confirmItem, kindForItem, planItemFor, cityOn, cityRoute, cityStays, nightsWithoutHotel, sortBookings } from "../src/lib/bookings.ts";
 import type { Booking } from "../src/types/budget.ts";
 
 const b = (x: Partial<Booking> & Pick<Booking, "kind" | "city" | "startDate">): Booking => ({ id: Math.random().toString(36).slice(2), title: x.kind, ...x });
@@ -93,4 +93,30 @@ test("تعديل سعر الحجز: المخطط يتحدث مخططه، وال�
   assert.equal(r.actualAmount, 1300);
   assert.equal(r.plannedAmount, 1000);
   assert.equal(itemPrice(r), 1300);
+});
+
+const planItem = (x: Partial<ExpenseItem>): ExpenseItem => ({ id: "p1", title: "فندق 3 نجوم", categoryKey: "lodging", plannedAmount: 2250, actualAmount: null, currency: "SAR", exchangeRate: 1, status: "planned", dueDate: null, notes: "من مساعد السفر · تقدير", ...x }) as ExpenseItem;
+const confirmation = { price: 2400, currency: "SAR", rate: 1, title: "فندق المطل", vendor: "Booking.com", dueDate: "2027-01-10", paid: true, payerId: "me" };
+
+test("تأكيد الحجز: نفس البند يصير مدفوعًا بالسعر الحقيقي ويبقى تقدير الخطة", () => {
+  const paid = confirmItem(planItem({}), confirmation, "t");
+  assert.deepEqual([paid.id, paid.title, paid.status, paid.plannedAmount, paid.actualAmount, paid.paidByParticipantId], ["p1", "فندق المطل", "paid", 2250, 2400, "me"]);
+  const booked = confirmItem(planItem({}), { ...confirmation, paid: false }, "t");
+  assert.deepEqual([booked.status, booked.plannedAmount, booked.actualAmount, booked.paidByParticipantId], ["booked", 2400, null, null]);
+});
+
+test("تأكيد بعملة ثانية: التقدير يتحول لعملة الحجز بنفس قيمته", () => {
+  const x = confirmItem(planItem({}), { ...confirmation, price: 600, currency: "USD", rate: 3.75 }, "t");
+  assert.deepEqual([x.currency, x.exchangeRate, x.plannedAmount, x.actualAmount], ["USD", 3.75, 600, 600]);
+});
+
+test("مطابقة التأكيد ببند الخطة: بند واحد غير محجوز فقط", () => {
+  const hotel = planItem({}), bus = planItem({ id: "p2", categoryKey: "transport", title: "حافلة سياحية" });
+  assert.equal(planItemFor("hotel", [hotel, bus], [])?.id, "p1");
+  assert.equal(planItemFor("flight", [hotel, bus], []), null);
+  assert.equal(planItemFor("hotel", [hotel, planItem({ id: "p3" })], []), null);
+  assert.equal(planItemFor("hotel", [hotel], [b({ kind: "hotel", city: "أبها", startDate: "2027-01-10", itemId: "p1" })]), null);
+  assert.equal(planItemFor("hotel", [planItem({ status: "paid", actualAmount: 2250 })], []), null);
+  assert.equal(planItemFor("hotel", [planItem({ notes: null })], []), null);
+  assert.equal(kindForItem(planItem({ categoryKey: "food" })), null);
 });

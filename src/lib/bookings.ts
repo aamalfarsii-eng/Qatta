@@ -1,6 +1,7 @@
 // الحجوزات والمدن في الرحلة: ترتيب زمني، والمدينة لكل يوم، والإقامات حسب المدينة، وتحقق النموذج.
 
 import type { Booking, BookingKind, BookingLeg, ExpenseItem } from "../types/budget.ts";
+import { isSuggested } from "./suggested.ts";
 
 export const BOOKING_KINDS: { id: BookingKind; label: string; icon: string }[] = [
   { id: "flight", label: "طيران", icon: "plane" },
@@ -267,4 +268,50 @@ export function repriceItem(item: ExpenseItem, price: number, now: string): Expe
   const round = Math.round(price * 100) / 100;
   if (round === itemPrice(item)) return item;
   return item.status === "paid" && item.actualAmount != null ? { ...item, actualAmount: round, updatedAt: now } : { ...item, plannedAmount: round, updatedAt: now };
+}
+
+/** نوع الحجز المناسب لبند، أو null لما لا يُحجز عادة (أكل ومشتريات) */
+export function kindForItem(i: Pick<ExpenseItem, "categoryKey" | "title">): BookingKind | null {
+  if (i.categoryKey === "lodging") return "hotel";
+  if (i.categoryKey === "activities") return "ticket";
+  if (i.categoryKey !== "transport") return null;
+  if (/طيران|flight|airfare/i.test(i.title)) return "flight";
+  return /سيارة|\bcar\b/i.test(i.title) ? "car" : "other";
+}
+
+/** بند ما زال خطة فقط، ولم يرتبط بحجز */
+export const awaitsBooking = (i: ExpenseItem, bookings: Booking[]): boolean =>
+  i.status === "planned" && i.actualAmount == null && !i.contractId && !bookings.some((b) => b.itemId === i.id);
+
+/** بند خطة السفر الذي يخصه تأكيد جديد. للفندق والطيران فقط، وإذا كان واحدًا لا يحتمل غيره */
+export function planItemFor(kind: BookingKind, items: ExpenseItem[], bookings: Booking[]): ExpenseItem | null {
+  if (kind !== "hotel" && kind !== "flight") return null;
+  const hits = items.filter((i) => isSuggested(i) && awaitsBooking(i, bookings) && kindForItem(i) === kind);
+  return hits.length === 1 ? hits[0] : null;
+}
+
+/**
+ * تأكيد الحجز يحوّل بند الخطة نفسه إلى حجز بسعره الحقيقي، بلا بند ثانٍ.
+ * المدفوع: يبقى تقدير الخطة في المخطط والسعر الحقيقي في الفعلي. غير المدفوع: محجوز بالسعر الحقيقي.
+ * rate: سعر عملة الحجز بعملة الرحلة.
+ */
+export function confirmItem(
+  item: ExpenseItem,
+  c: { price: number; currency: string; rate: number; title: string; vendor: string | null; dueDate: string; paid: boolean; payerId: string | null },
+  now: string,
+): ExpenseItem {
+  const plan = item.currency === c.currency ? item.plannedAmount : Math.round(((item.plannedAmount * (item.exchangeRate || 1)) / c.rate) * 100) / 100;
+  return {
+    ...item,
+    title: isSuggested(item) ? stripMarks(c.title).slice(0, 120) : item.title,
+    vendor: c.vendor ?? item.vendor,
+    currency: c.currency,
+    exchangeRate: c.rate,
+    dueDate: item.dueDate ?? c.dueDate,
+    status: c.paid ? "paid" : "booked",
+    plannedAmount: c.paid ? plan : c.price,
+    actualAmount: c.paid ? c.price : null,
+    paidByParticipantId: c.paid ? c.payerId : null,
+    updatedAt: now,
+  };
 }

@@ -200,6 +200,9 @@ export function EventWorkspace({ taskFocus,startAtInvoices,onTaskSaved, openBill
       row.classList.add("row-saved");
     }, 280);
   };
+  // بند خطة ضغط صاحبه «حجزته»: ننتقل للحجوزات ونفتح تأكيده
+  const [booking, setBooking] = useState<ExpenseItem | null>(null);
+  const bookItem = (item: ExpenseItem) => { setBooking(item); setTab("budget"); };
   const cancelPlanned = (ids: string[]) => {
     const { bundle: next, removed } = cancelSuggested(bundle, ids);
     if (!removed) return;
@@ -347,7 +350,7 @@ export function EventWorkspace({ taskFocus,startAtInvoices,onTaskSaved, openBill
           <>
             {!project&&!monthly&&<RecapButton bundle={bundle}/>}
             {!project&&!monthly&&<EventSummaryPanel bundle={bundle}/>}
-            {event.type === "trip" && <TripBookings bundle={bundle} readOnly={ro} mode={storage.mode} onChange={onChange} />}
+            {event.type === "trip" && <TripBookings bundle={bundle} readOnly={ro} mode={storage.mode} onChange={onChange} confirm={booking} onConfirmOpened={() => setBooking(null)} />}
             <MyBalanceCard bundle={bundle} meId={me?.id} onOpenSettlement={() => setTab("qatta")} />
             <UpcomingPayments bundle={bundle} onOpenItem={(item) => !ro && setEditing({ draft: item, isNew: false })} />
             {event.budgetMode === "top_down" && !viewOnly && <CategoryAllocation bundle={bundle} onChange={(categories) => onChange({ ...bundle, categories })} />}
@@ -432,6 +435,7 @@ export function EventWorkspace({ taskFocus,startAtInvoices,onTaskSaved, openBill
                 notify(items.length === 1 ? "أُضيف البند للميزانية" : `أُضيف ${items.length} بنود مخططة`);
               }}
               onCancel={cancelPlanned}
+              onBook={bookItem}
             />}
             quick={<SmartPlanner
               bundle={bundle}
@@ -446,6 +450,7 @@ export function EventWorkspace({ taskFocus,startAtInvoices,onTaskSaved, openBill
               bundle={bundle}
               onEdit={(item) => setEditing({ draft: item, isNew: false })}
               onCancel={cancelPlanned}
+              onBook={bookItem}
             />}
           </PlannerTabs>
         )}
