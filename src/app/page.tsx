@@ -51,6 +51,7 @@ import {bundleChanged,mergeBundles} from "@/lib/merge";
 import {afterBack,pushBack} from "@/lib/backStack";
 import {getSupabase} from "@/lib/supabase";
 import {getLang, t} from "@/lib/i18n";
+import { forgetUnlock } from "@/lib/biometric";
 import {opensFeedback,pushTarget,syncPush} from "@/lib/push";
 const DestinationReview=dynamic(()=>import("@/components/bills/DestinationReview"),{ssr:false});
 type SyncState = "idle" | "saving" | "saved" | "error" | "offline";
@@ -653,6 +654,7 @@ export default function Home() {
     if (demo) return leaveDemo("signin");
     await flush();
     await storage.signOut();
+    forgetUnlock();
     clearPlanSnapshot();
     clearEventsSnapshot();
     listFor.current = null;

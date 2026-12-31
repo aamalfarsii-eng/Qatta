@@ -1,8 +1,9 @@
 "use client";
 
-// شاشة القفل بالبصمة داخل تطبيق الجوال: تطلع عند فتح التطبيق، وعند الرجوع له بعد دقيقة أو أكثر
+// شاشة القفل بالبصمة داخل تطبيق الجوال: تطلع لما ينفتح التطبيق من جديد فقط (بعد ما ينقفل أو بعد الخروج من الحساب)،
+// مو كل ما ترجع له من تطبيق ثاني
 import { useCallback, useEffect, useRef, useState } from "react";
-import { BIO_CHANGED_EVENT, bioLockEnabled, bioSupport, inNativeApp, setBioLock, shouldRelock, verifyBio } from "@/lib/biometric";
+import { BIO_CHANGED_EVENT, bioLockEnabled, bioSupport, inNativeApp, markUnlocked, setBioLock, unlockedThisRun, verifyBio } from "@/lib/biometric";
 import { BrandSignature } from "../brand/BrandMark";
 import { Icon } from "../Icon";
 
@@ -11,7 +12,6 @@ export function BiometricLock() {
   const [locked, setLocked] = useState<boolean | null>(null);
   const [failed, setFailed] = useState(false);
   const prompting = useRef(false);
-  const hiddenAt = useRef<number | null>(null);
 
   const unlock = useCallback(async () => {
     if (prompting.current) return;
@@ -26,15 +26,16 @@ export function BiometricLock() {
       return;
     }
     const ok = await verifyBio("افتح حسبة");
-    // نافذة البصمة تخفي الصفحة لحظة؛ ما نحسبها خروج من التطبيق
-    hiddenAt.current = null;
     prompting.current = false;
-    if (ok) setLocked(false);
+    if (ok) {
+      markUnlocked();
+      setLocked(false);
+    }
     else setFailed(true);
   }, []);
 
   useEffect(() => {
-    if (!inNativeApp() || !bioLockEnabled()) {
+    if (!inNativeApp() || !bioLockEnabled() || unlockedThisRun()) {
       setLocked(false);
       return;
     }
@@ -44,25 +45,11 @@ export function BiometricLock() {
 
   useEffect(() => {
     if (!inNativeApp()) return;
-    const onVis = () => {
-      if (prompting.current || !bioLockEnabled()) return;
-      if (document.visibilityState === "hidden") {
-        hiddenAt.current = Date.now();
-        return;
-      }
-      if (shouldRelock(hiddenAt.current, Date.now())) {
-        setLocked(true);
-        void unlock();
-      }
-      hiddenAt.current = null;
-    };
     const onChange = () => {
       if (!bioLockEnabled()) setLocked(false);
     };
-    document.addEventListener("visibilitychange", onVis);
     window.addEventListener(BIO_CHANGED_EVENT, onChange);
     return () => {
-      document.removeEventListener("visibilitychange", onVis);
       window.removeEventListener(BIO_CHANGED_EVENT, onChange);
     };
   }, [unlock]);

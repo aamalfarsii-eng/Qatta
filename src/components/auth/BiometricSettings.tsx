@@ -2,7 +2,7 @@
 
 // إعداد القفل بالبصمة من «حسابي». يظهر داخل تطبيق الجوال فقط
 import { useEffect, useState } from "react";
-import { ANDROID_APK_URL, bioLockEnabled, bioSupport, nativePlatform, setBioLock, verifyBio, type BioSupport } from "@/lib/biometric";
+import { ANDROID_APK_URL, bioLockEnabled, bioSupport, markUnlocked, nativePlatform, setBioLock, verifyBio, type BioSupport } from "@/lib/biometric";
 import { Toggle } from "../ui";
 
 export function BiometricSettings() {
@@ -55,6 +55,7 @@ export function BiometricSettings() {
           const ok = await verifyBio("فعّل القفل");
           setBusy(false);
           if (ok) {
+            markUnlocked();
             setBioLock(true);
             setOn(true);
             setMsg("تم. حسبة الحين تنفتح ببصمتك.");
