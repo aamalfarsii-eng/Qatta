@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, type ReactNode, type TouchEvent } from "react";
+import { fit } from "@/lib/fit";
 import { sceneLevel } from "@/lib/water";
 import { cx } from "./ui";
 import { Icon, type IconName } from "./Icon";
@@ -49,16 +50,16 @@ export function BigMoney({ text }: { text: string }) {
 export const Tiles = ({ tiles, className }: { tiles: Tile[]; className?: string }) => (
   <dl className={cx("tiles", className)}>
     {tiles.map((x) => (
-      <div key={x.label} data-tone={x.tone}>
+      <div key={x.label} data-tone={x.tone} className="fit-box">
         <dt className="truncate">{x.label}</dt>
-        <dd className="truncate"><span className="num">{x.value}</span></dd>
+        <dd className="fit" style={typeof x.value === "string" ? fit(x.value) : undefined}><span className="num">{x.value}</span></dd>
       </div>
     ))}
   </dl>
 );
 
-const STAGES = 4;
-/** أربع مراحل على الأكثر، والجارية منها دائمًا */
+const STAGES = 3;
+/** ثلاث مراحل على الأكثر، والجارية منها دائمًا */
 function nearStages(all: Stage[]): Stage[] {
   const now = all.findIndex((x) => x.state !== "done");
   const from = Math.max(0, Math.min(all.length - STAGES, (now < 0 ? all.length : now) - 1));
@@ -103,7 +104,7 @@ export function Scene({ of, icon, name, note, label, value, over = false, pct, d
     <section className="scene" data-over={over || undefined} data-card={card || undefined} data-build={build || undefined} {...swipe}>
       {!build && <span aria-hidden className="scene-moon" />}
       {build && <Beacon key={of} progress={beacon} className="beacon" />}
-      <Tank level={build ? 0.2 : sceneLevel(pct, over)} over={over} of={of} drops={drops} alive boat={!build} rider={build ? undefined : rider} />
+      <Tank level={build ? 0.24 : sceneLevel(pct, over)} over={over} of={of} drops={drops} alive boat={!build} rider={build ? undefined : rider} />
       {name && (
         <div className="scene-bar">
           <p className="scene-name">{icon}<b className="min-w-0 truncate" translate="no">{name}</b>{note && <span className="scene-note truncate"><span aria-hidden>· </span>{note}</span>}</p>
@@ -113,9 +114,9 @@ export function Scene({ of, icon, name, note, label, value, over = false, pct, d
       {build ? (
         <div className="scene-plan">
           <p className="text-xs text-white/75">{label}</p>
-          <p className={cx("truncate text-[1.7rem] font-bold leading-tight", over && "stage-warn")}><span className="num"><BigMoney text={value} /></span></p>
+          <p className={cx("scene-left", over && "stage-warn")}><span className="num"><BigMoney text={value} /></span></p>
           {stages.length > 0 ? (
-            <ul aria-label="المراحل" className="mt-3 space-y-2">
+            <ul aria-label="المراحل" className="mt-1.5 space-y-0.5">
               {nearStages(stages).map((x) => (
                 <li key={x.id} data-state={x.state} className="stage-step">
                   <span className="min-w-0 truncate" translate="no">{x.title}</span>
@@ -124,7 +125,7 @@ export function Scene({ of, icon, name, note, label, value, over = false, pct, d
               ))}
             </ul>
           ) : (
-            <dl className="mt-3 space-y-1.5">
+            <dl className="mt-1.5 space-y-0.5">
               {lines.map((x) => <div key={x.label} className="flex gap-2 text-sm"><dt className="text-white/70">{x.label}</dt><dd className="font-semibold"><span className="num">{x.value}</span></dd></div>)}
             </dl>
           )}
@@ -133,7 +134,7 @@ export function Scene({ of, icon, name, note, label, value, over = false, pct, d
       ) : (
         <div ref={rider} className="scene-float">
           <p className="text-sm">{label}</p>
-          <p key={of} className="scene-sum"><span className="num"><BigMoney text={value} /></span></p>
+          <p key={of} className="scene-sum" style={fit(value)}><span className="num"><BigMoney text={value} /></span></p>
         </div>
       )}
     </section>

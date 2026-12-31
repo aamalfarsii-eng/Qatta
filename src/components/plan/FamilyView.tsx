@@ -100,9 +100,9 @@ export function FamilyView({ ctx }: { ctx: PlanCtx }) {
                       دخل <span className="num">{money(s.income)}</span> · صرف <span className="num">{money(s.spent)}</span>
                     </span>
                   </div>
-                  <div className="mt-1 flex h-1.5 gap-1">
-                    <span className="bar-fill rounded-full bg-teal-700" style={{ width: `${(s.income / max) * 50}%` }} />
-                    <span className="bar-fill rounded-full bg-saffron-500" style={{ width: `${(s.spent / max) * 50}%` }} />
+                  <div className="mt-1 flex h-2 gap-1">
+                    <span className="bar-fill bar-in rounded-full" style={{ width: `${(s.income / max) * 50}%` }} />
+                    <span className="bar-fill bar-out rounded-full" style={{ width: `${(s.spent / max) * 50}%` }} />
                   </div>
                 </li>
               );

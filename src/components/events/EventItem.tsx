@@ -117,17 +117,19 @@ export function EventItem({ e, at, face, tone, on, details, onPick, onOpen, onBi
     <div className="ev-line">
       {face.progress != null ? <Tower progress={face.progress} /> : <Vial left={face.left} over={face.over} />}
       <div className="min-w-0 flex-1">
-        <button type="button" onClick={on ? onOpen : onPick} className="ev-hit">
-          {on && <span className="sr-only">فتح </span>}
-          <span className="ev-icon"><Glyph e={EVENT_TYPE_ICONS[e.type]} size={17} /></span>
-          <span className="truncate" translate="no">{e.name}</span>
-        </button>
-        <p className="flex min-w-0 gap-1 truncate text-xs text-ink-500">{face.note}</p>
+        <div className="flex items-baseline gap-2">
+          <button type="button" onClick={on ? onOpen : onPick} className="ev-hit">
+            {on && <span className="sr-only">فتح </span>}
+            <span className="ev-icon"><Glyph e={EVENT_TYPE_ICONS[e.type]} size={17} /></span>
+            <span className="truncate" translate="no">{e.name}</span>
+          </button>
+          <p className={cx("ev-sum", face.over && "text-over-600")}><span className="num"><BigMoney text={face.value} /></span></p>
+        </div>
+        <div className="flex justify-between gap-2 text-xs text-ink-500">
+          <p className="flex min-w-0 gap-1 whitespace-nowrap">{face.note}</p>
+          <p className="shrink-0">{face.label}</p>
+        </div>
         {face.chips && <div className="mt-1.5 flex flex-wrap gap-1.5">{face.chips}</div>}
-      </div>
-      <div className="shrink-0 text-end">
-        <p className={cx("ev-sum", face.over && "text-over-600")}><span className="num"><BigMoney text={face.value} /></span></p>
-        <p className="text-xs text-ink-500">{face.label}</p>
       </div>
     </div>
   );

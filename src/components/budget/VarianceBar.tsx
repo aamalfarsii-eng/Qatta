@@ -5,6 +5,7 @@ import { currencySymbol, formatAmount, formatMoney, formatNumber } from "@/lib/f
 import type { NetTotals } from "@/lib/income";
 import type { ReactNode } from "react";
 import { Icon } from "../Icon";
+import { fit } from "@/lib/fit";
 import { headLevel } from "@/lib/water";
 import { cx } from "../ui";
 import { Tank } from "../visual/Tank";
@@ -24,10 +25,10 @@ export function VarianceBar({ totals, currency, contingencyPercent, className, s
     return (
       <div className={box}>
         <Tank level={headLevel(share, loss)} over={loss} of={of} drops={drops} />
-        <div className="relative mx-auto flex max-w-[var(--bar-w,64rem)] gap-x-3 px-5 pb-11 pt-3">
+        <div className="relative mx-auto flex max-w-[var(--bar-w,64rem)] gap-x-3 px-5 pb-8 pt-3">
           {back}
           <div className="grid min-w-0 flex-1 grid-cols-3 gap-x-3">
-          <Stat label="كل الدخل" value={running.income} currency={currency} />
+          <Stat unit label="كل الدخل" value={running.income} currency={currency} />
           <Stat label="كل المصاريف" value={running.expenses} currency={currency} />
           <Stat label="الصافي" value={running.net} currency={currency} tone={loss ? "over" : running.net > 0.004 ? "up" : undefined} />
           </div>
@@ -47,10 +48,10 @@ export function VarianceBar({ totals, currency, contingencyPercent, className, s
     <div data-budget={state} className={box}>
       {/* ثلاثة أرقام فقط بلا هللات، والتفاصيل (الاحتياطي ونصيب الحصة) في تبويباتها */}
       <Tank level={headLevel(pct, over)} over={over} of={of} drops={drops} />
-      <div className="relative mx-auto flex max-w-[var(--bar-w,64rem)] gap-x-3 px-5 pb-11 pt-3">
+      <div className="relative mx-auto flex max-w-[var(--bar-w,64rem)] gap-x-3 px-5 pb-8 pt-3">
         {back}
         <div className="grid min-w-0 flex-1 grid-cols-3 gap-x-3 sm:grid-cols-4">
-        <Stat label={contingencyPercent > 0 ? "مع الاحتياطي" : "المخطط"} value={totals.plannedWithContingency} currency={currency} />
+        <Stat unit label={contingencyPercent > 0 ? "مع الاحتياطي" : "المخطط"} value={totals.plannedWithContingency} currency={currency} />
         <Stat label="المدفوع" value={totals.actualTotal} currency={currency} tone={totals.actualTotal <= 0.004 ? undefined : over ? "over" : "up"} />
         <div className="hidden min-w-0 sm:block">
           <p className="head-muted truncate text-xs">الفرق عن الخطة</p>
@@ -75,12 +76,12 @@ export function VarianceBar({ totals, currency, contingencyPercent, className, s
   );
 }
 
-function Stat({ label, value, currency, tone }: { label: string; value: number; currency: string; tone?: "over" | "up" }) {
+function Stat({ label, value, currency, tone, unit = false }: { label: string; value: number; currency: string; tone?: "over" | "up"; /** العملة تُكتب مرة واحدة عند أول رقم */ unit?: boolean }) {
 
   return (
-    <div className="min-w-0" title={formatMoney(value, currency)}>
-      <p className="head-muted truncate text-xs"><span>{label}</span> <span>{currencySymbol(currency)}</span></p>
-      <p className={cx("num max-w-full truncate text-[clamp(1rem,4.7vw,1.25rem)] font-semibold leading-snug", tone === "over" && "head-accent", tone === "up" && "head-up")}>
+    <div className="fit-box min-w-0" title={formatMoney(value, currency)}>
+      <p className="head-muted flex gap-1 text-xs"><span className="truncate">{label}</span>{unit && <span className="shrink-0">{currencySymbol(currency)}</span>}</p>
+      <p style={fit(formatAmount(value, currency))} className={cx("num fit [--max:1.25rem] font-semibold leading-snug", tone === "over" && "head-accent", tone === "up" && "head-up")}>
         {formatAmount(value, currency)}
       </p>
     </div>

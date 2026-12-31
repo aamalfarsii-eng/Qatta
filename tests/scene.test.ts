@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { emWidth } from "../src/lib/fit.ts";
 import { upcomingPays } from "../src/lib/alerts.ts";
 import { dateRange } from "../src/lib/dateRange.ts";
 import { buildDemoDb } from "../src/lib/demo.ts";
@@ -52,4 +53,9 @@ test("موج رأس الحدث يبقى تحت الأرقام", () => {
   for (const p of [-10, 0, 50, 100, 500, NaN]) assert.ok(headLevel(p) >= 0.1 && headLevel(p) <= 0.36);
   assert.ok(headLevel(80) < headLevel(20));
   assert.ok(headLevel(100, true) >= 0.1);
+});
+
+test("المبلغ الأطول يأخذ عرضًا أكبر فيصغر خطه", () => {
+  assert.ok(emWidth("197,173.22") > emWidth("6,600"));
+  assert.ok(emWidth("") >= 1);
 });

@@ -179,7 +179,7 @@ export function Tank({ level, over = false, drops, of, className, alive = false,
       }
     };
     const paintBoat = () => {
-      const x = w * 0.83;
+      const x = w - 40;
       g.save();
       g.translate(x, surfaceAt(x) + 1);
       g.rotate(Math.atan2(surfaceAt(x + 16) - surfaceAt(x - 16), 32));
@@ -347,8 +347,9 @@ export function Tank({ level, over = false, drops, of, className, alive = false,
     fit();
     const ro = new ResizeObserver(fit);
     ro.observe(host);
-    const io = new IntersectionObserver(([x]) => {
-      shown = x.isIntersecting;
+    const io = new IntersectionObserver((all) => {
+      // على جوال بطيء تصل عدة قراءات معًا، والأخيرة هي الصحيحة
+      shown = all[all.length - 1].isIntersecting;
       last = 0;
       if (shown) start();
       else stop();

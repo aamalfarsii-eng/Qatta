@@ -61,10 +61,10 @@ export function YearView({ ctx }: { ctx: PlanCtx }) {
         <Card className="p-4">
           <div className="mb-3 flex items-center gap-4 text-xs text-ink-500">
             <span className="flex items-center gap-1.5">
-              <span className="size-2.5 rounded-sm bg-teal-700" /> الدخل
+              <span className="dot-in" /> الدخل
             </span>
             <span className="flex items-center gap-1.5">
-              <span className="size-2.5 rounded-sm bg-saffron-500" /> المصروف
+              <span className="dot-out" /> المصروف
             </span>
           </div>
           <ul className="space-y-3">
@@ -81,8 +81,8 @@ export function YearView({ ctx }: { ctx: PlanCtx }) {
                     <span className={cx("num text-xs font-bold", r.remaining < 0 ? "text-over-600" : "text-ink-700")}>{money(r.remaining)}</span>
                   </div>
                   <div className="mt-1 space-y-1">
-                    <span className="bar-fill block h-1.5 rounded-full bg-teal-700" style={{ width: `${(r.income / max) * 100}%` }} />
-                    <span className="bar-fill block h-1.5 rounded-full bg-saffron-500" style={{ width: `${(r.spent / max) * 100}%` }} />
+                    <span className="bar-fill bar-in block h-2 rounded-full" style={{ width: `${(r.income / max) * 100}%` }} />
+                    <span className="bar-fill bar-out block h-2 rounded-full" style={{ width: `${(r.spent / max) * 100}%` }} />
                   </div>
                 </button>
               </li>

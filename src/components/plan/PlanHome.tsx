@@ -427,7 +427,7 @@ export function PlanHome({
   // الشهر المقفل لا قادم فيه، فتظهر حصيلته
   const tiles: Tile[] = closed
     ? [{ label: "الدخل", value: formatAmount(t.income.actual, cur) }, { label: "المصروف", value: formatAmount(t.spent, cur) }, { label: "إلى الخزينة", value: formatAmount(t.toPockets, cur) }]
-    : [{ label: AHEAD_TILES[0], value: formatAmount(ahead.fixed, cur) }, { label: AHEAD_TILES[1], value: formatAmount(ahead.variable, cur) }, { label: AHEAD_TILES[2], value: <bdi dir="ltr">{formatAmount(ahead.free, cur)}</bdi>, tone: ahead.free < 0 ? "over" : "save" }];
+    : [{ label: AHEAD_TILES[0], value: formatAmount(ahead.fixed, cur) }, { label: AHEAD_TILES[1], value: formatAmount(ahead.variable, cur) }, { label: AHEAD_TILES[2], value: formatAmount(ahead.free, cur), tone: ahead.free < 0 ? "over" : "save" }];
 
   // تنبيه: أحد أفراد البيت أقفل شهراً بعد آخر زيارة لي
   const news = plan.activity.find((a) => a.action === "close" && a.actorId !== profile.id && a.at > seen);

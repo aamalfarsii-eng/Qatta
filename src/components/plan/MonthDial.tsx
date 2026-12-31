@@ -2,6 +2,7 @@
 
 import type { ReactNode } from "react";
 import { getLang } from "@/lib/i18n";
+import { fit } from "@/lib/fit";
 import { remainLevel } from "@/lib/water";
 import { BigMoney, Chevron, Tiles, useSwipe, type Tile } from "../Scene";
 import { Tank } from "../visual/Tank";
@@ -85,7 +86,7 @@ export function MonthDial({ of, label, value, over = false, pct, drops, days, to
           <span aria-hidden className="dial-shade" />
           <div className="dial-text">
             <p className="text-xs">{label}</p>
-            <p className={cx("dial-sum", over && "stage-warn")} data-long={value.length > 11 || undefined}><span className="num"><BigMoney text={value} /></span></p>
+            <p className={cx("dial-sum", over && "stage-warn")} style={fit(value)}><span className="num"><BigMoney text={value} /></span></p>
           </div>
         </div>
       </div>
