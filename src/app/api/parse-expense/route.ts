@@ -13,6 +13,7 @@ import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { NextResponse, after } from "next/server";
 import { z } from "zod";
 import { costMeter } from "@/lib/aiCost";
+import { holdPoints } from "@/lib/pointsHold";
 import { parseExpenseText } from "@/lib/parseExpense";
 import { extractPdfText } from "@/lib/pdfText";
 import { aiGate, bearer, LIMIT_TEXT } from "@/lib/aiQuota";
@@ -119,7 +120,10 @@ export async function POST(req: Request) {
   let aiError: string | null = null;
   const gate = process.env.ANTHROPIC_API_KEY ? await aiGate(bearer(req), "expense") : "unavailable";
   if (gate === "limit") aiError = LIMIT_TEXT;
-  if (gate === "ok") {
+  // الرصيد الناقص لا يوقفه: يكمل بالمستخرج المحلي المجاني
+  const hold = gate === "ok" ? await holdPoints(bearer(req), "expense") : null;
+  if (hold && !hold.ok) aiError = hold.error;
+  if (hold?.ok) {
     const meter = costMeter(bearer(req), "expense");
     let ok = false;
     after(() => meter.save(ok));
@@ -132,6 +136,8 @@ export async function POST(req: Request) {
       else if (err instanceof Anthropic.AuthenticationError) aiError = "مفتاح الذكاء الاصطناعي غير صالح، استُخدم المستخرج المحلي";
       else if (err instanceof Anthropic.APIError) aiError = `خطأ من خدمة الذكاء الاصطناعي (${err.status})، استُخدم المستخرج المحلي`;
       else aiError = err instanceof Error ? err.message : "تعذّر التحليل بالذكاء الاصطناعي";
+    } finally {
+      await hold.settle(ok);
     }
   }
 

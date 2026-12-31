@@ -20,10 +20,11 @@ const ICON: Record<AppNotification["kind"], string> = {
   feedback_status: "✉️",
   join: "👤",
   remind: "⏰",
+  points: "🪙",
 };
 
 /** جرس الإشعارات داخل التطبيق: الإشارات والإعلانات والاقتراحات وردود الأدمن */
-export function NotificationsBell({ userId, onOpenEvent, onOpenFeedback }: { userId: string; onOpenFeedback?: () => void; onOpenEvent: (id: string, focus?: TalkFocus) => void }) {
+export function NotificationsBell({ userId, onOpenEvent, onOpenFeedback, onOpenPoints }: { onOpenPoints?: () => void; userId: string; onOpenFeedback?: () => void; onOpenEvent: (id: string, focus?: TalkFocus) => void }) {
   const [list, setList] = useState<AppNotification[]>(() => (last?.userId === userId ? last.list : []));
   const [open, setOpen] = useState(false);
   const [onlyUnread,filter]=useState(false);
@@ -91,6 +92,9 @@ export function NotificationsBell({ userId, onOpenEvent, onOpenFeedback }: { use
                     } else if (n.kind === "feedback_status" && onOpenFeedback) {
                       setOpen(false);
                       onOpenFeedback();
+                    } else if (n.kind === "points" && onOpenPoints) {
+                      setOpen(false);
+                      onOpenPoints();
                     }
                   }}
                 >

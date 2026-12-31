@@ -9,6 +9,7 @@ import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { createClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { costMeter } from "@/lib/aiCost";
+import { holdPoints } from "@/lib/pointsHold";
 import { after } from "next/server";
 import { cleanEnvValue } from "@/lib/supabase";
 import { INSIGHT_LIMITS } from "@/lib/insights";
@@ -96,6 +97,9 @@ export async function POST(req: Request) {
   if (limitErr) return fail(503);
   if (typeof left === "number" && left < 0) return fail(429);
 
+  const hold = await holdPoints(token, "insights");
+  if (!hold.ok) return Response.json({ error: hold.error }, { status: hold.status });
+
   const en = req.headers.get("x-hasba-lang") === "en";
   const meter = costMeter(token, "insights");
   let ok = false;
@@ -120,5 +124,7 @@ export async function POST(req: Request) {
     );
   } catch {
     return fail(503);
+  } finally {
+    await hold.settle(ok);
   }
 }

@@ -10,6 +10,7 @@ import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { NextResponse, after } from "next/server";
 import { z } from "zod";
 import { costMeter } from "@/lib/aiCost";
+import { holdPoints } from "@/lib/pointsHold";
 import { normalizeReceipt } from "@/lib/receipt";
 import { isTaxLine, splitTax } from "@/lib/receiptTax";
 import { qtyField } from "@/lib/quantity";
@@ -110,6 +111,8 @@ export async function POST(req: Request) {
   );
   content.push({ type: "text", text: files.length > 1 ? `هذي ${files.length} صور لنفس الفاتورة. استخرج أسطرها والضريبة.` : "استخرج أسطر هذه الفاتورة والضريبة." });
 
+  const hold = await holdPoints(token, "receipt");
+  if (!hold.ok) return NextResponse.json({ error: hold.error, code: "points" }, { status: hold.status });
   const meter = costMeter(token, "receipt");
   let ok = false;
   after(() => meter.save(ok));
@@ -145,6 +148,8 @@ export async function POST(req: Request) {
             ? `خطأ من خدمة الذكاء الاصطناعي (${err.status})`
             : "تعذّر قراءة الفاتورة";
     return NextResponse.json({ error: msg }, { status: 502 });
+  } finally {
+    await hold.settle(ok);
   }
 }
 

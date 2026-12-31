@@ -6,7 +6,7 @@ import { disableNativePush, enableNativePush, nativePush, nativePushEndpoint, na
 export interface PushJob { title: string; body: string; kind: string; event_id: string | null }
 const EN_KIND: Record<string, string> = {
   message: "New message", dm: "Private message", mention: "You were mentioned", announcement: "Announcement", comment: "New comment",
-  suggestion: "New suggestion", suggestion_status: "Suggestion update", feedback_status: "Feedback update", join: "Someone needs your approval", remind: "Who still owes",
+  suggestion: "New suggestion", suggestion_status: "Suggestion update", feedback_status: "Feedback update", join: "Someone needs your approval", remind: "Who still owes", points: "Points added",
 };
 
 /** ما يفتحه الضغط: المحادثة أو الاقتراحات داخل الحدث، كما يفعل جرس التنبيهات */
@@ -38,7 +38,7 @@ export function pushMessage(job: PushJob, lang: string) {
   const title = (lang === "en" ? EN_KIND[job.kind] ?? "Hisba" : job.title || "حسبة").slice(0, 120);
   const body = (lang === "en" ? [job.title, job.body].filter(Boolean).join(" · ") : job.body).slice(0, 240);
   const talk = TALK[job.kind];
-  return { title, body, url: job.event_id ? `/?event=${job.event_id}${talk ? "&talk=" + talk : ""}` : job.kind === "feedback_status" ? "/?open=feedback" : "/", tag: job.event_id ?? job.kind };
+  return { title, body, url: job.event_id ? `/?event=${job.event_id}${talk ? "&talk=" + talk : ""}` : job.kind === "feedback_status" ? "/?open=feedback" : job.kind === "points" ? "/?open=points" : "/", tag: job.event_id ?? job.kind };
 }
 
 /** مفتاح VAPID العام بصيغة base64url إلى بايتات */

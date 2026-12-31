@@ -3,6 +3,7 @@
 // الحفظ لكل سطر وتحويل على حدة حتى لا يكتب أحد أفراد البيت فوق تعديل غيره.
 // ============================================================
 
+import { parseShort, shortText } from "./points.ts";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Profile } from "../types/budget.ts";
 import type {
@@ -227,6 +228,8 @@ const num = (v: unknown): number => Number(v ?? 0);
 const numOrNull = (v: unknown): number | null => (v == null ? null : Number(v));
 
 function fail(error: { message: string } | null, context: string): void {
+  const short = parseShort(error?.message);
+  if (short) throw new Error(shortText(short.need, short.have));
   if (error) throw new Error(`${context}: ${error.message}`);
 }
 
