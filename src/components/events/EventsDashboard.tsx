@@ -33,10 +33,9 @@ import { GlassTabs } from "../GlassTabs";
 import { NavBar } from "../NavBar";
 import { reducedMotion } from "../motion";
 import { AddChooser } from "./AddChooser";
-import { EventItem, useDetails, type Details, type RowFace } from "./EventItem";
+import { EventItem, stagesOf, useDetails, type Details, type RowFace } from "./EventItem";
 import { startQuickAdd, type QuickStart } from "@/lib/quickAdd";
-import { BigMoney, Chevron, Scene, SubTabs, Tiles, type Stage, type Tile } from "../Scene";
-import { phaseProgress } from "@/lib/project";
+import { BigMoney, Chevron, Scene, SubTabs, Tiles, type Tile } from "../Scene";
 import { toLatinDigits } from "@/lib/phone";
 import type { OtpAuth } from "@/lib/storage";
 import { SmsCode } from "../auth/SmsCode";
@@ -580,14 +579,7 @@ function EventScene({ e, face, details, today, card, onOpen, onStep }: { e: Even
   const { bundle } = details;
   const mine = bundle?.event.id === e.id ? bundle : null;
   const project = e.type === "project";
-  const phases = project && !run ? (mine?.event.phases ?? []) : [];
-  const stages: Stage[] = phases.map((p) => {
-    const done = Math.round(phaseProgress(p, mine?.tasks ?? []) * 100);
-    return p.status === "done" || done >= 100 ? { id: p.id, title: p.title, state: "done", note: "مكتمل" }
-      : p.status === "paused" ? { id: p.id, title: p.title, state: "next", note: "متوقفة" }
-      : p.status === "active" || done > 0 ? { id: p.id, title: p.title, state: "active", note: done > 0 ? `${done}٪` : "جارية" }
-      : { id: p.id, title: p.title, state: "next", note: "قادمة" };
-  });
+  const stages = mine && project && !run ? stagesOf(mine) : [];
   // مشروع قائم بلا مراحل بناء اكتمل بناؤه، فمنارته مضاءة كلها ولا نسبة تُكتب
   const built = !!run && (!mine || (!mine.event.phases?.length && !mine.tasks?.length));
   return (

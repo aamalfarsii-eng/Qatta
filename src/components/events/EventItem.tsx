@@ -4,10 +4,10 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNod
 import type { EventBundle, EventSummary, Profile } from "@/types/budget";
 import { EVENT_TYPE_ICONS } from "@/types/budget";
 import { computeCategoryBreakdown, computeTransfers } from "@/lib/accounting";
-import { myParticipantIds } from "@/lib/project";
+import { myParticipantIds, phaseProgress } from "@/lib/project";
 import { formatAmount, formatMoney } from "@/lib/format";
 import { t } from "@/lib/i18n";
-import { BigMoney } from "../Scene";
+import { BigMoney, STAGES, type Stage } from "../Scene";
 import { Glyph, Icon } from "../Icon";
 import { DeleteIcon, cx } from "../ui";
 
@@ -66,6 +66,15 @@ export function useDetails(e: EventSummary | null, load?: (id: string) => Promis
   return { bundle: kept.get(key) ?? null, failed: failed === key };
 }
 
+/** مراحل المشروع بحالاتها */
+export const stagesOf = ({ event, tasks }: EventBundle): Stage[] => (event.phases ?? []).map((p) => {
+  const done = Math.round(phaseProgress(p, tasks ?? []) * 100);
+  return p.status === "done" || done >= 100 ? { id: p.id, title: p.title, state: "done", note: "مكتمل" }
+    : p.status === "paused" ? { id: p.id, title: p.title, state: "next", note: "متوقفة" }
+    : p.status === "active" || done > 0 ? { id: p.id, title: p.title, state: "active", note: done > 0 ? `${done}٪` : "جارية" }
+    : { id: p.id, title: p.title, state: "next", note: "قادمة" };
+});
+
 /** خزان صغير بقدر الباقي */
 const Vial = ({ left, over }: { left: number; over: boolean }) => (
   <span aria-hidden className="vial" data-over={over || undefined}><i style={{ height: `${over ? 100 : Math.max(5, Math.min(88, left * 0.88))}%` }} /></span>
@@ -114,6 +123,8 @@ export function EventItem({ e, at, face, tone, on, me, details, onPick, onOpen, 
   useEffect(() => { if (!on) setFlipped(false); }, [on]);
   const bundle = on ? (details?.bundle ?? null) : null;
   const project = e.type === "project";
+  // المشهد يتسع لثلاث مراحل، فما زاد عنها يظهر كله هنا
+  const stages = bundle && project && !e.running ? stagesOf(bundle) : [];
   // المصروف المشترك لكل شهر تسويته، فلا نقلبه على رقم واحد
   const canFlip = on && !project && e.type !== "monthly" && !!e.moves;
   const line = (
@@ -152,6 +163,14 @@ export function EventItem({ e, at, face, tone, on, me, details, onPick, onOpen, 
               {onMore && <button type="button" aria-label={`خيارات ${e.name}`} onClick={onMore} className="ev-tool press"><Icon name="more" size={20} /></button>}
               {onDelete && <DeleteIcon name={e.name} onClick={onDelete} className="!w-9" />}
             </div>
+            {stages.length > STAGES && (
+              <div className="ev-stages">
+                <p className="flex justify-between gap-2 text-xs text-ink-500"><span>كل المراحل</span><span className="num">{stages.filter((x) => x.state === "done").length}/{stages.length}</span></p>
+                <ul aria-label="كل المراحل">
+                  {stages.map((x) => <li key={x.id} data-state={x.state} className="stage-step"><span className="min-w-0 flex-1 truncate" translate="no">{x.title}</span><span className="shrink-0 text-xs font-normal"><span className="num">{x.note}</span></span></li>)}
+                </ul>
+              </div>
+            )}
           </div>
         )}
       </article>

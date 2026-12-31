@@ -58,7 +58,8 @@ export const Tiles = ({ tiles, className }: { tiles: Tile[]; className?: string 
   </dl>
 );
 
-const STAGES = 3;
+/** ما يتسع له المشهد، والقائمة كاملة في سطر المشروع */
+export const STAGES = 3;
 /** ثلاث مراحل على الأكثر، والجارية منها دائمًا */
 function nearStages(all: Stage[]): Stage[] {
   const now = all.findIndex((x) => x.state !== "done");
