@@ -82,7 +82,7 @@ export function WarrantyList({ rows, max = 4, onMore }: { rows: { key: string; d
   if (!rows.length) return null;
   return (
     <div role="region" aria-label="ضمانات تنتهي قريبًا" className="my-3 rounded-2xl border border-saffron-500/40 bg-saffron-100/70 p-3">
-      <h2 className="mb-1 !text-sm font-bold text-saffron-800">ضمانات تنتهي قريبًا · <span className="num">{rows.length}</span></h2>
+      <h2 className="mb-1 !flex gap-1.5 !text-sm font-bold text-saffron-800"><span>ضمانات تنتهي قريبًا</span><span className="num">{rows.length}</span></h2>
       <ul className="divide-y divide-saffron-500/20">
         {rows.slice(0, max).map((w) => (
           <li key={w.key}>
