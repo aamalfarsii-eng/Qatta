@@ -34,6 +34,7 @@ import { computeTransfers,invalidSettlementItems } from "@/lib/accounting";
 import { ProjectTools } from "./ProjectTools";
 import { ProjectBoard } from "../projects/ProjectBoard";
 import { BudgetBreakdown } from "../budget/BudgetBreakdown";
+import { PlannerTabs } from "../planner/PlannerTabs";
 import { SuggestedItems } from "../planner/SuggestedItems";
 import { cancelSuggested } from "@/lib/suggested";
 import { ChatThread, EventSettings, EventTalk, ReceiptImport, SharePanel, SmartImport, SmartPlanner, TravelAssistant, prefetchEventTools } from "./lazyTools";
@@ -422,31 +423,31 @@ export function EventWorkspace({ taskFocus,startAtInvoices,onTaskSaved, openBill
         {tab==="import"&&ro&&<p>الإضافة غير متاحة في هذا القسم أو الشهر المغلق.</p>}
 
         {tab === "planner" && event.type === "trip" && (
-          <div className="space-y-6">
-          {storage.demo ? (
-            <p className="rounded-xl bg-sand-50 p-3 text-sm text-ink-700">جرّب المساعد السريع أدناه دون اتصال. التخطيط السحابي وحفظ الخطط يتطلبان حسابًا.</p>
-          ) : <TravelAssistant key={event.id} owner={profile.id}
-            bundle={bundle}
-            onAdd={(items) => {
-              onChange({ ...bundle, items: [...bundle.items, ...items] });
-              notify(items.length === 1 ? "أُضيف البند للميزانية" : `أُضيف ${items.length} بنود مخططة`);
-            }}
-            onCancel={cancelPlanned}
-          />}
-          {!ro && <SuggestedItems
-            bundle={bundle}
-            onEdit={(item) => setEditing({ draft: item, isNew: false })}
-            onCancel={cancelPlanned}
-          />}
-          <SmartPlanner
-            bundle={bundle}
-            onApply={(items) => {
-              onChange({ ...bundle, items: [...bundle.items, ...items] });
-              notify(`أُضيف ${items.length} بنود مخططة`);
-              setTab("budget");
-            }}
-          />
-          </div>
+          <PlannerTabs
+            quickOnly={!!storage.demo}
+            full={<TravelAssistant key={event.id} owner={profile.id}
+              bundle={bundle}
+              onAdd={(items) => {
+                onChange({ ...bundle, items: [...bundle.items, ...items] });
+                notify(items.length === 1 ? "أُضيف البند للميزانية" : `أُضيف ${items.length} بنود مخططة`);
+              }}
+              onCancel={cancelPlanned}
+            />}
+            quick={<SmartPlanner
+              bundle={bundle}
+              onApply={(items) => {
+                onChange({ ...bundle, items: [...bundle.items, ...items] });
+                notify(`أُضيف ${items.length} بنود مخططة`);
+                setTab("budget");
+              }}
+            />}
+          >
+            {!ro && <SuggestedItems
+              bundle={bundle}
+              onEdit={(item) => setEditing({ draft: item, isNew: false })}
+              onCancel={cancelPlanned}
+            />}
+          </PlannerTabs>
         )}
         {tab === "share" && tabs.some(t => t.key === "share") && (
             <SharePanel bundle={full} mode={storage.mode} onChange={onFullChange} notify={notify} />
