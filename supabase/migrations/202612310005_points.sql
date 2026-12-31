@@ -20,7 +20,7 @@ create table if not exists public.points_prices (
 );
 insert into public.points_prices (kind, points) values
   ('event', 10), ('project', 20), ('monthly', 10), ('home', 10),
-  ('travel', 20), ('insights', 10), ('project-analysis', 1),
+  ('travel', 30), ('insights', 10), ('project-analysis', 1),
   ('receipt', 1), ('expense', 1), ('booking', 1), ('bill-question', 1)
 on conflict (kind) do nothing;
 
