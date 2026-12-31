@@ -24,10 +24,11 @@ export interface PlanPlace {
   lng: number | null;
 }
 
-/** دقة السعر: لنفس التواريخ والعدد، أو أقل سعر معلن، أو تقدير */
-export type PriceKind = "dated" | "from" | "estimate";
+/** دقة السعر: مباشر من موقع الحجز ورابطه معه، أو لنفس التواريخ والعدد، أو أقل سعر معلن، أو تقدير */
+export type PriceKind = "live" | "dated" | "from" | "estimate";
+/** ما يجوز للنموذج كتابته. «live» يضعه الخادم وحده (lib/hotelPrices) */
 export const PRICE_KINDS: PriceKind[] = ["dated", "from", "estimate"];
-export const PRICE_KIND_LABELS: Record<PriceKind, string> = { dated: "سعر لنفس التواريخ", from: "يبدأ من هذا السعر", estimate: "سعر تقديري" };
+export const PRICE_KIND_LABELS: Record<PriceKind, string> = { live: "سعر مباشر وقت إعداد الخطة", dated: "سعر لنفس التواريخ", from: "يبدأ من هذا السعر", estimate: "سعر تقديري" };
 
 export interface PlanItem {
   id: string;
@@ -63,7 +64,7 @@ export interface TravelPlan {
   mapImage?: string | null;
 }
 
-const isDate = (s: unknown): s is string => typeof s === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s);
+export const isDate = (s: unknown): s is string => typeof s === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s);
 const str = (v: unknown, max = 200): string =>
   typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, max) : "";
 const strOrNull = (v: unknown, max = 200): string | null => str(v, max) || null;
@@ -202,11 +203,11 @@ export function stayLink(it: PlanItem, destination: string, stay: { startDate: s
   return u.toString();
 }
 
-/** ملاحظة البند: المصدر وتاريخ قراءة السعر */
+/** ملاحظة البند: المصدر وتاريخ قراءة السعر. رابط العرض المباشر طويل ومؤقت، فيبقى في الخطة فقط */
 export function itemNote(it: PlanItem, plan: TravelPlan, dayLabel?: string): string {
   const parts = [TRAVEL_NOTE];
   if (dayLabel) parts.push(dayLabel);
-  if (it.sourceName || it.sourceUrl) parts.push(`المصدر: ${it.sourceName ?? ""}${it.sourceUrl ? ` ${it.sourceUrl}` : ""}`.trim());
+  if (it.sourceName || it.sourceUrl) parts.push(`المصدر: ${it.sourceName ?? ""}${it.sourceUrl && it.priceKind !== "live" ? ` ${it.sourceUrl}` : ""}`.trim());
   parts.push(`السعر قُرئ ${plan.checkedOn}`);
   if (it.note) parts.push(it.note);
   return parts.join(" · ");
