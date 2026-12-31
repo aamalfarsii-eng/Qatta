@@ -26,7 +26,7 @@ import { ENTRY_BOOT } from "@/lib/boot";
 
 // خط واحد: IBM Plex Sans Arabic للعناوين والنص والأرقام
 
-const metadataBase = new URL(process.env.NEXT_PUBLIC_SITE_URL || "https://qatta.allinlingo.com");
+const metadataBase = new URL(process.env.NEXT_PUBLIC_SITE_URL || "https://gethisba.com");
 
 // عند تفعيل رمز الوصول نستخدم بيانات محايدة حتى لا تكشف صفحة القفل اسم التطبيق
 export function generateMetadata(): Metadata {

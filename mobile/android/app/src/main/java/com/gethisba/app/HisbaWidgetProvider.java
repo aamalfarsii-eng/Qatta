@@ -1,4 +1,4 @@
-package com.allinlingo.hisba;
+package com.gethisba.app;
 
 import android.app.PendingIntent;
 import android.appwidget.AppWidgetManager;
@@ -15,7 +15,7 @@ import android.widget.RemoteViews;
 public class HisbaWidgetProvider extends AppWidgetProvider {
 
     static final String PREFS = "hisba_widget";
-    private static final String SITE = "https://qatta.allinlingo.com/";
+    private static final String SITE = "https://gethisba.com/";
 
     @Override
     public void onUpdate(Context ctx, AppWidgetManager mgr, int[] ids) {

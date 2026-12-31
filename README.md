@@ -16,7 +16,7 @@ npm run build
 ```
 
 ## الظهور والخصوصية
-- التطبيق على نطاق فرعي مستقل (`qatta.allinlingo.com`) ولا يوجد له أي رابط من موقع AllinLingo، فزوار الموقع الأساسي لا يرونه.
+- التطبيق على نطاق فرعي مستقل (`gethisba.com`، والعنوان السابق qatta.allinlingo.com يبقى شغالًا) ولا يوجد له أي رابط من موقع AllinLingo، فزوار الموقع الأساسي لا يرونه.
 - محركات البحث ممنوعة من فهرسته (`robots.txt` + `X-Robots-Tag: noindex`) حتى لا يظهر بجانب AllinLingo في نتائج البحث.
 - **قفل اختياري:** ضع `APP_ACCESS_CODE` لقفل التطبيق كله برمز؛ عندها يرى الزائر صفحة «صفحة خاصة» محايدة فقط، وتبقى روابط `/share/[token]` مفتوحة للضيوف (أو اقفلها بـ `SHARE_LINKS_PUBLIC=false`).
 
@@ -24,13 +24,13 @@ npm run build
 1. **Vercel** → Add New Project → استورد هذا المستودع (Framework: Next.js، بدون أي إعداد إضافي).
 2. **Environment Variables** في Vercel:
    - `APP_ACCESS_CODE` = (اختياري) فقط إذا أردت قفل التطبيق برمز
-   - `NEXT_PUBLIC_SITE_URL` = `https://qatta.allinlingo.com`
+   - `NEXT_PUBLIC_SITE_URL` = `https://gethisba.com` (اختياري، هذا هو الافتراضي)
    - `NEXT_PUBLIC_SUPABASE_URL` و `NEXT_PUBLIC_SUPABASE_ANON_KEY` (اختياري — بدونها يعمل محلياً على كل جهاز)
    - `ANTHROPIC_API_KEY` (اختياري — لقراءة الصور والفواتير بالذكاء الاصطناعي)
 3. Vercel → Settings → **Domains** → أضف `qatta.allinlingo.com`.
 4. **Cloudflare** → DNS لنطاق allinlingo.com → سجل جديد:
    `CNAME` · الاسم `qatta` · القيمة `cname.vercel-dns.com` · **Proxy: DNS only (السحابة رمادية)**.
-5. (عند استخدام Supabase) Authentication → URL Configuration → `Site URL` = `https://qatta.allinlingo.com`.
+5. (عند استخدام Supabase) Authentication → URL Configuration → `Site URL` = `https://gethisba.com`.
 
 موقع `www.allinlingo.com` الحالي لا يتأثر إطلاقاً: لا تعديل على مستودعه ولا على `_worker.js`.
 
@@ -49,7 +49,7 @@ npm run build
 2. **الدخول برقم الجوال ورمز سري (مجاني، بدون SMS):** Authentication ← Sign In / Providers ← **Email**: مفعّل، و **Confirm email: مطفأ**.
    التطبيق يحوّل رقم الجوال إلى إيميل داخلي `qatta+966…@allinlingo.com` لا يُرسل له شيء، والرمز السري يحفظه Supabase مشفّراً.
    قاعدة البيانات تمنع أي حساب من ادعاء رقم غير رقمه (`auth_phone()` في السياسات).
-3. في Authentication → URL Configuration اضبط `Site URL` على `https://qatta.allinlingo.com`.
+3. في Authentication → URL Configuration اضبط `Site URL` على `https://gethisba.com`.
 4. ضع المفاتيح في `.env.local` أو في إعدادات الاستضافة.
 
 **نقل الدومين لاحقاً:** البيانات في Supabase وليست مرتبطة بالدومين. أضف `301 Redirect` في Cloudflare من الدومين القديم للجديد،

@@ -2,6 +2,8 @@
 // تنحقن من التطبيق نفسه، فكل دالة هنا تتحقق إن الإضافة موجودة وترجع للسلوك العادي لو ما هي موجودة
 // (في المتصفح أو في نسخة تطبيق قديمة).
 
+import { OLD_HOST } from "./supabase.ts";
+
 interface CapacitorGlobal {
   isNativePlatform?: () => boolean;
   isPluginAvailable?: (name: string) => boolean;
@@ -87,7 +89,8 @@ interface AppPlugin {
 export function inAppPath(url: string, host: string): string | null {
   try {
     const u = new URL(url);
-    if (u.protocol !== "https:" || u.host !== host) return null;
+    // الدومين القديم يبقى يفتح التطبيق، فروابط المشاركة القديمة ما تضيع
+    if (u.protocol !== "https:" || (u.host !== host && u.host !== OLD_HOST)) return null;
     return u.pathname + u.search + u.hash;
   } catch {
     return null;
