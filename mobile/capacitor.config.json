@@ -1,11 +1,14 @@
 {
-  "appId": "com.allinlingo.hisba",
+  "appId": "com.gethisba.app",
   "appName": "حسبة",
   "webDir": "www",
   "server": {
-    "url": "https://qatta.allinlingo.com",
+    "url": "https://gethisba.com",
     "androidScheme": "https",
-    "errorPath": "offline.html"
+    "errorPath": "offline.html",
+    "allowNavigation": [
+      "qatta.allinlingo.com"
+    ]
   },
   "android": {
     "backgroundColor": "#112e52"

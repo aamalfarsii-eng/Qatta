@@ -8,10 +8,10 @@ def androidxJunitVersion = rootProject.ext.androidxJunitVersion
 def androidxEspressoCoreVersion = rootProject.ext.androidxEspressoCoreVersion
 
 android {
-    namespace = "com.allinlingo.hisba"
+    namespace = "com.gethisba.app"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "com.allinlingo.hisba"
+        applicationId "com.gethisba.app"
         minSdkVersion rootProject.ext.minSdkVersion
         // رقم كل نسخة من بناء GitHub، عشان كل تحديث ينزل فوق اللي قبله
         versionCode((System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInteger())
