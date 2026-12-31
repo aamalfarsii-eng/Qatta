@@ -108,31 +108,21 @@
 /* ---------- المشهد ---------- */
 /* ارتفاع واحد في كل الأقسام، فلا تتحرك المربعات والتبويبات عند التنقل */
 :is(.scene, .scene-slot) { height: 242px; }
-.scene { position: relative; overflow: hidden; border-radius: 0 0 32px 32px; color: #fff; touch-action: pan-y; }
-[data-theme="obsidian"] .scene { box-shadow: inset 0 -1px 0 rgb(255 255 255 / 0.09); }
+.hero-main { isolation: isolate; }
+.scene { position: relative; color: #fff; touch-action: pan-y; }
+.scene > :not(.vista) { position: relative; z-index: 1; }
 .scene-bar { position: relative; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 6px 16px 0; }
 .scene-name { display: flex; min-width: 0; min-height: 42px; align-items: center; gap: 0.4rem; padding-inline: 0.95rem; border-radius: 999px; font-size: 0.875rem; color: rgb(255 255 255 / 0.72); background: rgb(255 255 255 / 0.07); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.11); }
 .scene-name b { font-weight: 600; color: #fff; }
 .scene-name :is(svg, .ico) { flex: none; }
 .scene-note { min-width: 0; flex-shrink: 40; }
 @media (max-width: 360px) { .scene-note { display: none; } }
-.scene-open { display: inline-flex; min-height: 44px; flex: none; align-items: center; gap: 0.3rem; padding-inline: 1rem 0.75rem; border-radius: 999px; font-size: 0.875rem; font-weight: 600; color: color-mix(in srgb, var(--nav-glow) 85%, #fff); background: rgb(255 255 255 / 0.06); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--nav-glow) 50%, transparent); }
-.scene-moon { position: absolute; top: 62px; left: 30px; width: 40px; height: 40px; border-radius: 50%; background: radial-gradient(circle at 40% 40%, #fff8ec, #f2dcb6 70%); box-shadow: inset -9px -3px 0 0 rgb(11 13 18 / 0.6), 0 0 46px 6px rgb(229 169 92 / 0.28); }
-.scene-float { position: absolute; top: 0; left: 50%; z-index: 1; text-align: center; white-space: nowrap; pointer-events: none; transform: translate3d(-50%, 84px, 0); will-change: transform; }
-.scene-float p { text-shadow: 0 1px 10px rgb(0 0 0 / 0.55); }
-.scene-float > p:first-child { color: rgb(255 255 255 / 0.8); }
-.scene-sum { font-size: min(2.3rem, calc((100vw - 150px) / (var(--w, 5) * 0.88))); font-weight: 600; letter-spacing: -0.02em; line-height: 1.2; animation: scene-in 420ms var(--glide); }
+.scene-open { display: inline-flex; min-height: 44px; flex: none; align-items: center; gap: 0.3rem; padding-inline: 1rem 0.75rem; border-radius: 999px; font-size: 0.875rem; font-weight: 600; color: color-mix(in srgb, var(--nav-glow) 85%, #fff); background: rgb(12 14 20 / 0.55); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--nav-glow) 50%, transparent); }
 @keyframes scene-in { from { opacity: 0; transform: translateY(10px); } }
 .scene small, .ev-sum small, .pay small { font-size: 0.5em; font-weight: 500; opacity: 0.85; }
 .ev-sum small, .pay small { font-size: 0.72em; }
-.scene[data-over] .scene-sum { color: #ffb4b0; }
-.scene[data-build] .tank { z-index: 1; }
-.scene[data-build] :is(.scene-bar, .scene-plan) { z-index: 2; }
 .scene-left { font-size: min(1.5rem, calc((100vw - 190px) / (var(--w, 5) * 0.88))); font-weight: 600; line-height: 1.3; letter-spacing: -0.02em; white-space: nowrap; }
-.scene-plan { position: absolute; top: 54px; inset-inline: 18px 168px; }
-.beacon { position: absolute; bottom: 30px; inset-inline-end: 12px; width: 107px; height: 157px; overflow: visible; animation: scene-in 520ms var(--glide); }
-@media (max-width: 350px) { .beacon { width: 128px; inset-inline-end: 0; } .scene-plan { inset-inline-end: 124px; } }
-@media (prefers-reduced-motion: reduce) { .scene-sum, .beacon { animation: none; } }
+.scene > .scene-plan { position: absolute; top: 54px; inset-inline: 18px 158px; text-shadow: 0 1px 10px rgb(0 0 0 / 0.55); animation: scene-in 420ms var(--glide); }
 .stage-step { display: flex; align-items: center; gap: 0.5rem; font-size: 0.8125rem; font-weight: 600; color: rgb(255 255 255 / 0.66); }
 .stage-step::before { content: ""; flex: none; width: 9px; height: 9px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / 0.45); }
 .stage-step[data-state="done"] { color: rgb(255 255 255 / 0.88); }
@@ -177,7 +167,6 @@
 .ev-hit::after { content: ""; position: absolute; inset: 0; }
 .ev-hit:focus-visible { outline: none; }
 .ev-hit:focus-visible::after { outline: 2px solid var(--nav-glow); outline-offset: -4px; border-radius: 22px; }
-.ev-icon { flex: none; color: var(--color-ink-500); }
 .ev-sum { flex: none; font-weight: 600; letter-spacing: -0.01em; line-height: 1.6; color: var(--color-ink-900); }
 .ev-more { padding: 0 1rem 0.45rem; animation: ev-open 360ms var(--glide); }
 @keyframes ev-open { from { opacity: 0; transform: translateY(-8px); } }
@@ -193,22 +182,6 @@
 .ev-stages .stage-step[data-state="active"]::before { box-shadow: 0 0 0 3px color-mix(in srgb, var(--nav-glow) 28%, transparent); }
 .ev-tool { display: grid; place-items: center; width: 36px; height: 44px; flex: none; color: var(--color-ink-500); }
 @media (prefers-reduced-motion: reduce) { .ev-face { transition: none; } .ev-more, .ev-stages { animation: none; } }
-
-/* خزان السطر: ماؤه بقدر الباقي */
-.vial { position: relative; width: 44px; height: 60px; flex: none; overflow: hidden; border-radius: 13px 13px 17px 17px; border: 1px solid color-mix(in srgb, var(--color-ink-900) 13%, transparent); background: color-mix(in srgb, var(--color-ink-900) 4%, transparent); --v1: rgb(var(--water)); --v2: color-mix(in srgb, rgb(var(--water)) 60%, #0a2030); }
-[data-theme="obsidian"] .vial { --v1: #2d6484; --v2: #12283a; }
-.vial[data-over] { --v1: #f87171; --v2: #8e2a2a; }
-.vial i { position: absolute; inset: auto 0 0; background: linear-gradient(var(--v1), var(--v2)); transition: height 1s var(--glide); }
-.vial:not([data-over]) i::before { content: ""; position: absolute; bottom: calc(100% - 0.5px); left: 0; width: 200%; height: 5px; background: radial-gradient(circle at 6px -3px, transparent 6.5px, var(--v1) 7px) 0 0 / 12px 5px repeat-x; animation: vial-wave 2.6s linear infinite; }
-@keyframes vial-wave { to { transform: translateX(-12px); } }
-@media (prefers-reduced-motion: reduce) { .vial i { transition: none; } .vial i::before { animation: none !important; } }
-.tower { width: 44px; height: 60px; flex: none; overflow: visible; }
-.tower-glow { fill: #ffd08a; filter: blur(4px); }
-.tower-lamp { fill: #ffe3ac; }
-.tower-cap { fill: #c98f4b; }
-.tower-wall { fill: color-mix(in srgb, var(--color-ink-900) 16%, transparent); }
-.tower-lit { fill: #e5a95c; }
-.tower-sea { fill: color-mix(in srgb, rgb(var(--water)) 80%, transparent); }
 
 /* شرائح الفئات: عرض كل شريحة بقدر مصروفها، ومساحة لمسها أكبر من سماكتها */
 .deck-cats { display: flex; gap: 6px; }
@@ -234,22 +207,34 @@
 .month-foot { display: grid; justify-items: start; gap: 0.35rem; margin-top: 0.15rem; font-size: 0.8125rem; color: rgb(255 255 255 / 0.75); }
 .month-close { position: relative; min-height: 34px; padding-inline: 0.9rem; border-radius: 999px; font-size: 0.75rem; font-weight: 600; white-space: nowrap; color: color-mix(in srgb, var(--nav-glow) 85%, #fff); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--nav-glow) 50%, transparent); }
 .month-close::after { content: ""; position: absolute; inset: -5px 0; }
-/* قمر الشهر مكان المنارة، يطلع من البحر */
-.moon { position: absolute; top: 54px; inset-inline-end: 10px; width: 136px; height: 136px; overflow: visible; border-radius: 50%; animation: scene-in 520ms var(--glide); }
-.moon-tick { stroke: rgb(255 255 255 / 0.4); stroke-width: 1.2; }
-.moon-track { fill: rgb(11 13 18 / 0.35); stroke: rgb(255 255 255 / 0.12); stroke-width: 5; }
-.moon-arc { fill: none; stroke: var(--gold, var(--nav-glow)); stroke-width: 5; stroke-linecap: round; }
-.moon[data-over] .moon-arc { stroke: #f87171; }
-.moon-now { fill: #ff7e5f; stroke: #0b0d12; stroke-width: 1.2; }
-.moon-mark { fill: #9aa3b2; stroke: #0b0d12; stroke-width: 1; }
-.moon-mark[data-kind="due"] { fill: #4aa3df; }
-.moon-mark[data-kind="income"] { fill: #34d399; }
-.moon-water { transition: transform 1000ms var(--glide); }
-.moon-wave { fill: rgb(24 78 104 / 0.92); animation: moon-wave 5s linear infinite; }
-.moon[data-over] .moon-wave { fill: rgb(200 62 62 / 0.92); }
-@keyframes moon-wave { to { transform: translateX(38px); } }
-@media (max-width: 350px) { .moon { width: 112px; height: 112px; top: 62px; } }
-@media (prefers-reduced-motion: reduce) { .moon, .moon-wave { animation: none; } .moon-water { transition: none; } }
+/* ---------- مشاهد الأقسام ---------- */
+/* تبدأ من أعلى الرأس خلف الشعار، والصورة عند آخر السطر وتذوب في جهة الأرقام */
+.vista { position: absolute; z-index: -1; inset: -70px 0 0; overflow: hidden; border-radius: 0 0 32px 32px; pointer-events: none; }
+.vista::after { content: ""; position: absolute; inset: 0; background: radial-gradient(75% 62% at 92% 66%, rgb(9 11 16 / 0.62), transparent), linear-gradient(0deg, rgb(9 11 16 / 0.5), transparent 26%); }
+[dir="ltr"] .vista::after { transform: scaleX(-1); }
+.vista-art { position: absolute; bottom: 0; left: 0; width: min(100%, 480px); aspect-ratio: 1050 / 672; -webkit-mask: linear-gradient(90deg, #000 74%, transparent), linear-gradient(transparent 6%, #000 24%); -webkit-mask-composite: source-in; mask: linear-gradient(90deg, #000 74%, transparent), linear-gradient(transparent 6%, #000 24%); mask-composite: intersect; }
+[dir="ltr"] .vista-art { left: auto; right: 0; transform: scaleX(-1); }
+.is-build .vista-art, .is-month .vista-art, .is-party .vista-art { -webkit-mask-image: linear-gradient(90deg, #000 74%, transparent), linear-gradient(#000, #000); mask-image: linear-gradient(90deg, #000 74%, transparent), linear-gradient(#000, #000); }
+.is-build .vista-art { bottom: -22px; }
+.is-month .vista-art { bottom: -10px; }
+.vista-img { position: absolute; inset: 0; width: 100%; height: 100%; animation: vista-in 700ms ease both; }
+@keyframes vista-in { from { opacity: 0; } }
+.vista-lit { animation: vista-in 900ms 250ms ease both, vista-glow 4.5s 1200ms ease-in-out infinite alternate; }
+@keyframes vista-glow { from { filter: brightness(1); } to { filter: brightness(1.13); } }
+.vista-sky { position: absolute; inset: 0; }
+.vista-sky i { position: absolute; width: 2.5px; height: 2.5px; margin: -1.25px; border-radius: 50%; background: rgb(255 255 255 / 0.26); }
+.vista-sky i[data-past] { background: var(--gold, #e5a95c); }
+.vista-moon { position: absolute; width: 30px; height: 30px; margin: -15px; border-radius: 50%; box-shadow: 0 0 26px 7px rgb(244 214 160 / 0.4); }
+.scene[data-over] .vista { filter: sepia(0.25) hue-rotate(-14deg); }
+@media (prefers-reduced-motion: reduce) { .vista-img, .vista-lit, .scene > .scene-plan { animation: none; } }
+
+/* علامة السطر النحاسية */
+.mark { width: 52px; height: 52px; flex: none; }
+.mark-track { fill: color-mix(in srgb, var(--gold, #c98f4b) 9%, transparent); stroke: color-mix(in srgb, var(--color-ink-900) 13%, transparent); stroke-width: 2.4; }
+.mark-arc { fill: none; stroke: var(--gold, #c07f35); stroke-width: 2.4; stroke-linecap: round; transition: stroke-dasharray 900ms var(--glide); }
+.mark-line { fill: none; stroke: color-mix(in srgb, var(--gold, #a8691f) 88%, var(--color-ink-900)); stroke-width: 1.35; stroke-linecap: round; stroke-linejoin: round; }
+.mark[data-over] .mark-arc { stroke: #f87171; }
+.mark[data-over] .mark-line { stroke: color-mix(in srgb, #f87171 75%, var(--color-ink-900)); }
 
 /* ---------- الشريط السفلي ---------- */
 .nav-bar { position: fixed; inset: auto 0 0; z-index: 40; padding-bottom: env(safe-area-inset-bottom); isolation: isolate; }

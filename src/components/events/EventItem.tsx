@@ -1,14 +1,14 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import type { EventBundle, EventSummary, Profile } from "@/types/budget";
-import { EVENT_TYPE_ICONS } from "@/types/budget";
+import type { EventBundle, EventSummary, EventType, Profile } from "@/types/budget";
 import { computeCategoryBreakdown, computeTransfers } from "@/lib/accounting";
 import { myParticipantIds, phaseProgress } from "@/lib/project";
 import { formatAmount, formatMoney } from "@/lib/format";
 import { t } from "@/lib/i18n";
+import { Mark, type VistaKind } from "../visual/Vista";
 import { BigMoney, STAGES, type Stage } from "../Scene";
-import { Glyph, Icon } from "../Icon";
+import { Icon } from "../Icon";
 import { DeleteIcon, cx } from "../ui";
 
 export interface Details { bundle: EventBundle | null; failed: boolean }
@@ -75,28 +75,8 @@ export const stagesOf = ({ event, tasks }: EventBundle): Stage[] => (event.phase
     : { id: p.id, title: p.title, state: "next", note: "قادمة" };
 });
 
-/** خزان صغير بقدر الباقي */
-const Vial = ({ left, over }: { left: number; over: boolean }) => (
-  <span aria-hidden className="vial" data-over={over || undefined}><i style={{ height: `${over ? 100 : Math.max(5, Math.min(88, left * 0.88))}%` }} /></span>
-);
-
-const FLOORS = 5;
-/** منارة صغيرة تضيء طوابقها بقدر الإنجاز */
-const Tower = ({ progress }: { progress: number }) => (
-  <svg aria-hidden viewBox="0 0 44 60" className="tower">
-    <circle cx="22" cy="12" r="11" className="tower-glow" style={{ opacity: 0.15 + progress / 130 }} />
-    <path d="M17 9 L22 3 L27 9 Z" className="tower-cap" />
-    <rect x="18" y="9" width="8" height="6" rx="1" className="tower-lamp" />
-    <rect x="15" y="15" width="14" height="2" rx="1" className="tower-cap" />
-    {Array.from({ length: FLOORS }, (_, i) => {
-      const y = 52 - (i + 1) * 7;
-      const w = 7 + (5 - i) * 0.9;
-      const on = Math.max(0, Math.min(1, (progress / 100) * FLOORS - i));
-      return <g key={i}><path d={`M${22 - w + 0.9} ${y} H${22 + w - 0.9} L${22 + w} ${y + 6} H${22 - w} Z`} className="tower-wall" />{on > 0 && <path d={`M${22 - w + 0.9} ${y} H${22 + w - 0.9} L${22 + w} ${y + 6} H${22 - w} Z`} className="tower-lit" opacity={0.3 + on * 0.7} />}</g>;
-    })}
-    <path d="M4 56 Q13 50 22 53 T40 56 V60 H4 Z" className="tower-sea" />
-  </svg>
-);
+/** مشهد كل نوع وعلامته في القائمة */
+export const vistaOf = (type: EventType): VistaKind => (type === "project" ? "build" : type === "monthly" ? "month" : type);
 
 /**
  * سطر في القائمة. الضغط يعرضه في المشهد ويفتح تفاصيله هنا في مكانه: فئات مصروفه، وخياراته، وظهره «من يدفع لمن؟»
@@ -131,12 +111,11 @@ export function EventItem({ e, at, face, tone, on, first, me, details, onPick, o
   const canFlip = on && !project && e.type !== "monthly" && !!e.moves;
   const line = (
     <div className="ev-line">
-      {face.progress != null ? <Tower progress={face.progress} /> : <Vial left={face.left} over={face.over} />}
+      <Mark kind={vistaOf(e.type)} fill={(face.progress ?? face.left) / 100} over={face.over} />
       <div className="min-w-0 flex-1">
         <div className="flex items-baseline gap-2">
           <button type="button" onClick={on ? onOpen : onPick} className="ev-hit">
             {on && <span className="sr-only">فتح </span>}
-            <span className="ev-icon"><Glyph e={EVENT_TYPE_ICONS[e.type]} size={17} /></span>
             <span className="truncate" translate="no">{e.name}</span>
           </button>
           <p className={cx("ev-sum", face.over && "text-over-600")}><span className="num"><BigMoney text={face.value} /></span></p>
