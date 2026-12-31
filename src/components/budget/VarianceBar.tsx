@@ -6,26 +6,23 @@ import type { NetTotals } from "@/lib/income";
 import type { ReactNode } from "react";
 import { Icon } from "../Icon";
 import { fit } from "@/lib/fit";
-import { headLevel } from "@/lib/water";
 import { cx } from "../ui";
-import { Tank } from "../visual/Tank";
 
 
 /** شريط الملخص الثابت: المخطط (شامل الاحتياطي) مقابل الفعلي، الانحراف، ونصيب الفرد */
-export function VarianceBar({ totals, currency, contingencyPercent, className, sticky = true, running, onBack, away = false, of, drops }: { /** ما يعرضه الخزان وعدد بنوده: كل بند جديد يسقط عملة في الماء */ of?: string; drops?: number; /** زر رجوع يظهر في الشريط بعد ما يختفي رأس الصفحة */ onBack?: () => void; away?: boolean; /** المشروع القائم: كل الدخل والمصاريف والصافي بدل الميزانية */ running?: NetTotals; totals: BudgetTotals; currency: string; contingencyPercent: number; className?: string; sticky?: boolean }) {
+export function VarianceBar({ totals, currency, contingencyPercent, className, sticky = true, running, onBack, away = false }: { /** زر رجوع يظهر في الشريط بعد ما يختفي رأس الصفحة */ onBack?: () => void; away?: boolean; /** المشروع القائم: كل الدخل والمصاريف والصافي بدل الميزانية */ running?: NetTotals; totals: BudgetTotals; currency: string; contingencyPercent: number; className?: string; sticky?: boolean }) {
   const back: ReactNode = onBack && away && (
     <button type="button" onClick={onBack} aria-label="رجوع" className="press drop-in grid size-11 shrink-0 place-items-center self-center rounded-full bg-white/10 hover:bg-white/20">
       <Icon name="back" size={18} />
     </button>
   );
-  const box = cx(sticky && "variance-stick z-30", sticky && away && "is-away", "event-head", className);
+  const box = cx(sticky && "variance-stick z-30", sticky && away && "is-away", "event-head bar-glass", className);
   if (running) {
     const share = running.income > 0 ? Math.min(100, (running.expenses / running.income) * 100) : running.expenses > 0 ? 100 : 0;
     const loss = running.net < -0.004;
     return (
       <div className={box}>
-        <Tank level={headLevel(share, loss)} over={loss} of={of} drops={drops} />
-        <div className="relative mx-auto flex max-w-[var(--bar-w,64rem)] gap-x-3 px-5 pb-8 pt-3">
+        <div className="relative mx-auto flex max-w-[var(--bar-w,64rem)] gap-x-3 px-5 py-3">
           {back}
           <div className="grid min-w-0 flex-1 grid-cols-3 gap-x-3">
           <Stat unit label="كل الدخل" value={running.income} currency={currency} />
@@ -47,8 +44,7 @@ export function VarianceBar({ totals, currency, contingencyPercent, className, s
   return (
     <div data-budget={state} className={box}>
       {/* ثلاثة أرقام فقط بلا هللات، والتفاصيل (الاحتياطي ونصيب الحصة) في تبويباتها */}
-      <Tank level={headLevel(pct, over)} over={over} of={of} drops={drops} />
-      <div className="relative mx-auto flex max-w-[var(--bar-w,64rem)] gap-x-3 px-5 pb-8 pt-3">
+      <div className="relative mx-auto flex max-w-[var(--bar-w,64rem)] gap-x-3 px-5 py-3">
         {back}
         <div className="grid min-w-0 flex-1 grid-cols-3 gap-x-3 sm:grid-cols-4">
         <Stat unit label={contingencyPercent > 0 ? "مع الاحتياطي" : "المخطط"} value={totals.plannedWithContingency} currency={currency} />
@@ -70,7 +66,7 @@ export function VarianceBar({ totals, currency, contingencyPercent, className, s
         <Stat label={"المتبقي"} value={totals.remainingBudget} currency={currency} tone={totals.remainingBudget < -0.004 ? "over" : totals.remainingBudget > 0.004 ? "up" : undefined} />
         </div>
       </div>
-      {/* الماء هو مؤشر الصرف، وتبقى النسبة لقارئ الشاشة */}
+      {/* أنوار المشهد هي مؤشر الصرف، وتبقى النسبة لقارئ الشاشة */}
       <div className="sr-only" role="progressbar" aria-valuenow={Math.round(pct)} aria-valuemin={0} aria-valuemax={100} aria-label="نسبة المدفوع من المخطط" />
     </div>
   );

@@ -52,8 +52,3 @@ export function waterLevel(pct: number, over = false, low = 0.08, high = 0.72): 
   const k = over ? 1 : Math.max(0, Math.min(100, Number.isFinite(pct) ? pct : 0)) / 100;
   return low + (high - low) * k;
 }
-
-/** رأس الحدث المفتوح: الباقي داخل شريط الماء تحت الأرقام، فلا يقطعها خط الموج */
-export function headLevel(spentPct: number, over = false): number {
-  return 0.12 + 0.2 * (over ? 0.15 : remainLevel(spentPct));
-}

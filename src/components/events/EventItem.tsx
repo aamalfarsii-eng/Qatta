@@ -1,12 +1,13 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import type { EventBundle, EventSummary, EventType, Profile } from "@/types/budget";
+import type { EventBundle, EventSummary, Profile } from "@/types/budget";
 import { computeCategoryBreakdown, computeTransfers } from "@/lib/accounting";
 import { myParticipantIds, phaseProgress } from "@/lib/project";
 import { formatAmount, formatMoney } from "@/lib/format";
 import { t } from "@/lib/i18n";
-import { Mark, type VistaKind } from "../visual/Vista";
+import { vistaOf } from "@/lib/vista";
+import { Mark } from "../visual/Vista";
 import { BigMoney, STAGES, type Stage } from "../Scene";
 import { Icon } from "../Icon";
 import { DeleteIcon, cx } from "../ui";
@@ -75,9 +76,6 @@ export const stagesOf = ({ event, tasks }: EventBundle): Stage[] => (event.phase
     : { id: p.id, title: p.title, state: "next", note: "قادمة" };
 });
 
-/** مشهد كل نوع وعلامته في القائمة */
-export const vistaOf = (type: EventType): VistaKind => (type === "project" ? "build" : type === "monthly" ? "month" : type);
-
 /**
  * سطر في القائمة. الضغط يعرضه في المشهد ويفتح تفاصيله هنا في مكانه: فئات مصروفه، وخياراته، وظهره «من يدفع لمن؟»
  * إن بقي تحويل. والضغط على المختار يفتحه. الأرقام من نفس حسابات صفحة الحدث.
@@ -111,7 +109,7 @@ export function EventItem({ e, at, face, tone, on, first, me, details, onPick, o
   const canFlip = on && !project && e.type !== "monthly" && !!e.moves;
   const line = (
     <div className="ev-line">
-      <Mark kind={vistaOf(e.type)} fill={(face.progress ?? face.left) / 100} over={face.over} />
+      <Mark kind={vistaOf(e.type, !!e.running)} fill={(face.progress ?? face.left) / 100} over={face.over} />
       <div className="min-w-0 flex-1">
         <div className="flex items-baseline gap-2">
           <button type="button" onClick={on ? onOpen : onPick} className="ev-hit">
@@ -140,7 +138,6 @@ export function EventItem({ e, at, face, tone, on, first, me, details, onPick, o
             <div className="ev-foot">
               {canFlip && <button type="button" onClick={() => setFlipped(true)} className="ev-act press"><Icon name="swap" size={16} /> من يدفع لمن؟</button>}
               {onBills && <button type="button" onClick={onBills} className="ev-act press"><Icon name="receipt" size={16} /> فواتير المشروع{!!e.billIds?.length && <span className="num text-xs">{e.billIds.length}</span>}</button>}
-              <button type="button" onClick={onOpen} className="ev-act press">{project ? "افتح المشروع" : e.type === "monthly" ? "افتح المصروف" : "افتح الحدث"}</button>
               {onMore && <button type="button" aria-label={`خيارات ${e.name}`} onClick={onMore} className="ev-tool press"><Icon name="more" size={20} /></button>}
               {onDelete && <DeleteIcon name={e.name} onClick={onDelete} className="!w-9" />}
             </div>
@@ -164,7 +161,6 @@ export function EventItem({ e, at, face, tone, on, first, me, details, onPick, o
           {bundle ? <Pays bundle={bundle} me={me} /> : <p className="grid flex-1 place-items-center px-4 text-center text-sm text-ink-500">{details?.failed ? "تعذّر التحميل. تحقق من الاتصال." : "لحظة…"}</p>}
           <div className="ev-foot mt-auto">
             <button type="button" onClick={() => setFlipped(false)} className="ev-act press"><Icon name="undo" size={16} /> رجوع</button>
-            <button type="button" onClick={onOpen} className="ev-act press">افتح الحدث</button>
           </div>
         </article>
       )}

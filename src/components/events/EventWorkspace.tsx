@@ -23,6 +23,7 @@ import { CategoryAllocation } from "../budget/CategoryAllocation";
 import { ItemForm, type ItemDraft } from "../budget/ItemForm";
 import { UpcomingPayments } from "../budget/UpcomingPayments";
 import { VarianceBar } from "../budget/VarianceBar";
+import { HeadVista } from "../visual/HeadVista";
 import { ParticipantsManager } from "../participants/ParticipantsManager";
 import { MonthBar, MonthStatus, StartMonthForm, monthSettled } from "../monthly/MonthTools";
 import { MyBalanceCard } from "../qatta/MyBalanceCard";
@@ -237,7 +238,8 @@ export function EventWorkspace({ taskFocus,startAtInvoices,onTaskSaved, openBill
   const headAway = useOutOfView(head);
 
   return (
-    <div className="screen-in min-h-dvh">
+    <div className="screen-in in-scene min-h-dvh">
+      <HeadVista bundle={bundle} totals={totals} />
       <header ref={head} className="safe-top event-head px-5 pt-7">
         <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-3 pb-2">
           <button onClick={onBack} className="press grid h-11 w-11 shrink-0 place-items-center rounded-full bg-white/8 hover:bg-white/15" aria-label="رجوع">
@@ -273,7 +275,7 @@ export function EventWorkspace({ taskFocus,startAtInvoices,onTaskSaved, openBill
 
       {/* الشريط ثابت أعلى الشاشة في الجوال والكمبيوتر */}
       {!limited && (
-        <VarianceBar onBack={onBack} away={headAway} running={running && !(tab === "work" && workView === "phases") ? netTotals(bundle) : undefined} totals={running ? computeTotals(build) : totals} currency={event.baseCurrency} contingencyPercent={event.contingencyPercent} of={`${event.id}${monthKey ?? ""}`} drops={bundle.items.length} className="overflow-hidden rounded-b-[24px] shadow-[0_14px_30px_-22px_rgb(0_0_0/0.6)]" />
+        <VarianceBar onBack={onBack} away={headAway} running={running && !(tab === "work" && workView === "phases") ? netTotals(bundle) : undefined} totals={running ? computeTotals(build) : totals} currency={event.baseCurrency} contingencyPercent={event.contingencyPercent} />
       )}
 
       {limited && headAway && (

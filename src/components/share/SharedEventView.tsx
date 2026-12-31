@@ -16,6 +16,7 @@ import { activeParticipants, formatMonth, isMonthly, latestMonthKey, monthView }
 import { BudgetLedger } from "../budget/BudgetLedger";
 import { ItemForm, type ItemDraft } from "../budget/ItemForm";
 import { VarianceBar } from "../budget/VarianceBar";
+import { HeadVista } from "../visual/HeadVista";
 import { SettlementView } from "../qatta/SettlementView";
 import { NavBar } from "../NavBar";
 import { Badge, Button, Card, EmptyState, Segmented, Select, Sheet, TextInput, copyText, cx, useToast } from "../ui";
@@ -137,7 +138,8 @@ export function SharedEventView({ token }: { token: string }) {
   };
 
   return (
-    <div className="min-h-dvh pb-24">
+    <div className="in-scene min-h-dvh pb-24">
+      <HeadVista bundle={bundle} totals={totals} />
       <header className="safe-top event-head px-5 pb-1 pt-7">
         <div className="relative mx-auto mb-3 max-w-3xl">
           <BrandSignature width={70} />
@@ -160,7 +162,7 @@ export function SharedEventView({ token }: { token: string }) {
         </div>
       </header>
 
-      <VarianceBar running={bundle.income ? netTotals(bundle) : undefined} totals={totals} currency={cur} contingencyPercent={event.contingencyPercent} className="[--bar-w:48rem] rounded-b-[24px] shadow-[0_14px_30px_-22px_rgb(0_0_0/0.6)]" />
+      <VarianceBar running={bundle.income ? netTotals(bundle) : undefined} totals={totals} currency={cur} contingencyPercent={event.contingencyPercent} className="[--bar-w:48rem]" />
 
       <main className="pb-nav stagger mx-auto max-w-3xl space-y-4 px-4 pt-4">
         {/* اختر اسمك أو رقم جوالك */}
