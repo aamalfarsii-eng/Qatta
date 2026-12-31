@@ -5,9 +5,6 @@ export interface MailConfig {
   from: string;
 }
 
-/** المرسل القديم: احتياط لو رفض Resend النطاق الجديد، حتى لا يتوقف رمز الاستعادة */
-export const OLD_FROM = "hello@allinlingo.com";
-
 /** إعداد الإرسال من الخادم، أو null قبل ضبطه. يُستخرج المفتاح ولو لُصق معه اسم المتغير أو مسافات أو علامات */
 export function mailConfig(env: Record<string, string | undefined>): MailConfig | null {
   // شكل مفاتيح Resend المعروف أولًا، فيسقط حرف زائد لُصق في آخره
