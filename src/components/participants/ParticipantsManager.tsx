@@ -8,6 +8,7 @@ import { createParticipant } from "@/lib/factory";
 import { formatMoney } from "@/lib/format";
 import { participantLinks, participantNet, removeParticipantSafely, settleParticipantShare, spreadParticipantShare, type ShareOnRemove } from "@/lib/accounting";
 import { uuid } from "@/lib/ids";
+import { siteUrl } from "@/lib/supabase";
 import { t as tr } from "@/lib/i18n";
 import { splitsV2Enabled } from "@/lib/features";
 import { moneyFromMonth, activeParticipants, formatMonth, monthlyBalances, prevMonthKey, removeFromMonth, setWeightFrom, weightIn } from "@/lib/monthly";
@@ -94,7 +95,7 @@ export function ParticipantsManager({
   };
   const invite = (p: Participant, via: "wa" | "sms") => {
     if (!p.phoneNormalized) return;
-    const text = inviteText({ name: p.displayName, eventName: event.name, url: window.location.origin });
+    const text = inviteText({ name: p.displayName, eventName: event.name, url: siteUrl() });
     window.open(via === "wa" ? whatsappTo(p.phoneNormalized, text) : smsTo(p.phoneNormalized, text, isIOS()), "_blank", "noopener");
   };
 

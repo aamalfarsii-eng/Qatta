@@ -1,6 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import { codeMail, keyShape, mailConfig, replyMail, type MailConfig, type MailPurpose } from "@/lib/mail";
-import { cleanEnvValue } from "@/lib/supabase";
+import { cleanEnvValue, siteUrl } from "@/lib/supabase";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -53,7 +53,7 @@ export async function POST(req: Request) {
       if (error) return fail(error.code === "42501" ? 403 : 503);
       if (!job) return Response.json({ sent: 0 });
       const { to, body, reply } = job as { to: string; body: string; reply: string };
-      const sent = await resend(cfg, { from: `حسبة <${cfg.from}>`, to: [to], ...replyMail(body, reply, new URL(req.url).origin) }).catch((e: Error) => ({ ok: false, status: 0, why: e.name }));
+      const sent = await resend(cfg, { from: `حسبة <${cfg.from}>`, to: [to], ...replyMail(body, reply, siteUrl()) }).catch((e: Error) => ({ ok: false, status: 0, why: e.name }));
       await db.rpc("feedback_mail_done", { s: secret, n: feedback, ok: sent.ok });
       if (sent.ok) return Response.json({ sent: 1 });
       console.error("mail-hook reply", sent.status, sent.why, keyShape(process.env.RESEND_API_KEY));

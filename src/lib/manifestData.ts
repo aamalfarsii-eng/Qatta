@@ -36,7 +36,7 @@ const BASE = {
   theme_color: "#0b0d12",
   icons: ICONS,
   // يتيح للصفحة أن تعرف أن حسبة مثبتة على الجوال (getInstalledRelatedApps)، فعندها يعرض التطبيق المثبت الإشعارات لا كروم
-  related_applications: ["/manifest.webmanifest", MANIFEST_EN_PATH].map((p) => ({ platform: "webapp", url: "https://gethisba.com" + p })),
+  related_applications: ["https://gethisba.com", "https://qatta.allinlingo.com"].flatMap((site) => ["/manifest.webmanifest", MANIFEST_EN_PATH].map((p) => ({ platform: "webapp", url: site + p }))),
 };
 
 export function appManifest(lang: "ar" | "en"): AppManifest {

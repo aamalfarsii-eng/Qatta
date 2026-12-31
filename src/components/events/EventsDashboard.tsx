@@ -1459,7 +1459,7 @@ function DevicePush() {
           <p className="text-xs leading-relaxed">اسحب من أعلى الشاشة، فأندرويد يضع إشعارات المواقع في القائمة. إن لم تجده فيها:</p>
           <ol className="mt-1 list-decimal space-y-1 ps-5 text-xs leading-relaxed">
             <li>افتح إعدادات الجوال، ثم الإشعارات، ثم المتصفح.</li>
-            <li>اضغط «فئات الإشعارات» (Notification categories)، وشغّل «المواقع» (Sites) وتحتها <bdi dir="ltr" translate="no">gethisba.com</bdi></li>
+            <li>اضغط «فئات الإشعارات» (Notification categories)، وشغّل «المواقع» (Sites) وتحتها <bdi dir="ltr" translate="no">{window.location.host}</bdi></li>
             <li>ليظهر فوق الشاشة أيضًا، اضغط اسم الموقع وفعّل «العرض كنافذة منبثقة» (Show as pop-up).</li>
           </ol>
         </details>

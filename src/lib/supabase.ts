@@ -35,8 +35,12 @@ export function getSupabase(): SupabaseClient | null {
   return client;
 }
 
+/** العنوان السابق: يبقى شغالًا بلا تحويل، لأن الدخول المحفوظ ونسخ التطبيق المثبتة مربوطة به */
+export const OLD_HOST = "qatta.allinlingo.com";
+
 /** الرابط الأساسي للتطبيق (قابل للتغيير عند نقل الدومين دون التأثير على البيانات) */
 export function siteUrl(): string {
-  if (typeof window !== "undefined") return window.location.origin;
+  // من يفتح حسبة على العنوان القديم ينسخ روابط بالعنوان الجديد
+  if (typeof window !== "undefined") return window.location.host === OLD_HOST ? "https://gethisba.com" : window.location.origin;
   return (process.env.NEXT_PUBLIC_SITE_URL || "https://gethisba.com").replace(/\/$/, "");
 }

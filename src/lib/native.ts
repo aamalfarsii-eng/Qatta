@@ -2,6 +2,8 @@
 // تنحقن من التطبيق نفسه، فكل دالة هنا تتحقق إن الإضافة موجودة وترجع للسلوك العادي لو ما هي موجودة
 // (في المتصفح أو في نسخة تطبيق قديمة).
 
+import { OLD_HOST } from "./supabase.ts";
+
 interface CapacitorGlobal {
   isNativePlatform?: () => boolean;
   isPluginAvailable?: (name: string) => boolean;
@@ -82,8 +84,6 @@ interface AppPlugin {
   addListener(ev: "appUrlOpen", cb: (e: { url: string }) => void): Promise<unknown>;
   getLaunchUrl(): Promise<{ url?: string } | undefined>;
 }
-
-export const OLD_HOST = "qatta.allinlingo.com";
 
 /** رابط من حسبة (رابط مشاركة أو حدث) انفتح في التطبيق: نرجّع المسار داخل الموقع، أو null لو من موقع ثاني */
 export function inAppPath(url: string, host: string): string | null {
