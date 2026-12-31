@@ -18,7 +18,7 @@ import { formatAmount, formatMoney } from "@/lib/format";
 import { Badge, Button, Card, EmptyState, Sheet, cx } from "../ui";
 import { SubTabs, type Tile } from "../Scene";
 import { MonthBoard } from "./MonthBoard";
-import { MonthDial, type DayMark } from "./MonthDial";
+import { MonthDial } from "./MonthDial";
 import { PocketsView } from "./PocketsView";
 import { FamilyView } from "./FamilyView";
 import { YearView } from "./YearView";
@@ -46,7 +46,7 @@ function BlankMonth({ monthKey, value }: { monthKey: string; value: string }) {
   return (
     <>
       <SubTabs label="أقسام مصروف البيت" tabs={PLAN_TABS} value="month" onChange={() => undefined} />
-      <MonthDial of="wait" title={formatMonth(monthKey)} label="المتبقي الآن" value={value} pct={50} {...monthDays(monthKey)} tiles={AHEAD_TILES.map((label) => ({ label, value }))} />
+      <MonthDial of="wait" title={formatMonth(monthKey)} label="المتبقي الآن" value={value} pct={50} days={monthDays(monthKey).days} today={monthDays(monthKey).today} tiles={AHEAD_TILES.map((label) => ({ label, value }))} />
     </>
   );
 }
@@ -420,9 +420,6 @@ export function PlanHome({
   const spentPct = pool > 0 ? Math.min(100, (t.spent / pool) * 100) : 0;
   const ahead = monthAhead(plan, monthKey);
   const md = monthDays(monthKey);
-  const marks: DayMark[] = plan.lines
-    .filter((l) => l.monthKey === monthKey && l.day && l.kind !== "variable")
-    .map((l) => ({ day: Math.min(l.day!, md.days), kind: l.kind === "income" ? "income" as const : l.actual == null ? "due" as const : "paid" as const }));
   // الشهر المقفل لا قادم فيه، فتظهر حصيلته
   const tiles: Tile[] = closed
     ? [{ label: "الدخل", value: formatAmount(t.income.actual, cur) }, { label: "المصروف", value: formatAmount(t.spent, cur) }, { label: "إلى الخزينة", value: formatAmount(t.toPockets, cur) }]
@@ -449,13 +446,12 @@ export function PlanHome({
             <svg aria-hidden width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" className="shrink-0"><path d="m6 9 6 6 6-6" /></svg>
           </button>
         }
-        drops={t.spent}
         label={store.mode === "cloud" && !fresh ? (stale ? "المتبقي · آخر نسخة محفوظة" : "المتبقي · جارٍ التحديث") : closed ? "أُقفل والمتبقي توزّع" : t.remaining < 0 ? "عجز الشهر" : "المتبقي من دخل الشهر"}
         value={money(t.remaining)}
         over={t.remaining < 0}
         pct={spentPct}
-        {...md}
-        marks={marks}
+        days={md.days}
+        today={md.today}
         tiles={tiles}
         onPrev={() => setMonthKey(addMonths(monthKey, -1))}
         onNext={() => setMonthKey(addMonths(monthKey, 1))}

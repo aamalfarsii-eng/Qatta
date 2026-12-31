@@ -24,11 +24,8 @@ export default function DemoPreview({ kind }: { kind: "home" | "bills" }) {
           <MonthDial
             of="demo"
             title={formatMonth(monthKeyOf())}
-            drops={groceries}
             days={30}
             today={12}
-            current
-            marks={[{ day: 1, kind: "income" }, { day: 5, kind: "paid" }, { day: 20, kind: "due" }]}
             label="المتبقي الآن"
             value={money(4500 - groceries)}
             over={groceries > 4500}

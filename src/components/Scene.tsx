@@ -3,11 +3,8 @@
 import { useLayoutEffect, useRef, useState, type ReactNode, type TouchEvent } from "react";
 import { createPortal } from "react-dom";
 import { fit } from "@/lib/fit";
-import { sceneLevel } from "@/lib/water";
 import { cx } from "./ui";
 import { Icon, type IconName } from "./Icon";
-import { Beacon } from "./visual/Beacon";
-import { Tank } from "./visual/Tank";
 
 export const Chevron = ({ to, size = 20 }: { to: "start" | "end"; size?: number }) => (
   <svg aria-hidden width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className={to === "start" ? "rtl:-scale-x-100" : "ltr:-scale-x-100"}>
@@ -69,12 +66,13 @@ function nearStages(all: Stage[]): Stage[] {
 }
 
 /**
- * مشهد العنصر المختار أعلى القسم، ويتغير كلما اخترت غيره من القائمة.
- * الحدث: قمر وقارب على ماء بقدر الباقي، والرقم يطفو فيه. المشروع: منارته على البحر ومراحله بجانبها.
+ * مشهد العنصر المختار أعلى القسم، ويتغير كلما اخترت غيره من القائمة: صورة بعرض الشاشة تقول نوعه وحاله
+ * (components/visual/Vista)، والرقم وما تحته في جهتها الهادئة.
  */
-export function Scene({ of, icon, name, note, label, value, over = false, pct, drops, onOpen, openLabel = "افتح", onPrev, onNext, beacon, lit = true, stages = [], art, bar, foot }: {
+export function Scene({ of, vista, icon, name, note, label, value, over = false, onOpen, openLabel = "افتح", onPrev, onNext, progress, stages = [], bar, foot }: {
   /** معرّف العنصر المعروض */
   of: string;
+  vista: ReactNode;
   icon?: ReactNode;
   name?: ReactNode;
   /** الموعد بجانب الاسم */
@@ -82,36 +80,22 @@ export function Scene({ of, icon, name, note, label, value, over = false, pct, d
   label: ReactNode;
   value: string;
   over?: boolean;
-  /** نسبة المصروف */
-  pct: number;
-  /** عدد البنود: زيادته تسقط عملة */
-  drops?: number;
   onOpen?: () => void;
   openLabel?: string;
   onPrev?: () => void;
   onNext?: () => void;
-  /** المشاريع: نسبة الإنجاز التي تضيء طوابق المنارة */
-  beacon?: number;
-  /** false: لا تُكتب النسبة على المنارة */
-  lit?: boolean;
+  /** المشاريع: الإنجاز لقارئ الشاشة */
+  progress?: number;
   stages?: Stage[];
-  /** رسم آخر مكان المنارة: قمر الشهر */
-  art?: ReactNode;
   /** بدل الاسم وزر الفتح */
   bar?: ReactNode;
   /** تحت الرقم مكان المراحل */
   foot?: ReactNode;
 }) {
   const swipe = useSwipe({ onPrev, onNext });
-  const rider = useRef<HTMLDivElement>(null);
-  const build = beacon != null || art != null;
   return (
-    <section className="scene" data-over={over || undefined} data-build={build || undefined} {...swipe}>
-      {!build && <span aria-hidden className="scene-moon" />}
-      {art}
-      {beacon != null && <Beacon key={of} progress={beacon} className="beacon" />}
-      {/* البحر بقارب ورقم يطفو، أو بمنارة: خزانان مختلفان، فلا يرث أحدهما الآخر عند الانتقال بين الأقسام */}
-      <Tank key={build ? "beacon" : "boat"} level={build ? 0.24 : sceneLevel(pct, over)} over={over} of={of} drops={drops} alive boat={!build} rider={build ? undefined : rider} />
+    <section className="scene" data-over={over || undefined} {...swipe}>
+      {vista}
       {bar && <div className="scene-bar">{bar}</div>}
       {name && (
         <div className="scene-bar">
@@ -119,29 +103,22 @@ export function Scene({ of, icon, name, note, label, value, over = false, pct, d
           {onOpen && <button type="button" onClick={onOpen} className="scene-open press">{openLabel} <Chevron to="end" size={16} /></button>}
         </div>
       )}
-      {build ? (
-        <div className="scene-plan">
-          <p className="truncate text-xs text-white/75">{label}</p>
-          <p className={cx("scene-left", over && "stage-warn")} style={fit(value)}><span className="num"><BigMoney text={value} /></span></p>
-          {foot}
-          {stages.length > 0 && (
-            <ul aria-label="المراحل" className="mt-1.5 space-y-0.5">
-              {nearStages(stages).map((x) => (
-                <li key={x.id} data-state={x.state} className="stage-step">
-                  <span className="min-w-0 truncate" translate="no">{x.title}</span>
-                  <span className="shrink-0 text-xs font-normal"><span className="num">{x.note}</span></span>
-                </li>
-              ))}
-            </ul>
-          )}
-          {beacon != null && lit && <span className="sr-only">{`الإنجاز ${Math.round(beacon)}٪`}</span>}
-        </div>
-      ) : (
-        <div ref={rider} className="scene-float">
-          <p className="text-sm">{label}</p>
-          <p key={of} className="scene-sum" style={fit(value)}><span className="num"><BigMoney text={value} /></span></p>
-        </div>
-      )}
+      <div key={of} className="scene-plan">
+        <p className="truncate text-xs text-white/80">{label}</p>
+        <p className={cx("scene-left", over && "stage-warn")} style={fit(value)}><span className="num"><BigMoney text={value} /></span></p>
+        {foot}
+        {stages.length > 0 && (
+          <ul aria-label="المراحل" className="mt-1.5 space-y-0.5">
+            {nearStages(stages).map((x) => (
+              <li key={x.id} data-state={x.state} className="stage-step">
+                <span className="min-w-0 truncate" translate="no">{x.title}</span>
+                <span className="shrink-0 text-xs font-normal"><span className="num">{x.note}</span></span>
+              </li>
+            ))}
+          </ul>
+        )}
+        {progress != null && <span className="sr-only">{`الإنجاز ${Math.round(progress)}٪`}</span>}
+      </div>
     </section>
   );
 }

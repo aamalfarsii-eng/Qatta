@@ -5,7 +5,8 @@ import { upcomingPays } from "../src/lib/alerts.ts";
 import { dateRange } from "../src/lib/dateRange.ts";
 import { buildDemoDb } from "../src/lib/demo.ts";
 import { monthAhead, monthTotals, newLine } from "../src/lib/plan.ts";
-import { headLevel, sceneLevel } from "../src/lib/water.ts";
+import { buildStage, lampsLeft } from "../src/lib/vista.ts";
+import { headLevel } from "../src/lib/water.ts";
 import { DEFAULT_SETTINGS, type PlanBundle } from "../src/types/plan.ts";
 
 const demo = (type: string) => Object.values(buildDemoDb().bundles).find((b) => b.event.type === type)!;
@@ -44,9 +45,17 @@ test("موعد الحدث مختصر", () => {
   assert.match(dateRange("2025-01-28", "2025-02-03", "2026-12-30")!, /2025/);
 });
 
-test("ماء المشهد ينزل مع الصرف ولا يغطي العنوان", () => {
-  assert.ok(sceneLevel(80) < sceneLevel(20));
-  for (const p of [-10, 0, 50, 100, 500, NaN]) assert.ok(sceneLevel(p) >= 0.2 && sceneLevel(p) <= 0.65);
+test("أنوار المشهد بقدر الباقي، ولا تنطفئ كلها ما دام فيه باقٍ", () => {
+  assert.equal(lampsLeft(1, 12), 12);
+  assert.equal(lampsLeft(0.5, 12), 6);
+  assert.equal(lampsLeft(0.01, 12), 1);
+  assert.equal(lampsLeft(3, 12), 12);
+  assert.equal(lampsLeft(0, 12), 0);
+  assert.equal(lampsLeft(-1, 12), 0);
+});
+
+test("مبنى المشروع يرتفع مع الإنجاز، ولا يكتمل قبل ١٠٠٪", () => {
+  assert.deepEqual([0, 5, 20, 44, 60, 99, 100].map(buildStage), [0, 1, 2, 3, 4, 5, 6]);
 });
 
 test("موج رأس الحدث يبقى تحت الأرقام", () => {
