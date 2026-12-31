@@ -2,12 +2,12 @@
    - الصفحات: الشبكة أولًا، وعند الانقطاع آخر نسخة محفوظة.
    - ملفات /_next/static: ثابتة بأسماء مختلفة لكل إصدار، فنقرأها من الكاش أولًا.
    - أي طلب لجهة أخرى (Supabase وغيره) أو غير GET يمر كما هو بدون تخزين. */
-const VERSION = "qatta-sw-v5";
+const VERSION = "qatta-sw-v6";
 const SHELL = VERSION + "-shell";
 const STATIC = VERSION + "-static";
 
 self.addEventListener("install", (e) => {
-  e.waitUntil(caches.open(SHELL).then((c) => c.addAll(["/", "/icon-192.png"]).catch(() => {})).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(SHELL).then((c) => c.addAll(["/", "/icon-192.png?v=6"]).catch(() => {})).then(() => self.skipWaiting()));
 });
 
 self.addEventListener("activate", (e) => {
@@ -62,7 +62,7 @@ self.addEventListener("push", (e) => {
     self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((list) => {
       if (!SAFARI && !d.always && list.some((c) => c.visibilityState === "visible" && c.focused)) return;
       const shown = self.registration.showNotification(d.title || "حسبة", {
-        body: d.body || "", tag: d.tag || undefined, renotify: !!d.tag, icon: "/icon-192.png", badge: "/badge-96.png",
+        body: d.body || "", tag: d.tag || undefined, renotify: !!d.tag, icon: "/icon-192.png?v=6", badge: "/badge-96.png",
         dir: "auto", data: { url: d.url || "/" },
       });
       if (!d.always) return shown;

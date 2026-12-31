@@ -47,11 +47,11 @@ export function generateMetadata(): Metadata {
       siteName: "حسبة",
       title: "حسبة — ميزانية الرحلات والمناسبات والقطة",
       description: "خطط الميزانية، قارن المخطط بالفعلي، وقسّم القطة بأقل عدد من التحويلات.",
-      images: [{ url: "/icon-512.png", width: 512, height: 512, alt: "حسبة" }],
+      images: [{ url: "/icon-512.png?v=6", width: 512, height: 512, alt: "حسبة" }],
     },
-    twitter: { card: "summary", title: "حسبة", images: ["/icon-512.png"] },
+    twitter: { card: "summary", title: "حسبة", images: ["/icon-512.png?v=6"] },
     robots: siteIndexable() ? { index: true, follow: true } : { index: false, follow: false },
-    icons: { icon: "/icon-192.png?v=5", apple: "/apple-icon.png?v=5" },
+    icons: { icon: "/icon-192.png?v=6", apple: "/apple-icon.png?v=6" },
     appleWebApp: { capable: true, title: "حسبة", statusBarStyle: "black-translucent" },
   };
 }

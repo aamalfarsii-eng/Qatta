@@ -183,7 +183,7 @@ function BrandArt() {
       <span className="intro-ring" style={{ animationDelay: "600ms" }} />
       <span className="intro-ring" style={{ animationDelay: "1200ms" }} />
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src="/icon-512.png" alt="" width={132} height={132} className="intro-logo relative rounded-[32px] shadow-2xl" />
+      <img src="/icon-512.png?v=6" alt="" width={132} height={132} className="intro-logo relative rounded-[32px] shadow-2xl" />
     </div>
   );
 }
