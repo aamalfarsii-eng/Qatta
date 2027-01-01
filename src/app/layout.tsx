@@ -37,8 +37,8 @@ export function generateMetadata(): Metadata {
     return { title: "صفحة خاصة", metadataBase, robots: { index: false, follow: false, nocache: true } };
   }
   return {
-    title: "حسبة — ميزانية الرحلات والمناسبات والقطة",
-    description: "خطط ميزانية سفرتك أو مناسبتك، قارن المخطط بالفعلي، وقسّم القطة بين المشاركين بأقل عدد من التحويلات.",
+    title: "حِسبة — كل حساباتك، في حِسبة واحدة",
+    description: "نظّم مصروفك، قسّم تكاليف رحلاتك، تابع مشاريعك، واحفظ فواتيرك في مكان واحد.",
     applicationName: "حسبة",
     metadataBase,
     alternates: { canonical: "/" },
@@ -46,8 +46,8 @@ export function generateMetadata(): Metadata {
       locale: "ar_SA",
       type: "website",
       siteName: "حسبة",
-      title: "حسبة — ميزانية الرحلات والمناسبات والقطة",
-      description: "خطط الميزانية، قارن المخطط بالفعلي، وقسّم القطة بأقل عدد من التحويلات.",
+      title: "حِسبة — كل حساباتك، في حِسبة واحدة",
+      description: "نظّم مصروفك، قسّم تكاليف رحلاتك، تابع مشاريعك، واحفظ فواتيرك في مكان واحد.",
       images: [{ url: "/icon-512.png?v=7", width: 512, height: 512, alt: "حسبة" }],
     },
     twitter: { card: "summary", title: "حسبة", images: ["/icon-512.png?v=7"] },

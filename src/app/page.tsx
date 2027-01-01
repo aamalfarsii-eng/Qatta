@@ -156,7 +156,7 @@ export default function Home() {
 
   // العنوان الحقيقي يظهر فقط داخل التطبيق بعد تجاوز بوابة الوصول
   useEffect(() => {
-    document.title = bundle ? `${bundle.event.name} — حسبة` : "حسبة — ميزانية الرحلات والمناسبات والقطة";
+    document.title = bundle ? `${bundle.event.name} — حسبة` : "حِسبة — كل حساباتك، في حِسبة واحدة";
   }, [booting, profile, bundle]);
 
   const refreshEvents = useCallback(

@@ -276,4 +276,10 @@ export const EN_2027: Record<string, string> = {
   "محجوز للبنود": "Held for items",
   "منه مخطط ما اندفع": "Of it, planned not paid",
   "منه مدفوع": "Of it, paid",
+  "استكشف حِسبة": "Explore Hasba",
+  "تسجيل الدخول": "Sign in",
+  "جرّب حِسبة مجانًا": "Try Hasba free",
+  "حِسبة — كل حساباتك، في حِسبة واحدة": "Hasba — all your accounts in one place",
+  "كل حساباتك، في حِسبة واحدة.": "All your accounts, in one Hasba.",
+  "نظّم مصروفك، قسّم تكاليف رحلاتك، تابع مشاريعك، واحفظ فواتيرك في مكان واحد.": "Organize your spending, split trip costs, track your projects, and keep your invoices in one place.",
 };

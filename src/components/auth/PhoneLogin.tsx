@@ -133,17 +133,17 @@ export function PhoneLogin({ storage, onSignedIn, onRegistered, onDemo, initialM
         <h1 className="space-y-4">
           <BrandSignature width={224} className="h-auto w-44 sm:w-56" priority />
           <span className="title-md block text-white">
-            خطّط للميزانية، وقسّم المصاريف بالعدل.
+            كل حساباتك، في حِسبة واحدة.
           </span>
         </h1>
-        <ul className="benefits lede mt-5 space-y-1.5 text-teal-100">
-          {["المخطط مقابل الفعلي لحظة بلحظة، بأي عملة.", "مصروف البيت ومصاريفك المشتركة، شهراً بشهر.", "نقلّل التحويلات ونوضّح من يدفع لمن."].map((line) => (
-            <li key={line} className="flex items-center gap-2.5">
-              <WaveRule className="h-2 w-5 shrink-0 text-saffron-500" />
-              {line}
-            </li>
-          ))}
-        </ul>
+        <p className="benefits lede mt-4 flex items-start gap-2.5 text-teal-100">
+          <WaveRule className="mt-2.5 h-2 w-5 shrink-0 text-saffron-500" />
+          <span>نظّم مصروفك، قسّم تكاليف رحلاتك، تابع مشاريعك، واحفظ فواتيرك في مكان واحد.</span>
+        </p>
+        <div className="mt-5 flex gap-2">
+          <Button className="flex-1" onClick={() => (onDemo ? onDemo() : example(true))}>جرّب حِسبة مجانًا</Button>
+          <Button variant="secondary" className="flex-1" onClick={() => { setMode("signin"); clearErrors(); requestAnimationFrame(() => { const el = document.querySelector<HTMLInputElement>(".login-card input"); el?.scrollIntoView({ block: "center", behavior: "smooth" }); el?.focus({ preventScroll: true }); }); }}>تسجيل الدخول</Button>
+        </div>
         <div className="login-art relative z-20 mt-4 flex justify-center lg:mt-8"><Mascot mood="hello" size={120} /></div>
         </div>
 
@@ -158,7 +158,7 @@ export function PhoneLogin({ storage, onSignedIn, onRegistered, onDemo, initialM
               </button>
               {onDemo && (
                 <button type="button" className="try-way press is-main" onClick={onDemo}>
-                  <b>جرّب التطبيق كامل</b>
+                  <b>استكشف حِسبة</b>
                   <small>ببيانات نموذجية</small>
                 </button>
               )}
