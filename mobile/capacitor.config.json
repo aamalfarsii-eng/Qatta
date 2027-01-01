@@ -11,7 +11,7 @@
     ]
   },
   "android": {
-    "backgroundColor": "#0b0d12"
+    "backgroundColor": "#1b202d"
   },
   "plugins": {
     "SystemBars": {
@@ -20,12 +20,12 @@
     "SplashScreen": {
       "launchShowDuration": 1200,
       "launchAutoHide": true,
-      "backgroundColor": "#0b0d12",
+      "backgroundColor": "#1b202d",
       "showSpinner": false,
       "androidScaleType": "CENTER_CROP"
     }
   },
   "ios": {
-    "backgroundColor": "#0b0d12"
+    "backgroundColor": "#1b202d"
   }
 }
