@@ -163,3 +163,20 @@ body:has(.nav-context) .pb-nav { padding-bottom: calc(env(safe-area-inset-bottom
   .buddy-btn { width: 40px; height: 40px; }
   .head-pill { min-width: 44px; padding-inline: 0.3rem; }
 }
+
+/* كرة الشهر في رأس «مصروف البيت»: ماء بقدر المتبقي وحولها أيام الشهر */
+.scene.is-globe { display: flex; flex-direction: column; }
+.globe-sky { background: radial-gradient(70% 60% at 50% 55%, color-mix(in srgb, var(--nav-glow, #e5a95c) 14%, transparent), transparent 70%), linear-gradient(var(--top) 60%, transparent 85%); }
+.globe-sky::after { display: none; }
+.globe { position: relative; flex: 1; min-height: 0; width: min(300px, 100%); margin: 2px auto 0; touch-action: pan-y; }
+.globe > svg { position: absolute; top: 50%; left: 50%; height: 100%; aspect-ratio: 1; overflow: visible; transform: translate(-50%, -50%); }
+.globe-tick { stroke: rgb(255 255 255 / 0.55); stroke-width: 1.1; opacity: 0.55; }
+.globe-arc { fill: none; stroke: var(--gold, #e5a95c); stroke-width: 4.2; stroke-linecap: round; }
+.globe[data-over] .globe-arc { stroke: rgb(var(--water-warn)); }
+.globe-now { fill: var(--gold, #e5a95c); stroke: #0b0d12; stroke-width: 0.8; }
+.globe-ball { position: absolute; top: 50%; left: 50%; height: 70%; aspect-ratio: 1; overflow: hidden; border-radius: 50%; color: #fff; transform: translate(-50%, -50%); background: radial-gradient(circle at 35% 28%, #2c2a2d, #15181f 55%, #0d1016); box-shadow: 0 0 60px -14px color-mix(in srgb, var(--nav-glow, #e5a95c) 55%, transparent); --sea-1: 33 70 91; --sea-2: 17 35 47; --sea-3: 11 13 18; }
+.globe-shade { position: absolute; inset: 0; border-radius: 50%; pointer-events: none; box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.12), inset -10px -14px 30px -10px rgb(0 0 0 / 0.6); }
+.globe-text { position: absolute; inset: 0; display: grid; place-content: center; padding-top: 6%; text-align: center; white-space: nowrap; pointer-events: none; text-shadow: 0 1px 8px rgb(0 0 0 / 0.75); }
+.globe-text .text-xs { max-width: 11em; margin-inline: auto; overflow: hidden; text-overflow: ellipsis; color: rgb(255 255 255 / 0.85); }
+.globe-sum { font-size: min(1.6rem, calc(128px / (var(--w, 5) * 0.88))); font-weight: 600; letter-spacing: -0.02em; line-height: 1.25; }
+.globe-foot { position: relative; z-index: 1; display: flex; min-height: 36px; align-items: center; justify-content: center; gap: 0.75rem; padding-bottom: 4px; font-size: 0.8125rem; color: rgb(255 255 255 / 0.78); }

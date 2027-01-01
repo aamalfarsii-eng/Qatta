@@ -17,6 +17,8 @@ import {
   roleOf,
   savingStatus,
   startMonth,
+  missingCaps,
+  SHARED_SHARE_NOTE,
   transfersIssue,
   yearClosePreview,
   yearSummary,
@@ -116,10 +118,16 @@ test("إقفال شهر بعجز: سحب من الخزينة بقدر رصيده
   assert.equal(closeTransfersOf(p, "2026-05").length, 2);
 });
 
-test("بدء شهر جديد ينسخ المتكرر فقط بمبلغ فعلي فارغ", () => {
+test("بدء شهر جديد ينسخ المتكرر وسقوف المصاريف الشهرية بمبلغ فعلي فارغ", () => {
   const p = withLines(plan(), "2026-03");
+  // مصروف مفرد بلا سقف وحصة من المشتركة: ما ينتقلون
+  p.lines.push(
+    newLine(p, ME, { kind: "variable", monthKey: "2026-03", title: "مطعم", planned: 0, actual: 80 }),
+    newLine(p, ME, { kind: "variable", monthKey: "2026-03", title: "حصتي في جيران", planned: 300, note: SHARED_SHARE_NOTE }),
+  );
   const { lines } = startMonth(p, "2026-04");
-  assert.deepEqual(lines.map((l) => l.title).sort(), ["إيجار", "راتب"]);
+  assert.deepEqual(lines.map((l) => l.title).sort(), ["إيجار", "راتب", "مقاضي"]);
+  assert.equal(lines.find((l) => l.title === "مقاضي")!.planned, 2000);
   assert.ok(lines.every((l) => l.actual === null && l.monthKey === "2026-04"));
   p.lines.push(...lines);
   // تكرار البدء لا يكرر الأسطر
@@ -235,4 +243,16 @@ test("Spending alerts respect private lines, missing months, year boundary and m
  assert.deepEqual(spendingAlerts(sample,"2027-01","x"),[]);
  sample[1].isPrivate=true;
  assert.deepEqual(spendingAlerts(sample,"2027-01","h"),[]);
+});
+
+test("سقوف شهر بدأ قبل انتقال السقوف: نعرضها للنسخ مرة وحدة", () => {
+  const p = withLines(plan(), "2026-03");
+  // أبريل بدأ بالنظام القديم: الدخل والثابت بس
+  p.lines.push(newLine(p, ME, { kind: "income", monthKey: "2026-04", title: "راتب", planned: 10000 }));
+  assert.deepEqual(missingCaps(p, "2026-04").map((l) => l.title), ["مقاضي"]);
+  // بعد ما يضيف سقف بنفس الاسم ما نعرضه
+  p.lines.push(newLine(p, ME, { kind: "variable", monthKey: "2026-04", title: "مقاضي", planned: 1800 }));
+  assert.equal(missingCaps(p, "2026-04").length, 0);
+  // شهر فاضي ما نعرض له شي (يبدأ تلقائيًا)
+  assert.equal(missingCaps(p, "2026-05").length, 0);
 });

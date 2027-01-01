@@ -404,7 +404,33 @@ function sourceMonth(plan: PlanBundle, key: string): string | null {
   return before.length ? before[before.length - 1] : null;
 }
 
-/** الأسطر المتكررة تُنسخ للشهر الجديد بمبالغها المخططة، والمبلغ الفعلي فارغ */
+/** ملاحظة أسطر حصص المصاريف المشتركة: تنحسب من جديد كل شهر فلا تنتقل */
+export const SHARED_SHARE_NOTE = "من المصاريف المشتركة";
+
+/** سقف مصروف شهري (بقالة، بنزين…) ينتقل للشهر الجديد بنفس السقف والصرف يبدأ من صفر. المصروف المفرد بلا سقف وحصص المشتركة ما تنتقل */
+export function isCarriedCap(l: MoneyLine): boolean {
+  return l.kind === "variable" && l.planned > 0 && l.note !== SHARED_SHARE_NOTE;
+}
+
+/** سقوف شهر سابق ما انتقلت لهذا الشهر (شهر بدأ قبل ما تنتقل السقوف تلقائيًا) */
+export function missingCaps(plan: PlanBundle, key: string): MoneyLine[] {
+  const here = plan.lines.filter((l) => l.monthKey === key);
+  if (!here.length) return [];
+  const src = planMonthKeys(plan).filter((k) => k < key && plan.lines.some((l) => l.monthKey === k && isCarriedCap(l))).pop();
+  if (!src) return [];
+  const have = new Set(here.map((l) => l.seriesId ?? l.id));
+  const titles = new Set(here.filter((l) => l.kind === "variable").map((l) => l.title.trim()));
+  return plan.lines.filter((l) => l.monthKey === src && isCarriedCap(l) && !have.has(l.seriesId ?? l.id) && !titles.has(l.title.trim()));
+}
+
+/** نسخ سطر لشهر آخر: المبلغ المخطط يبقى والفعلي فارغ */
+export function copyLineTo(plan: PlanBundle, l: MoneyLine, key: string, ts = nowIso()): MoneyLine {
+  const series = l.seriesId ?? l.id;
+  const planned = (plan.household.settings.lineDefaults ?? {})[series] ?? l.planned;
+  return { ...l, id: uuid(), monthKey: key, planned, actual: null, seriesId: series, createdAt: ts, updatedAt: ts };
+}
+
+/** الأسطر المتكررة وسقوف المصاريف الشهرية تُنسخ للشهر الجديد بمبالغها المخططة، والمبلغ الفعلي فارغ */
 export function startMonth(plan: PlanBundle, key: string): { month: MoneyMonth; lines: MoneyLine[] } {
   const src = sourceMonth(plan, key);
   const existing = new Set(plan.lines.filter((l) => l.monthKey === key && l.seriesId).map((l) => l.seriesId));
@@ -412,7 +438,7 @@ export function startMonth(plan: PlanBundle, key: string): { month: MoneyMonth; 
   const ts = nowIso();
   const lines = src
     ? plan.lines
-        .filter((l) => l.monthKey === src && l.recurring && !existing.has(l.seriesId ?? l.id))
+        .filter((l) => l.monthKey === src && (l.recurring || isCarriedCap(l)) && !existing.has(l.seriesId ?? l.id))
         .map((l) => {
           const series = l.seriesId ?? l.id;
           const planned = defaults[series] ?? l.planned;
