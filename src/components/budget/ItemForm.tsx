@@ -194,7 +194,8 @@ export function ItemForm({
     }
     setIssue(null);
     saving.current = true;
-    try { onSave(draft); } finally { window.setTimeout(() => { saving.current = false; }, 500); }
+    try { onSave(draft); } catch (error) { saving.current = false; throw error; }
+    window.setTimeout(() => { saving.current = false; }, 500);
   };
 
   // Enter في أي حقل يحفظ البند: نُخرج المؤشر أولًا ليُعتمد المبلغ المكتوب، ثم نحفظ بعد تحديث الحالة

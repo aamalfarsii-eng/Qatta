@@ -22,7 +22,7 @@ export function BudgetBreakdown({ bundle }: { bundle: EventBundle }) {
     { label: "متاح لبنود جديدة", hint: include && p.rest > 0 ? "يشمل الوفر في هذه المعاينة" : "لم يُخصص لشيء بعد", value: view.available, bar: "bg-save-600" },
     { label: "وفّرته", hint: "دفعت أقل من المخطط", value: view.held, bar: "bg-save-600/50" },
     { label: "احتياطي للطوارئ", hint: `${bundle.event.contingencyPercent}% فوق الميزانية`, value: p.reserve, bar: "bg-ink-500/40" },
-  ].filter((r) => r.value > 0 || (r.label === "مدفوع" && r.value < 0));
+  ].filter((r) => r.value !== 0);
   const over = Math.max(0, -p.rest);
   const size = rows.reduce((s, r) => s + Math.max(0, r.value), 0) || 1;
   return (

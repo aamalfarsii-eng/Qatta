@@ -1,3 +1,4 @@
+import { toLatinDigits } from "./phone.ts";
 import { currencyDecimals } from "./accounting.ts";
 import {minorUnits} from "./minorUnits.ts";
 // الكمية لكل صنف: سعر الصنف يبقى إجمالي السطر (الكمية × سعر الوحدة)، والكمية تنحفظ جنبه.
@@ -8,7 +9,7 @@ const MAX=9999;
 
 /** كمية صالحة (أكبر من صفر وحد أقصى ٩٩٩٩، ثلاث منازل عشرية) أو null */
 export function cleanQty(v:unknown):number|null{
- const n=typeof v==="string"?Number(v.replace("٫",".").replace(/[٠-٩]/g,d=>String("٠١٢٣٤٥٦٧٨٩".indexOf(d)))):typeof v==="number"?v:NaN;
+ const n=typeof v==="string"?Number(toLatinDigits(v).replace("٫",".")):typeof v==="number"?v:NaN;
  if(!Number.isFinite(n)||n<=0||n>MAX)return null;
  return Math.round(n*1000)/1000;
 }

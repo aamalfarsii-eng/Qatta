@@ -38,7 +38,13 @@ import {listenBills} from "@/lib/autoBills";
 import {myRole,canLead} from "@/lib/project";
 // أقسام التطبيق لا تُحمَّل في شاشة الدخول: تنزل بعد الدخول فقط (تقليل جافاسكربت أول زيارة)
 // وقت الفتح: «حصّوله» تجمع العملات بدل نص ثابت
-const Loading=()=> <MascotLoader />;
+const Loading=()=> <div className="mx-auto max-w-3xl space-y-4 px-4 pt-8" aria-busy="true">
+  <MascotLoader compact/>
+  <div className="space-y-3 motion-safe:animate-pulse" aria-hidden="true">
+    <div className="h-16 rounded-2xl bg-ink-900/10"/>
+    <div className="grid grid-cols-2 gap-3"><div className="h-24 rounded-2xl bg-ink-900/10"/><div className="h-24 rounded-2xl bg-ink-900/10"/></div>
+  </div>
+</div>;
 const EventsDashboard=dynamic(()=>import("@/components/events/EventsDashboard").then(m=>m.EventsDashboard),{ssr:false,loading:Loading});
 const EventWorkspace=dynamic(()=>import("@/components/events/EventWorkspace").then(m=>m.EventWorkspace),{ssr:false,loading:Loading});
 const DemoPreview = dynamic(() => import("@/components/DemoPreview"), { ssr: false, loading: Loading });

@@ -1,6 +1,7 @@
 "use client";
 import {Icon} from "../Icon";
 import { ask } from "@/lib/dialog";
+import { acceptanceLink, withPayment } from "@/lib/acceptance";
 import {contractTotals,withChanges} from "@/lib/contract";
 import {CHANGE_STATES,changeNeedsOwner,changeState,changesOf,contractOf,isChange,readChange,writeChange} from "@/lib/changeOrders";
 import {vendorKey} from "@/lib/projectReport";
@@ -107,6 +108,7 @@ export function ProjectRecords({updateItems,editItem,bundle,seed,clear,add}:{upd
  }
  const groups=quoteGroups(records);
  // أمر تغيير لمقاول له أكثر من عقد ولم يُحدد عقده: نعرضه بدل ما يضيع أو يُحسب على كل عقوده
+ const link=draft && draft.kind==="proof" && !isQuote(draft) && !isChange(draft) ? acceptanceLink(draft.body) : null;
  const loose=records.filter(r=>isChange(r)&&!!r.amount&&changeState(r.body)!=="مرفوض"&&!contractOf(r,records));
  const list=records.filter(r=>(!selected||r.contractor?.trim()===selected)&&r.kind===tab&&(query||!isQuote(r)||r.amount==null)&&norm([r.title,r.contractor,r.body,bundle.event.phases?.find(p=>p.id===r.phase)?.title].join(" ")).includes(norm(query))&&
   (tab!=="contract"||!filter||(filter==="expired"?!!r.warranty&&r.warranty<day:!!r.warranty&&r.warranty>=day&&r.warranty<=soon)));
@@ -172,7 +174,18 @@ export function ProjectRecords({updateItems,editItem,bundle,seed,clear,add}:{upd
  <div className="grid grid-cols-3 gap-2">{([["days","المدة بالأيام"],["warranty","الضمان بالأشهر"],["advance","المقدّم %"]] as const).map(([f,label])=><label key={f} className="block text-xs font-semibold">{label}<AmountInput value={quoteNumber(draft.body,f)} nullable precision={0} disabled={busy} onCommit={v=>setDraft(d=>d&&{...d,body:writeQuote(d.body,f,v==null?null:f==="advance"?Math.min(100,Math.abs(v)):Math.abs(v))})}/></label>)}</div>
  <label className="block">ما يشمله العرض وملاحظاتك<textarea rows={4} className={field} maxLength={7000} value={rawQuoteNotes(draft.body)} onChange={e=>patch({body:withQuoteNotes(draft.body,e.target.value)})}/></label></>:<>
  <label className="block">العنوان<input className={field} maxLength={180} value={draft.title} onChange={e=>patch({title:e.target.value})}/></label>
- <label className="block">التفاصيل<textarea rows={4} className={field} maxLength={8000} value={draft.body} onChange={e=>patch({body:e.target.value})}/></label>
+ {link && <label className="block">ربط التوثيق بدفعة
+   <select className={field} value={link.id} onChange={e=>{
+     const body=withPayment(link.notes,e.target.value);
+     if(body.length>8000)return say(t("اختصر التفاصيل قبل ربط الدفعة"));
+     patch({body});
+   }}>
+     <option value="">بدون ربط</option>
+     {link.id&&!bundle.items.some(i=>i.id===link.id)&&<option value={link.id}>دفعة لم تعد موجودة</option>}
+     {bundle.items.map(i=><option key={i.id} value={i.id}>{i.title} · {fmt(itemActualBase(i,cur)??itemPlannedBase(i,cur))}</option>)}
+   </select>
+ </label>}
+ <label className="block">التفاصيل<textarea rows={4} className={field} maxLength={8000-(link?.id?withPayment("",link.id).length:0)} value={link?.notes??draft.body} onChange={e=>patch({body:withPayment(e.target.value,link?.id??"")})}/></label>
  </>}
  <label className="block">المرحلة<select className={field} value={draft.phase||""} onChange={e=>patch({phase:e.target.value||null})}><option value="">بدون مرحلة</option>{bundle.event.phases?.map(p=><option key={p.id} value={p.id}>{p.title}</option>)}</select></label>
  {(tab==="contract"||tab==="proof")&&<><label className="block">المقاول أو المورد<input className={field} list="contractors-list" placeholder="الاسم فقط، لا يلزم حساب" maxLength={160} value={draft.contractor??""} onChange={e=>patch({contractor:e.target.value})}/><datalist id="contractors-list">{Array.from(new Set([...records.map(r=>r.contractor),...bundle.participants.filter(p=>p.projectRole==="contractor").map(p=>p.displayName)].filter(Boolean))).map(n=><option key={n} value={n!}/>)}</datalist></label><label className="block">{tab==="contract"?"قيمة العقد":isChange(draft)?"قيمة العمل الإضافي":quoting?"قيمة العرض":"المبلغ للتوثيق فقط"} ({bundle.event.baseCurrency})<input className={field} type="number" min="0" step="any" value={draft.amount??""} onChange={e=>patch({amount:e.target.value?Number(e.target.value):null})}/></label>
@@ -192,7 +205,11 @@ export function ProjectRecords({updateItems,editItem,bundle,seed,clear,add}:{upd
  {x.kind==="contract"&&<ContractPanel b={bundle} contract={x} update={updateItems} edit={editItem} changes={changesOf(x,records).approved} pending={changesOf(x,records).pending}/>}
  {x.kind!=="contract"&&x.amount!=null&&<p>{formatMoney(x.amount,bundle.event.baseCurrency)}</p>}
  {x.warranty&&<p>الضمان · {formatDate(x.warranty)} · <span>{status(x.warranty)}</span></p>}
- <p className="whitespace-pre-wrap">{isQuote(x)?quoteNotes(x.body):x.body}</p>
+ <p className="whitespace-pre-wrap">{isQuote(x)?quoteNotes(x.body):x.kind==="proof"?acceptanceLink(x.body).notes:x.body}</p>
+ {x.kind==="proof" && acceptanceLink(x.body).id && (() => {
+    const payment=bundle.items.find(i=>i.id===acceptanceLink(x.body).id);
+    return payment ? <button type="button" className={btn} onClick={()=>editItem(payment)}><span>الدفعة المرتبطة</span> · <bdi>{payment.title}</bdi></button> : <p>دفعة لم تعد موجودة</p>;
+ })()}
  <div className="flex flex-wrap gap-1">
  {x.attachment&&<ProjectAttachment key={x.attachment} eventId={event_id} path={x.attachment} title={x.title}/>}
  <button disabled={!!draft||busy} className={btn} onClick={()=>{setDraft(x);say("");document.getElementById("project-files")?.scrollIntoView()}}>تعديل</button>

@@ -1,3 +1,4 @@
+import {ask} from "./dialog";
 import {digitsFor} from "./receiptReview";
 import {parseBill} from "./billParse";
 import {expiry,type Product} from "./bills";
@@ -47,7 +48,10 @@ async function readAll(file:Blob,name:string,report:(s:string)=>void){
  const token=(await getSupabase()?.auth.getSession().catch(()=>null))?.data.session?.access_token;
  let info=file.size>=4200000?"الملف كبير للقارئ الذكي، استُخدمت قراءة الجهاز":"قراءة على الجهاز";
  let limited=false,short="";
- if(token&&file.size<4200000&&navigator.onLine){
+ if(token && file.size<4200000 && navigator.onLine && await ask(
+  "القراءة المحلية غير مكتملة. هل ترسل ملف الفاتورة إلى خادم حِسبة وClaude لاستخراج البيانات؟ قد تُخصم نقاط حسب حسابك.",
+  {ok:"إرسال للقراءة",cancel:"متابعة على الجهاز"}
+ )){
   try{
    report("نقرأ الفاتورة…");
    const body=new FormData();body.append("files",file,"bill."+(file.type.split("/")[1]||"pdf"));
@@ -66,7 +70,7 @@ async function readAll(file:Blob,name:string,report:(s:string)=>void){
    const matched=a.total!=null&&cloud.products.every(p=>p.price!=="")&&Math.round(sumCloud*unit)===Math.round(Number(a.total)*unit);
    const conflict=fast.amount!=null&&a.total!=null&&Math.round(Number(a.total)*unit)!==Math.round(fast.amount*unit);
    const useCloud=fast.amount==null||(conflict&&matched&&fast.products.length===0&&!fast.date);
-   return {r:{vendor:fast.vendor||a.vendor,date,currency,amount:useCloud?a.total:fast.amount,invoiceNumber:fast.invoiceNumber||a.invoiceNumber,receipt:fast.receipt||a.receipt,products:cloud.products,tax:cloud.tax??fast.tax},info:conflict?"اختلفت القراءتان في الإجمالي. راجع المبلغ في الأصل قبل الحفظ":"قراءة بالذكاء الاصطناعي"};
+   return {r:{vendor:fast.vendor||a.vendor,date,currency,amount:useCloud?a.total:fast.amount,invoiceNumber:fast.invoiceNumber||a.invoiceNumber,receipt:fast.receipt||a.receipt,products:cloud.products,tax:cloud.tax??fast.tax},confidence:conflict || !matched ? "low" : a.confidence,info:conflict?"اختلفت القراءتان في الإجمالي. راجع المبلغ في الأصل قبل الحفظ":"قراءة بالذكاء الاصطناعي"};
   }catch{info=short?short+" استُخدمت قراءة الجهاز":limited?"وصلت حد القراءة الذكية لليوم، استُخدمت قراءة الجهاز":"تعذّر القارئ الذكي، استُخدمت قراءة الجهاز"}
  }
  report(info+"…");

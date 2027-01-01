@@ -5,6 +5,7 @@ import { invoiceQuery } from "@/lib/bills";
 import { t } from "@/lib/i18n";
 import { formatAmount, formatMoney } from "@/lib/format";
 import { formatMonth, monthKeyOf } from "@/lib/monthly";
+import { SpendingPreview } from "./plan/SpendingPreview";
 import { MonthDial } from "./plan/MonthDial";
 
 const invoices: { title: string; number: string; date: string; lines: [string, number][] }[] = [
@@ -37,6 +38,8 @@ export default function DemoPreview({ kind }: { kind: "home" | "bills" }) {
             pct={Math.min(100, ((3500 + groceries) / 8000) * 100)}
             tiles={[{ label: "الدخل", value: formatAmount(8000, "SAR") }, { label: "الإيجار والفواتير", value: formatAmount(3500, "SAR") }, { label: "المصروف", value: formatAmount(3500 + groceries, "SAR") }]}
           />
+          <p className="text-sm text-ink-700">مثال بافتراض هدف ادخار 1000 ريال وبقاء 15 يومًا للراتب</p>
+          <SpendingPreview balance={4500-groceries} fixed={0} saving={1000} currency="SAR" days={15} payday/>
           <h2 className="title-md">ميزانية البيت لهذا الشهر</h2>
           <p>الدخل {money(8000)}</p>
           <p>الإيجار والفواتير {money(3500)}</p>

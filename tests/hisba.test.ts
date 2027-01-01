@@ -64,3 +64,53 @@ test("أيام وحصص للعائلة دون تغيير حصة العضو ال�
  assert.equal(parts.get("one"),1667);
  assert.equal(parts.get("away"),0);
 });
+
+import { spendingPreview, daysToPayday } from "../src/lib/spendingPreview.ts";
+import { priceHistory } from "../src/lib/priceHistory.ts";
+import type { Bill } from "../src/lib/bills.ts";
+test("المتاح والشراء ونهاية الشهر لا يكررون الخصم",()=>{
+  const original=spendingPreview(8000-3500-1200,0,1000,15,0,"SAR");
+  assert.equal(original.daily,153.33);
+  assert.equal(original.available,2300);
+  assert.equal(spendingPreview(3300,0,1000,15,1500,"SAR").after,800);
+  assert.equal(spendingPreview(2300,0,0,15,1500,"SAR").after,800);
+  assert.equal(spendingPreview(3300,100,1000,15,2500,"SAR").daily,0);
+  assert.equal(daysToPayday(31,31,28,31),28);
+  assert.equal(daysToPayday(12,31,28,27),15);
+  assert.equal(daysToPayday(30,30,31,null),1);
+});
+test("سعر الوحدة بعملة واحدة ونفس الرمز فقط",()=>{
+ const row=(id:string,price:string,currency="SAR",barcode="12")=>({id,date:"2026-12-0"+id,vendor:"سوق",currency,products:[{name:"أرز",price,qty:"٢",barcode}]}) as Bill;
+ const history=priceHistory([row("1","12"),row("2","18"),row("3","99","USD"),row("4","50","SAR","15")],"ارز");
+ assert.equal(history.length,1);
+ assert.deepEqual(history[0].entries.map(e=>e.price),[9,6]);
+});
+
+import { personalStatement, finalReport } from "../src/lib/tripReport.ts";
+test("كشف الفرد لا يضم أسماء الآخرين أو الإجماليات ولا يُصدر عند نقص الحساب",()=>{
+ const trip=Object.values(buildDemoDb().bundles).find(b=>b.event.type==="trip")!;
+ const report=finalReport(trip);
+ const [p,...others]=report.people;
+ const data=personalStatement(report,p.participantId)!;
+ assert.equal(data.net,p.net);
+ assert.equal(data.paid-data.cost+data.transferred,data.net);
+ for(const other of others) assert.ok(!JSON.stringify(data).includes(other.name));
+ assert.ok(!("total" in data));
+ assert.equal(personalStatement({...report,skipped:1},p.participantId),null);
+});
+
+import { acceptanceLink, withPayment } from "../src/lib/acceptance.ts";
+import { reportTotals, type ReportGroup } from "../src/lib/billReport.ts";
+test("مرجع المحضر اختياري وفكه لا يمس نص المحضر",()=>{
+ const id="12345678-1234-1234-1234-123456789000";
+ const notes="تم الاستلام\nملاحظات الزيارة";
+ const link=acceptanceLink(withPayment(notes,id));
+ assert.deepEqual(link,{id,notes});
+ assert.equal(withPayment(link.notes,""),notes);
+ assert.equal(acceptanceLink(notes).notes,notes);
+});
+test("الفاتورة الموزعة لها حد بقيمتها الأصلية ولا تسقط الحصص الجزئية",()=>{
+ const group=(amount:number,currency="SAR"):ReportGroup=>({currency,title:"a",rows:[{id:"1",vendor:"v",date:null,what:"p",amount,original:100}]});
+ assert.deepEqual(reportTotals([group(100),group(100),group(26,"USD")]),[["SAR",100],["USD",26]]);
+ assert.deepEqual(reportTotals([group(35),group(35)]),[["SAR",70]]);
+});

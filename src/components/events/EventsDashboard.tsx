@@ -385,7 +385,13 @@ export function EventsDashboard({ openBills,
           <div className="flex h-[70px] items-center justify-between px-4 pt-2">
             <span className="brand-spot"><LightLogo key={account ? "account" : section} /></span>
             <div className="flex items-center gap-1 min-[380px]:gap-1.5 min-[400px]:gap-2.5">
-              <Companion mood={mood} line={buddyLine} prefs={buddyPrefs} setPrefs={setBuddyPrefs} actions={[
+              <Companion mood={mood} line={<>{buddyLine}
+                {!mask && !loading && !failed && !account && isPulse && pulse.due.map(d=><span key={d.currency} className="mt-1 block">المستحق خلال 30 يومًا <b className="num">{formatMoney(d.amount,d.currency)}</b></span>)}
+                {!mask && !loading && !failed && !account && showList && cur && !cur.projectStats?.restricted && !cur.running && <span className="mt-1 block">المدفوع <b className="num">{formatMoney(cur.actualTotal,cur.baseCurrency)}</b></span>}
+              </>} prefs={buddyPrefs} setPrefs={setBuddyPrefs} actions={[
+                ...(!account && isPulse && pulse.items.length ? [{key:"attention",label:"فتح أول تنبيه",icon:"bell" as const,run:()=>{
+                  const i=pulse.items[0]; pulseGo(i.eventId ? {to:"event",id:i.eventId} : i.group==="house"?{to:"house"}:{to:"bills"});
+                }}] : []),
                 { key: "pulse", label: "نبض حِسبة", icon: "grid", run: () => goSection("pulse") },
                 { key: "add", label: "إضافة مصروف", icon: "plus", run: () => {
                   if (!events.some((e) => !isFinished(e, today) && !e.projectStats?.restricted) && !(mode === "cloud" && !demoMode())) return setCreating("pick");
@@ -513,7 +519,7 @@ export function EventsDashboard({ openBills,
         {isPulse && !failed && !loading && (
           <section className="space-y-3" aria-label="اختصاراتك">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              {pulse.house ? <button type="button" onClick={() => pulseGo({to:"house"})} className="press text-start">
+              {pulse.house && !pulse.hidden.has("house") ? <button type="button" onClick={() => pulseGo({to:"house"})} className="press text-start">
                 <span className="block text-sm text-ink-700">المتبقي لمصروف البيت</span>
                 <b className="num text-3xl text-ink-900">{mask ? "••••" : formatMoney(pulse.house.remaining,pulse.house.currency)}</b>
               </button> : <h2 className="text-lg font-bold text-ink-900">إجراءات سريعة</h2>}

@@ -11,7 +11,7 @@ import { useRef, useMemo, useState, type ReactNode } from "react";
 import type { EventBundle, Participant, Profile, ProjectPhase } from "@/types/budget";
 import type { ProjectRole, ProjectSection, ProjectTask, WorkStatus } from "@/types/project";
 import type { StorageAdapter } from "@/lib/storage";
-import { computeTotals, itemActualBase, itemPlannedBase } from "@/lib/accounting";
+import { itemActualBase, itemPlannedBase } from "@/lib/accounting";
 import { formatDate, formatMoney } from "@/lib/format";
 import { uuid } from "@/lib/ids";
 import { projectReport } from "@/lib/projectReport";
@@ -229,7 +229,7 @@ export function ProjectBoard({ paymentAction,taskFocus,onTaskSaved,
               </p>
               <span className="meter mt-1" data-over={used > 1 || undefined}><i style={{ width: `${Math.min(100, used * 100)}%` }} /></span>
               {totals.plannedWithContingency > 0 && <p className="mt-1 text-xs leading-relaxed">
-                {used >= progress ? "الصرف أعلى من الإنجاز" : "الصرف أقل من الإنجاز"} · <bdi>{Math.abs(used * 100 - Math.round(progress * 100)).toFixed(1)}</bdi> نقطة
+                {Math.round(used * 1000) === Math.round(progress * 100) * 10 ? "يتطابق الصرف والإنجاز" : used * 100 > Math.round(progress * 100) ? "الصرف أعلى من الإنجاز" : "الصرف أقل من الإنجاز"} · <bdi>{Math.abs(used * 100 - Math.round(progress * 100)).toFixed(1)}</bdi> نقطة
               </p>}
             </div>
             <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm">

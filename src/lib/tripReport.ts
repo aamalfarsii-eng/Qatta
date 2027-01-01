@@ -72,6 +72,17 @@ export function finalReportTable(r: FinalReport, fmt: (n: number) => string | nu
   return { head, rows, foot };
 }
 
+/** Build a personal statement by allow-listing fields. No other names, totals, links or notes. */
+export function personalStatement(r: FinalReport, participantId: string) {
+  if (r.skipped) return null;
+  const p = r.people.find(person => person.participantId === participantId);
+  if (!p) return null;
+  return {
+    name:p.name, currency:r.currency, paid:p.paid, cost:p.cost, net:p.net, transferred:p.transferred,
+    categories:r.categories.filter(c=>p.byCategory[c.key]).map(c=>({label:c.label,amount:p.byCategory[c.key]})),
+  };
+}
+
 export interface ItineraryDay {
   date: string;
   /** رقم اليوم داخل الرحلة (1…)، أو 0 لما قبلها/بعدها */

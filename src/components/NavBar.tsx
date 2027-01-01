@@ -1,8 +1,9 @@
 "use client";
 
-import { useState, type CSSProperties } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import { Icon, type IconName } from "./Icon";
 import { Chevron } from "./Scene";
+import { afterBack, pushBack } from "@/lib/backStack";
 import { Sheet, cx } from "./ui";
 
 export interface NavItem {
@@ -37,6 +38,9 @@ export function NavBar({ items, add, context, extra }: {
 }) {
   const [compact, setCompact] = useState(false);
   const [menu, setMenu] = useState<"accounts" | "more" | null>(null);
+  useEffect(() => {
+    if (menu) return pushBack(() => setMenu(null));
+  },[menu]);
   const [direct, setDirect] = useState(() => {
     try { return localStorage.getItem("hisba:direct-tabs") === "1"; } catch { return false; }
   });
@@ -76,7 +80,7 @@ export function NavBar({ items, add, context, extra }: {
       <Sheet open={!!menu} onClose={()=>setMenu(null)} title={menu==="accounts" ? "حساباتي" : "المزيد"}>
         <div className="grid gap-2">
           {(menu==="accounts" ? accounts : extra.slice(1)).map(it => <button type="button" key={it.key}
-            className="press flex min-h-12 items-center gap-3 rounded-2xl bg-sand-50 px-4 font-semibold" onClick={()=>{setMenu(null);it.onClick();}}>
+            className="press flex min-h-12 items-center gap-3 rounded-2xl bg-sand-50 px-4 font-semibold" onClick={()=>{setMenu(null);void afterBack().then(it.onClick);}}>
             <Icon name={it.icon} size={20}/>{it.label}
           </button>)}
           {menu==="more" && <button type="button" className="press min-h-12 text-sm text-teal-800" onClick={()=>{

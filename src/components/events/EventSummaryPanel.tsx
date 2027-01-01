@@ -1,11 +1,11 @@
 "use client";
 import { tell } from "@/lib/dialog";
-import {invalidSettlementItems,computeTotals,eventDays,itemActualBase,computeTransfers} from "@/lib/accounting";
+import {budgetParts,money,invalidSettlementItems,computeTotals,eventDays,itemActualBase,computeTransfers} from "@/lib/accounting";
 import {formatMoney} from "@/lib/format";
 import {exportCsv} from "@/lib/exportCsv";
 import {today} from "@/lib/project";
 import type {EventBundle} from "@/types/budget";
-import {finalReport,finalReportTable,itinerary} from "@/lib/tripReport";
+import {personalStatement,finalReport,finalReportTable,itinerary} from "@/lib/tripReport";
 import {formatDate} from "@/lib/format";
 import {bookingsOn,cityOn} from "@/lib/bookings";
 import {getLang,t as tr} from "@/lib/i18n";
@@ -17,10 +17,13 @@ export function EventSummaryPanel({bundle:b}:{bundle:EventBundle}){
  const days=dated?eventDays(e.startDate,e.endDate):0;
  const now=today();
  const left=days&&now<=e.endDate!?eventDays(now>e.startDate!?now:e.startDate,e.endDate):0;
+ const available=budgetParts(b).free;
+ const units=money(cur);
+ const perDay=left?units.fromCents(Math.floor(units.toCents(available)/left)):0;
  const currencies=[...new Set(b.items.filter(i=>i.actualAmount!=null).map(i=>i.currency))];
  const summary=[tr("الميزانية مع الاحتياطي · {v}",{v:fmt(t.plannedWithContingency)}),tr("الفعلي · {v}",{v:fmt(t.actualTotal)}),tr(t.remainingBudget<0?"التجاوز · {v}":"المتبقي · {v}",{v:fmt(Math.abs(t.remainingBudget))})];
  if(days)summary.push(tr("متوسط الميزانية اليومية · {v}",{v:fmt(t.plannedWithContingency/days)}));
- if(left&&t.remainingBudget>0)summary.push(tr("المتاح يوميًا حتى نهاية الرحلة · {v}",{v:fmt(t.remainingBudget/left)}));
+ if(left&&e.budgetMode==="top_down")summary.push(tr("المتاح يوميًا حتى نهاية الرحلة · {v}",{v:fmt(perDay)}));
  for(const c of currencies.filter(c=>c!==cur)){
   const rows=b.items.filter(i=>i.currency===c);
   summary.push(formatMoney(rows.reduce((s,x)=>s+(x.actualAmount??0),0),c)+" ≈ "+fmt(rows.reduce((s,x)=>s+(itemActualBase(x,cur)??0),0)));
@@ -31,7 +34,7 @@ export function EventSummaryPanel({bundle:b}:{bundle:EventBundle}){
   {label:"الفعلي",value:fmt(t.actualTotal)},
   {label:t.remainingBudget<0?"التجاوز":"المتبقي",value:fmt(Math.abs(t.remainingBudget)),tone:t.remainingBudget<0?"bad":"good"},
   ...(days?[{label:"متوسط الميزانية اليومية",value:fmt(t.plannedWithContingency/days)}]:[]),
-  ...(left&&t.remainingBudget>0?[{label:"المتاح يوميًا حتى نهاية الرحلة",value:fmt(t.remainingBudget/left)}]:[]),
+  ...(left&&e.budgetMode==="top_down"?[{label:"المتاح يوميًا حتى نهاية الرحلة",value:fmt(perDay)}]:[]),
  ];
  const fx=currencies.filter(c=>c!==cur).map(c=>{const rows=b.items.filter(i=>i.currency===c);return formatMoney(rows.reduce((s,x)=>s+(x.actualAmount??0),0),c)+" ≈ "+fmt(rows.reduce((s,x)=>s+(itemActualBase(x,cur)??0),0))});
  const used=t.plannedWithContingency>0?Math.min(100,Math.round(100*t.actualTotal/t.plannedWithContingency)):0;
@@ -56,6 +59,15 @@ export function EventSummaryPanel({bundle:b}:{bundle:EventBundle}){
  const report=finalReport(b);
  const plan=itinerary(b);
  const daily=days?t.plannedWithContingency/days:0;
+ function statement(id:string){
+  const p=personalStatement(report,id);
+  if(!p)return;
+  const lines=[p.name, now, ...p.categories.map(c=>tr(c.label)+" · "+fmt(c.amount)),
+    tr("تكلفته")+" · "+fmt(p.cost),tr("دفع")+" · "+fmt(p.paid),
+    tr(p.transferred<0?"استلم":"حوّل")+" · "+fmt(Math.abs(p.transferred)),
+    tr(p.net<0?"عليه":p.net>0?"له":"متساوٍ")+" · "+fmt(Math.abs(p.net))];
+  downloadText(lines.join("\n"),tr("كشف فردي")+".txt","text/plain;charset=utf-8");
+ }
  function reportExport(kind:"csv"|"pdf"){
   if(kind==="csv"){
    const raw=finalReportTable(report);
@@ -89,6 +101,7 @@ export function EventSummaryPanel({bundle:b}:{bundle:EventBundle}){
    <b className="min-w-0 truncate"><bdi>{p.name}</bdi>{p.removed&&<span className="font-normal text-xs text-ink-500"> · محذوف</span>}</b>
    <span className="text-xs text-ink-700">{"تكلفته "+fmt(p.cost)+" · دفع "+fmt(p.paid)+(p.transferred>0?" · حوّل "+fmt(p.transferred):p.transferred<0?" · استلم "+fmt(-p.transferred):"")}</span>
    <span className={p.net<0?"num text-xs font-bold text-over-600":"num text-xs font-bold text-save-600"}>{Math.abs(p.net)<0.005?"متساوٍ":p.net>0?"له "+fmt(p.net):"عليه "+fmt(-p.net)}</span>
+   {!report.skipped && <button type="button" className={btn} onClick={()=>statement(p.participantId)}>تنزيل كشف فردي</button>}
   </li>)}</ul>
   {report.skipped>0&&<p className="text-xs text-saffron-800">{`لم يدخل ${report.skipped} بند لأن تقسيمه غير مكتمل. راجعه في القطة.`}</p>}
   <div className="flex gap-2"><button type="button" className={btn} onClick={()=>reportExport("csv")}>Excel</button><button type="button" className={btn} onClick={()=>reportExport("pdf")}>عرض التقرير PDF</button></div>

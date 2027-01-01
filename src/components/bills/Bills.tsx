@@ -25,6 +25,7 @@ import {formatMoney} from "@/lib/format";
 import {cleanQty,qtyField,qtyOf,rescale,unitPrice} from "@/lib/quantity";
 import { parseBill,unreadableLine } from "@/lib/billParse";
 import { currencyDecimals, money as money$ } from "@/lib/accounting";
+import { priceHistory } from "@/lib/priceHistory";
 import { invoiceQuery, duplicateGroups, fileHash, sameFile, backup, restore, openArchive, commit, original, list, numberForBill, paperLabel, nextPaper, normalize, remaining, localDay, expiry, files, limit, type Bill, type Product } from "@/lib/bills";
 
 function localize(p:Product):Product{
@@ -182,12 +183,15 @@ export default function Bills({owner,close,openEvent,events=[],current,initialFi
     if((draft.vendor||draft.amount||draft.products.some(p=>p.name||p.serial||p.until))&&!(await ask("استبدال الحقول التي يتعرّف عليها المحلّل؟")))return;
     void run(async()=>{
       say("جارٍ تجهيز الفاتورة…");
-      const {r,info}=local?{r:parseBill(text),info:"من النص"}:await (await import("@/lib/unifiedReader")).unifiedReader(file!,draft.filename,say);
+      const reading=local?{r:parseBill(text),info:"من النص"}:await (await import("@/lib/unifiedReader")).unifiedReader(file!,draft.filename,say);
+      const {r,info}=reading;
+      const confidence = "confidence" in reading ? reading.confidence : null;
+      const quality = confidence==="high"?"ثقة القراءة الذكية مرتفعة":confidence==="medium"?"ثقة القراءة الذكية متوسطة":confidence==="low"?"تحتاج القراءة الذكية إلى تدقيق":"";
       if(!r.vendor&&!r.date&&!r.amount&&!r.invoiceNumber&&!r.products?.length){say(info+" · لم تتضح البيانات. جرّب ملف PDF الأصلي أو صورة أوضح.");return}
       const ps:Product[]=Array.isArray(r.products)?r.products.filter((p:Product)=>p.name).map((p:Product)=>localize({name:p.name,printed:p.printed,sku:p.sku||"",price:p.price||"",qty:qtyField(p.qty),serial:p.serial||"",until:p.until||""})):[];
       change({tax:r.tax!=null&&r.tax>0?String(r.tax):draft.tax,receipt:r.receipt||draft.receipt,vendor:r.vendor||draft.vendor,ref:r.invoiceNumber||(!local&&r.vendor==="مكتبة جرير"&&/^\d{4}$/.test(draft.ref)?"":draft.ref),date:r.date||draft.date,amount:r.amount!=null?String(r.amount):draft.amount,
         currency:SUPPORTED_CURRENCIES.find(c=>c===r.currency)||draft.currency,products:ps.length?ps:draft.products});
-      say(t(info)+" · "+[t("راجع البيانات وعدد المنتجات مع الأصل قبل الحفظ."),!r.invoiceNumber&&t("لم يتضح الرقم الكامل."),r.amount==null&&t("الإجمالي غير واضح."),!ps.length&&t("أضف المنتجات يدويًا."),!r.date&&t("لم يتضح تاريخ الشراء."),!r.currency&&t("لم تتضح العملة.")].filter(Boolean).join(" "));
+      say(t(info)+" · "+[quality&&t(quality),t("راجع البيانات وعدد المنتجات مع الأصل قبل الحفظ."),!r.invoiceNumber&&t("لم يتضح الرقم الكامل."),r.amount==null&&t("الإجمالي غير واضح."),!ps.length&&t("أضف المنتجات يدويًا."),!r.date&&t("لم يتضح تاريخ الشراء."),!r.currency&&t("لم تتضح العملة.")].filter(Boolean).join(" "));
     },"تعذّرت القراءة التلقائية. الأصل ما زال مرفقًا. الصق نص الفاتورة أو أكمل يدويًا.");
   }
   async function save(){
@@ -243,8 +247,14 @@ export default function Bills({owner,close,openEvent,events=[],current,initialFi
   // البحث يشمل كل الأقسام
   const places=q?[]:tab==="projects"?inProjects:tab==="events"?inEvents:[];
   const shelf=q||tab==="all"?rows:tab==="personal"?mineOnly:tab==="warranty"?warranties:rows.filter(b=>places.some(p=>p.bills.includes(b)));
-  const matchQuery = invoiceQuery(q);
-  const found=shelf.filter(b=>(q||matches(b,filter))&&matchQuery([paperLabel(b),b.id,b.vendor,b.receipt||"",b.ref,b.amount,b.currency,b.folder,b.notes,b.date,...b.products.flatMap(p=>[p.name,p.printed||"",productLabel(p.name,p.sku),p.serial,p.until,p.sku||"",p.barcode||"",p.price||""])]));
+  const searchResults = useMemo(() => {
+    if (!q.trim()) return null;
+    const matchQuery = invoiceQuery(q);
+    const found=rows.filter(b=>matchQuery([paperLabel(b),b.id,b.vendor,b.receipt||"",b.ref,b.amount,b.currency,b.folder,b.notes,b.date,...b.products.flatMap(p=>[p.name,p.printed||"",productLabel(p.name,p.sku),p.serial,p.until,p.sku||"",p.barcode||"",p.price||""])]));
+    return {found, prices:priceHistory(found,q)};
+  },[rows,q]);
+  const found=searchResults?.found ?? (filter ? shelf.filter(b=>matches(b,filter)) : shelf);
+  const prices=searchResults?.prices ?? [];
   const report=placeGroups(places.map(p=>p.place),rows,todayKey);
   const monthTotal=(bs:Bill[])=>[...new Set(bs.filter(b=>Number(b.amount)>0).map(b=>b.currency))].map(c=>formatMoney(money$(c).sum(bs.filter(b=>b.currency===c).map(b=>Number(b.amount)||0)),c)).join(" · ");
   // أين ارتبطت الفاتورة: أسماء الأحداث والمشاريع التي سُجلت فيها
@@ -327,6 +337,18 @@ export default function Bills({owner,close,openEvent,events=[],current,initialFi
           {bills.map(row)}
           {total>bills.length&&<p className="px-1 text-sm text-ink-500">{bills.length?`و${total-bills.length} محفوظة هناك فقط`:`${total} محفوظة هناك فقط`}</p>}
         </div>)}
+        {prices.length>0 && <details className="my-3 rounded-2xl bg-sand-50 p-4">
+          <summary className="cursor-pointer font-bold">مقارنة سعر الوحدة</summary>
+          <p className="my-2 text-sm">تأكد من تطابق حجم العبوة والوحدة. عند غياب الرموز نعتمد على تطابق الاسم.</p>
+          {prices.slice(0,5).map((group,i)=><div key={i} className="my-3">
+            <b translate="no">{group.label}</b>
+            {group.entries.map(({bill,price},j)=><button type="button" key={bill.id+j}
+              onClick={()=>open(bill)} className="flex min-h-12 w-full flex-wrap items-center justify-between gap-2 border-b border-sand-200 text-start">
+              <span translate="no">{bill.vendor} · <bdi>{bill.date}</bdi></span>
+              <b className="num">{formatMoney(price,group.currency)}</b>
+            </button>)}
+          </div>)}
+        </details>}
         {(tab==="warranty"&&!q?[{key:"",bills:found}]:billsByMonth(places.length?[]:found)).map(m=><div key={m.key||"none"} className="my-4">
           {(tab!=="warranty"||q)&&<h2 className="mb-2 flex items-baseline justify-between gap-2 !text-lg"><span>{m.key?formatMonth(m.key):"بدون تاريخ"}</span><span className="num text-sm text-ink-500">{monthTotal(m.bills)}</span></h2>}
           {m.bills.map(row)}
@@ -372,6 +394,7 @@ export default function Bills({owner,close,openEvent,events=[],current,initialFi
           <label>تاريخ الشراء<input type="date" value={draft.date} onChange={e=>change({date:e.target.value})}/></label>
           <div className="bill-row"><label>الإجمالي<input inputMode="decimal" value={draft.amount} onChange={e=>change({amount:e.target.value})}/></label>
           <label>العملة<select value={draft.currency} onChange={e=>change({currency:e.target.value})}><option value="">اختر العملة</option>{SUPPORTED_CURRENCIES.map(c=><option key={c} value={c}>{c==="SAR"?"ريال سعودي":c}</option>)}</select></label></div>
+          {draft.tax && Number(draft.tax)>0 && <p><span>الضريبة المرصودة ضمن الإجمالي</span> · <bdi>{draft.tax}</bdi></p>}
           <label>مكان النسخة الورقية<input placeholder="الدولاب 1 · الملف الأزرق · الجيب 4" value={draft.folder} onChange={e=>change({folder:e.target.value})}/></label>
           <label>ملاحظات<input value={draft.notes} onChange={e=>change({notes:e.target.value})}/></label>
           <h2>المنتجات والضمان</h2>

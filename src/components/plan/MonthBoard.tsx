@@ -1,5 +1,8 @@
 "use client";
 
+import { SpendingPreview } from "./SpendingPreview";
+import { daysToPayday } from "@/lib/spendingPreview";
+import { monthAhead } from "@/lib/plan";
 import { Mascot } from "@/components/art/Mascot";
 import {copyLineTo,missingCaps,savingTips,SHARED_SHARE_NOTE,spendingAlerts,upcomingFixed} from "@/lib/plan";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
@@ -68,6 +71,10 @@ export function MonthBoard({ ctx, lastKnown, choosing, setChoosing, closing, set
   const prior=plan.months.some(m=>m.key===priorKey)||plan.lines.some(l=>l.monthKey===priorKey)||plan.hidden.some(l=>l.monthKey===priorKey)?monthTotals(plan,priorKey):null;
   const diff=prior?Math.round((t.spent-prior.spent)*100)/100:0;
   const lines = plan.lines.filter((l) => l.monthKey === key);
+  const ahead = current && !closed ? monthAhead(plan,key) : null;
+  const nextDays = new Date(now.getFullYear(),now.getMonth()+2,0).getDate();
+  const payDates = lines.filter(l=>l.kind==="income" && l.day && /راتب|salary|paycheck/i.test(l.title) && (l.recurring || l.day>day));
+  const horizon = payDates.length ? Math.min(...payDates.map(l=>daysToPayday(day,days,nextDays,l.day))) : daysToPayday(day,days,nextDays,null);
   const [editing, setEditing] = useState<{ line: MoneyLine; isNew: boolean; deleting?: boolean } | null>(null);
   const [paying, setPayingLine] = useState<MoneyLine | null>(null);
   const [viewing, setViewing] = useState<MoneyLine | null>(null);
@@ -138,6 +145,8 @@ export function MonthBoard({ ctx, lastKnown, choosing, setChoosing, closing, set
 
   return (
     <div className="space-y-4">
+      {!needsStart && ahead && lines.length>0 && <SpendingPreview key={plan.household.id+key} balance={t.remaining}
+        fixed={ahead.fixed} saving={ahead.saving} currency={plan.household.currency} days={horizon} payday={!!payDates.length}/>}
       {needsStart && !ctx.canEdit && (
         <Card className="overflow-hidden">
           <div className="flex items-center gap-4 p-4">

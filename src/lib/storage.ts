@@ -6,7 +6,7 @@
 // ============================================================
 
 import { parseShort, shortText } from "./points.ts";
-import { packIncome, runningStats, unpackIncome } from "./income.ts";
+import { tracksIncome, packIncome, runningStats, unpackIncome } from "./income.ts";
 import { dueInfo, upcomingPays } from "./alerts.ts";
 import { LOCAL_DB_KEY } from "./boot.ts";
 import { DEMO_KEY, clearDemo, seedDemo } from "./demo.ts";
@@ -24,7 +24,6 @@ import type {
   WeightStep,
 } from "../types/budget.ts";
 import type { MyTask, ProjectRole, ProjectTask } from "../types/project.ts";
-import { tracksIncome } from "./income.ts";
 import { computeTotals, computeTransfers, invalidSettlementItems, itemActualBase } from "./accounting.ts";
 import { pastDate } from "./finished.ts";
 import { billIdsOf } from "./billSections.ts";
@@ -187,8 +186,8 @@ export function summarize(bundle: EventBundle, profile: Profile | null): EventSu
     // Latest three owner entries only. No extra reads or notes in the summary cache.
     ...(profile && profile.id === bundle.event.ownerId && !projectStats?.restricted && !bundle.event.archivedAt && !month && !tracksIncome(bundle) ? {
       recentPaid: bundle.items.filter(i => i.actualAmount != null)
-        .sort((a,b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0,3)
-        .map(i => ({ id:i.id, title:i.title, amount:itemActualBase(i,bundle.event.baseCurrency)!, updatedAt:i.updatedAt })),
+        .sort((a,b) => (b.updatedAt || b.createdAt || "").localeCompare(a.updatedAt || a.createdAt || "")).slice(0,3)
+        .map(i => ({ id:i.id, title:i.title, amount:itemActualBase(i,bundle.event.baseCurrency)!, updatedAt:i.updatedAt || i.createdAt || "" })),
     } : {}),
     ...(unsettled ? { unsettled } : {}),
     ...(moves ? { moves } : {}),
