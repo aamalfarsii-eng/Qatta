@@ -253,6 +253,17 @@ export interface Spendable {
   /** الرقم الرئيسي: تقدر تصرفه على شي جديد بدون ما تلمس الاحتياطي أو المحجوز للبنود. سالب = متجاوز */
   available: number;
 }
+/** «حوّل الوفر للمتاح»: البند المدفوع اللي جا أقل من خطته تصير خطته قد المدفوع، فيرجع الفرق للمتاح. بقرار المستخدم فقط */
+export function releaseSavings(items: ExpenseItem[]): { items: ExpenseItem[]; changed: number } {
+  let changed = 0;
+  const out = items.map((i) => {
+    if (i.actualAmount == null || i.actualAmount < 0 || !(i.plannedAmount != null && i.plannedAmount > i.actualAmount)) return i;
+    changed++;
+    return { ...i, plannedAmount: i.actualAmount };
+  });
+  return { items: out, changed };
+}
+
 export function spendable(bundle: EventBundle): Spendable {
   const currency = bundle.event.baseCurrency;
   const { sum, round2 } = money(currency);

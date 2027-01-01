@@ -35,15 +35,19 @@ export function ReceiptImport({
   const fallback=categories[0]?.key??"supplies";
   const fileRef=useRef<HTMLInputElement>(null);
   const cameraRef=useRef<HTMLInputElement>(null);
-  const result:ParsedReceipt|null=incoming?{vendor:incoming.vendor,date:incoming.date,currency:incoming.currency,total:Number(incoming.amount)||null,lines:[],confidence:"medium"}:null;
+  const result:ParsedReceipt|null=incoming?{vendor:incoming.vendor,date:incoming.date,currency:incoming.currency,total:Number(incoming.amount)||(incoming.products.length&&incoming.products.every(p=>Number(p.price)>0)?incoming.products.reduce((a,p)=>a+Number(p.price),0):null),lines:[],confidence:"medium"}:null;
   const [vendor,setVendor]=useState(incoming?.vendor||"");
   const [rows,setRows]=useState<(ReceiptRow & {on:boolean;qty:number})[]>(()=>{
     if(!incoming)return [];
     const products=incoming.products.length?incoming.products:[{name:incoming.vendor,price:incoming.amount}];
     const raw=products.map(p=>Number(p.price)||(products.length===1?Number(incoming.amount)||0:0));
     // كل بند ينزل بسعره شامل الضريبة، ومجموعها = إجمالي الفاتورة
-    const prices=inclusivePrices(raw,Number(incoming.amount)||null,Number(incoming.tax)||null,incoming.currency||event.baseCurrency);
-    return products.map((p,i)=>({title:p.name,qty:qtyOf(p as {qty?:string}),amount:prices[i],categoryKey:fallback,on:true}));
+    const total=Number(incoming.amount)||0;
+    // أسطر بلا أسعار: المجموع ينزل كاملًا في سطر واحد بدل بنود فاضية
+    if(total>0&&!raw.some(v=>v>0))return [{title:products.length===1?products[0].name:(incoming.vendor||products[0]?.name||"فاتورة"),qty:products.length===1?qtyOf(products[0] as {qty?:string}):1,amount:total,categoryKey:fallback,on:true}];
+    const prices=inclusivePrices(raw,total||null,Number(incoming.tax)||null,incoming.currency||event.baseCurrency);
+    // سطر بلا سعر يبقى غير محدد، والفرق يظهر تحت القائمة
+    return products.map((p,i)=>({title:p.name,qty:qtyOf(p as {qty?:string}),amount:prices[i],categoryKey:fallback,on:prices[i]>0}));
   });
   const [long,setLong]=useState(false);
   const addFiles=(l:FileList|null)=>{

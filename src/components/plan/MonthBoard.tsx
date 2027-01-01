@@ -34,6 +34,7 @@ import { Envelope } from "./Envelope";
 import { clipboardText, padAmount } from "@/lib/quickAdd";
 import { guessLine } from "@/lib/spendGuess";
 import { parseBankSms, smsNote, type BankSms } from "@/lib/bankSms";
+import { useRate } from "../budget/useRate";
 import { formatAmount } from "@/lib/format";
 import type { PlanCtx } from "./PlanHome";
 import { Icon, IconChip } from "../Icon";
@@ -226,6 +227,7 @@ export function MonthBoard({ ctx, lastKnown, choosing, setChoosing, closing, set
               : "ما يكفي الموجود للثابت والادخار الباقي هذا الشهر"}
           </p>
           <p className="mt-1 text-xs text-ink-500">الموجود والدخل اللي باقي يوصل، بعد الثابت اللي ما اندفع والادخار. سقوف المصاريف داخلة فيه.</p>
+          <PurchaseSim spendable={pay.spendable} days={pay.days} money={money} />
         </section>
       )}
 
@@ -316,7 +318,7 @@ export function MonthBoard({ ctx, lastKnown, choosing, setChoosing, closing, set
         )
       )}
 
-      <Sheet open={choosing} onClose={() => { setChoosing(false); setPrefill(null); }} title={`أضف · ${formatMonth(key)}`}>
+      <Sheet open={choosing} onClose={() => { setChoosing(false); setPrefill(null); }} title={`إضافة دخل أو مصروف · ${formatMonth(key)}`}>
         {!ctx.canEdit || closed ? <p className="text-sm text-ink-700">{closed ? "هذا الشهر مقفل. افتحه من أسفل الصفحة أو انتقل للشهر الجاي لإضافة سطر." : "صلاحيتك هنا مشاهدة فقط."}</p> : choosing && (
           <AddForm
             key={key + (prefill ? "p" + prefill.n : "")}
@@ -684,8 +686,33 @@ function AddForm({ ctx, lines, prefill, onPaste, onDone }: { ctx: PlanCtx; lines
   const today = localDay();
   const thisMonth = today.slice(0, 7);
   const last = new Date(Number(key.slice(0, 4)), Number(key.slice(5, 7)), 0).getDate();
-  const [typed, setTyped] = useState(prefill?.amount != null ? String(prefill.amount) : "");
+  const smsCur = prefill?.sms?.currency && prefill.sms.currency !== ctx.cur ? prefill.sms.currency : null;
+  // رسالة بعملة ثانية: المبلغ الأصلي يتحول لعملة البيت بسعر اليوم، والسعر قابل للتعديل
+  const fx = useRate(smsCur ?? ctx.cur, ctx.cur);
+  const [rateText, setRateText] = useState("");
+  const rate = smsCur ? (rateText ? Number(rateText.replace(",", ".")) || null : fx.rate) : 1;
+  const foreignAmount = smsCur ? prefill?.amount ?? null : null;
+  const converted = foreignAmount != null && rate ? Math.round(foreignAmount * rate * 100) / 100 : null;
+  const [typedSet, setTyped] = useState<string | null>(smsCur ? null : prefill?.amount != null ? String(prefill.amount) : "");
+  const typed = typedSet ?? (converted != null ? String(converted) : "");
   const [note, setNote] = useState(prefill?.note ?? "");
+  const camera = useRef<HTMLInputElement>(null);
+  const file = useRef<HTMLInputElement>(null);
+  const [reading, setReading] = useState<string | null>(null);
+  // صورة الفاتورة: نقرأ المبلغ والمتجر والتاريخ على الجهاز (أو خادم حسبة للمسجّل) ونعبّي الخانات
+  const scan = async (f: File) => {
+    setReading("جارٍ قراءة الفاتورة…");
+    try {
+      const { readBill } = await import("@/lib/billReader");
+      const r = await readBill(f, f.name, (v) => setReading(v), ctx.mode === "cloud");
+      if (r.amount) setTyped(String(r.amount));
+      if (r.vendor) setNote(r.vendor);
+      if (r.date && r.date.startsWith(key)) setDay(r.date);
+      setReading(r.amount ? null : "ما قدرنا نقرأ المبلغ. اكتبه بنفسك");
+    } catch {
+      setReading("تعذّرت قراءة الفاتورة. اكتب المبلغ بنفسك");
+    }
+  };
   const [picked, setPicked] = useState<string | null>(null);
   const [day, setDay] = useState(prefill?.date?.startsWith(key) ? prefill.date : key === thisMonth ? today : key < thisMonth ? `${key}-${String(last).padStart(2, "0")}` : `${key}-01`);
   const [dating, setDating] = useState(false);
@@ -713,7 +740,8 @@ function AddForm({ ctx, lines, prefill, onPaste, onDone }: { ctx: PlanCtx; lines
     try {
       if (!(await ctx.saveLines([{ ...line, updatedAt: stamp }], msg))) return;
       if (entry && amount) {
-        const e: MoneyLineEntry = { id: uuid(), householdId: line.householdId, lineId: line.id, amount, spentOn: day || today, note: note.trim() || null, createdBy: null, createdAt: stamp };
+        const fxNote = smsCur && foreignAmount != null && rate ? `${foreignAmount} ${smsCur} بسعر ${rate}` : null;
+        const e: MoneyLineEntry = { id: uuid(), householdId: line.householdId, lineId: line.id, amount, spentOn: day || today, note: [note.trim(), fxNote].filter(Boolean).join(" · ") || null, createdBy: null, createdAt: stamp };
         await ctx.entries.addEntry(e).catch(() => ctx.notify("سُجّل المبلغ، لكن تعذّر حفظ تفاصيله"));
       }
       onDone();
@@ -740,15 +768,28 @@ function AddForm({ ctx, lines, prefill, onPaste, onDone }: { ctx: PlanCtx; lines
 
   return (
     <div className="space-y-3">
-      <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
-        <div className="add-dest"><Icon name="pin" size={16} /><span className="shrink-0 text-xs font-semibold text-ink-700">ينضاف إلى</span><b className="min-w-0 flex-1 truncate text-sm text-ink-900">{`مصروف البيت · ${formatMonth(key)}`}</b></div>
-        <button type="button" onClick={onPaste} className="quick-way press is-paste !px-3"><Icon name="clipboard" size={16} /> رسالة بنك</button>
+      {/* نفس ترتيب ورقة الإضافة في الأحداث والمشاريع: الوجهة، ثم الطرق الثلاث، ثم المبلغ والوصف، ثم الزرين */}
+      <div className="add-dest"><Icon name="pin" size={16} /><span className="shrink-0 text-xs font-semibold text-ink-700">ينضاف إلى</span><b className="min-w-0 flex-1 truncate text-sm text-ink-900">{`مصروف البيت · ${formatMonth(key)}`}</b></div>
+      <div className="grid grid-cols-3 gap-2">
+        <button type="button" onClick={onPaste} className="quick-way press is-paste"><Icon name="clipboard" size={16} /> لصق رسالة بنك</button>
+        <button type="button" onClick={() => camera.current?.click()} className="quick-way press is-camera"><Icon name="camera" size={16} /> مسح الفاتورة</button>
+        <button type="button" onClick={() => file.current?.click()} className="quick-way press is-file"><Icon name="upload" size={16} /> صورة أو PDF</button>
       </div>
+      <input ref={camera} type="file" accept="image/*" capture="environment" className="hidden" aria-label="كاميرا" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void scan(f); }} />
+      <input ref={file} type="file" accept="image/jpeg,image/png,image/webp,application/pdf" className="hidden" aria-label="ملف الفاتورة" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void scan(f); }} />
+      {reading && <p role="status" className="rounded-2xl bg-sand-100 px-3 py-2 text-xs text-ink-700">{reading}</p>}
       {sms && (
         <div className="rounded-2xl border border-teal-900/10 bg-teal-50/70 px-3 py-2 text-xs text-ink-700">
           <b className="text-ink-900">{[sms.label, sms.direction === "in" ? "دخل" : sms.direction === "out" ? "مصروف" : null].filter(Boolean).join(" · ")}</b>
           {" · "}{[sms.party ? (sms.direction === "in" ? `من ${sms.party}` : sms.party) : null, sms.date ? formatDay(sms.date) : null].filter(Boolean).join(" · ")}
-          {sms.currency && sms.currency !== ctx.cur && <span className="block text-saffron-800">{`العملة في الرسالة ${sms.currency}، راجع المبلغ`}</span>}
+          {smsCur && foreignAmount != null && (
+            <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-ink-900">
+              <span>{`المبلغ في الرسالة ${foreignAmount} ${smsCur} × السعر`}</span>
+              <input inputMode="decimal" aria-label="سعر الصرف" className="num min-h-9 w-20 rounded-lg bg-white/60 px-2 text-center dark:bg-black/20" value={rateText || (fx.rate ? String(fx.rate) : "")} placeholder="السعر" onChange={(e) => { setRateText(e.target.value); setTyped(null); }} />
+              <span>{converted != null ? `= ${money(converted)}` : ""}</span>
+              <span className="block w-full text-ink-500">{rateText ? "سعر يدوي" : fx.hint}</span>
+            </span>
+          )}
           {smsMonth && smsMonth !== key && <button type="button" className="block min-h-9 font-semibold text-teal-800 underline" onClick={() => ctx.setMonthKey(smsMonth)}>{`تاريخها في ${formatMonth(smsMonth)}، سجّلها هناك`}</button>}
         </div>
       )}
@@ -757,7 +798,7 @@ function AddForm({ ctx, lines, prefill, onPaste, onDone }: { ctx: PlanCtx; lines
       )}
       <QuickPad value={typed} currency={ctx.cur} onChange={setTyped}>
         <label className="quick-field">
-          <input aria-label="الوصف" placeholder="على إيش؟ بنده، بنزين، راتب…" autoComplete="off" value={note} maxLength={120} onChange={(e) => setNote(e.target.value)} />
+          <input aria-label="الوصف" placeholder="الوصف أو المتجر" autoComplete="off" value={note} maxLength={120} onChange={(e) => setNote(e.target.value)} />
         </label>
         {lines.length > 0 && (
           <div className="no-scrollbar -mx-5 flex gap-2 overflow-x-auto px-5">
@@ -1173,4 +1214,26 @@ function ClosedCard({ ctx }: { ctx: PlanCtx }) {
 function localDay(d = new Date()): string {
   const z = (n: number) => String(n).padStart(2, "0");
   return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}`;
+}
+
+/** «لو اشتريت جوال بـ 1,500 كم يبقى لي؟»: تجربة على الرقم فقط، ما تسجّل شي */
+function PurchaseSim({ spendable, days, money }: { spendable: number; days: number; money: (v: number) => string }) {
+  const [price, setPrice] = useState<number | null>(null);
+  const left = price != null && price > 0 ? Math.round((spendable - price) * 100) / 100 : null;
+  return (
+    <details className="mt-2 border-t border-ink-900/10 pt-2 text-sm">
+      <summary className="cursor-pointer font-semibold text-teal-800">لو اشتريت شي، كم يبقى لي؟</summary>
+      <label className="mt-2 block text-xs text-ink-500">السعر
+        <AmountInput value={price} onCommit={setPrice} nullable ariaLabel="سعر الشراء" className="mt-1 h-11" />
+      </label>
+      {left != null && (
+        <p className={cx("mt-2", left < 0 && "text-over-600")}>
+          {left >= 0
+            ? <>يبقى لك <b className="num">{money(left)}</b>{days > 0 && <>، يعني <b className="num">{money(Math.round((left / days) * 100) / 100)}</b> باليوم لمدة <b className="num">{days}</b> يوم</>}.</>
+            : <>ما يكفي. ينقصك <b className="num">{money(-left)}</b> لين الراتب.</>}
+          <span className="block text-xs text-ink-500">تجربة بس، ما انسجل شي.</span>
+        </p>
+      )}
+    </details>
+  );
 }

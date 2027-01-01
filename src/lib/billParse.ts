@@ -54,7 +54,7 @@ export function parseBill(input:string,filename="",ocr=false){
   if(!rank)return;
   let tail=l.replace(/^.*(?:total\s*paid|grand\s*total|total\s*due|amount\s*paid|amount due|total|الإجمالي|الاجمالي|المجموع|المبلغ المدفوع)/i,"");
   tail=tail.replace(/^\s*[:：]\s*/,"");
-  if(!/\d/.test(tail))tail=lines.slice(i+1,i+4).find(v=>/^(?:[A-Z]{3} )?\d+(?:[.,٫٬]\d+)*(?: [A-Z]{3})?$/.test(v))||"";
+  if(!/\d/.test(tail))tail=lines.slice(i+1,i+4).find(v=>/^(?:[A-Z]{3} ?|[$€£﷼] ?)?\d+(?:[.,٫٬]\d+)*(?: ?[A-Z]{3}| ?ر\.? ?س\.?| ?﷼)?$/.test(v))||"";
   if(!tail||/[%:/]/.test(tail))return;
   tail=tail.replace(/(\d)\s*[.٫]\s*(\d{2})(?!\d)/g,"$1.$2");
   if(ocr&&rank===3)tail=tail.replace(/^(\d{1,6}) (\d{2})$/,"$1.$2");

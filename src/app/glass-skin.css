@@ -14,7 +14,7 @@ html[data-glass] body::after {
     radial-gradient(34vmax 26vmax at 30% 35%, rgb(170 110 255 / 0.18), transparent 70%),
     radial-gradient(40vmax 30vmax at 60% 110%, rgb(69 222 166 / 0.22), transparent 70%);
 }
-html[data-glass] :is(.frame, .tiles > div, .pulse-card, .pulse-shortcut, .home-account, .month-trend > div, .month-math,
+html[data-glass] :is(.frame, .tiles > div, .pulse-card, .pulse-shortcut, .home-account, .month-trend > div, .month-math, .home-recent,
   .payday-card, .try-way:not(.is-main), .bg-surface, .bg-sand-50, .ev-face) {
   background: var(--gl-bg) !important;
   border-color: var(--gl-line) !important;

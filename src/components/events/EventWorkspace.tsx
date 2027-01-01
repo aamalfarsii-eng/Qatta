@@ -13,7 +13,7 @@ import { CATEGORY_LABELS, EVENT_TYPE_ICONS, EVENT_TYPE_LABELS } from "@/types/bu
 import { createItem } from "@/lib/factory";
 import {EventSummaryPanel} from "./EventSummaryPanel";
 import { formatMoney } from "@/lib/format";
-import { computeTotals, spendable, plannerRoom } from "@/lib/accounting";
+import { computeTotals, spendable, plannerRoom, releaseSavings } from "@/lib/accounting";
 import { dateRange } from "@/lib/dateRange";
 import { activeParticipants, closeMonth, formatMonth, isMonthly, latestMonthKey, mergeMonthView, monthView, monthsOf, reopenMonth, startNextMonth } from "@/lib/monthly";
 import type { StorageAdapter } from "@/lib/storage";
@@ -336,7 +336,7 @@ export function EventWorkspace({ taskFocus,startAtInvoices,onTaskSaved, openBill
 
       {/* الشريط ثابت أعلى الشاشة في الجوال والكمبيوتر */}
       {!limited && (
-        <VarianceBar onBack={onBack} away={headAway} running={running && !(tab === "work" && workView === "phases") ? netTotals(bundle) : undefined} totals={running ? computeTotals(build) : totals} currency={event.baseCurrency} contingencyPercent={event.contingencyPercent} building={event.type === "project" && !running && !event.archivedAt} spend={!running && !project && !monthly ? spendable(bundle) : undefined} />
+        <VarianceBar onBack={onBack} away={headAway} running={running && !(tab === "work" && workView === "phases") ? netTotals(bundle) : undefined} totals={running ? computeTotals(build) : totals} currency={event.baseCurrency} contingencyPercent={event.contingencyPercent} building={event.type === "project" && !running && !event.archivedAt} spend={!running && !project && !monthly ? spendable(bundle) : undefined} onReleaseSavings={ro ? undefined : () => { const r = releaseSavings(bundle.items); if (r.changed) { onChange({ ...bundle, items: r.items }); notify(`رجع الوفر للمتاح من ${r.changed} ${r.changed === 1 ? "بند" : "بنود"}`); } }} />
       )}
 
       {limited && headAway && (
@@ -551,6 +551,10 @@ export function EventWorkspace({ taskFocus,startAtInvoices,onTaskSaved, openBill
         onIncome={project ? (amount, title) => { setAdding(false); quickIncome(amount, title || undefined); } : undefined}
         onManual={(amount, title) => { setAdding(false); quickSpend(amount, title); }}
         onMore={(amount, title) => { setAdding(false); addManual(amount, title); }}
+        extras={!project && !monthly ? [
+          { key: "refund", label: "مبلغ مسترجع", icon: "undo" as IconName, run: (amount, title) => { setAdding(false); openNew((title && guessCategory(title, bundle.categories)) || undefined, { status: "paid", refund: true, ...(amount ? { actualAmount: -amount } : {}), ...(title ? { title } : {}) }); } },
+          { key: "settle", label: "تسجيل تسوية", icon: "swap" as IconName, run: () => { setAdding(false); setTab("qatta"); } },
+        ] : undefined}
         onFiles={(files) => { setAdding(false); openBills(files); }}
         onBills={() => { setAdding(false); openBills(); }}
         onPaste={(text) => { setAdding(false); onPasted(text); }}

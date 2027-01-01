@@ -11,7 +11,7 @@ import type { EventSummary, Profile } from "@/types/budget";
 import type { Household, HouseholdMember, MoneyLine, MoneyMonth, MoneyTransfer, PlanBundle, Pocket } from "@/types/plan";
 import type { StorageAdapter } from "@/lib/storage";
 import { expirePlan, markPlanServed, planServedRecently, planWarming, readPlanSnapshot, writePlanSnapshot } from "@/lib/planCache";
-import { getPlanStore, type PlanStore } from "@/lib/planStorage";
+import { getDemoPlanStore, getPlanStore, seedDemoPlan, type PlanStore } from "@/lib/planStorage";
 import { isManager, memberFor, monthTotals, planMonthKeys, roleOf, canEdit as canEditRole, isClosed } from "@/lib/plan";
 import { activityText, addMonths, formatMonth, monthKeyOf } from "@/lib/monthly";
 import { formatAmount, formatMoney } from "@/lib/format";
@@ -102,13 +102,16 @@ export function PlanHome({
   events,
   storage,
   notify,
+  demo = false,
 }: {
   profile: Profile;
   events: EventSummary[];
   storage: StorageAdapter;
   notify: (m: string) => void;
+  /** التجربة قبل التسجيل: بيت نموذجي محلي */
+  demo?: boolean;
 }) {
-  const store = useMemo(() => getPlanStore(), []);
+  const store = useMemo(() => (demo ? getDemoPlanStore() : getPlanStore()), [demo]);
   // آخر نسخة محفوظة: تنعرض فوراً، والتحديث من السحابة يجي بهدوء بعدها
   const [snap] = useState(() => readPlanSnapshot(profile.id));
   const [loading, setLoading] = useState(!snap?.plan);
@@ -199,6 +202,7 @@ export function PlanHome({
       const before = edits.current;
       const early = saved ? store.loadPlan(saved).catch(() => null) : null;
       try {
+        if (demo) await seedDemoPlan(profile, monthKeyOf(), "بيت التجربة");
         const hs = await store.listHouseholds(profile);
         if (!alive) return;
         setHouseholds(hs);

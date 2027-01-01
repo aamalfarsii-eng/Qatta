@@ -1,8 +1,9 @@
 "use client";
 // الرئيسية: إجراءات سريعة، وحساباتك النشطة. أرقام من ملخص الأحداث الموجود فقط، بلا طلبات إضافية.
 import { formatMoney } from "@/lib/format";
-import { activeAccounts } from "@/lib/pulse";
-import type { EventSummary } from "@/types/budget";
+import { activeAccounts, recentOps, type RecentOp } from "@/lib/pulse";
+import { useEffect, useState } from "react";
+import type { EventBundle, EventSummary } from "@/types/budget";
 import { Icon, IconChip, type IconName } from "../Icon";
 import { BigMoney, Chevron } from "../Scene";
 import { t } from "@/lib/i18n";
@@ -58,6 +59,42 @@ export function ActiveAccounts({ events, today, onOpen, onAll }: { events: Event
                   <small><span className="num">{a.pct}٪</span> {t(a.pctLabel)}</small>
                 </span>
               )}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/** آخر العمليات: يقرأ آخر الأحداث المحدّثة فقط (أربعة بالأكثر) عشان ما يثقل الرئيسية */
+export function RecentOps({ events, loadBundle, onOpen }: { events: EventSummary[]; loadBundle?: (id: string) => Promise<EventBundle | null>; onOpen: (id: string) => void }) {
+  const [ops, setOps] = useState<RecentOp[] | null>(null);
+  const ids = events.filter((e) => !e.archivedAt && e.actualTotal !== 0).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, 4).map((e) => e.id);
+  const key = ids.join(",") + "|" + events.map((e) => e.updatedAt).join(",");
+  useEffect(() => {
+    if (!loadBundle || !ids.length) { setOps([]); return; }
+    let alive = true;
+    void Promise.all(ids.map((id) => loadBundle(id).catch(() => null))).then((bs) => {
+      if (alive) setOps(recentOps(bs.filter((b): b is EventBundle => !!b), 5));
+    });
+    return () => { alive = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key, loadBundle]);
+  if (!ops?.length) return null;
+  return (
+    <section aria-label="آخر العمليات" className="space-y-2">
+      <h2 className="px-1 text-lg font-bold text-ink-900">آخر العمليات</h2>
+      <ul className="home-recent">
+        {ops.map((o) => (
+          <li key={o.eventId + o.id}>
+            <button type="button" onClick={() => onOpen(o.eventId)} className="press">
+              <IconChip name={o.amount < 0 ? "undo" : TYPE_ICON[o.type] ?? "receipt"} size={15} className="sm" />
+              <span className="min-w-0 flex-1 text-start">
+                <b className="block truncate text-ink-900">{o.title}</b>
+                <small className="block truncate text-ink-500" translate="no">{o.eventName}</small>
+              </span>
+              <b className="num shrink-0" data-in={o.amount < 0 || undefined}>{o.amount < 0 ? "+" : ""}{formatMoney(Math.abs(o.amount), o.currency)}</b>
             </button>
           </li>
         ))}

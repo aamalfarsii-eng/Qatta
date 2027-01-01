@@ -209,3 +209,15 @@ export function activeAccounts(events: EventSummary[], today: string, n = 4): Ac
         : { ...base, value: Math.abs(left), label: left < -0.004 ? "متجاوز" as const : "المتبقي" as const, pct: spentPct, pctLabel: "مصروف" as const };
     });
 }
+
+/** «آخر العمليات»: آخر المبالغ اللي اندفعت أو رجعت في الأحداث والمشاريع، الأحدث أول. كل مبلغ بعملة حدثه */
+export interface RecentOp { id: string; eventId: string; eventName: string; title: string; amount: number; currency: string; at: string; type: EventType }
+export function recentOps(bundles: { event: { id: string; name: string; type: EventType; baseCurrency: string }; items: { id: string; title: string; actualAmount: number | null; exchangeRate?: number; updatedAt: string }[] }[], n = 5): RecentOp[] {
+  return bundles
+    .flatMap((b) => b.items.filter((i) => i.actualAmount != null && i.actualAmount !== 0).map((i) => ({
+      id: i.id, eventId: b.event.id, eventName: b.event.name, title: i.title, type: b.event.type,
+      amount: Math.round((i.actualAmount as number) * (i.exchangeRate || 1) * 100) / 100, currency: b.event.baseCurrency, at: i.updatedAt,
+    })))
+    .sort((a, b) => b.at.localeCompare(a.at))
+    .slice(0, n);
+}

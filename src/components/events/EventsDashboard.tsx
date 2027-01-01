@@ -32,9 +32,10 @@ import { NotificationsBell } from "../talk/NotificationsBell";
 import { useAlertPrefs, WarrantyList } from "../bills/WarrantyNotices";
 import type { TalkFocus } from "@/lib/talkCore";
 import { FeedbackForm } from "../talk/FeedbackForm";
-import { Glyph, Icon, IconChip } from "../Icon";
+import { Glyph, Icon, IconChip, type IconName } from "../Icon";
 import { GlassTabs } from "../GlassTabs";
 import { NavBar } from "../NavBar";
+import { DEFAULT_SHORTCUTS, SHORTCUTS_EVENT, SHORTCUT_KEYS, loadAddScope, loadShortcuts, orderDestinations, saveAddScope, saveShortcuts, type AddScope, type ShortcutKey } from "@/lib/addShortcuts";
 import { reducedMotion } from "../motion";
 import { AddChooser } from "./AddChooser";
 import { EventItem, stagesOf, useDetails, type Details, type RowFace } from "./EventItem";
@@ -61,7 +62,7 @@ import { getLang, langHeaders, t as tr } from "@/lib/i18n";
 import { pushWidget } from "@/lib/widget";
 import { PLAN_ADD_EVENT, requestPlanAdd } from "@/components/plan/planEvents";
 import { PulseView, usePulse, type PulseTarget } from "../pulse/PulseView";
-import { ActiveAccounts, type QuickAction } from "../pulse/HomeBlocks";
+import { ActiveAccounts, RecentOps, type QuickAction } from "../pulse/HomeBlocks";
 import { AddFan } from "../pulse/AddFan";
 import { Companion, CompanionSetting, useCompanionPrefs } from "../companion/Companion";
 import { companionMood, movesOf, newlySettled, readMoves, writeMoves } from "@/lib/companion";
@@ -302,10 +303,20 @@ export function EventsDashboard({ openBills,
   const pays = showList && !loading ? listed.flatMap((e) => (e.pays ?? []).map((p) => ({ ...p, e }))).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 8) : [];
   // زر + يضيف مصروفًا للعنصر المختار، أو ينشئ جديدًا إن لم يوجد. الوجهة ظاهرة في ورقة الإضافة ويقدر يغيّرها قبل الحفظ
   const pulse = usePulse(profile, events, today);
-  const destPool = loading || failed ? [] : (isPulse ? events : visibleEvents)
-    .filter((e) => !isFinished(e, today) && !e.projectStats?.restricted)
-    .sort((a, b) => (isPulse ? b.updatedAt.localeCompare(a.updatedAt) : 0));
-  const houseDest = isPulse && mode === "cloud" && !demoMode();
+  // «إضافة مصروف»: كل الوجهات وعناصر الصفحة الحالية أول، أو الصفحة وحدها لو اختارها من حسابي
+  const [addScope, setAddScope] = useState<AddScope>("all");
+  const [shortcuts, setShortcuts] = useState<ShortcutKey[]>(DEFAULT_SHORTCUTS);
+  useEffect(() => {
+    const sync = () => { setAddScope(loadAddScope()); setShortcuts(loadShortcuts()); };
+    sync();
+    window.addEventListener(SHORTCUTS_EVENT, sync);
+    return () => window.removeEventListener(SHORTCUTS_EVENT, sync);
+  }, []);
+  const open_ = (e: EventSummary) => !isFinished(e, today) && !e.projectStats?.restricted;
+  const pageOnly = !isPulse && addScope === "page";
+  const destPool = loading || failed ? [] : pageOnly ? visibleEvents.filter(open_) : orderDestinations(events.filter(open_), isPulse ? null : visibleEvents);
+  const hereIds = new Set(isPulse || pageOnly ? [] : visibleEvents.map((e) => e.id));
+  const houseDest = (isPulse || !pageOnly) && mode === "cloud" && !demoMode();
   const [destId, setDestId] = useState<string | null>(null);
   const fallback = isPulse ? destPool[0] ?? null : showList && cur && !cur.projectStats?.restricted && !isFinished(cur, today) ? cur : destPool[0] ?? null;
   const addTo = (isPulse || showList) ? destPool.find((e) => e.id === destId) ?? fallback : null;
@@ -345,8 +356,10 @@ export function EventsDashboard({ openBills,
   };
   // مروحة زر +: مكان الزر عشان تطلع حوله
   const [fan, setFan] = useState<DOMRect | null>(null);
+  /** قوائم الجوال: حساباتي (الأحداث والمشاريع والشهري) والمزيد */
+  const [phoneSheet, setPhoneSheet] = useState<"accounts" | "more" | null>(null);
   const closeFan = useCallback(() => setFan(null), []);
-  const addSpend = () => (account ? setCreating("pick") : isPulse || showList ? (addTo || houseDest ? openQuick() : setCreating(isPulse ? "pick" : listKind)) : mode === "cloud" && !demoMode() ? window.dispatchEvent(new Event(PLAN_ADD_EVENT)) : setCreating("pick"));
+  const addSpend = () => (account ? setCreating("pick") : isPulse || showList ? (addTo || houseDest ? openQuick() : setCreating(isPulse ? "pick" : listKind)) : mode === "cloud" || demoMode() ? window.dispatchEvent(new Event(PLAN_ADD_EVENT)) : setCreating("pick"));
   // الإجراءات السريعة: نفس ما يسويه زر + والرفيق
   const quickGo = (a: QuickAction) => {
     if (a === "spend") return addTo || houseDest ? openQuick() : setCreating("pick");
@@ -470,6 +483,7 @@ export function EventsDashboard({ openBills,
               </div>
               {account === "points" && <PointsPanel onPick={goAccount} />}
               {account === "alerts" && <AlertSettings cloud={mode === "cloud"} />}
+              {account === "shortcuts" && <ShortcutSettings />}
               {account === "insights" && <InsightsPanel profile={profile} cloud={mode === "cloud"} events={events} loadBundle={loadBundle ?? ((id) => getStorage().getBundle(id))} />}
               {account !== "alerts" && account !== "insights" && (
                 <Card className="p-4">
@@ -519,6 +533,7 @@ export function EventsDashboard({ openBills,
         )}
         {isPulse && !failed && (loading || events.length > 0) && <PulseView pulse={pulse} hasData={events.length > 0} today={today} loading={loading} onGo={pulseGo} />}
         {isPulse && !failed && !loading && <ActiveAccounts events={events} today={today} onOpen={(id) => pulseGo({ to: "event", id })} />}
+        {isPulse && !failed && !loading && <RecentOps events={events} loadBundle={loadBundle} onOpen={(id) => pulseGo({ to: "event", id })} />}
         {scene && <Tiles tiles={tiles} className="on-edge" />}
         {!isHome && !isPulse && !loading && !failed && visibleEvents.length > 0 && (
           <GlassTabs label={projects ? "قائمة المشاريع" : "قائمة الأحداث"} tabs={listTabs} value={tab} onChange={pickTab} />
@@ -614,6 +629,12 @@ export function EventsDashboard({ openBills,
           { key: "projects", label: "المشاريع", icon: "crane", active: !account && projects, onClick: () => goSection("projects") },
           { key: "home", label: "الشهري", icon: "moon", active: !account && isHome, onClick: () => goSection("home") },
         ]}
+        phone={[
+          { key: "pulse", label: "الرئيسية", icon: "grid", active: !account && isPulse, onClick: () => goSection("pulse") },
+          { key: "accounts", label: "حساباتي", icon: "party", active: !account && !isPulse, onClick: () => setPhoneSheet("accounts") },
+          { key: "bills", label: "فواتيري", icon: "receipt", onClick: () => leaveAccount(() => { openBills(); window.scrollTo(0, 0); }) },
+          { key: "more", label: "المزيد", icon: "user", active: !!account, onClick: () => setPhoneSheet("more") },
+        ]}
         rail={[
           { key: "bills", label: "فواتيري", icon: "receipt", onClick: () => leaveAccount(() => { openBills(); window.scrollTo(0, 0); }) },
           { key: "insights", label: "التحليل الذكي", icon: "spark", active: account === "insights", onClick: () => { setInsightsFromPulse(false); goAccount("insights"); } },
@@ -628,12 +649,40 @@ export function EventsDashboard({ openBills,
         }}
       />
 
-      <AddFan open={!!fan} anchor={fan} onClose={closeFan} items={[
-        { key: "spend", label: isHome && !showList ? "إضافة لمصروف البيت" : "إضافة مصروف", icon: "plus", size: "big", color: "#ffbd6b", run: addSpend },
-        { key: "bill", label: "تصوير فاتورة", icon: "camera", size: "mid", color: "#ff7e5f", run: () => quickGo("bill") },
-        { key: "event", label: "رحلة أو مناسبة", icon: "calendar", size: "mid", color: "#45dea6", run: () => quickGo("event") },
-        { key: "project", label: "مشروع جديد", icon: "crane", size: "small", color: "#8fb3ff", run: () => quickGo("project") },
-      ]} />
+      <Sheet open={!!phoneSheet} onClose={() => setPhoneSheet(null)} title={phoneSheet === "more" ? "المزيد" : "حساباتي"}>
+        <div className="grid gap-2">
+          {(phoneSheet === "more"
+            ? [
+                { key: "insights", label: "التحليل الذكي", icon: "spark" as const, run: () => { setInsightsFromPulse(false); goAccount("insights"); } },
+                { key: "account", label: "حسابي", icon: "user" as const, run: () => goAccount("menu") },
+              ]
+            : [
+                { key: "events", label: "الأحداث", icon: "party" as const, run: () => goSection("events") },
+                { key: "projects", label: "المشاريع", icon: "crane" as const, run: () => goSection("projects") },
+                { key: "home", label: "الشهري", icon: "moon" as const, run: () => goSection("home") },
+              ]
+          ).map((x) => (
+            <button key={x.key} type="button" onClick={() => { setPhoneSheet(null); x.run(); }} className="press flex min-h-12 items-center gap-3 rounded-2xl bg-surface px-4 text-start font-semibold">
+              <Icon name={x.icon} size={20} />{x.label}
+            </button>
+          ))}
+        </div>
+      </Sheet>
+
+      <AddFan open={!!fan} anchor={fan} onClose={closeFan} items={shortcuts.map((k, i) => {
+        const size = (["big", "mid", "mid", "small"] as const)[i];
+        const S: Record<ShortcutKey, { label: string; icon: IconName; color: string; run: () => void }> = {
+          spend: { label: isHome && !showList ? "إضافة لمصروف البيت" : "إضافة مصروف", icon: "plus", color: "#ffbd6b", run: addSpend },
+          bill: { label: "تصوير فاتورة", icon: "camera", color: "#ff7e5f", run: () => quickGo("bill") },
+          event: { label: "رحلة أو مناسبة", icon: "calendar", color: "#45dea6", run: () => quickGo("event") },
+          project: { label: "مشروع جديد", icon: "crane", color: "#8fb3ff", run: () => quickGo("project") },
+          house: { label: "إضافة لمصروف البيت", icon: "moon", color: "#f5a3c7", run: () => { if (mode === "cloud" || demoMode()) { pickMonthlyTab("house"); goSection("home"); requestPlanAdd(); } else setCreating("pick"); } },
+          bills: { label: "فواتيري", icon: "receipt", color: "#ffd27a", run: () => leaveAccount(() => { openBills(); window.scrollTo(0, 0); }) },
+          split: { label: "قطة سريعة", icon: "coins", color: "#7ee0ff", run: () => window.dispatchEvent(new Event(QUICK_SPLIT_EVENT)) },
+          scan: { label: "امسح رمز QR", icon: "qr", color: "#c7b3ff", run: () => window.dispatchEvent(new Event(SCAN_EVENT)) },
+        };
+        return { key: k, size, ...S[k] };
+      })} />
 
       {/* المصروف يُضاف في العنصر الظاهر في البطاقة. نفتحه ونكمل فيه بنفس نماذجه وحفظه */}
       <AddChooser
@@ -642,8 +691,8 @@ export function EventsDashboard({ openBills,
         title={addTo ? <>إضافة مصروف إلى <span className="text-teal-700" translate="no">{addTo.name}</span></> : "إضافة مصروف"}
         currency={addTo?.baseCurrency ?? homeCurrency()}
         destinations={[
-          ...destPool.map((e) => ({ id: e.id, label: e.name, kind: e.type === "project" ? "مشروع" : e.type === "monthly" ? "مصروف مشترك" : "حدث" })),
-          ...(houseDest ? [{ id: "house", label: tr("مصروف البيت"), kind: "الشهري" }] : []),
+          ...destPool.map((e) => ({ id: e.id, label: e.name, kind: e.type === "project" ? "مشروع" : e.type === "monthly" ? "مصروف مشترك" : "حدث", ...(hereIds.size ? { group: hereIds.has(e.id) ? "في هذه الصفحة" : "الباقي" } : {}) })),
+          ...(houseDest ? [{ id: "house", label: tr("مصروف البيت"), kind: "الشهري", ...(hereIds.size ? { group: "الباقي" } : {}) }] : []),
         ]}
         destination={addTo?.id ?? "house"}
         onDestination={(id) => {
@@ -1179,7 +1228,7 @@ function AccountBack({ onBack }: { onBack: () => void }) {
   return null;
 }
 
-type AccountView = "menu" | "email" | "theme" | "password" | "name" | "feedback" | "replies" | "sms" | "delete" | "alerts" | "insights" | "bio" | "points";
+type AccountView = "menu" | "email" | "theme" | "password" | "name" | "feedback" | "replies" | "sms" | "delete" | "alerts" | "insights" | "bio" | "points" | "shortcuts";
 
 /** ربط رقم الجوال بالحساب حتى يصير الدخول برسالة إلى نفس البيانات */
 function SmsLink({ otp, phone }: { otp: OtpAuth; phone: string }) {
@@ -1274,7 +1323,7 @@ function DeleteAccount({ otp, phone, onDelete }: { otp: OtpAuth; phone: string; 
     </div>
   );
 }
-const ACCOUNT_TITLES: Record<AccountView, string> = { menu: "حسابي", theme: "المظهر", password: "تغيير الرمز السري", name: "تعديل الاسم", feedback: "اقترح علينا", replies: "ملاحظاتك والردود عليها", sms: "الدخول برسالة SMS", email: "بريد الاستعادة", delete: "حذف الحساب", alerts: "التنبيهات", insights: "التحليل الذكي", bio: "القفل بالبصمة", points: "نقاطي" };
+const ACCOUNT_TITLES: Record<AccountView, string> = { menu: "حسابي", theme: "المظهر", password: "تغيير الرمز السري", name: "تعديل الاسم", feedback: "اقترح علينا", replies: "ملاحظاتك والردود عليها", sms: "الدخول برسالة SMS", email: "بريد الاستعادة", delete: "حذف الحساب", alerts: "التنبيهات", insights: "التحليل الذكي", bio: "القفل بالبصمة", points: "نقاطي", shortcuts: "اختصارات زر +" };
 
 function AccountMenu({ isAdmin, canFeedback, canSms, recovery, onPick, onSignOut, onExport, onDeleteAccount }: { isAdmin: boolean; canFeedback: boolean; canSms: boolean; recovery?: EmailRecovery; onPick: (v: AccountView) => void; onSignOut: () => void; onExport?: () => Promise<void>; onDeleteAccount?: () => Promise<void> }) {
   const row = "press flex w-full items-center gap-3 px-4 py-3.5 text-start text-sm font-semibold hover:bg-surface/60";
@@ -1309,6 +1358,10 @@ function AccountMenu({ isAdmin, canFeedback, canSms, recovery, onPick, onSignOut
           <span className="grow whitespace-nowrap">اللغة</span>
           <LangSwitch className="ms-auto shrink-0" />
         </div>
+        <button className={row} onClick={() => onPick("shortcuts")}>
+          <IconChip name="plus" size={18} className="sm" />
+          <span className="flex-1">اختصارات زر +</span>
+        </button>
         <button className={row} onClick={() => onPick("alerts")}>
           <IconChip name="bell" size={18} className="sm" />
           <span className="flex-1">التنبيهات</span>
@@ -1653,4 +1706,44 @@ function ContractCard({ owner, projects, onOpen }: { owner: string; projects: Ev
   const prefs = useAlertPrefs();
   const rows = useContractWarranties(owner, projects).map((c) => ({ key: c.id, days: c.days, until: c.until, name: c.title, by: [c.contractor, projects.find((p) => p.id === c.eventId)?.name].filter(Boolean).join(" · "), open: () => { onOpen(c.eventId); window.scrollTo(0, 0); } }));
   return prefs.warranty ? <WarrantyList rows={rows} /> : null;
+}
+
+const SHORTCUT_LABELS: Record<ShortcutKey, string> = { spend: "إضافة مصروف", bill: "تصوير فاتورة", event: "رحلة أو مناسبة", project: "مشروع جديد", house: "إضافة لمصروف البيت", bills: "فواتيري", split: "قطة سريعة", scan: "امسح رمز QR" };
+
+/** من حسابي: أي أربعة اختصارات تطلع حول زر +، ونطاق «إضافة مصروف» */
+function ShortcutSettings() {
+  const [list, setList] = useState<ShortcutKey[]>(DEFAULT_SHORTCUTS);
+  const [scope, setScope] = useState<AddScope>("all");
+  useEffect(() => { setList(loadShortcuts()); setScope(loadAddScope()); }, []);
+  const toggle = (k: ShortcutKey) => {
+    const next = list.includes(k) ? list.filter((x) => x !== k) : list.length < 4 ? [...list, k] : list;
+    setList(next);
+    if (next.length === 4) saveShortcuts(next);
+  };
+  return (
+    <div className="space-y-3">
+      <Card className="space-y-2 p-4">
+        <p className="font-semibold text-ink-900">اختر 4 اختصارات · {list.length} من 4</p>
+        <p className="text-xs text-ink-500">الأول يطلع أكبر واحد. الترتيب حسب اختيارك.</p>
+        <div className="grid grid-cols-2 gap-2">
+          {SHORTCUT_KEYS.map((k) => {
+            const at = list.indexOf(k);
+            return (
+              <button key={k} type="button" aria-pressed={at >= 0} onClick={() => toggle(k)} disabled={at < 0 && list.length >= 4}
+                className={cx("press flex min-h-11 items-center gap-2 rounded-xl border px-3 text-start text-sm font-semibold disabled:opacity-40", at >= 0 ? "border-teal-600 bg-teal-50 text-teal-900" : "border-sand-300")}>
+                {at >= 0 && <b className="num grid size-5 place-items-center rounded-full bg-teal-700 text-2xs text-white">{at + 1}</b>}
+                {SHORTCUT_LABELS[k]}
+              </button>
+            );
+          })}
+        </div>
+        {list.length < 4 && <p role="status" className="text-xs text-over-600">اختر {4 - list.length} كمان عشان ينحفظ.</p>}
+      </Card>
+      <Card className="space-y-2 p-4">
+        <p className="font-semibold text-ink-900">«إضافة مصروف» في الأحداث والمشاريع</p>
+        <Segmented value={scope} onChange={(v) => { setScope(v); saveAddScope(v); }} options={[{ value: "all", label: "كل الوجهات" }, { value: "page", label: "الصفحة الحالية بس" }]} />
+        <p className="text-xs text-ink-500">{scope === "all" ? "تطلع وجهات الصفحة أول، وبعدها الباقي ومصروف البيت." : "تطلع وجهات الصفحة اللي أنت فيها بس."} النظرة العامة تطلع كل شي دائمًا.</p>
+      </Card>
+    </div>
+  );
 }

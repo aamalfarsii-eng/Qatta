@@ -26,6 +26,7 @@ export function AddChooser({
   destinations,
   destination,
   onDestination,
+  extras,
 }: {
   open: boolean;
   onClose: () => void;
@@ -44,9 +45,12 @@ export function AddChooser({
   /** النص من الحافظة إن سمح الجهاز بقراءتها */
   onPaste: (text: string) => void;
   /** وين ينضاف المصروف: يظهر قبل الحفظ ويقدر يغيّره */
-  destinations?: { id: string; label: string; kind: string }[];
+  /** group: عنوان مجموعة في القائمة (مثل «في هذه الصفحة»)؛ المجموعات تظهر بترتيب أول ظهور */
+  destinations?: { id: string; label: string; kind: string; group?: string }[];
   destination?: string;
   onDestination?: (id: string) => void;
+  /** اختصارات إضافية تحت الزر، مثل «مبلغ مسترجع» و«تسجيل تسوية» في الرحلة */
+  extras?: { key: string; label: string; icon: IconName; run: (amount: number | null, title: string) => void }[];
 }) {
   const camera = useRef<HTMLInputElement>(null);
   const file = useRef<HTMLInputElement>(null);
@@ -70,7 +74,13 @@ export function AddChooser({
               <b className="min-w-0 flex-1 truncate text-sm text-ink-900" translate="no">{destinations[0].label}</b>
             ) : (
               <select aria-label="وجهة المصروف" value={destination} onChange={(e) => onDestination(e.target.value)} className="min-w-0 flex-1 truncate bg-transparent text-sm font-bold text-ink-900">
-                {destinations.map((d) => <option key={d.id} value={d.id}>{d.label} · {t(d.kind)}</option>)}
+                {destinations.some((d) => d.group)
+                  ? [...new Set(destinations.map((d) => d.group ?? ""))].map((g) => (
+                      <optgroup key={g} label={t(g)}>
+                        {destinations.filter((d) => (d.group ?? "") === g).map((d) => <option key={d.id} value={d.id}>{d.label} · {t(d.kind)}</option>)}
+                      </optgroup>
+                    ))
+                  : destinations.map((d) => <option key={d.id} value={d.id}>{d.label} · {t(d.kind)}</option>)}
               </select>
             )}
           </label>
@@ -97,6 +107,15 @@ export function AddChooser({
         ) : (
           <div className="add-pair is-one">
             <button type="button" className="press is-spend" onClick={() => onManual(amount, what.trim())}>− مصروف</button>
+          </div>
+        )}
+        {extras && extras.length > 0 && (
+          <div className="add-extras">
+            {extras.map((x) => (
+              <button key={x.key} type="button" onClick={() => x.run(amount, what.trim())} className={`press is-${x.key}`}>
+                <Icon name={x.icon} size={16} /> {t(x.label)}
+              </button>
+            ))}
           </div>
         )}
         {onMore && <button type="button" onClick={() => onMore(amount, what.trim())} className="press mx-auto flex min-h-10 items-center px-3 text-sm font-semibold text-ink-700">{t("تفاصيل أكثر: مخطط، مسترجع، دافع ثاني")}</button>}

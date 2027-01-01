@@ -15,7 +15,7 @@ import { AmountInput, Button, canAutoFocus, Field, Select, TextInput, cx } from 
 import { Glyph } from "../Icon";
 
 /** autoCategory: التصنيف افتراضي فقط، فنقترحه من اسم البند */
-export type ItemDraft = Partial<ExpenseItem> & { autoCategory?: boolean };
+export type ItemDraft = Partial<ExpenseItem> & { autoCategory?: boolean; /** يفتح على «مبلغ مسترجع» */ refund?: boolean };
 
 /** هل بدأ الحدث؟ قبل بدايته نفترض أن البند مخطط، وبعدها نفترض أنه مدفوع */
 function startedAlready(event: BudgetEvent): boolean {
@@ -72,7 +72,7 @@ export function ItemForm({
   const [partial,setPartial]=useState(event.type==="project" && wasPaid && initial?.status!=="paid");
   const entry = readEntry(wasPaid ? initial!.actualAmount : initial?.plannedAmount);
   const [amount, setAmount] = useState<number | null>(entry.amount);
-  const [refundOn, setRefundOn] = useState(entry.refund);
+  const [refundOn, setRefundOn] = useState(entry.refund || !!initial?.refund);
   // الاسترجاع مبلغ وصل فعلًا، فلا معنى له في بند غير مدفوع
   const refund = paid && refundOn;
   // المبلغ المخطط يظهر منفصلاً فقط إن اختلف عن المدفوع
