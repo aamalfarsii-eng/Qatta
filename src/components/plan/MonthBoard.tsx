@@ -30,7 +30,7 @@ import { WaveRule } from "../art/SeaArt";
 import { AmountInput, Badge, Button, canAutoFocus, Card, DeleteIcon, EmptyState, Field, Segmented, Select, Sheet, TextInput, Toggle, cx } from "../ui";
 import { SmartImport } from "../events/lazyTools";
 import { QuickPad } from "../events/QuickPad";
-import { Envelope, EnvelopeLine } from "./Envelope";
+import { Envelope } from "./Envelope";
 import { clipboardText, padAmount } from "@/lib/quickAdd";
 import { formatAmount } from "@/lib/format";
 import type { PlanCtx } from "./PlanHome";
@@ -38,7 +38,7 @@ import { Icon, IconChip } from "../Icon";
 import { dateLocale } from "@/lib/i18n";
 
 const KIND_HINTS: Record<LineKind, string> = {
-  income: "رواتب وأي دخل متوقع هذا الشهر",
+  income: "الراتب يتكرر كل شهر، والحوالات والدخل الإضافي لهذا الشهر بس",
   fixed: "نفس المبلغ كل شهر، وتنتقل للشهر الجاي لحالها",
   variable: "يتغير مبلغها كل شهر. لكل واحد سقف، والماء الباقي منه",
 };
@@ -128,7 +128,8 @@ export function MonthBoard({ ctx, lastKnown, choosing, setChoosing, closing, set
 
   // مبلغ اللوحة: المصروف المتغير صُرف فعلًا، والثابت والدخل مبلغهما المخطط
   const addLine = (kind: LineKind, amount: number | null = null, title = "") => {
-    const line = newLine(plan, ctx.meId, { kind, monthKey: key, title, planned: kind === "variable" ? 0 : amount ?? 0 });
+    // الدخل الجديد من البطاقة غالبًا حوالة أو دخل إضافي لهذا الشهر، والراتب يتعرّف من اسمه
+    const line = newLine(plan, ctx.meId, { kind, monthKey: key, title, planned: kind === "variable" ? 0 : amount ?? 0, recurring: kind === "fixed" });
     setEditing({ isNew: true, line: kind === "variable" && amount ? { ...line, actual: amount } : line });
   };
   // زر + السفلي: اختيار نوع السطر لهذا الشهر
@@ -291,7 +292,7 @@ export function MonthBoard({ ctx, lastKnown, choosing, setChoosing, closing, set
         )
       )}
 
-      <Sheet open={choosing} onClose={() => setChoosing(false)} title={`إضافة إلى ${formatMonth(key)}`}>
+      <Sheet open={choosing} onClose={() => setChoosing(false)} title={`سجّل صرف · ${formatMonth(key)}`}>
         {!ctx.canEdit || closed ? <p className="text-sm text-ink-700">{closed ? "هذا الشهر مقفل. افتحه من أسفل الصفحة أو انتقل للشهر الجاي لإضافة سطر." : "صلاحيتك هنا مشاهدة فقط."}</p> : <div className="space-y-2">
           <button type="button" onClick={() => void clipboardText().then((text) => { setChoosing(false); setPasting(text); })} className="quick-way is-paste press w-full !min-h-14 !grid-flow-col !content-center !justify-center !gap-2">
             <Icon name="clipboard" size={20} /> لصق رسالة بنك
@@ -299,26 +300,27 @@ export function MonthBoard({ ctx, lastKnown, choosing, setChoosing, closing, set
           <QuickPad value={typed} currency={ctx.cur} onChange={setTyped} />
           {envelopes.length > 0 && (
             <div>
-              <p className="mb-1 text-xs font-semibold text-ink-700">شريت شي من مصروف موجود؟ اختره وينسجل عليه</p>
+              <p className="mb-1 text-xs font-semibold text-ink-700">على أي مصروف؟</p>
               <div className="no-scrollbar -mx-5 flex gap-2 overflow-x-auto px-5">
                 {envelopes.map((l) => <button key={l.id} type="button" onClick={() => { setChoosing(false); setPaying(l, padAmount(typed)); }} className="press min-h-11 shrink-0 rounded-xl bg-teal-50 px-3.5 text-sm font-semibold text-teal-900">{l.title}</button>)}
               </div>
             </div>
           )}
-          <p className="pt-1 text-xs font-semibold text-ink-700">أو أضف سطر جديد</p>
-          {([["income", "coins", "دخل", "راتب، حوالة واردة، أي فلوس دخلت"], ["variable", "receipt", "مصروف جديد", "بند جديد في مصاريف الشهر، مثل مطاعم أو هدية"]] as const).map(([k, ic, name, hint]) => (
+          <p className="pt-1 text-xs font-semibold text-ink-700">{envelopes.length > 0 ? "أو بند جديد" : "أضف أول بند"}</p>
+          {([["variable", "receipt", "مصروف جديد", "مثل مطاعم أو هدية: ينضاف كرة في مصاريف الشهر"]] as const).map(([k, ic, name, hint]) => (
             <button key={k} onClick={() => { setChoosing(false); addLine(k, padAmount(typed)); }} className="press flex w-full items-center gap-3 rounded-2xl bg-sand-100 px-4 py-3 text-start hover:bg-sand-200">
               <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-white text-teal-800"><Icon name={ic} size={19} /></span>
               <span className="min-w-0"><b className="block text-sm">{name}</b><span className="block text-xs text-ink-500">{hint}</span></span>
             </button>
           ))}
+          <p className="pt-1 text-xs text-ink-500">الدخل تسجّله من بطاقة الدخل، والالتزامات الثابتة من بطاقتها.</p>
         </div>}
       </Sheet>
       <Sheet open={!!editing} onClose={() => setEditing(null)} title={editing?.isNew ? `إضافة: ${LINE_KIND_LABELS[editing.line.kind]}` : editing?.deleting ? "حذف السطر" : "تعديل السطر"}>
         {editing && <LineForm key={editing.line.id} ctx={ctx} line={editing.line} isNew={editing.isNew} deleting={editing.deleting} onDone={() => setEditing(null)} />}
       </Sheet>
       <Sheet open={!!paying} onClose={() => setPaying(null)} title={paying?.kind === "income" ? "وصل الدخل" : paying?.kind === "variable" ? "سجّل صرف" : "سجّل الدفع"}>
-        {paying && <PayForm key={paying.id} ctx={ctx} line={paying} typed={payAmount} onDone={() => setPaying(null)} />}
+        {paying && <PayForm key={paying.id} ctx={ctx} line={paying} typed={payAmount} onDone={() => setPaying(null)} onEdit={canEditLine(paying) ? () => { const l = paying; setPaying(null); setEditing({ line: l, isNew: false }); } : undefined} />}
       </Sheet>
       <Sheet open={pasting != null} onClose={() => setPasting(null)} title="لصق رسالة بنك">
         {pasting != null && <SmartImport event={{ baseCurrency: ctx.cur }} pasted={pasting} onUse={(d) => { setPasting(null); addLine("variable", d.actualAmount != null ? Math.round(d.actualAmount * (d.exchangeRate ?? 1) * 100) / 100 : null, d.title ?? ""); }} />}
@@ -359,9 +361,6 @@ function KindCard({
   onPay: (l: MoneyLine) => void;
 }) {
   const { money } = ctx;
-  const [chosen, setPicked] = useState<string | null>(null);
-  // ولا كرة مفتوحة في البداية: الضغط يفتح تفاصيلها تحتها، والضغط مرة ثانية يسكّرها
-  const picked = lines.some((l) => l.id === chosen) ? chosen : null;
   if (lines.length === 0 && !hidden && !canAdd) return null;
   const planned = lines.reduce((a, l) => a + l.planned, 0) + (hidden?.planned ?? 0);
   const actual = lines.reduce((a, l) => a + (l.actual ?? 0), 0) + (hidden?.actual ?? 0);
@@ -389,8 +388,7 @@ function KindCard({
         <ul className="envelopes is-globes">
           {lines.map((l, i) => (
             <Fragment key={l.id}>
-              <Envelope line={l} at={i} open={l.id === picked} money={money} amount={(v) => formatAmount(v, ctx.cur)} onPick={() => setPicked(l.id === picked ? null : l.id)} />
-              {l.id === picked && <EnvelopeLine line={l} who={family ? ctx.nameOf(l.ownerId) : null} money={money} editable={canEditLine(l)} onOpen={() => onOpen(l)} onPay={() => onPay(l)} onDelete={() => onDelete(l)} />}
+              <Envelope line={l} at={i} open={false} money={money} amount={(v) => formatAmount(v, ctx.cur)} onPick={() => (canEditLine(l) ? onPay(l) : undefined)} />
             </Fragment>
           ))}
         </ul>
@@ -437,7 +435,7 @@ function KindCard({
       </ul>
       {canAdd && (
         <button type="button" onClick={onAdd} className="press w-full border-t border-teal-900/[0.06] py-3 text-sm font-semibold text-teal-700 hover:bg-teal-50/60">
-          + إضافة {kind === "income" ? "دخل" : kind === "fixed" ? "مصروف ثابت" : "لمصاريف الشهر"}
+          {kind === "income" ? "+ سجّل دخل (راتب، حوالة واردة…)" : kind === "fixed" ? "+ أضف التزام ثابت" : "+ بند جديد في مصاريف الشهر"}
         </button>
       )}
     </Card>
@@ -456,7 +454,12 @@ function LineForm({ ctx, line, isNew, deleting = false, onDone }: { ctx: PlanCtx
   const set = (patch: Partial<MoneyLine>) => setD((x) => ({ ...x, ...patch }));
   // اسم يوحي بدخل (راتب، حوالة واردة…) يحوّل النوع لدخل، ما لم يختر المستخدم النوع بنفسه
   const [kindPicked, setKindPicked] = useState(false);
-  const setTitle = (title: string) => set(isNew && !kindPicked && d.kind !== "income" && INCOME_WORDS.test(title) ? { title, kind: "income", recurring: false } : { title });
+  const setTitle = (title: string) => {
+    if (!isNew) return set({ title });
+    const income = d.kind === "income" || (!kindPicked && INCOME_WORDS.test(title));
+    // الراتب يتكرر كل شهر، والحوالة والدخل الإضافي لهذا الشهر بس
+    set(income ? { title, kind: "income", recurring: /راتب|salary/i.test(title) } : { title });
+  };
   const changedPlan = d.planned !== line.planned || d.title !== line.title || d.day !== line.day;
 
   const scopePick = (
@@ -538,7 +541,7 @@ function LineForm({ ctx, line, isNew, deleting = false, onDone }: { ctx: PlanCtx
       </Field>
       <div className="grid grid-cols-2 gap-2">
         <Field label={d.kind === "income" ? "المتوقع" : d.kind === "variable" ? "السقف الشهري (اختياري)" : "المخطط"}>
-          <AmountInput value={d.planned} onCommit={(v) => set({ planned: v ?? 0 })} ariaLabel="المبلغ المخطط" className="h-12 text-lg" />
+          <AmountInput value={d.planned} onCommit={(v) => set(isNew && d.kind === "income" && !d.recurring && d.actual == null ? { planned: v ?? 0, actual: v ?? null } : { planned: v ?? 0 })} ariaLabel="المبلغ المخطط" className="h-12 text-lg" />
         </Field>
         <Field label={d.kind === "income" ? "اللي وصل فعلاً" : d.kind === "variable" ? "صرفت منه" : "المدفوع فعلاً"} hint="فاضي = لسا">
           <AmountInput value={d.actual} onCommit={(v) => set({ actual: v })} nullable ariaLabel="المبلغ الفعلي" className="h-12 text-lg" />
@@ -602,14 +605,19 @@ function LineForm({ ctx, line, isNew, deleting = false, onDone }: { ctx: PlanCtx
 // ------------------------------------------------------------
 
 /** «وصل» و«تم الدفع» و«صرف»: المبلغ نفسه جاهز ويتعدّل */
-function PayForm({ ctx, line, typed = null, onDone }: { /** مبلغ كُتب في ورقة الإضافة */ typed?: number | null; ctx: PlanCtx; line: MoneyLine; onDone: () => void }) {
-  const variable = line.kind === "variable";
-  const [amount, setAmount] = useState<number | null>(variable ? typed : line.actual ?? line.planned);
-  const [total, setTotal] = useState<number | null>(line.actual);
+function PayForm({ ctx, line: shown, typed = null, onDone, onEdit }: { /** مبلغ كُتب في ورقة الإضافة */ typed?: number | null; ctx: PlanCtx; line: MoneyLine; onDone: () => void; /** تعديل البند نفسه (الاسم والسقف والحذف) */ onEdit?: () => void }) {
+  const variable = shown.kind === "variable";
+  const [amount, setAmount] = useState<number | null>(variable ? typed : shown.actual ?? shown.planned);
+  const [total, setTotal] = useState<number | null>(shown.actual);
   const stamp = new Date().toISOString();
-  const left = line.planned - (line.actual ?? 0);
   const today = localDay();
-  const [day, setDay] = useState(today);
+  const [day, setDay] = useState(shown.monthKey === today.slice(0, 7) ? today : shown.monthKey + "-01");
+  // الصرف ينسجل في شهر تاريخه: لو للبند نسخة في ذاك الشهر تنسجل فيها، وإلا في البند المفتوح مع تنبيه
+  const dayMonth = (day || today).slice(0, 7);
+  const sameSeries = (l: MoneyLine) => (l.seriesId ?? l.id) === (shown.seriesId ?? shown.id) || l.title.trim() === shown.title.trim();
+  const routed = shown.kind === "variable" && dayMonth !== shown.monthKey ? ctx.plan.lines.find((l) => l.kind === "variable" && l.monthKey === dayMonth && sameSeries(l)) : undefined;
+  const line = routed ?? shown;
+  const left = line.planned - (line.actual ?? 0);
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   /** null: سجل الحركات غير متاح (لم يُنشأ جدوله بعد) */
@@ -661,6 +669,9 @@ function PayForm({ ctx, line, typed = null, onDone }: { /** مبلغ كُتب ف
         >
           أضف للمصروف
         </Button>
+        {variable && dayMonth !== shown.monthKey && (
+          <p className="text-xs text-saffron-800">{routed ? `ينسجل في ${shown.title} لشهر ${formatMonth(dayMonth)} حسب التاريخ` : `التاريخ في ${formatMonth(dayMonth)}، وينسجل في ${formatMonth(shown.monthKey)}`}</p>
+        )}
         {log && log.length > 0 && (
           <section aria-label="آخر الحركات" className="space-y-1">
             <p className="text-sm font-semibold text-ink-700">آخر الحركات</p>
@@ -697,6 +708,9 @@ function PayForm({ ctx, line, typed = null, onDone }: { /** مبلغ كُتب ف
               ))}
             </ul>
           </section>
+        )}
+        {onEdit && ctx.canEdit && (
+          <button type="button" onClick={onEdit} className="press w-full min-h-11 rounded-2xl bg-sand-100 text-sm font-semibold text-teal-800">تعديل البند: الاسم والسقف والحذف</button>
         )}
         <details className="rounded-2xl bg-sand-100/70 p-3">
           <summary className="min-h-11 cursor-pointer content-center text-sm font-semibold text-ink-700">تصحيح المجموع (للأخطاء فقط)</summary>
