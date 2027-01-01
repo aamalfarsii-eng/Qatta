@@ -31,7 +31,7 @@ export function residents(bundle: EventBundle): { name: string; clear: boolean }
 /** طبيعة وجهة السفر في مشهده: بحر (الافتراضي)، جبال، صحراء، أو مدينة */
 export type TripLand = "sea" | "mountain" | "desert" | "city";
 /** الطبائع التي لها رسم جاهز في public/scenes/{day,night}/trip-<land>.webp، وما سواها يرجع لمشهد البحر */
-export const TRIP_ART: ReadonlySet<TripLand> = new Set<TripLand>(["sea"]);
+export const TRIP_ART: ReadonlySet<TripLand> = new Set<TripLand>(["sea", "mountain", "desert"]);
 const LANDS: [TripLand, string[]][] = [
   ["mountain", ["أبها", "ابها", "السودة", "الطائف", "الباحة", "النماص", "تنومة", "فيفا", "الهدا", "الشفا", "بلجرشي", "رجال ألمع", "جورجيا", "تبليسي", "سويسرا", "زيورخ", "انترلاكن", "إنترلاكن", "البوسنة", "طرابزون", "أوزنجول", "ازربيجان", "أذربيجان", "قبالة", "abha", "taif", "baha", "alps", "switzerland", "interlaken", "georgia", "tbilisi", "trabzon"]],
   ["desert", ["العلا", "العُلا", "حائل", "الربع الخالي", "نيوم", "تبوك", "مدائن صالح", "الحجر", "البتراء", "وادي رم", "الجوف", "alula", "al ula", "hail", "petra", "wadi rum"]],
