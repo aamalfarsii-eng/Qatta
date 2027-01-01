@@ -1,7 +1,7 @@
 "use client";
 
 import { Mascot } from "@/components/art/Mascot";
-import {savingTips,spendingAlerts,upcomingFixed} from "@/lib/plan";
+import {copyLineTo,missingCaps,savingTips,SHARED_SHARE_NOTE,spendingAlerts,upcomingFixed} from "@/lib/plan";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import type { LineKind, MoneyLine, MoneyLineEntry } from "@/types/plan";
 import { uuid } from "@/lib/ids";
@@ -39,8 +39,8 @@ import { dateLocale } from "@/lib/i18n";
 
 const KIND_HINTS: Record<LineKind, string> = {
   income: "رواتب وأي دخل متوقع هذا الشهر",
-  fixed: "تتكرر كل شهر بنفس المبلغ تقريباً",
-  variable: "سقف شهري تراقب صرفك منه",
+  fixed: "تتكرر كل شهر بنفس المبلغ، مثل الإيجار والأقساط",
+  variable: "بقالة وبنزين ومطاعم وأي مصروف تضيفه. الماء في كل مربع هو الباقي من سقفه",
 };
 const KIND_ART: Record<LineKind, string> = { income: "🌊", fixed: "⚓", variable: "🐚" };
 
@@ -77,6 +77,7 @@ export function MonthBoard({ ctx, lastKnown, choosing, setChoosing, closing, set
   const canEditLine = (l: MoneyLine) => ctx.canEdit && !closed && (ctx.manager || l.ownerId === ctx.meId);
   const envelopes = lines.filter((l) => l.kind === "variable" && canEditLine(l));
   const hasEarlier = plan.lines.some((l) => l.monthKey < key && l.recurring);
+  const capsToCopy = useMemo(() => missingCaps(plan, key), [plan, key]);
   const needsStart = lines.length === 0 && hasEarlier && !closed;
 
   // الدخل والمصاريف المتكررة تنضاف تلقائي أول ما تفتح شهر جديد، بدون زر
@@ -129,42 +130,6 @@ export function MonthBoard({ ctx, lastKnown, choosing, setChoosing, closing, set
 
   return (
     <div className="space-y-4">
-      {!needsStart&&dueSoon.length>0&&<section aria-label="التزامات قريبة" className="rounded-2xl border border-saffron-500/40 bg-saffron-100/70 p-3 text-sm">
-        <p className="mb-1 font-bold text-saffron-800">التزامات واشتراكات قريبة · {dueSoon.length}</p>
-        {dueSoon.slice(0,5).map(d=>{const line=plan.lines.find(l=>l.id===d.id);return <div key={d.id} className="flex items-center justify-between gap-2 border-t border-saffron-500/20 py-1.5">
-          <span className="min-w-0"><bdi className="font-semibold">{d.title}</bdi> <span className={d.late?"text-over-600":"text-ink-500"}>· {d.late?"متأخر، يوم "+d.day:d.day===day?"اليوم":"يوم "+d.day}</span></span>
-          <span className="flex shrink-0 items-center gap-2"><span className="num">{money(d.amount)}</span>{line&&canEditLine(line)&&<button type="button" className="min-h-11 rounded-full bg-surface px-3 text-xs font-semibold text-teal-800" onClick={()=>setPaying(line)}>تم الدفع</button>}</span>
-        </div>})}
-      </section>}
-      {!needsStart&&alerts.length>0&&<details className="rounded-2xl bg-surface p-4 text-sm">
-        <summary className="cursor-pointer font-bold">مصروفات أعلى من المعتاد · {alerts.length}</summary>
-        <p className="my-2">مصروفات غير خاصة زادت 50٪ على الأقل عن وسيط الأشهر الثلاثة السابقة لنفس الاسم والنوع. قد تكون الزيادة مقصودة.</p>
-        {alerts.map((a,i)=><p key={i} className="border-t py-2 break-words"><bdi>{a.title}</bdi> · {money(a.current)} مقارنةً بـ {money(a.typical)} · زيادة {money(a.increase)}</p>)}
-      </details>}
-      {!needsStart&&tips.count>0&&<details className="rounded-2xl bg-surface p-4 text-sm" aria-label="فرص التوفير">
-        <summary className="cursor-pointer font-bold">فرص التوفير · {tips.count}</summary>
-        <p className="my-2 text-xs text-ink-500">من أرقامكم فقط، والأسطر الخاصة لا تدخل.</p>
-        {tips.recurring.length>0&&<div className="border-t py-2"><p className="font-semibold">{"الالتزامات المتكررة تكلّف "+money(tips.recurringYearly)+" في السنة"}</p>
-          <p className="text-xs text-ink-500">راجع الاشتراكات التي لا تستخدمها. الأكبر:</p>
-          {tips.recurring.slice(0,3).map((r,i)=><p key={i} className="break-words text-xs"><bdi>{r.title}</bdi> · {money(r.monthly)} {"شهريًا"} · {money(r.yearly)} {"سنويًا"}</p>)}</div>}
-        {tips.overCap.map((o,i)=><p key={i} className="border-t py-2 break-words"><bdi className="font-semibold">{o.title}</bdi>{` تجاوز سقفه في ${o.months} من آخر 3 أشهر بمجموع `}{money(o.excess)}{". اجعل السقف واقعيًا أو حدّد سببًا للتقليل."}</p>)}
-        {tips.trim&&<p className="border-t py-2 break-words">{"أكبر مصروف متغيّر هذا الشهر "}<bdi className="font-semibold">{tips.trim.title}</bdi>{" · خفضه 10٪ يوفّر "}{money(tips.trim.yearly)}{" في السنة."}</p>}
-      </details>}
-      {!needsStart&&lines.length>0&&<details className="rounded-2xl bg-surface p-4 text-sm">
-       <summary className="cursor-pointer font-bold">{t.plannedRemaining<0?"عجز في الخطة · "+money(-t.plannedRemaining):"مراجعة الخطة ومقارنة المصروف"}</summary>
-       <div className="mt-3 space-y-2">
-       {current&&t.variable.planned>0&&<div className="rounded-xl border p-3">
-       <p>المصروف المتغيّر · {money(t.variable.actual)} من {money(t.variable.planned)}</p>
-       {t.variable.actual>t.variable.planned?<strong>تجاوزت السقف بمقدار {money(t.variable.actual-t.variable.planned)}</strong>:<p>متاح يوميًا من اليوم حتى نهاية الشهر · {money((t.variable.planned-t.variable.actual)/(days-day+1))}</p>}
-       {day>=3&&t.variable.actual>0&&<p>تقدير نهاية الشهر إذا استمر متوسط الصرف المتغيّر · {money(forecast)} {forecast>t.variable.planned?" · تجاوز متوقع "+money(forecast-t.variable.planned):""}</p>}
-       </div>}
-       <p>المتبقي المخطط بعد المصروفات والادخار · {money(t.plannedRemaining)}</p>
-       <p>المصروف المسجل حتى الآن · {money(t.spent)}</p>
-       {prior?<><p>مصروف {formatMonth(priorKey)} · {money(prior.spent)}</p>
-       <p>{diff===0?"المصروف متساوٍ":(diff>0?"زيادة ":"انخفاض ")+money(Math.abs(diff))}</p>
-       <small>المقارنة بين المبالغ المسجلة، وقد يكون أحد الشهرين غير مكتمل.</small>
-       <button onClick={()=>ctx.setMonthKey(priorKey)} className="block min-h-9 font-bold text-teal-700">عرض الشهر السابق</button></>:<p>لا توجد بيانات للشهر السابق.</p>}
-       </div></details>}
       {needsStart && !ctx.canEdit && (
         <Card className="overflow-hidden">
           <div className="flex items-center gap-4 p-4">
@@ -200,7 +165,7 @@ export function MonthBoard({ ctx, lastKnown, choosing, setChoosing, closing, set
 
       {qattaToAdd.length > 0 && ctx.canEdit && !closed && (
         <Card className="space-y-2 p-4">
-          <p className="text-xs font-semibold text-teal-700">من المصاريف المشتركة</p>
+          <p className="text-xs font-semibold text-teal-700">من المصاريف المشتركة · تنضاف لمصاريف {formatMonth(key)}</p>
           {qattaToAdd.map((q) => (
             <div key={q.eventId} className="flex items-center justify-between gap-3">
               <p className="min-w-0 text-sm">
@@ -211,8 +176,8 @@ export function MonthBoard({ ctx, lastKnown, choosing, setChoosing, closing, set
                 variant="secondary"
                 onClick={() =>
                   ctx.saveLines(
-                    [{ ...newLine(plan, ctx.meId, { kind: "fixed", monthKey: key, title: `حصتي في ${q.name}`, planned: q.amount, note: "من المصاريف المشتركة" }), seriesId: q.eventId }],
-                    "أُضيفت للمصاريف الثابتة",
+                    [{ ...newLine(plan, ctx.meId, { kind: "variable", monthKey: key, title: `حصتي في ${q.name}`, planned: q.amount, recurring: false, note: SHARED_SHARE_NOTE }), seriesId: q.eventId }],
+                    `أُضيفت لمصاريف ${formatMonth(key)}`,
                   )
                 }
               >
@@ -223,7 +188,27 @@ export function MonthBoard({ ctx, lastKnown, choosing, setChoosing, closing, set
         </Card>
       )}
 
-      {(["income", "fixed", "variable"] as const).map((kind) => (
+      {capsToCopy.length > 0 && ctx.canEdit && !closed && (
+        <Card className="space-y-2 p-4">
+          <p className="text-sm font-semibold text-ink-900">سقوف الشهر الماضي ما انتقلت لـ{formatMonth(key)}</p>
+          <p className="text-xs text-ink-500"><bdi>{capsToCopy.map((l) => l.title).join("، ")}</bdi></p>
+          <Button size="sm" variant="secondary" onClick={() => void ctx.saveLines(capsToCopy.map((l) => copyLineTo(plan, l, key)), "انتقلت السقوف")}>انقلها بنفس السقف</Button>
+        </Card>
+      )}
+
+      {/* مصاريف الشهر بسقوفها فوق، ثم الدخل، والثابت آخر شي */}
+      {(["variable", "income", "fixed"] as const).map((kind) => (
+        <Fragment key={kind}>
+        {/* الالتزامات القريبة جزء من الثابتة، فتظهر فوقها مباشرة لا أول الصفحة */}
+        {kind === "fixed" && (
+        <>{!needsStart&&dueSoon.length>0&&<section aria-label="التزامات قريبة" className="rounded-2xl border border-saffron-500/40 bg-saffron-100/70 p-3 text-sm">
+        <p className="mb-1 font-bold text-saffron-800">التزامات واشتراكات قريبة · {dueSoon.length}</p>
+        {dueSoon.slice(0,5).map(d=>{const line=plan.lines.find(l=>l.id===d.id);return <div key={d.id} className="flex items-center justify-between gap-2 border-t border-saffron-500/20 py-1.5">
+          <span className="min-w-0"><bdi className="font-semibold">{d.title}</bdi> <span className={d.late?"text-over-600":"text-ink-500"}>· {d.late?"متأخر، يوم "+d.day:d.day===day?"اليوم":"يوم "+d.day}</span></span>
+          <span className="flex shrink-0 items-center gap-2"><span className="num">{money(d.amount)}</span>{line&&canEditLine(line)&&<button type="button" className="min-h-11 rounded-full bg-surface px-3 text-xs font-semibold text-teal-800" onClick={()=>setPaying(line)}>تم الدفع</button>}</span>
+        </div>})}
+      </section>}</>
+        )}
         <KindCard
           key={kind}
           ctx={ctx}
@@ -237,8 +222,38 @@ export function MonthBoard({ ctx, lastKnown, choosing, setChoosing, closing, set
           onPay={(l) => setPaying(l)}
           onDelete={(l) => setEditing({ line: l, isNew: false, deleting: true })}
         />
+        </Fragment>
       ))}
 
+      {!needsStart&&alerts.length>0&&<details className="rounded-2xl bg-surface p-4 text-sm">
+        <summary className="cursor-pointer font-bold">مصروفات أعلى من المعتاد · {alerts.length}</summary>
+        <p className="my-2">مصروفات غير خاصة زادت 50٪ على الأقل عن وسيط الأشهر الثلاثة السابقة لنفس الاسم والنوع. قد تكون الزيادة مقصودة.</p>
+        {alerts.map((a,i)=><p key={i} className="border-t py-2 break-words"><bdi>{a.title}</bdi> · {money(a.current)} مقارنةً بـ {money(a.typical)} · زيادة {money(a.increase)}</p>)}
+      </details>}
+      {!needsStart&&tips.count>0&&<details className="rounded-2xl bg-surface p-4 text-sm" aria-label="فرص التوفير">
+        <summary className="cursor-pointer font-bold">فرص التوفير · {tips.count}</summary>
+        <p className="my-2 text-xs text-ink-500">من أرقامكم فقط، والأسطر الخاصة لا تدخل.</p>
+        {tips.recurring.length>0&&<div className="border-t py-2"><p className="font-semibold">{"الالتزامات المتكررة تكلّف "+money(tips.recurringYearly)+" في السنة"}</p>
+          <p className="text-xs text-ink-500">راجع الاشتراكات التي لا تستخدمها. الأكبر:</p>
+          {tips.recurring.slice(0,3).map((r,i)=><p key={i} className="break-words text-xs"><bdi>{r.title}</bdi> · {money(r.monthly)} {"شهريًا"} · {money(r.yearly)} {"سنويًا"}</p>)}</div>}
+        {tips.overCap.map((o,i)=><p key={i} className="border-t py-2 break-words"><bdi className="font-semibold">{o.title}</bdi>{` تجاوز سقفه في ${o.months} من آخر 3 أشهر بمجموع `}{money(o.excess)}{". اجعل السقف واقعيًا أو حدّد سببًا للتقليل."}</p>)}
+        {tips.trim&&<p className="border-t py-2 break-words">{"أكبر مصروف متغيّر هذا الشهر "}<bdi className="font-semibold">{tips.trim.title}</bdi>{" · خفضه 10٪ يوفّر "}{money(tips.trim.yearly)}{" في السنة."}</p>}
+      </details>}
+      {!needsStart&&lines.length>0&&<details className="rounded-2xl bg-surface p-4 text-sm">
+       <summary className="cursor-pointer font-bold">{t.plannedRemaining<0?"عجز في الخطة · "+money(-t.plannedRemaining):"مراجعة الخطة ومقارنة المصروف"}</summary>
+       <div className="mt-3 space-y-2">
+       {current&&t.variable.planned>0&&<div className="rounded-xl border p-3">
+       <p>المصروف المتغيّر · {money(t.variable.actual)} من {money(t.variable.planned)}</p>
+       {t.variable.actual>t.variable.planned?<strong>تجاوزت السقف بمقدار {money(t.variable.actual-t.variable.planned)}</strong>:<p>متاح يوميًا من اليوم حتى نهاية الشهر · {money((t.variable.planned-t.variable.actual)/(days-day+1))}</p>}
+       {day>=3&&t.variable.actual>0&&<p>تقدير نهاية الشهر إذا استمر متوسط الصرف المتغيّر · {money(forecast)} {forecast>t.variable.planned?" · تجاوز متوقع "+money(forecast-t.variable.planned):""}</p>}
+       </div>}
+       <p>المتبقي المخطط بعد المصروفات والادخار · {money(t.plannedRemaining)}</p>
+       <p>المصروف المسجل حتى الآن · {money(t.spent)}</p>
+       {prior?<><p>مصروف {formatMonth(priorKey)} · {money(prior.spent)}</p>
+       <p>{diff===0?"المصروف متساوٍ":(diff>0?"زيادة ":"انخفاض ")+money(Math.abs(diff))}</p>
+       <small>المقارنة بين المبالغ المسجلة، وقد يكون أحد الشهرين غير مكتمل.</small>
+       <button onClick={()=>ctx.setMonthKey(priorKey)} className="block min-h-9 font-bold text-teal-700">عرض الشهر السابق</button></>:<p>لا توجد بيانات للشهر السابق.</p>}
+       </div></details>}
       <SavingCard ctx={ctx} closed={closed} onSave={setSaving} />
 
       <WaveRule className="mx-auto block h-4 w-40 opacity-60" />
@@ -281,10 +296,10 @@ export function MonthBoard({ ctx, lastKnown, choosing, setChoosing, closing, set
               </div>
             </div>
           )}
-          {([["variable", "receipt", "مصروف (بقالة، بنزين، مطاعم…)"], ["fixed", "calendar", "مصروف ثابت (إيجار، فواتير، أقساط…)"], ["income", "coins", "دخل (راتب، دخل إضافي…)"]] as const).map(([k, ic, hint]) => (
+          {([["variable", "receipt", "مصروف", "ينضاف لمصاريف الشهر، وتقدر تخليه ثابت من تعديله"], ["income", "coins", "دخل", "راتب أو دخل إضافي"]] as const).map(([k, ic, name, hint]) => (
             <button key={k} onClick={() => { setChoosing(false); addLine(k, padAmount(typed)); }} className="press flex w-full items-center gap-3 rounded-2xl bg-sand-100 px-4 py-3 text-start hover:bg-sand-200">
               <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-white text-teal-800"><Icon name={ic} size={19} /></span>
-              <span className="min-w-0"><b className="block text-sm">{LINE_KIND_LABELS[k]}</b><span className="block text-xs text-ink-500">{hint}</span></span>
+              <span className="min-w-0"><b className="block text-sm">{name}</b><span className="block text-xs text-ink-500">{hint}</span></span>
             </button>
           ))}
         </div>}
@@ -348,7 +363,7 @@ function KindCard({
           <IconChip e={KIND_ART[kind]} size={18} className="sm" />
           <div>
             <h3 className="font-display text-lg font-bold leading-tight text-teal-900">{LINE_KIND_LABELS[kind]}</h3>
-            <p className="text-xs text-ink-500">{kind === "variable" && lines.length > 0 ? "الماء = الباقي" : KIND_HINTS[kind]}</p>
+            <p className="text-xs text-ink-500">{KIND_HINTS[kind]}</p>
           </div>
         </div>
         <div className="text-left">
@@ -359,7 +374,7 @@ function KindCard({
         </div>
       </div>
       {kind === "variable" && lines.length > 0 && (
-        <ul className="envelopes">
+        <ul className="envelopes is-globes">
           {lines.map((l, i) => (
             <Fragment key={l.id}>
               <Envelope line={l} at={i} open={l.id === picked} money={money} amount={(v) => formatAmount(v, ctx.cur)} onPick={() => setPicked(l.id)} />
@@ -487,16 +502,21 @@ function LineForm({ ctx, line, isNew, deleting = false, onDone }: { ctx: PlanCtx
 
   return (
     <div className="space-y-4">
-      {isNew && (
-        <Segmented
-          value={d.kind}
-          onChange={(kind) => set({ kind, recurring: kind !== "variable" })}
-          options={[
-            { value: "income", label: "دخل" },
-            { value: "fixed", label: "ثابت" },
-            { value: "variable", label: "متغير" },
-          ]}
-        />
+      {(isNew || d.kind !== "income") && (
+        <Field label={isNew ? "النوع" : "مكانه"} hint={d.kind === "fixed" ? "الثابت يتكرر كل شهر تلقائيًا" : d.kind === "variable" ? "ينضاف لمصاريف هذا الشهر بس" : undefined}>
+          <Segmented
+            value={d.kind}
+            onChange={(kind) => set({ kind, recurring: kind !== "variable" })}
+            options={isNew ? [
+              { value: "variable", label: "مصاريف الشهر" },
+              { value: "fixed", label: "ثابت" },
+              { value: "income", label: "دخل" },
+            ] : [
+              { value: "variable", label: "مصاريف الشهر" },
+              { value: "fixed", label: "ثابت" },
+            ]}
+          />
+        </Field>
       )}
       <Field label="الاسم">
         <TextInput autoFocus={isNew && canAutoFocus()} value={d.title} onChange={(e) => set({ title: e.target.value })} placeholder={d.kind === "income" ? "الراتب" : d.kind === "fixed" ? "الإيجار" : "المقاضي"} />

@@ -189,7 +189,7 @@ export const ROLE_HINTS: Record<MemberRole, string> = {
 export const LINE_KIND_LABELS: Record<LineKind, string> = {
   income: "الدخل",
   fixed: "مصاريف ثابتة",
-  variable: "مصاريف متغيرة",
+  variable: "مصاريف الشهر",
 };
 
 export const POCKET_KIND_LABELS: Record<PocketKind, string> = {
