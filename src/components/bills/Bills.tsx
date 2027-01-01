@@ -246,6 +246,8 @@ export default function Bills({owner,close,openEvent,events=[],current,initialFi
   const found=shelf.filter(b=>(q||matches(b,filter))&&[paperLabel(b),b.id,b.vendor,b.receipt||"",b.ref,b.amount,b.currency,b.folder,b.notes,b.date,...b.products.flatMap(p=>[p.name,p.printed||"",productLabel(p.name,p.sku),p.serial,p.until,p.sku||"",p.barcode||""])].some(s=>normalize(s).includes(normalize(q))));
   const report=placeGroups(places.map(p=>p.place),rows,todayKey);
   const monthTotal=(bs:Bill[])=>[...new Set(bs.filter(b=>Number(b.amount)>0).map(b=>b.currency))].map(c=>formatMoney(money$(c).sum(bs.filter(b=>b.currency===c).map(b=>Number(b.amount)||0)),c)).join(" · ");
+  // أين ارتبطت الفاتورة: أسماء الأحداث والمشاريع التي سُجلت فيها
+  const placeNames=(b:Bill)=>[...inProjects,...inEvents].filter(p=>p.bills.includes(b)).map(p=>p.place.name);
   const row=(b:Bill)=>{
           const products=b.products.filter(p=>hits(p,filter));
           const due=products.map(p=>p.until).filter(d=>d&&d>=localDay()).sort()[0];
@@ -254,7 +256,15 @@ export default function Bills({owner,close,openEvent,events=[],current,initialFi
           // القائمة مختصرة: المحل والمبلغ فقط، والتفاصيل (التاريخ، المنتجات، الضمان، رقم الحفظ) داخل الفاتورة
           return <button className="bill-item bill-compact" key={b.id} onClick={()=>open(b)} aria-label={(b.vendor||"فاتورة")+" "+(b.amount?money(b.amount,b.currency):"")}>
             <span className={cx("bill-dot",urgent?"is-soon":expired&&!due?"is-off":"")} aria-hidden/>
-            <b className="min-w-0 flex-1 truncate text-start">{unreadableLine(b.vendor)?"راجع اسم المتجر":b.vendor||"بدون اسم"}</b>
+            <span className="min-w-0 flex-1 text-start">
+              <b className="block truncate">{unreadableLine(b.vendor)?"راجع اسم المتجر":b.vendor||"بدون اسم"}</b>
+              {/* التاريخ ورقم الحفظ ومكان ارتباط الفاتورة في سطر صغير، والأصل داخل الفاتورة */}
+              <small className="bill-meta">
+                {b.date&&<bdi>{b.date}</bdi>}
+                <span><span>رقم الحفظ</span> <bdi className="num">{paperLabel(b)}</bdi></span>
+                {placeNames(b).length>0&&<span className="truncate" translate="no">{placeNames(b).join("، ")}</span>}
+              </small>
+            </span>
             <b className="shrink-0 text-teal-800">{b.amount?<><span className="num">{b.amount}</span> <span className="text-xs font-semibold">{b.currency==="SAR"?"ر.س":b.currency}</span></>:"—"}</b>
             <span className="shrink-0 text-ink-500" aria-hidden>›</span>
           </button>};

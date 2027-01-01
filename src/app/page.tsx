@@ -62,11 +62,8 @@ export default function Home() {
   const [storage, setStorage] = useState(() => (typeof window !== "undefined" && window.sessionStorage.getItem("qatta-demo") === "1" ? getDemoStorage() : getStorage()));
   const demo = !!storage.demo;
   const [loginMode, setLoginMode] = useState<"signin" | "signup">("signin");
-  const [dashboardSection, setDashboardSection] = useState<DashboardSection>(() => {
-    if (typeof window === "undefined") return "events";
-    const s = window.localStorage.getItem("qatta-section");
-    return s === "projects" || s === "home" ? s : "events";
-  });
+  // التطبيق يفتح دائمًا على «نظرة عامة» (نبض حِسبة)، ويبقى القسم المختار ما دامت الصفحة مفتوحة
+  const [dashboardSection, setDashboardSection] = useState<DashboardSection>("pulse");
   const [booting, setBooting] = useState(true);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [taskFocus,setTaskFocus]=useState<string>();
@@ -644,7 +641,7 @@ export default function Home() {
       sessionStorage.removeItem(draftKey);
     }
     window.sessionStorage.setItem("qatta-demo", "1");
-    setDashboardSection("events");
+    setDashboardSection("pulse");
     showSplash();
     setBooting(true);
     setStorage(getDemoStorage());

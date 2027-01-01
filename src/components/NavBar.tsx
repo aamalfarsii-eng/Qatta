@@ -2,6 +2,7 @@
 
 import type { CSSProperties } from "react";
 import { Icon, type IconName } from "./Icon";
+import { Chevron } from "./Scene";
 import { cx } from "./ui";
 
 export interface NavItem {
@@ -27,7 +28,12 @@ function lampStyle(index: number, start: number, end: number): CSSProperties {
  * الشريط السفلي: زجاج داكن منحوت بعرض الشاشة ملتصق بأسفلها، حده العلوي نحاسي رفيع، ونقطة ضوء نحاسية تنزلق تحت التبويب المفتوح.
  * زر الإضافة المرجاني في المنتصف دائمًا. الصفحات تحجز تحته مسافة (pb-nav) حتى لا يغطي آخر بطاقة.
  */
-export function NavBar({ items, add }: { items: NavItem[]; add?: { label: string; onClick: () => void; /** ورقة الإضافة مفتوحة: تدور علامة + */ open?: boolean } | null }) {
+export function NavBar({ items, add, context }: {
+  items: NavItem[];
+  add?: { label: string; onClick: () => void; /** ورقة الإضافة مفتوحة: تدور علامة + */ open?: boolean } | null;
+  /** داخل حدث أو مشروع: سطر فوق الشريط باسم المساحة وزر رجوع للقسم */
+  context?: { back: string; name: string; onBack: () => void };
+}) {
   const half = Math.ceil(items.length / 2);
   const start = add ? items.slice(0, half) : items;
   const end = add ? items.slice(half) : [];
@@ -45,6 +51,14 @@ export function NavBar({ items, add }: { items: NavItem[]; add?: { label: string
 
   return (
     <nav aria-label="القائمة" className={cx("nav-bar", add && "has-add")}>
+      {context && (
+        <div className="nav-context">
+          <div>
+            <button type="button" onClick={context.onBack} className="press"><Chevron to="start" size={14} />{context.back}</button>
+            <b translate="no">{context.name}</b>
+          </div>
+        </div>
+      )}
       <span aria-hidden className="nav-glass" />
       <div className="nav-row">
         {on >= 0 && <span aria-hidden className="nav-lamp" style={lampStyle(on, start.length, end.length)} />}

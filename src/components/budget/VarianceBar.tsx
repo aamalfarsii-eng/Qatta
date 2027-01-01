@@ -10,7 +10,7 @@ import { cx } from "../ui";
 
 
 /** شريط الملخص الثابت: المخطط (شامل الاحتياطي) مقابل الفعلي، الانحراف، ونصيب الفرد */
-export function VarianceBar({ totals, currency, contingencyPercent, className, sticky = true, running, onBack, away = false }: { /** زر رجوع يظهر في الشريط بعد ما يختفي رأس الصفحة */ onBack?: () => void; away?: boolean; /** المشروع القائم: كل الدخل والمصاريف والصافي بدل الميزانية */ running?: NetTotals; totals: BudgetTotals; currency: string; contingencyPercent: number; className?: string; sticky?: boolean }) {
+export function VarianceBar({ totals, currency, contingencyPercent, className, sticky = true, running, onBack, away = false, building = false }: { /** مشروع تحت التنفيذ: المتبقي ليس وفرًا، ونعرض نسبة استهلاك الميزانية بدل الفرق */ building?: boolean; /** زر رجوع يظهر في الشريط بعد ما يختفي رأس الصفحة */ onBack?: () => void; away?: boolean; /** المشروع القائم: كل الدخل والمصاريف والصافي بدل الميزانية */ running?: NetTotals; totals: BudgetTotals; currency: string; contingencyPercent: number; className?: string; sticky?: boolean }) {
   const back: ReactNode = onBack && away && (
     <button type="button" onClick={onBack} aria-label="رجوع" className="press drop-in grid size-11 shrink-0 place-items-center self-center rounded-full bg-white/10 hover:bg-white/20">
       <Icon name="back" size={18} />
@@ -50,6 +50,12 @@ export function VarianceBar({ totals, currency, contingencyPercent, className, s
         <Stat unit label={contingencyPercent > 0 ? "مع الاحتياطي" : "المخطط"} value={totals.plannedWithContingency} currency={currency} />
         <Stat label="المدفوع" value={totals.actualTotal} currency={currency} tone={over ? "over" : undefined} />
         {/* الأخضر للمتبقي وحده، والمدفوع محايد ما لم يتجاوز الخطة */}
+        {building ? (
+          <div className="hidden min-w-0 sm:block">
+            <p className="head-muted truncate text-xs">استهلاك الميزانية</p>
+            <p className={cx("num truncate text-xl font-semibold leading-snug", over && "head-accent")}>{formatNumber(totals.plannedWithContingency > 0 ? (totals.actualTotal / totals.plannedWithContingency) * 100 : 0, 0)}٪</p>
+          </div>
+        ) : (
         <div className="hidden min-w-0 sm:block">
           <p className="head-muted truncate text-xs">الفرق عن الخطة</p>
           {totals.actualTotal <= 0.004 ? (
@@ -64,7 +70,9 @@ export function VarianceBar({ totals, currency, contingencyPercent, className, s
             </p>
           )}
         </div>
-        <Stat label={"المتبقي"} value={totals.remainingBudget} currency={currency} tone={totals.remainingBudget < -0.004 ? "over" : totals.remainingBudget > 0.004 ? "up" : undefined} />
+        )}
+        {/* المشروع تحت التنفيذ: الباقي من الميزانية ليس وفرًا نهائيًا، فلا نلوّنه أخضر */}
+        <Stat label={building ? "باقي من الميزانية" : "المتبقي"} value={totals.remainingBudget} currency={currency} tone={totals.remainingBudget < -0.004 ? "over" : totals.remainingBudget > 0.004 && !building ? "up" : undefined} />
         </div>
       </div>
       {/* أنوار المشهد هي مؤشر الصرف، وتبقى النسبة لقارئ الشاشة */}

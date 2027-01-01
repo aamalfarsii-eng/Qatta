@@ -7,6 +7,7 @@ import type { PlanStore } from "./planStorage";
 import { isFresh } from "./eventsCache.ts";
 
 export const PLAN_SNAPSHOT_KEY = "qatta-plan-snap";
+export const PLAN_SNAPSHOT_EVENT = "hisba-plan-snap";
 
 export interface PlanSnapshot {
   profileId: string;
@@ -53,6 +54,8 @@ export function readPlanSnapshot(profileId: string): PlanSnapshot | null {
 export function writePlanSnapshot(profileId: string, households: Household[], plan: PlanBundle | null): void {
   memory = { profileId, households, plan, at: Date.now() };
   if (typeof window === "undefined") return;
+  // النظرة العامة تعيد قراءة مصروف البيت لما تتحدث النسخة
+  if (typeof window.dispatchEvent === "function") window.setTimeout(() => window.dispatchEvent(new Event(PLAN_SNAPSHOT_EVENT)), 0);
   try {
     window.localStorage.setItem(PLAN_SNAPSHOT_KEY, JSON.stringify(memory));
   } catch {

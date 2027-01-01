@@ -148,6 +148,23 @@ export function PhoneLogin({ storage, onSignedIn, onRegistered, onDemo, initialM
         </div>
 
         <div className="login-card glass relative z-10 -mt-10 rounded-[28px] lg:mt-0 !bg-surface/90 px-6 pb-6 pt-7 text-ink-900">
+          {/* التجربة قبل رقم الجوال: يتعرف على حسبة بدون تسجيل */}
+          <section aria-label="جرّب حِسبة بدون تسجيل" className="try-box mb-5">
+            <p className="text-sm font-bold text-ink-900">جرّب حِسبة بدون تسجيل</p>
+            <div className="mt-2 grid grid-cols-2 gap-2">
+              <button type="button" className="try-way press" onClick={() => example(true)}>
+                <b>قسّم مصروف بين ثلاثة</b>
+                <small>نتيجة فورية</small>
+              </button>
+              {onDemo && (
+                <button type="button" className="try-way press is-main" onClick={onDemo}>
+                  <b>جرّب التطبيق كامل</b>
+                  <small>ببيانات نموذجية</small>
+                </button>
+              )}
+            </div>
+            <p className="mt-2 text-xs leading-relaxed text-ink-700">التجربة على جهازك فقط وما تنحفظ في السحابة. لما تسجّل، تقدر تنقل الأحداث الجديدة اللي سويتها في التجربة لحسابك.</p>
+          </section>
           <Segmented
             value={mode}
             onChange={(m) => {
@@ -326,8 +343,6 @@ export function PhoneLogin({ storage, onSignedIn, onRegistered, onDemo, initialM
           </p>
         </form>
           )}
-        {onDemo&&<Button variant="secondary" className="mt-3 w-full" onClick={onDemo}>جرّب التطبيق ببيانات نموذجية</Button>}
-        <button type="button" className="mt-1 min-h-11 w-full text-sm font-semibold" onClick={()=>example(true)}>مثال سريع لقسمة القطة</button>
         <button type="button" onClick={() => setTheming(true)} className="min-h-11 w-full text-xs font-semibold text-ink-500 hover:text-ink-700">
           تغيير المظهر
         </button>
@@ -340,7 +355,10 @@ export function PhoneLogin({ storage, onSignedIn, onRegistered, onDemo, initialM
           <button className="min-h-12 w-full rounded-xl bg-teal-50 text-teal-900" aria-pressed={third} onClick={()=>include(!third)}>{third?"استبعد سارة من الحلوى":"أشرك سارة في الحلوى"}</button>
           <div aria-live="polite"><p>نصيب أحمد {third?100:110} ريال</p><p>من خالد إلى أحمد {third?100:110} ريال</p><p>من سارة إلى أحمد {third?100:80} ريال</p></div>
           <p>{third?"الحلوى موزعة على الثلاثة، 20 ريالًا لكل شخص.":"سارة تشارك في الوجبة فقط. الحلوى على أحمد وخالد بالتساوي."}</p>
-          <Button className="w-full" onClick={()=>{example(false);setMode("signup")}}>إنشاء حساب</Button>
+          <div className="flex gap-2">
+            {onDemo && <Button variant="secondary" className="flex-1" onClick={()=>{example(false);onDemo()}}>جرّب التطبيق كامل</Button>}
+            <Button className="flex-1" onClick={()=>{example(false);setMode("signup")}}>إنشاء حساب</Button>
+          </div>
         </div>
       </Sheet>
       <Sheet open={theming} onClose={() => setTheming(false)} title="المظهر">

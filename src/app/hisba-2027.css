@@ -1,0 +1,165 @@
+/* ============================================================
+   تطوير تجربة حِسبة (يناير 2027): النظرة العامة، رأس الصفحة، وجهة المصروف، مساحة العنصر المفتوح.
+   الألوان من متغيرات المظهر فقط، فتشتغل في «صبح» و«ليل» وبالعربي والإنجليزي.
+   النحاس (--gold) للفعل الأساسي، الأخضر (save) للإيجابي، الأحمر (over) للتجاوز والتأخر فقط.
+   ============================================================ */
+
+/* رأس الصفحة: فواتيري وحسابي بعنوان مقروء. على الشاشات الضيقة العنوان تحت الأيقونة */
+.head-pill {
+  display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+  min-width: 48px; min-height: 44px; padding: 0.25rem 0.45rem; border-radius: 16px;
+  color: #fff; font-size: 11px; font-weight: 600; line-height: 1.1;
+  background: rgb(255 255 255 / 0.07); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.12);
+}
+.head-pill[aria-current="page"] { background: rgb(255 255 255 / 0.9); color: #14161c; }
+@media (min-width: 640px) {
+  .head-pill { flex-direction: row; gap: 0.4rem; padding: 0 0.85rem; border-radius: 999px; font-size: 13px; }
+}
+
+/* النظرة العامة */
+.pulse-custom {
+  display: inline-flex; align-items: center; gap: 0.35rem; min-height: 40px; padding: 0 0.8rem; border-radius: 999px; flex: none;
+  font-size: 0.8rem; font-weight: 600; color: var(--color-ink-700); background: var(--card, rgb(0 0 0 / 0.04)); box-shadow: inset 0 0 0 1px var(--card-line, var(--hairline, rgb(0 0 0 / 0.08)));
+}
+.pulse-due {
+  display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.35rem 0.75rem; padding: 0.6rem 0.9rem; border-radius: 16px;
+  font-size: 0.8rem; color: var(--color-ink-700); background: color-mix(in srgb, var(--gold) 9%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gold) 26%, transparent);
+}
+.pulse-due b { font-size: 1rem; color: var(--color-ink-900); }
+/* الأعمدة حسب عرض القسم نفسه، لأن الكمبيوتر يعرض القائمة بجانب المشهد */
+.pulse { container-type: inline-size; }
+.pulse-grid { display: grid; gap: 0.6rem; grid-template-columns: minmax(0, 1fr); }
+@container (min-width: 600px) { .pulse-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@container (min-width: 980px) { .pulse-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.pulse-card {
+  position: relative; display: flex; width: 100%; height: 100%; align-items: center; gap: 0.7rem; padding: 0.8rem 0.85rem; text-align: start;
+  border-radius: 20px; background: var(--color-surface); border: 1px solid var(--card-line, var(--hairline, rgb(0 0 0 / 0.07)));
+  color: var(--color-ink-500);
+}
+.pulse-card::before { content: ""; position: absolute; inset-block: 14px; inset-inline-start: 0; width: 3px; border-radius: 3px; background: var(--pulse-tone, transparent); }
+.pulse-card[data-tone="danger"] { --pulse-tone: var(--color-over-600); }
+.pulse-card[data-tone="attention"] { --pulse-tone: var(--gold); }
+.pulse-card[data-tone="danger"] .ico-chip { color: var(--color-over-600); background: var(--color-over-50); box-shadow: none; }
+.pulse-kind { display: block; font-size: 0.75rem; font-weight: 600; color: var(--color-ink-700); }
+.pulse-card[data-tone="danger"] .pulse-kind { color: var(--color-over-600); }
+.pulse-meta { display: flex; min-width: 0; gap: 0.5rem; font-size: 0.75rem; color: var(--color-ink-700); }
+.pulse-amount { display: flex; flex-direction: column; align-items: flex-end; flex: none; text-align: end; }
+.pulse-amount small { font-size: 0.68rem; color: var(--color-ink-700); }
+.pulse-amount b { font-size: 1.05rem; color: var(--color-ink-900); }
+.pulse-amount b small { font-size: 0.7rem; color: var(--color-ink-700); }
+.pulse-card[data-tone="danger"] .pulse-amount b { color: var(--color-over-600); }
+.pulse-count { flex: none; min-width: 2rem; text-align: center; font-size: 1.25rem; color: var(--color-ink-900); }
+.pulse-insights {
+  display: flex; width: 100%; align-items: center; gap: 0.75rem; padding: 0.85rem 1rem; border-radius: 20px; text-align: start; color: var(--color-ink-700);
+  background: color-mix(in srgb, var(--gold) 8%, var(--color-surface)); border: 1px solid color-mix(in srgb, var(--gold) 30%, transparent);
+}
+
+/* اختصارات يختارها المستخدم من «تخصيص» */
+.pulse-shortcuts { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.pulse-shortcut {
+  display: inline-flex; align-items: center; gap: 0.4rem; min-height: 44px; padding: 0 0.9rem; border-radius: 999px; font-size: 0.875rem; font-weight: 600;
+  color: var(--color-ink-900); background: var(--color-surface); border: 1px solid var(--card-line, var(--hairline));
+}
+
+/* وجهة المصروف في ورقة الإضافة */
+.add-dest {
+  display: flex; align-items: center; gap: 0.5rem; min-height: 48px; padding: 0 0.85rem; border-radius: 16px; color: var(--color-ink-700);
+  background: color-mix(in srgb, var(--gold) 8%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gold) 30%, transparent);
+}
+.add-dest select { min-height: 44px; appearance: auto; }
+.add-dest select option { color: #14161c; background: #fff; }
+
+/* داخل حدث أو مشروع: سطر صغير فوق الشريط يقول وين أنت، ورجوع واضح */
+.nav-context {
+  position: absolute; inset-inline: 0; bottom: 100%; display: flex; justify-content: flex-start; pointer-events: none; padding: 0 12px 8px;
+}
+.nav-context > div {
+  pointer-events: auto; display: inline-flex; max-width: calc(50% - 52px); align-items: center; gap: 0.35rem; min-height: 32px; padding: 0 0.35rem 0 0.35rem;
+  border-radius: 999px; font-size: 0.75rem; font-weight: 600; color: var(--color-ink-700);
+  background: color-mix(in srgb, var(--color-surface) 92%, transparent); box-shadow: 0 8px 20px -14px rgb(0 0 0 / 0.6), inset 0 0 0 1px var(--card-line, var(--hairline, rgb(0 0 0 / 0.08)));
+  -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+}
+.nav-context button { display: inline-flex; align-items: center; gap: 0.2rem; min-height: 28px; padding: 0 0.6rem; border-radius: 999px; color: var(--color-ink-900); background: color-mix(in srgb, var(--gold) 14%, transparent); }
+.nav-context b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-inline-end: 0.5rem; color: var(--color-ink-900); }
+/* مكان سطر المساحة فوق الشريط حتى ما يغطي آخر بطاقة */
+body:has(.nav-context) .pb-nav { padding-bottom: calc(env(safe-area-inset-bottom) + 9.5rem); }
+@media (max-width: 399px) { .nav-context b { display: none; } }
+
+/* المشاريع: مقياس استهلاك الميزانية في رأس المشروع */
+.meter { display: block; height: 8px; overflow: hidden; border-radius: 999px; background: rgb(255 255 255 / 0.16); }
+.meter > i { display: block; height: 100%; border-radius: inherit; background: var(--gold); transition: width 700ms var(--glide, ease); }
+.meter[data-over] > i { background: var(--color-over-600); }
+@media (prefers-reduced-motion: reduce) { .meter > i { transition: none; } }
+
+/* خط المراحل الزمني */
+.phase-tl > li { position: relative; padding-inline-start: 18px; }
+.phase-tl > li::before { content: ""; position: absolute; inset-block: 0; inset-inline-start: 5px; width: 2px; background: var(--color-sand-200); }
+.phase-tl > li:first-child::before { top: 28px; }
+.phase-tl > li:last-child::before { bottom: calc(100% - 28px); }
+.phase-tl > li::after { content: ""; position: absolute; top: 22px; inset-inline-start: 0; width: 12px; height: 12px; border-radius: 50%; background: var(--color-surface); box-shadow: inset 0 0 0 2px var(--color-sand-300); }
+.phase-tl > li[data-status="done"]::after { background: var(--color-save-600); box-shadow: none; }
+.phase-tl > li[data-status="done"]::before { background: color-mix(in srgb, var(--color-save-600) 55%, transparent); }
+.phase-tl > li[data-status="active"]::after { background: var(--gold); box-shadow: 0 0 0 4px color-mix(in srgb, var(--gold) 25%, transparent); }
+.phase-now { display: inline-block; margin-inline-start: 0.4rem; padding: 0 0.45rem; border-radius: 999px; vertical-align: middle; font-size: 0.68rem; font-weight: 700; color: var(--color-ink-900); background: color-mix(in srgb, var(--gold) 22%, transparent); }
+
+/* «من يدفع لمن؟»: الدافع ← المستلم */
+.pay-flow { display: flex; align-items: center; gap: 0.35rem; overflow: hidden; }
+.pay-who { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; color: var(--color-ink-900); }
+.pay-who[data-me] { padding: 0 0.45rem; border-radius: 999px; background: color-mix(in srgb, var(--gold) 18%, transparent); }
+.pay-arrow { color: var(--color-ink-500); }
+[dir="rtl"] .pay-arrow { transform: scaleX(-1); }
+
+/* الشهري: الدخل والمصروف مع اتجاه التغير */
+.month-trend { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.55rem; }
+.month-trend > div { min-width: 0; padding: 0.6rem 0.85rem; border-radius: 18px; background: var(--color-surface); border: 1px solid var(--card-line, var(--hairline, rgb(0 0 0 / 0.07))); }
+.month-trend dt { font-size: 0.75rem; color: var(--color-ink-700); }
+.month-trend dd { margin: 0; font-size: 1.1rem; font-weight: 700; color: var(--color-ink-900); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.month-trend dd.trend { font-size: 0.72rem; font-weight: 600; color: var(--color-save-600); white-space: normal; }
+.month-trend dd.trend[data-bad] { color: var(--color-over-600); }
+
+/* فواتيري: سطر التفاصيل تحت اسم المتجر */
+.bill-meta { display: flex; min-width: 0; flex-wrap: wrap; gap: 0 0.6rem; margin-top: 1px; font-size: 0.72rem; font-weight: 500; color: var(--color-ink-700); }
+
+/* شاشة الدخول: التجربة أولًا */
+.try-box { padding: 0.85rem; border-radius: 20px; background: color-mix(in srgb, var(--gold) 8%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gold) 28%, transparent); }
+.try-way { display: flex; min-height: 64px; flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; padding: 0.55rem 0.75rem; border-radius: 16px; text-align: start; color: var(--color-ink-900); background: var(--color-surface); box-shadow: inset 0 0 0 1px var(--card-line, var(--hairline, rgb(0 0 0 / 0.08))); }
+.try-way b { font-size: 0.85rem; line-height: 1.3; }
+.try-way small { font-size: 0.72rem; color: var(--color-ink-700); }
+.try-way.is-main { background: linear-gradient(135deg, var(--btn-1, #ff7e5f), var(--btn-2, #e85d3f)); color: #210c05; box-shadow: none; }
+.try-way.is-main small { color: rgb(33 12 5 / 0.8); }
+
+/* ===== رفيق حِسبة ===== */
+.buddy-btn { position: relative; display: grid; place-items: center; width: 44px; height: 44px; flex: none; border-radius: 16px; color: #fff; background: rgb(255 255 255 / 0.07); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.12); }
+.buddy-badge { position: absolute; top: 5px; inset-inline-end: 5px; width: 9px; height: 9px; border-radius: 50%; background: var(--gold); box-shadow: 0 0 0 2px rgb(0 0 0 / 0.35); }
+.buddy-btn[data-mood="nudge"] .buddy-badge { background: var(--color-over-600); }
+.buddy-hero { display: grid; place-items: center; width: 72px; height: 72px; flex: none; border-radius: 22px; background: color-mix(in srgb, var(--gold) 12%, transparent); color: var(--color-ink-700); }
+.buddy-action { display: flex; min-height: 52px; align-items: center; gap: 0.55rem; padding: 0 0.75rem; border-radius: 16px; text-align: start; font-size: 0.85rem; font-weight: 600; color: var(--color-ink-900); background: var(--color-sand-100); }
+.buddy { overflow: visible; }
+.buddy :is(.buddy-head, .buddy-eyes, .buddy-spark, .buddy-dots) { transform-box: fill-box; transform-origin: 50% 60%; }
+.buddy .buddy-eyes { transform-origin: 50% 50%; transition: transform 90ms ease-out; }
+.buddy .buddy-eyes.is-blink { transform: scaleY(0.12); }
+.buddy-skin { fill: color-mix(in srgb, var(--color-teal-600) 72%, #fff); stroke: rgb(255 255 255 / 0.5); stroke-width: 1.2; }
+.buddy-lid { fill: var(--color-saffron-500); }
+.buddy circle { transition: cx 160ms ease-out, cy 160ms ease-out; }
+.buddy-head { transition: transform 260ms cubic-bezier(0.3, 1.4, 0.5, 1); }
+.buddy.is-tilt .buddy-head { transform: rotate(-8deg); }
+.buddy-hello .buddy-head { animation: buddy-wave 1s ease-in-out 1; }
+.buddy-success .buddy-head { animation: buddy-hop 700ms cubic-bezier(0.3, 1.4, 0.5, 1) 2; }
+.buddy-success .buddy-spark { animation: buddy-pop 900ms ease-out 1 both; }
+.buddy-attention .buddy-head { animation: buddy-nod 800ms ease-in-out 1; }
+.buddy-nudge .buddy-head { animation: buddy-shake 600ms ease-in-out 1; }
+.buddy-think .buddy-dots { animation: buddy-dots 1.2s ease-in-out infinite; }
+@keyframes buddy-wave { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-10deg); } 60% { transform: rotate(7deg); } }
+@keyframes buddy-hop { 0%, 100% { transform: translateY(0); } 45% { transform: translateY(-5px) scale(1.04); } }
+@keyframes buddy-pop { from { opacity: 0; transform: scale(0.3); } 60% { opacity: 1; transform: scale(1.15); } to { opacity: 1; transform: scale(1); } }
+@keyframes buddy-nod { 0%, 100% { transform: rotate(0); } 30% { transform: rotate(6deg) translateY(1px); } 65% { transform: rotate(-3deg); } }
+@keyframes buddy-shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-2px); } 50% { transform: translateX(2px); } 75% { transform: translateX(-1px); } }
+@keyframes buddy-dots { 0%, 100% { opacity: 0.35; } 50% { opacity: 1; } }
+.buddy.is-still *, .buddy.is-still { animation: none !important; transition: none !important; }
+@media (prefers-reduced-motion: reduce) { .buddy *, .buddy { animation: none !important; transition: none !important; } }
+/* الشاشات الضيقة: الرأس أصغر شوي حتى يتسع الشعار والأزرار */
+@media (max-width: 379px) {
+  .dash .brand-spot { transform: scale(0.74); }
+  .buddy-btn { width: 40px; height: 40px; }
+  .head-pill { min-width: 44px; padding-inline: 0.3rem; }
+}

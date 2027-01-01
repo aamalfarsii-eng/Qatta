@@ -292,7 +292,7 @@ export function EventWorkspace({ taskFocus,startAtInvoices,onTaskSaved, openBill
 
       {/* الشريط ثابت أعلى الشاشة في الجوال والكمبيوتر */}
       {!limited && (
-        <VarianceBar onBack={onBack} away={headAway} running={running && !(tab === "work" && workView === "phases") ? netTotals(bundle) : undefined} totals={running ? computeTotals(build) : totals} currency={event.baseCurrency} contingencyPercent={event.contingencyPercent} />
+        <VarianceBar onBack={onBack} away={headAway} running={running && !(tab === "work" && workView === "phases") ? netTotals(bundle) : undefined} totals={running ? computeTotals(build) : totals} currency={event.baseCurrency} contingencyPercent={event.contingencyPercent} building={event.type === "project" && !running && !event.archivedAt} />
       )}
 
       {limited && headAway && (
@@ -485,6 +485,7 @@ export function EventWorkspace({ taskFocus,startAtInvoices,onTaskSaved, openBill
               : []),
         ]}
         add={ro ? null : { label: monthly ? "إضافة مصروف للشهر" : running ? "إضافة دخل أو مصروف" : "إضافة مصروف", onClick: () => setAdding(true) }}
+        context={{ back: event.type === "project" ? "المشاريع" : monthly ? "الشهري" : "الأحداث", name: event.name, onBack }}
       />
 
       <AddChooser
@@ -492,6 +493,9 @@ export function EventWorkspace({ taskFocus,startAtInvoices,onTaskSaved, openBill
         onClose={() => setAdding(false)}
         title={monthly ? "إضافة مصروف للشهر" : running ? "إضافة دخل أو مصروف" : "إضافة مصروف"}
         currency={event.baseCurrency}
+        destinations={[{ id: event.id, label: monthly && monthKey ? `${event.name} · ${formatMonth(monthKey)}` : event.name, kind: "" }]}
+        destination={event.id}
+        onDestination={() => undefined}
         onIncome={running ? (amount) => { setAdding(false); setIncomeForm({ date: today(), amount }); } : undefined}
         onManual={(amount, title) => { setAdding(false); addManual(amount, title); }}
         onFiles={(files) => { setAdding(false); openBills(files); }}

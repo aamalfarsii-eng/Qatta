@@ -14,6 +14,8 @@ export function logMissingScenes(eventId: string, missing: { city: string; count
     } catch {
       continue;
     }
-    void db.rpc("log_missing_scene", { p_city: m.city.slice(0, 60), p_country: m.country }).then(() => undefined, () => undefined);
+    // لو فشل الطلب نمسح العلامة عشان نحاول مرة ثانية لاحقًا بدل ما تضيع المدينة
+    const retry = () => { try { localStorage.removeItem(key); } catch { /* */ } };
+    void db.rpc("log_missing_scene", { p_city: m.city.slice(0, 60), p_country: m.country }).then(({ error }) => { if (error) retry(); }, retry);
   }
 }

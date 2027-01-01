@@ -5,6 +5,7 @@ import "@fontsource/ibm-plex-sans-arabic/600.css";
 import "@fontsource/ibm-plex-sans-arabic/700.css";
 import "./globals.css";
 import "./identity.css";
+import "./hisba-2027.css";
 import { siteIndexable } from "@/lib/seo";
 import { THEME_BOOT } from "@/lib/theme";
 import { GalleryWall } from "@/components/art/GalleryWall";

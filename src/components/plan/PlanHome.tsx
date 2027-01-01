@@ -3,7 +3,7 @@
 // ميزانية البيت: خطة الشهر، الجيوب والخزينة، العائلة، والسنة.
 // الحفظ لكل سطر وحركة على حدة (متفائل: تظهر فوراً ثم تُحفظ، ولو فشل الحفظ نعيد التحميل).
 
-import { PLAN_ADD_EVENT } from "./planEvents";
+import { PLAN_ADD_EVENT, takePlanAdd } from "./planEvents";
 import { Mascot } from "@/components/art/Mascot";
 import { pruneHouseholdMarks } from "@/lib/housekeeping";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -127,8 +127,9 @@ export function PlanHome({
   // زر الإقفال في بطاقة القمر يفتح نفس نموذج الإقفال أسفل الشهر
   const [closing, setClosing] = useState(false);
   useEffect(() => {
-    const on = () => { setTab("month"); setChoosing(true); };
+    const on = () => { takePlanAdd(); setTab("month"); setChoosing(true); };
     window.addEventListener(PLAN_ADD_EVENT, on);
+    if (takePlanAdd()) on();
     return () => window.removeEventListener(PLAN_ADD_EVENT, on);
   }, []);
   const [housesOpen, setHousesOpen] = useState(false);
@@ -465,6 +466,8 @@ export function PlanHome({
           </>
         }
       />
+      {/* الأرقام الرئيسية: الدخل والمصروف، واتجاه التغير عن الشهر الماضي إذا له بيانات */}
+      <MonthTrend now={t} prev={monthTotals(plan, addMonths(monthKey, -1))} money={money} />
       {news && (
         <Card className="flex items-center gap-3 border-saffron-500/40 p-3">
           <IconChip name="moon" size={18} className="sm" />
@@ -592,5 +595,30 @@ function HouseDanger({ household, isOwner, onReset, onDelete }: { household: Hou
         </div>
       )}
     </div>
+  );
+}
+
+/** الدخل والمصروف لهذا الشهر، ونسبة التغير عن الشهر الماضي. النص يشرح الاتجاه ولا يعتمد على اللون وحده */
+function MonthTrend({ now, prev, money }: { now: ReturnType<typeof monthTotals>; prev: ReturnType<typeof monthTotals>; money: (n: number) => string }) {
+  const change = (a: number, b: number) => (b > 0.004 ? Math.round(((a - b) / b) * 100) : null);
+  const inc = now.income.actual > 0 ? now.income.actual : now.income.planned;
+  const rows: { label: string; value: number; delta: number | null; upIsBad: boolean; note?: string }[] = [
+    { label: "الدخل", value: inc, delta: change(inc, prev.income.actual > 0 ? prev.income.actual : prev.income.planned), upIsBad: false, note: now.income.actual > 0 ? undefined : "متوقع" },
+    { label: "المصروف", value: now.spent, delta: change(now.spent, prev.spent), upIsBad: true },
+  ];
+  return (
+    <dl className="month-trend">
+      {rows.map((r) => (
+        <div key={r.label}>
+          <dt>{r.label}{r.note && <small> · {r.note}</small>}</dt>
+          <dd className="num">{money(r.value)}</dd>
+          {r.delta != null && r.delta !== 0 && (
+            <dd className="trend" data-bad={(r.delta > 0) === r.upIsBad || undefined}>
+              <span aria-hidden>{r.delta > 0 ? "▲" : "▼"}</span> <span className="num">{Math.abs(r.delta)}٪</span> <span>{r.delta > 0 ? "أعلى من الشهر الماضي" : "أقل من الشهر الماضي"}</span>
+            </dd>
+          )}
+        </div>
+      ))}
+    </dl>
   );
 }

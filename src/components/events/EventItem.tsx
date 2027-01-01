@@ -209,6 +209,7 @@ function Pays({ bundle, me }: { bundle: EventBundle; me: Profile }) {
     .sort((a, b) => Number(!!b.side) - Number(!!a.side));
   const [open, setOpen] = useState(false);
   const shown = open ? all : all.slice(0, all.length > ROWS ? ROWS - 1 : ROWS);
+  const done = bundle.settlements?.length ?? 0;
   // ما لك وما عليك في هذا الحدث كله، ولو كان بعضه في التحويلات المطوية
   const total = (side: "in" | "out") => all.filter((m) => m.side === side).reduce((n, m) => n + m.amount, 0);
   const mineAll = all.filter((m) => m.side).length > 1 && (["in", "out"] as const).filter((side) => total(side) > 0);
@@ -218,11 +219,16 @@ function Pays({ bundle, me }: { bundle: EventBundle; me: Profile }) {
     {mineAll && mineAll.map((side) => (
       <p key={side} className="mt-1.5 flex justify-between gap-2 text-sm font-semibold"><span>{side === "in" ? "كل اللي لك" : "كل اللي عليك"}</span><b className={cx("num", side === "in" ? "text-save-600" : "text-over-600")}>{formatMoney(total(side), cur)}</b></p>
     ))}
+    {done > 0 && <p className="mt-1 text-xs text-ink-700"><span>تحويلات سُجّلت</span> <span className="num">{done}</span> · <span>الباقي</span> <span className="num">{all.length}</span></p>}
     <ul aria-label="من يدفع لمن؟" className="mt-2 space-y-1.5">
       {shown.map((m, i) => (
         <li key={i} className="deck-pay" data-side={m.side ?? undefined}>
-          <span className="min-w-0 flex-1 truncate" translate="no">
-            {m.side === "out" ? t("عليك لـ {to}", { to: name(m.toParticipantId) }) : m.side === "in" ? t("لك عند {from}", { from: name(m.fromParticipantId) }) : t("من {from} إلى {to}", { from: name(m.fromParticipantId), to: name(m.toParticipantId) })}
+          {/* الدافع ← المستلم بالاسم، ثم المبلغ. الجملة كاملة لقارئ الشاشة */}
+          <span className="sr-only">{m.side === "out" ? t("عليك لـ {to}", { to: name(m.toParticipantId) }) : m.side === "in" ? t("لك عند {from}", { from: name(m.fromParticipantId) }) : t("من {from} إلى {to}", { from: name(m.fromParticipantId), to: name(m.toParticipantId) })}</span>
+          <span aria-hidden className="pay-flow min-w-0 flex-1">
+            <span className="pay-who" data-me={m.side === "out" || undefined} translate="no">{m.side === "out" ? t("أنت") : name(m.fromParticipantId)}</span>
+            <svg width="18" height="12" viewBox="0 0 18 12" className="pay-arrow shrink-0"><path d="M1 6h14m-4-4 4 4-4 4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
+            <span className="pay-who" data-me={m.side === "in" || undefined} translate="no">{m.side === "in" ? t("أنت") : name(m.toParticipantId)}</span>
           </span>
           <b className="num shrink-0">{formatMoney(m.amount, cur)}</b>
         </li>
