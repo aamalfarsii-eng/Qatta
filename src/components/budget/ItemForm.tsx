@@ -68,7 +68,7 @@ export function ItemForm({
   const keptPlan = editing && !wasPaid && (initial?.plannedAmount ?? 0) > 0 ? initial!.plannedAmount! : null;
 
   const [title, setTitle] = useState(initial?.title ?? "");
-  const [paid, setPaid] = useState(editing ? wasPaid : initial?.actualAmount != null || (initial?.status!=="planned" && initial?.plannedAmount == null && (running || startedAlready(event))));
+  const [paid, setPaid] = useState(editing ? wasPaid : initial?.actualAmount != null || initial?.status === "paid" || (initial?.status!=="planned" && initial?.plannedAmount == null && (running || startedAlready(event))));
   const [partial,setPartial]=useState(event.type==="project" && wasPaid && initial?.status!=="paid");
   const entry = readEntry(wasPaid ? initial!.actualAmount : initial?.plannedAmount);
   const [amount, setAmount] = useState<number | null>(entry.amount);
@@ -145,6 +145,7 @@ export function ItemForm({
   const isPartial=partial&&partialAllowed(event.type,paid,refund);
   const invalidPartial=isPartial&&(!(amount&&amount>0)||(planOverride??keptPlan??0)<=amount);
   const [amountError, setAmountError] = useState(false);
+  const sent = useRef(false);
   const save = () => {
     if (amountRejected(amount, title, refund)) {
       setAmountError(true);
@@ -191,6 +192,9 @@ export function ItemForm({
       return;
     }
     setIssue(null);
+    // ضغطتين سريعة على الحفظ ما تضيف البند مرتين
+    if (sent.current) return;
+    sent.current = true;
     onSave(draft);
   };
 
@@ -259,7 +263,7 @@ export function ItemForm({
           onClick={() => setPaid(!paid)}
           className={cx("press h-12 shrink-0 rounded-[14px] px-4 text-sm font-bold transition", paid ? "btn-primary" : "bg-sand-100 text-ink-700")}
         >
-          {paid ? "✓ مدفوع" : "لم يُدفع بعد"}
+          {paid ? "✓ مدفوع" : "مخطط بس"}
         </button>
         {amountError && <span role="alert" className="basis-full text-sm text-red-700 dark:text-red-300">{refund ? "أدخل المبلغ المسترجع." : "أدخل مبلغًا. للبند المجاني اكتب اسمه وأدخل صفرًا."}</span>}
       </div>
@@ -276,7 +280,7 @@ export function ItemForm({
 
       {event.type === "trip" && !editing && !startedAlready(event) && (
         <p role="status" className="text-sm leading-relaxed text-ink-700">
-          {refund ? "سيُخصم المبلغ المسترجع من القطة بعد الحفظ." : paid ? "سيدخل هذا المصروف في القطة بعد الحفظ." : "دفعت قبل السفر؟ اضغط «لم يُدفع بعد» لتسجيل الدفع وإدخاله في القطة. وإلا يُحفظ ضمن الخطة فقط."}
+          {refund ? "سيُخصم المبلغ المسترجع من القطة بعد الحفظ." : paid ? "سيدخل هذا المصروف في القطة بعد الحفظ." : "بند مخطط: يُحفظ في الخطة ولا يدخل في القطة لين تعلّمه مدفوع."}
         </p>
       )}
       {partialAllowed(event.type,paid,refund)&&<div className="rounded-xl bg-teal-50 p-3 text-sm">

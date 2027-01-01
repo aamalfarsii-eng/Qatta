@@ -1,5 +1,6 @@
 // فواتير المشروع: كل فاتورة سُجّلت بنودها في المشروع، ومعها أصلها إن أُرفق.
 // البنود تحمل علامة الفاتورة في ملاحظتها (receiptMarker)، والأصل سجل توثيق في project_records يبدأ نصه بالعلامة نفسها، فلا ترحيل.
+import { matchesSearch } from "./search.ts";
 import type { EventBundle, ExpenseItem } from "../types/budget.ts";
 import { itemActualBase, money } from "./accounting.ts";
 import { normalize, type Bill, type Product } from "./bills.ts";
@@ -100,10 +101,9 @@ export function invoiceWhat(v: ProjectInvoice): string {
 }
 
 export function searchInvoices(list: ProjectInvoice[], q: string, phases: { id: string; title: string }[] = []): ProjectInvoice[] {
-  const want = normalize(q);
-  if (!want) return list;
+  if (!q.trim()) return list;
   return list.filter((v) =>
-    [v.vendor, v.date, String(v.total), v.info?.ref, v.info?.amount, v.info?.folder, ...v.items.flatMap((i) => [i.title, phases.find((p) => p.id === i.phaseId)?.title]), ...(v.info?.products.flatMap((p) => [p.name, p.serial]) ?? [])].some((s) => s && normalize(s).includes(want)),
+    matchesSearch([v.vendor, v.date, v.total, v.info?.ref, v.info?.amount, v.info?.folder, ...v.items.flatMap((i) => [i.title, phases.find((p) => p.id === i.phaseId)?.title]), ...(v.info?.products.flatMap((p) => [p.name, p.serial]) ?? [])], q),
   );
 }
 

@@ -112,6 +112,19 @@ export function dueByCurrency(items: PulseItem[]): { currency: string; amount: n
 /** ما يحتاج تصرفًا الآن (ليس للعلم فقط) */
 export const needsAction = (items: PulseItem[]) => items.filter((i) => i.tone !== "calm").length;
 
+const GROUP_ORDER: PulseGroup[] = ["pays", "projects", "settle", "budget", "house", "warranty"];
+export const GROUP_LABELS: Record<PulseGroup, string> = { pays: "دفعات قادمة", projects: "موافقات ومهام", settle: "تحويلات للتسوية", budget: "الميزانية", house: "مصروف البيت", warranty: "الضمانات", insights: "التحليل" };
+
+/** البطاقات في قسمين: المستعجل (عدّه هو الرقم اللي فوق) وللعلم، وكل قسم مجمّع حسب النوع */
+export function pulseSections(items: PulseItem[]): { urgent: boolean; count: number; groups: { group: PulseGroup; items: PulseItem[] }[] }[] {
+  const part = (urgent: boolean) => {
+    const list = items.filter((i) => (i.tone !== "calm") === urgent);
+    const groups = GROUP_ORDER.map((group) => ({ group, items: list.filter((i) => i.group === group) })).filter((g) => g.items.length);
+    return { urgent, count: list.length, groups };
+  };
+  return [part(true), part(false)].filter((s) => s.count > 0);
+}
+
 const HIDDEN_KEY = "hisba-pulse-hidden";
 export function readHiddenGroups(store: Pick<Storage, "getItem"> | null = typeof window === "undefined" ? null : window.localStorage): Set<PulseGroup> {
   try {

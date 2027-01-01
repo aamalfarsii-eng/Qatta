@@ -85,10 +85,15 @@ export function AddChooser({
             <input aria-label="الوصف" placeholder="الوصف أو المتجر" autoComplete="off" enterKeyHint="next" value={what} maxLength={120} onChange={(e) => setWhat(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); onManual(amount, what.trim()); } }} />
           </label>
         </QuickPad>
-        <div className="flex gap-2">
-          {onIncome && <Button size="lg" variant="secondary" className="flex-1" onClick={() => onIncome(amount)}>دخل</Button>}
-          <Button size="lg" className="flex-[2]" onClick={() => onManual(amount, what.trim())}>{onIncome ? "مصروف" : "متابعة"}</Button>
-        </div>
+        {onIncome ? (
+          // نفس زرّي إضافة مصروف البيت: أحمر للمصروف وأخضر للدخل
+          <div className="add-pair">
+            <button type="button" className="press is-spend" onClick={() => onManual(amount, what.trim())}>− مصروف</button>
+            <button type="button" className="press is-income" onClick={() => onIncome(amount)}>+ دخل</button>
+          </div>
+        ) : (
+          <Button size="lg" className="w-full" onClick={() => onManual(amount, what.trim())}>متابعة</Button>
+        )}
         <div className="flex items-center justify-center gap-2 text-sm font-semibold text-teal-800">
           <button type="button" onClick={onBills} className="press flex min-h-11 items-center gap-1.5 px-3"><Icon name="receipt" size={17} /> من فواتيري</button>
           {onNew && <button type="button" onClick={onNew} className="press flex min-h-11 items-center gap-1.5 px-3"><Icon name="plus" size={16} /> {newLabel}</button>}

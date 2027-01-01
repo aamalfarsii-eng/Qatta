@@ -1,4 +1,5 @@
 "use client";
+import { searchNorm } from "@/lib/search";
 import {Icon} from "../Icon";
 import { ask } from "@/lib/dialog";
 import {contractTotals,withChanges} from "@/lib/contract";
@@ -81,7 +82,7 @@ export function ProjectRecords({updateItems,editItem,bundle,seed,clear,add}:{upd
  const [query,search]=useState(""),[filter,choose]=useState("");
  const day=today(),soon=new Date(Date.parse(day)+30*86400000).toISOString().slice(0,10);
  const status=(w:string|null)=>!w?"":w<day?"منتهٍ":w===day?"ينتهي اليوم":w<=soon?"ينتهي خلال 30 يومًا":"ساري";
- const norm=(s:string)=>s.toLowerCase().replace(/[أإآ]/g,"ا").replace(/[ً-ٟـ]/g,"").trim();
+ const norm=(s:string)=>searchNorm(s);
  const [supplier,selectSupplier]=useState("");
  const suppliers=new Map<string,Entry[]>();
  for(const r of records){

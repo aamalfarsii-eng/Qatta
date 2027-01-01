@@ -5,7 +5,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import type { EventSummary, Profile } from "@/types/budget";
-import { dueByCurrency, needsAction, pulseItems, PULSE_GROUPS, PULSE_SHORTCUTS, readHiddenGroups, readShortcuts, writeHiddenGroups, writeShortcuts, type PulseGroup, type PulseHouse, type PulseItem, type PulseShortcut } from "@/lib/pulse";
+import { dueByCurrency, GROUP_LABELS, needsAction, pulseItems, pulseSections, PULSE_GROUPS, PULSE_SHORTCUTS, readHiddenGroups, readShortcuts, writeHiddenGroups, writeShortcuts, type PulseGroup, type PulseHouse, type PulseItem, type PulseShortcut } from "@/lib/pulse";
 import { formatMoney } from "@/lib/format";
 import { shortDate } from "@/lib/dateRange";
 import { PLAN_SNAPSHOT_EVENT, readPlanSnapshot } from "@/lib/planCache";
@@ -113,10 +113,16 @@ export function PulseView({ pulse, hasData, today, loading, onGo }: {
         </p>
       )}
 
-      {!loading && items.length > 0 && (
-        <ul className="pulse-grid">
-          {items.map((i) => (
-            <li key={i.key}>
+      {!loading && pulseSections(items).map((sec) => (
+        <section key={String(sec.urgent)} aria-label={sec.urgent ? "يحتاج انتباهك" : "للعلم"} className="space-y-2">
+          {/* عدد كل قسم يطابق بطاقاته: المستعجل فوق، وللعلم تحته */}
+          {!sec.urgent && urgent > 0 && <h3 className="px-1 pt-1 text-sm font-bold text-ink-700">{`للعلم · ${sec.count}`}</h3>}
+          {sec.groups.map((g) => (
+            <div key={g.group} className="space-y-1.5">
+              <p className="px-1 text-xs font-semibold text-ink-500"><span>{t(GROUP_LABELS[g.group])}</span> <span className="num">({g.items.length})</span></p>
+              <ul className="pulse-grid">
+                {g.items.map((i) => (
+              <li key={i.key}>
               <button type="button" onClick={() => go(i)} className="pulse-card press" data-tone={i.tone}>
                 <IconChip name={ICON[i.kind]} size={18} className="sm" />
                 <span className="min-w-0 flex-1">
@@ -139,9 +145,12 @@ export function PulseView({ pulse, hasData, today, loading, onGo }: {
                 <Chevron to="end" size={16} />
               </button>
             </li>
+                ))}
+              </ul>
+            </div>
           ))}
-        </ul>
-      )}
+        </section>
+      ))}
 
       {!loading && shortcuts.length > 0 && (
         <div className="pulse-shortcuts" role="group" aria-label="اختصاراتك">

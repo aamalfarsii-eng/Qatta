@@ -1,4 +1,5 @@
 "use client";
+import { matchesSearch } from "@/lib/search";
 import { billsCsv, billsPrintHtml } from "@/lib/billExport";
 import { downloadText, printHtml } from "@/lib/tableExport";
 import { billGroupsCsv, billGroupsPrintHtml, placeGroups } from "@/lib/billReport";
@@ -243,7 +244,7 @@ export default function Bills({owner,close,openEvent,events=[],current,initialFi
   // البحث يشمل كل الأقسام
   const places=q?[]:tab==="projects"?inProjects:tab==="events"?inEvents:[];
   const shelf=q||tab==="all"?rows:tab==="personal"?mineOnly:tab==="warranty"?warranties:rows.filter(b=>places.some(p=>p.bills.includes(b)));
-  const found=shelf.filter(b=>(q||matches(b,filter))&&[paperLabel(b),b.id,b.vendor,b.receipt||"",b.ref,b.amount,b.currency,b.folder,b.notes,b.date,...b.products.flatMap(p=>[p.name,p.printed||"",productLabel(p.name,p.sku),p.serial,p.until,p.sku||"",p.barcode||""])].some(s=>normalize(s).includes(normalize(q))));
+  const found=shelf.filter(b=>(q||matches(b,filter))&&([paperLabel(b),b.id,b.vendor,b.receipt||"",b.ref,b.amount,b.currency,b.folder,b.notes,b.date,...b.products.flatMap(p=>[p.name,p.printed||"",productLabel(p.name,p.sku),p.serial,p.until,p.sku||"",p.barcode||""])].some(s=>normalize(String(s??"")).includes(normalize(q)))||matchesSearch([paperLabel(b),b.vendor,b.receipt,b.ref,b.amount,b.folder,b.notes,b.date,...b.products.flatMap(p=>[p.name,p.printed,p.serial,p.sku,p.barcode])],q)));
   const report=placeGroups(places.map(p=>p.place),rows,todayKey);
   const monthTotal=(bs:Bill[])=>[...new Set(bs.filter(b=>Number(b.amount)>0).map(b=>b.currency))].map(c=>formatMoney(money$(c).sum(bs.filter(b=>b.currency===c).map(b=>Number(b.amount)||0)),c)).join(" · ");
   // أين ارتبطت الفاتورة: أسماء الأحداث والمشاريع التي سُجلت فيها

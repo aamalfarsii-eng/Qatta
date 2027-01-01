@@ -27,8 +27,10 @@ export function Envelope({ line, open, money, amount, onPick }: { line: MoneyLin
   const side = getLang() === "en" ? 1 : -1;
   const at = (f: number, r: number) => ({ x: +(Math.sin(f * 2 * Math.PI) * r * side).toFixed(2), y: +(-Math.cos(f * 2 * Math.PI) * r).toFixed(2) });
   const end = at(used, R);
-  const label = fixed ? (paid ? "مدفوع" : spent > 0 ? "باقي" : "يندفع") : !capped ? "صرفت" : over ? "تجاوزت" : "باقي";
-  const shown = fixed ? (paid ? line.planned : line.planned - spent) : !capped ? spent : Math.abs(line.planned - spent);
+  // الثابت اللي انصرف عليه أكثر من مبلغه يبيّن كم دفعت فعلاً، عشان الزيادة ما تختفي
+  const extra = fixed && spent > line.planned + 0.004 ? Math.round((spent - line.planned) * 100) / 100 : 0;
+  const label = fixed ? (extra ? "دفعت" : paid ? "مدفوع" : spent > 0 ? "باقي" : "يندفع") : !capped ? "صرفت" : over ? "تجاوزت" : "باقي";
+  const shown = fixed ? (paid ? spent : line.planned - spent) : !capped ? spent : Math.abs(line.planned - spent);
   return (
     <li className="envelope" data-over={over || undefined} data-open={open || undefined} data-fixed={fixed || undefined}>
       <button type="button" aria-expanded={open} onClick={onPick} className="press block w-full text-start">
@@ -56,7 +58,7 @@ export function Envelope({ line, open, money, amount, onPick }: { line: MoneyLin
             {line.title}
           </span>
           <span className="block w-full truncate text-xs text-ink-700">
-            {fixed ? <span>{line.day ? `ثابت · يوم ${line.day}` : "ثابت كل شهر"}</span> : capped ? <><span className="num">{amount(spent)}</span> <span>من</span> <span className="num">{amount(line.planned)}</span></> : <span>بلا سقف</span>}
+            {fixed ? <span className={extra ? "text-over-600" : undefined}>{extra ? `زاد ${amount(extra)} عن ${amount(line.planned)}` : line.day ? `ثابت · يوم ${line.day}` : "ثابت كل شهر"}</span> : capped ? <><span className="num">{amount(spent)}</span> <span>من</span> <span className="num">{amount(line.planned)}</span></> : <span>بلا سقف</span>}
           </span>
           <span className="sr-only">{money(spent)}</span>
         </span>

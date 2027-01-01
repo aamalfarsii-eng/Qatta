@@ -26,12 +26,10 @@ export const padAmount = (value: string): number | null => {
   return value && Number.isFinite(n) && n > 0 ? n : null;
 };
 
-/** مبلغ اللوحة كبداية لنموذج البند: مدفوع إذا بدأ الحدث أو كان مشروعًا قائمًا، ومخطط قبل بدايته، كما يفترض النموذج نفسه */
-export function amountDraft(event: Pick<BudgetEvent, "startDate">, amount: number | null, today: string, running = false) {
-  if (!amount) return {};
-  return running || !event.startDate || event.startDate <= today
-    ? { plannedAmount: amount, actualAmount: amount, status: "paid" as const }
-    : { plannedAmount: amount, status: "planned" as const };
+/** مصروف من زر +: مدفوع من أوله ويدخل في القسمة، حتى قبل موعد الرحلة. البند المخطط خيار منفصل في النموذج */
+export function amountDraft(_event: Pick<BudgetEvent, "startDate">, amount: number | null, _today: string, _running = false) {
+  if (!amount) return { status: "paid" as const };
+  return { plannedAmount: amount, actualAmount: amount, status: "paid" as const };
 }
 
 /** نص الحافظة إن سمح المتصفح بقراءتها، وإلا نص فارغ ويلصق المستخدم بنفسه */
