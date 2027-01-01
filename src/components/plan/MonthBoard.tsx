@@ -42,6 +42,8 @@ const KIND_HINTS: Record<LineKind, string> = {
   fixed: "نفس المبلغ كل شهر، وتنتقل للشهر الجاي لحالها",
   variable: "يتغير مبلغها كل شهر. لكل واحد سقف، والماء الباقي منه",
 };
+/** كلمات تعني دخل في اسم السطر */
+const INCOME_WORDS = /راتب|حوال[ةه]\s*وارد|وارد[ةه]|إيداع|ايداع|مكافأ|مكافا|دخل|salary|income|deposit/i;
 const KIND_ART: Record<LineKind, string> = { income: "🌊", fixed: "⚓", variable: "🐚" };
 
 interface QattaSuggestion {
@@ -297,13 +299,14 @@ export function MonthBoard({ ctx, lastKnown, choosing, setChoosing, closing, set
           <QuickPad value={typed} currency={ctx.cur} onChange={setTyped} />
           {envelopes.length > 0 && (
             <div>
-              <p className="mb-1 text-xs font-semibold text-ink-700">اصرف من مظروف</p>
+              <p className="mb-1 text-xs font-semibold text-ink-700">شريت شي من مصروف موجود؟ اختره وينسجل عليه</p>
               <div className="no-scrollbar -mx-5 flex gap-2 overflow-x-auto px-5">
                 {envelopes.map((l) => <button key={l.id} type="button" onClick={() => { setChoosing(false); setPaying(l, padAmount(typed)); }} className="press min-h-11 shrink-0 rounded-xl bg-teal-50 px-3.5 text-sm font-semibold text-teal-900">{l.title}</button>)}
               </div>
             </div>
           )}
-          {([["variable", "receipt", "مصروف", "ينضاف لمصاريف الشهر، وتقدر تخليه ثابت من تعديله"], ["income", "coins", "دخل", "راتب أو دخل إضافي"]] as const).map(([k, ic, name, hint]) => (
+          <p className="pt-1 text-xs font-semibold text-ink-700">أو أضف سطر جديد</p>
+          {([["income", "coins", "دخل", "راتب، حوالة واردة، أي فلوس دخلت"], ["variable", "receipt", "مصروف جديد", "بند جديد في مصاريف الشهر، مثل مطاعم أو هدية"]] as const).map(([k, ic, name, hint]) => (
             <button key={k} onClick={() => { setChoosing(false); addLine(k, padAmount(typed)); }} className="press flex w-full items-center gap-3 rounded-2xl bg-sand-100 px-4 py-3 text-start hover:bg-sand-200">
               <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-white text-teal-800"><Icon name={ic} size={19} /></span>
               <span className="min-w-0"><b className="block text-sm">{name}</b><span className="block text-xs text-ink-500">{hint}</span></span>
@@ -451,6 +454,9 @@ function LineForm({ ctx, line, isNew, deleting = false, onDone }: { ctx: PlanCtx
   const copies = isNew ? [] : futureCopies(plan, line);
   const mine = d.ownerId === ctx.meId;
   const set = (patch: Partial<MoneyLine>) => setD((x) => ({ ...x, ...patch }));
+  // اسم يوحي بدخل (راتب، حوالة واردة…) يحوّل النوع لدخل، ما لم يختر المستخدم النوع بنفسه
+  const [kindPicked, setKindPicked] = useState(false);
+  const setTitle = (title: string) => set(isNew && !kindPicked && d.kind !== "income" && INCOME_WORDS.test(title) ? { title, kind: "income", recurring: false } : { title });
   const changedPlan = d.planned !== line.planned || d.title !== line.title || d.day !== line.day;
 
   const scopePick = (
@@ -515,11 +521,11 @@ function LineForm({ ctx, line, isNew, deleting = false, onDone }: { ctx: PlanCtx
         <Field label={isNew ? "النوع" : "مكانه"} hint={d.kind === "fixed" ? "الثابت يتكرر كل شهر تلقائيًا" : d.kind === "variable" ? "ينضاف لمصاريف هذا الشهر بس" : undefined}>
           <Segmented
             value={d.kind}
-            onChange={(kind) => set({ kind, recurring: kind !== "variable" })}
+            onChange={(kind) => { setKindPicked(true); set({ kind, recurring: kind !== "variable" }); }}
             options={isNew ? [
+              { value: "income", label: "دخل" },
               { value: "variable", label: "مصاريف الشهر" },
               { value: "fixed", label: "ثابت" },
-              { value: "income", label: "دخل" },
             ] : [
               { value: "variable", label: "مصاريف الشهر" },
               { value: "fixed", label: "ثابت" },
@@ -528,13 +534,13 @@ function LineForm({ ctx, line, isNew, deleting = false, onDone }: { ctx: PlanCtx
         </Field>
       )}
       <Field label="الاسم">
-        <TextInput autoFocus={isNew && canAutoFocus()} value={d.title} onChange={(e) => set({ title: e.target.value })} placeholder={d.kind === "income" ? "الراتب" : d.kind === "fixed" ? "الإيجار" : "المقاضي"} />
+        <TextInput autoFocus={isNew && canAutoFocus()} value={d.title} onChange={(e) => setTitle(e.target.value)} placeholder={d.kind === "income" ? "الراتب" : d.kind === "fixed" ? "الإيجار" : "المقاضي"} />
       </Field>
       <div className="grid grid-cols-2 gap-2">
-        <Field label={d.kind === "income" ? "المتوقع" : d.kind === "variable" ? "السقف الشهري" : "المخطط"}>
+        <Field label={d.kind === "income" ? "المتوقع" : d.kind === "variable" ? "السقف الشهري (اختياري)" : "المخطط"}>
           <AmountInput value={d.planned} onCommit={(v) => set({ planned: v ?? 0 })} ariaLabel="المبلغ المخطط" className="h-12 text-lg" />
         </Field>
-        <Field label={d.kind === "income" ? "اللي وصل فعلاً" : "المدفوع فعلاً"} hint="فاضي = لسا">
+        <Field label={d.kind === "income" ? "اللي وصل فعلاً" : d.kind === "variable" ? "صرفت منه" : "المدفوع فعلاً"} hint="فاضي = لسا">
           <AmountInput value={d.actual} onCommit={(v) => set({ actual: v })} nullable ariaLabel="المبلغ الفعلي" className="h-12 text-lg" />
         </Field>
       </div>

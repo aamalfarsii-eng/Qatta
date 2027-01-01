@@ -104,4 +104,9 @@ export const EN_2027: Record<string, string> = {
   "صرفك": "Your spending",
   "من سقف": "of a cap of",
   "من المتوقع": "of expected",
+  "شريت شي من مصروف موجود؟ اختره وينسجل عليه": "Bought something from an existing expense? Pick it to log it there",
+  "أو أضف سطر جديد": "Or add a new line",
+  "راتب، حوالة واردة، أي فلوس دخلت": "Salary, incoming transfer, any money in",
+  "بند جديد في مصاريف الشهر، مثل مطاعم أو هدية": "A new item in month expenses, like dining or a gift",
+  "صرفت منه": "Spent from it",
 };
