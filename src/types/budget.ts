@@ -275,6 +275,7 @@ export interface AdminOverview {
 }
 
 export interface EventSummary {
+  recentPaid?: { id:string; title:string; amount:number; updatedAt:string }[];
   projectStats?: {progress:number;late:number;review:number;restricted:boolean;mine:import("./project").MyTask[]};
   id: string;
   name: string;

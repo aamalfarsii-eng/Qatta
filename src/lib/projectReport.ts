@@ -32,7 +32,9 @@ export function projectReport(b:EventBundle, day=today()){
   const gap=round(forecast-totals.plannedWithContingency);
   const lateTasks=tasks.filter(t=>isOverdue(t,day)).sort((a,b)=>a.dueDate!.localeCompare(b.dueDate!));
   const review=tasks.filter(t=>t.status==="review");
-  return {day,timeline,lateTasks,review,payments,latePayments,due,spent,forecast,gap,totals,
+  const next = payments.find(i => i.dueDate);
+  const afterNext = next ? round(totals.remainingBudget - due(next)) : null;
+  return {next,afterNext,day,timeline,lateTasks,review,payments,latePayments,due,spent,forecast,gap,totals,
     remaining:sum(payments,due),lateAmount:sum(latePayments,due),
     unassigned:phaseItems.has("")?amounts(phaseItems.get("")!):null,
     vendors:Array.from(vendors,([,items])=>({name:displayVendor(items),items,...amounts(items)})).sort((a,b)=>b.due-a.due)

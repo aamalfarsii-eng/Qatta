@@ -24,7 +24,8 @@ import type {
   WeightStep,
 } from "../types/budget.ts";
 import type { MyTask, ProjectRole, ProjectTask } from "../types/project.ts";
-import { computeTotals, computeTransfers, invalidSettlementItems } from "./accounting.ts";
+import { tracksIncome } from "./income.ts";
+import { computeTotals, computeTransfers, invalidSettlementItems, itemActualBase } from "./accounting.ts";
 import { pastDate } from "./finished.ts";
 import { billIdsOf } from "./billSections.ts";
 import { invoiceWhat, projectInvoices } from "./projectInvoices.ts";
@@ -183,6 +184,12 @@ export function summarize(bundle: EventBundle, profile: Profile | null): EventSu
   const unsettled = past ? moves || invalid : 0;
   const pays = bundle.event.type === "monthly" ? [] : upcomingPays(bundle);
   return {
+    // Latest three owner entries only. No extra reads or notes in the summary cache.
+    ...(profile && profile.id === bundle.event.ownerId && !projectStats?.restricted && !bundle.event.archivedAt && !month && !tracksIncome(bundle) ? {
+      recentPaid: bundle.items.filter(i => i.actualAmount != null)
+        .sort((a,b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0,3)
+        .map(i => ({ id:i.id, title:i.title, amount:itemActualBase(i,bundle.event.baseCurrency)!, updatedAt:i.updatedAt })),
+    } : {}),
     ...(unsettled ? { unsettled } : {}),
     ...(moves ? { moves } : {}),
     ...(pays.length ? { pays } : {}),

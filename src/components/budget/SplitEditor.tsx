@@ -1,7 +1,8 @@
 "use client";
 
 import type { ItemPayer, ItemSplitRule, Participant, SplitMode } from "@/types/budget";
-import { money } from "@/lib/accounting";
+import { useState } from "react";
+import { money, splitCentsByWeight } from "@/lib/accounting";
 import { formatMoney } from "@/lib/format";
 import { AmountInput, Field, Segmented, Select, cx } from "../ui";
 
@@ -23,6 +24,7 @@ export function SplitEditor({
   currency: string;
   precision: number;
 }) {
+  const [attendance, setAttendance] = useState<Record<string,{days:number;weight:number}>>({});
   const mode: SplitMode = rule?.mode ?? "weight";
   const sharing = participants.filter((p) => !excluded.includes(p.id));
   const shares = rule?.shares ?? {};
@@ -58,6 +60,32 @@ export function SplitEditor({
           { value: "percent", label: "نسب %" },
         ]}
       />
+      {sharing.length > 1 && !!amount && (
+        <details className="mt-2 rounded-xl bg-sand-50 p-3 text-sm">
+          <summary className="cursor-pointer py-2 font-bold">قسمة حسب الأيام وأفراد العائلة</summary>
+          <p className="my-2 leading-relaxed">نضرب الأيام في الحصص. مثال لحصة الطفل 0.5 ولعائلة من بالغين وطفل 2.5. تُحفظ المبالغ لهذا البند فقط.</p>
+          {sharing.map(p => {
+            const line = attendance[p.id] ?? {days:1,weight:p.weight};
+            return <div key={p.id} className="mb-2 grid grid-cols-3 items-end gap-2">
+              <b className="break-words py-2" translate="no">{p.displayName}</b>
+              {(["days","weight"] as const).map(k => <label key={k}>
+                <span>{k==="days" ? "الأيام" : "الحصص"}</span>
+                <AmountInput value={line[k]} precision={k==="days"?0:2}
+                  onCommit={v=>setAttendance(prev=>({...prev,[p.id]:{...line,...prev[p.id],[k]:Math.max(0,v??0)}}))}/>
+              </label>)}
+            </div>;
+          })}
+          <button type="button" className="btn-primary min-h-11 w-full rounded-xl px-2 font-semibold"
+            disabled={!sharing.some(p=>attendance[p.id] ? attendance[p.id].days*attendance[p.id].weight>0 : p.weight>0)}
+            onClick={()=>{
+              const result=splitCentsByWeight(toCents(amount),sharing.map(p=>{
+                const line=attendance[p.id];
+                return {id:p.id,weight:line?line.days*line.weight:p.weight};
+              }));
+              if(result.size) onChange({mode:"amount",shares:Object.fromEntries(Array.from(result,([id,v])=>[id,fromCents(v)]))});
+            }}>تطبيق ومراجعة المبالغ</button>
+        </details>
+      )}
       {mode !== "weight" && (
         <div className="mt-2 space-y-1.5">
           {sharing.map((p) => (

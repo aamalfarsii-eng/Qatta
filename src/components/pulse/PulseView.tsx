@@ -78,7 +78,8 @@ export function usePulse(profile: Profile, events: EventSummary[], today: string
 }
 export type Pulse = ReturnType<typeof usePulse>;
 
-export function PulseView({ pulse, hasData, today, loading, onGo }: {
+export function PulseView({ mask = false, pulse, hasData, today, loading, onGo }: {
+  mask?: boolean;
   pulse: Pulse;
   /** عنده أحداث أو مشاريع: يظهر اختصار التحليل */
   hasData: boolean;
@@ -112,7 +113,7 @@ export function PulseView({ pulse, hasData, today, loading, onGo }: {
       {due.length > 0 && (
         <p className="pulse-due">
           <span>المستحق خلال 30 يومًا</span>
-          {due.map((d) => <b key={d.currency} className="num">{formatMoney(d.amount, d.currency)}</b>)}
+          {due.map((d) => <b key={d.currency} className="num">{mask ? "••••" : formatMoney(d.amount, d.currency)}</b>)}
         </p>
       )}
 
@@ -145,7 +146,7 @@ export function PulseView({ pulse, hasData, today, loading, onGo }: {
                 {i.amount != null && i.currency && (
                   <span className="pulse-amount">
                     <small>{AMOUNT_LABEL[i.kind]}</small>
-                    <b className="num"><BigMoney text={formatMoney(i.amount, i.currency)} /></b>
+                    <b className="num">{mask ? "••••" : <BigMoney text={formatMoney(i.amount, i.currency)} />}</b>
                   </span>
                 )}
                 {i.count != null && i.amount == null && i.kind !== "warranty" && <b className="pulse-count num">{i.count}</b>}

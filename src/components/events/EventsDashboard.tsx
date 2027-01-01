@@ -307,6 +307,13 @@ export function EventsDashboard({ openBills,
   const [destId, setDestId] = useState<string | null>(null);
   const fallback = isPulse ? destPool[0] ?? null : showList && cur && !cur.projectStats?.restricted && !isFinished(cur, today) ? cur : destPool[0] ?? null;
   const addTo = (isPulse || showList) ? destPool.find((e) => e.id === destId) ?? fallback : null;
+  const [mask, setMask] = useState(() => {
+    try { return sessionStorage.getItem("hisba:hide-overview") === "1"; } catch { return false; }
+  });
+  const changeMask = () => {
+    setMask(!mask);
+    try { sessionStorage.setItem("hisba:hide-overview", mask ? "0" : "1"); } catch { /* optional */ }
+  };
   const [quick, setQuick] = useState(false);
   const openQuick = () => { setDestId(null); setQuick(true); };
   const addInto = (q: DistributiveOmit<QuickStart, "eventId">) => {
@@ -503,7 +510,34 @@ export function EventsDashboard({ openBills,
             <Button className="mx-auto mt-4 flex" onClick={() => setCreating("pick")}><Icon name="plus" size={16} /> ابدأ بحدث أو مشروع</Button>
           </EmptyState>
         )}
-        {isPulse && !failed && (loading || events.length > 0) && <PulseView pulse={pulse} hasData={events.length > 0} today={today} loading={loading} onGo={pulseGo} />}
+        {isPulse && !failed && !loading && (
+          <section className="space-y-3" aria-label="اختصاراتك">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              {pulse.house ? <button type="button" onClick={() => pulseGo({to:"house"})} className="press text-start">
+                <span className="block text-sm text-ink-700">المتبقي لمصروف البيت</span>
+                <b className="num text-3xl text-ink-900">{mask ? "••••" : formatMoney(pulse.house.remaining,pulse.house.currency)}</b>
+              </button> : <h2 className="text-lg font-bold text-ink-900">إجراءات سريعة</h2>}
+              <button type="button" className="press inline-flex min-h-11 items-center gap-2 rounded-full bg-surface px-3 text-sm font-semibold" aria-pressed={mask} onClick={changeMask}>
+                <Icon name="eye" size={17}/>{mask ? "إظهار مبالغ النظرة العامة" : "إخفاء مبالغ النظرة العامة"}
+              </button>
+            </div>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              {([
+                ["plus", "إضافة مصروف", () => addTo || houseDest ? openQuick() : setCreating("pick")],
+                ["receipt", "فواتيري", () => pulseGo({to:"bills"})],
+                ["party", "حدث جديد", () => setCreating("event")],
+                ["crane", "مشروع جديد", () => setCreating("project")],
+              ] as const).map(([icon,label,run]) => <button type="button" key={label} onClick={run}
+                className="press inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-surface px-2 text-sm font-bold text-teal-800">
+                <Icon name={icon} size={18}/>{label}
+              </button>)}
+            </div>
+          </section>
+        )}
+        {isPulse && !failed && (loading || events.length > 0 || pulse.house) && <PulseView mask={mask} pulse={pulse} hasData={events.length > 0} today={today} loading={loading} onGo={pulseGo} />}
+        {isPulse && !failed && !loading && destPool.length > 0 && (
+          <ActivityList events={destPool} mask={mask} open={openOne}/>
+        )}
         {scene && <Tiles tiles={tiles} className="on-edge" />}
         {!isHome && !isPulse && !loading && !failed && visibleEvents.length > 0 && (
           <GlassTabs label={projects ? "قائمة المشاريع" : "قائمة الأحداث"} tabs={listTabs} value={tab} onChange={pickTab} />
@@ -593,8 +627,13 @@ export function EventsDashboard({ openBills,
       )}
 
       <NavBar
+        extra={[
+          { key:"bills", label:"فواتيري", icon:"receipt", onClick:() => leaveAccount(() => pulseGo({to:"bills"})) },
+          { key:"insights", label:"التحليل الذكي", icon:"spark", active:account==="insights", onClick:() => pulseGo({to:"insights"}) },
+          { key:"account", label:"حسابي", icon:"user", active:account==="menu", onClick:() => goAccount("menu") },
+        ]}
         items={[
-          { key: "pulse", label: "نظرة عامة", icon: "grid", active: !account && isPulse, onClick: () => goSection("pulse") },
+          { key: "pulse", label: "الرئيسية", icon: "home", active: !account && isPulse, onClick: () => goSection("pulse") },
           { key: "events", label: "الأحداث", icon: "party", active: !account && section === "events", onClick: () => goSection("events") },
           { key: "projects", label: "المشاريع", icon: "crane", active: !account && projects, onClick: () => goSection("projects") },
           { key: "home", label: "الشهري", icon: "moon", active: !account && isHome, onClick: () => goSection("home") },
@@ -1624,4 +1663,32 @@ function ContractCard({ owner, projects, onOpen }: { owner: string; projects: Ev
   const prefs = useAlertPrefs();
   const rows = useContractWarranties(owner, projects).map((c) => ({ key: c.id, days: c.days, until: c.until, name: c.title, by: [c.contractor, projects.find((p) => p.id === c.eventId)?.name].filter(Boolean).join(" · "), open: () => { onOpen(c.eventId); window.scrollTo(0, 0); } }));
   return prefs.warranty ? <WarrantyList rows={rows} /> : null;
+}
+
+function ActivityList({events,mask,open}:{events:EventSummary[];mask:boolean;open:(id:string)=>void}) {
+  const latest = events.filter(e=>e.isOwner&&!e.projectStats?.restricted)
+    .flatMap(e=>(e.recentPaid??[]).map(row=>({row,e})))
+    .sort((a,b)=>b.row.updatedAt.localeCompare(a.row.updatedAt)).slice(0,3);
+  return <section className="space-y-3 pt-2">
+    <h2 className="text-lg font-bold text-ink-900">حسابات نشطة</h2>
+    <div className="grid gap-2 sm:grid-cols-2">
+      {events.slice(0,4).map(e=><button type="button" key={e.id} onClick={()=>open(e.id)}
+        className="press min-w-0 space-y-1 rounded-2xl bg-surface p-4 text-start">
+        <b className="block truncate text-ink-900" translate="no">{e.name}</b>
+        <span className="flex flex-wrap justify-between gap-1 text-sm text-ink-700">
+          <span>{e.running ? "الصافي" : "المدفوع"}</span>
+          <b className="num">{mask ? "••••" : formatMoney(e.running?.totalNet ?? e.actualTotal,e.baseCurrency)}</b>
+        </span>
+        {e.projectStats && <span className="block text-sm text-ink-700">الإنجاز <bdi>{e.projectStats.progress}%</bdi></span>}
+      </button>)}
+    </div>
+    {!!latest.length && !mask && <details className="rounded-2xl bg-surface px-4">
+      <summary className="cursor-pointer py-4 font-bold">آخر المصروفات المعدلة</summary>
+      {latest.map(({row,e})=><button type="button" key={e.id+row.id} onClick={()=>open(e.id)}
+        className="press flex min-h-14 w-full items-center justify-between gap-3 border-t border-sand-100 py-2 text-start">
+        <span translate="no" className="min-w-0 truncate">{row.title}<small className="block truncate text-ink-700">{e.name}</small></span>
+        <b className="num shrink-0">{formatMoney(row.amount,e.baseCurrency)}</b>
+      </button>)}
+    </details>}
+  </section>;
 }

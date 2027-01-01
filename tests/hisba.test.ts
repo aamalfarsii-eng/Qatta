@@ -47,3 +47,20 @@ test("الفئات تجمع التحويلات والمهام ولا تجمع أ
  const items=[{group:"pays",kind:"pay"},{group:"projects",kind:"review",count:1},{group:"pays",kind:"pay"},{group:"settle",kind:"settle",count:2},{group:"warranty",kind:"warranty",count:12}] as PulseItem[];
  assert.deepEqual(pulseCounts(items),[["pays",2],["projects",1],["settle",2],["warranty",1]]);
 });
+
+import { projectReport } from '../src/lib/projectReport.ts';
+import { splitCentsByWeight } from '../src/lib/accounting.ts';
+test("بعد أقرب دفعة، لا نخصم بقية الدفعات مرتين",()=>{
+ const project=Object.values(buildDemoDb().bundles).find(b=>b.event.type==="project")!;
+ const r=projectReport(project);
+ assert.equal(r.afterNext,25650);
+ assert.equal(r.totals.remainingBudget,45650);
+ assert.equal(r.due(r.next!),20000);
+ assert.equal((r.totals.actualTotal/r.totals.plannedWithContingency*100).toFixed(1),"46.3");
+});
+test("أيام وحصص للعائلة دون تغيير حصة العضو الأصلية",()=>{
+ const parts=splitCentsByWeight(10001,[{id:"family",weight:2.5*2},{id:"one",weight:1},{id:"away",weight:0}]);
+ assert.equal(parts.get("family"),8334);
+ assert.equal(parts.get("one"),1667);
+ assert.equal(parts.get("away"),0);
+});

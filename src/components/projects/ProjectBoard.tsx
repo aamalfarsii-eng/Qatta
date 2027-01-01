@@ -126,7 +126,7 @@ export function ProjectBoard({ paymentAction,taskFocus,onTaskSaved,
   const [tab, setTab] = useState(phases.length ? 0 : 1);
   const selected = phases.find((p) => p.id === picked) ?? null;
   const report = useMemo(() => projectReport(bundle), [bundle]);
-  const totals = computeTotals(bundle);
+  const totals = report.totals;
   const progress = projectProgress(phases, tasks);
   // استهلاك الميزانية منفصل عن الإنجاز: نسبة المدفوع من الميزانية شاملة الاحتياطي
   const used = totals.plannedWithContingency > 0 ? totals.actualTotal / totals.plannedWithContingency : 0;
@@ -225,10 +225,12 @@ export function ProjectBoard({ paymentAction,taskFocus,onTaskSaved,
             <div>
               <p className="flex items-baseline justify-between gap-2 text-xs text-teal-100">
                 <span>استهلاك الميزانية</span>
-                <b className="num text-base text-white">{pct(used)}</b>
+                <b className="num text-base text-white">{(used * 100).toFixed(1)}٪</b>
               </p>
               <span className="meter mt-1" data-over={used > 1 || undefined}><i style={{ width: `${Math.min(100, used * 100)}%` }} /></span>
-              {used - progress > 0.15 && <p className="mt-1 text-xs font-semibold text-[#ffc9a8]">الصرف أسرع من الإنجاز بـ <span className="num">{Math.round((used - progress) * 100)}</span> نقطة</p>}
+              {totals.plannedWithContingency > 0 && <p className="mt-1 text-xs leading-relaxed">
+                {used >= progress ? "الصرف أعلى من الإنجاز" : "الصرف أقل من الإنجاز"} · <bdi>{Math.abs(used * 100 - Math.round(progress * 100)).toFixed(1)}</bdi> نقطة
+              </p>}
             </div>
             <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
               <span>
@@ -240,6 +242,15 @@ export function ProjectBoard({ paymentAction,taskFocus,onTaskSaved,
             </div>
           </div>
         </div>
+        {report.next && report.afterNext != null && totals.plannedWithContingency > 0 && (
+          <details className="mt-4 rounded-2xl bg-white/10 px-3 text-sm">
+            <summary className="flex min-h-12 cursor-pointer flex-wrap items-center justify-between gap-2">
+              <span>المتبقي بعد أقرب دفعة</span><b className="num">{formatMoney(report.afterNext,event.baseCurrency)}</b>
+            </summary>
+            <p className="pb-2"><span translate="no">{report.next.title}</span> · {formatDate(report.next.dueDate!)} · {formatMoney(report.due(report.next),event.baseCurrency)}</p>
+            <p className="pb-3 leading-relaxed">نخصم الدفعة المؤرخة الأقرب فقط من رصيد الميزانية. قد يسبق الصرف الإنجاز بسبب دفعات مقدمة أو شراء مواد.</p>
+          </details>
+        )}
         {(alerts.length > 0 || soonPays.length > 0 || report.lateTasks.length + report.review.length > 0) && (
           <ul className="mt-4 space-y-1.5 rounded-2xl bg-white/10 p-3 text-sm">
             <li className="text-xs font-bold text-teal-100">يحتاج انتباهك</li>

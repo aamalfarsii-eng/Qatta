@@ -89,6 +89,7 @@ export function EventWorkspace({ taskFocus,startAtInvoices,onTaskSaved, openBill
   onDelete: () => void;
   notify: (msg: string) => void;
 }) {
+  const [budgetPage, setBudgetPage] = useState<"summary" | "expenses" | "plan" | "trip">("summary");
   const [budgetSettings, setBudgetSettings] = useState(false);
   const [initialTask,setInitialTask]=useState(taskFocus);
   useEffect(()=>{setInitialTask(undefined)},[]);
@@ -202,7 +203,7 @@ export function EventWorkspace({ taskFocus,startAtInvoices,onTaskSaved, openBill
   };
   // بند خطة ضغط صاحبه «حجزته»: ننتقل للحجوزات ونفتح تأكيده
   const [booking, setBooking] = useState<ExpenseItem | null>(null);
-  const bookItem = (item: ExpenseItem) => { setBooking(item); setTab("budget"); };
+  const bookItem = (item: ExpenseItem) => { setBooking(item); setBudgetPage("trip"); setTab("budget"); };
   const cancelPlanned = (ids: string[]) => {
     const { bundle: next, removed } = cancelSuggested(bundle, ids);
     if (!removed) return;
@@ -361,13 +362,28 @@ export function EventWorkspace({ taskFocus,startAtInvoices,onTaskSaved, openBill
         {tab === "work" && project && (limited || workView === "phases" || (!moneyTab && workView !== "bills")) && <ProjectBoard paymentAction={ro?undefined:(item,vendor)=>item?setEditing({draft:item,isNew:false}):openNew(undefined,{vendor:vendor??null,status:"planned"})} taskFocus={initialTask} onTaskSaved={onTaskSaved} bundle={limited ? full : build} profile={profile} storage={storage} onChange={(next) => onFullChange(limited ? next : mergeBuildView(full, next))} notify={notify} />}
         {tab === "budget" && (
           <>
-            {!project&&!monthly&&<RecapButton bundle={bundle}/>}
-            {!project&&!monthly&&<EventSummaryPanel bundle={bundle}/>}
-            {event.type === "trip" && <TripBookings bundle={bundle} readOnly={ro} mode={storage.mode} onChange={onChange} confirm={booking} onConfirmOpened={() => setBooking(null)} />}
+            {!project && !monthly && <SubTabs label="أقسام الميزانية" value={budgetPage} onChange={setBudgetPage} tabs={[
+              {key:"summary" as const,label:"الملخص"},
+              {key:"expenses" as const,label:"المصروفات"},
+              {key:"plan" as const,label:"التخطيط"},
+              ...(event.type === "trip" ? [{key:"trip" as const,label:"الرحلة"}] : []),
+            ]}/>}
+            {event.type === "trip" && budgetPage === "trip" && <TripBookings bundle={bundle} readOnly={ro} mode={storage.mode} onChange={onChange} confirm={booking} onConfirmOpened={() => setBooking(null)} />}
+            {(project || monthly || budgetPage === "summary") && <>
             <MyBalanceCard bundle={bundle} meId={me?.id} onOpenSettlement={() => setTab("qatta")} />
             <UpcomingPayments bundle={bundle} onOpenItem={(item) => !ro && setEditing({ draft: item, isNew: false })} />
-            {event.budgetMode === "top_down" && !viewOnly && <CategoryAllocation bundle={bundle} onChange={(categories) => onChange({ ...bundle, categories })} />}
-            <BudgetLedger
+            {!project && !monthly && <>
+              <EventSummaryPanel bundle={bundle}/>
+              <RecapButton bundle={bundle}/>
+            </>}
+            </>}
+            {!project && !monthly && budgetPage === "plan" && <>
+              <UpcomingPayments bundle={bundle} onOpenItem={(item) => !ro && setEditing({ draft: item, isNew: false })} />
+              {!ro && <Button className="w-full" onClick={() => addManual(null, "", "planned")}>إضافة بند مخطط</Button>}
+              {tabs.some(t=>t.key==="planner") && <Button variant="secondary" className="w-full" onClick={()=>setTab("planner")}>المساعد</Button>}
+            </>}
+            {(project || monthly || budgetPage === "plan") && event.budgetMode === "top_down" && !viewOnly && <CategoryAllocation bundle={bundle} onChange={(categories) => onChange({ ...bundle, categories })} />}
+            {(project || monthly || budgetPage === "expenses" || budgetPage === "plan") && <BudgetLedger
               bundle={bundle}
               readOnly={ro}
               onUpdateItem={ro ? undefined : upsertItem}
@@ -380,7 +396,7 @@ export function EventWorkspace({ taskFocus,startAtInvoices,onTaskSaved, openBill
                 const amount = String(x.actualAmount ?? x.plannedAmount ?? "");
                 openBills(undefined, { vendor: x.vendor || x.title, amount, date: x.dueDate ?? "", currency: x.currency, products: [{ name: x.title, price: amount, serial: "", until: "" }] });
               }}
-            />
+            />}
             {project && !viewOnly && <ProjectTools bundle={bundle} onChange={onChange} />}
           </>
         )}
