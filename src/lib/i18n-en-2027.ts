@@ -87,4 +87,6 @@ export const EN_2027: Record<string, string> = {
   "مكانه": "Where it goes",
   "الثابت يتكرر كل شهر تلقائيًا": "Fixed items repeat every month automatically",
   "ينضاف لمصاريف هذا الشهر بس": "Added to this month's expenses only",
+  "الثابتة": "Fixed",
+  "صرفت هذا الشهر": "Spent this month",
 };

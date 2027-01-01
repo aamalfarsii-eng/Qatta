@@ -130,13 +130,6 @@ export function MonthBoard({ ctx, lastKnown, choosing, setChoosing, closing, set
 
   return (
     <div className="space-y-4">
-      {!needsStart&&dueSoon.length>0&&<section aria-label="التزامات قريبة" className="rounded-2xl border border-saffron-500/40 bg-saffron-100/70 p-3 text-sm">
-        <p className="mb-1 font-bold text-saffron-800">التزامات واشتراكات قريبة · {dueSoon.length}</p>
-        {dueSoon.slice(0,5).map(d=>{const line=plan.lines.find(l=>l.id===d.id);return <div key={d.id} className="flex items-center justify-between gap-2 border-t border-saffron-500/20 py-1.5">
-          <span className="min-w-0"><bdi className="font-semibold">{d.title}</bdi> <span className={d.late?"text-over-600":"text-ink-500"}>· {d.late?"متأخر، يوم "+d.day:d.day===day?"اليوم":"يوم "+d.day}</span></span>
-          <span className="flex shrink-0 items-center gap-2"><span className="num">{money(d.amount)}</span>{line&&canEditLine(line)&&<button type="button" className="min-h-11 rounded-full bg-surface px-3 text-xs font-semibold text-teal-800" onClick={()=>setPaying(line)}>تم الدفع</button>}</span>
-        </div>})}
-      </section>}
       {needsStart && !ctx.canEdit && (
         <Card className="overflow-hidden">
           <div className="flex items-center gap-4 p-4">
@@ -205,6 +198,17 @@ export function MonthBoard({ ctx, lastKnown, choosing, setChoosing, closing, set
 
       {/* مصاريف الشهر بسقوفها فوق، ثم الدخل، والثابت آخر شي */}
       {(["variable", "income", "fixed"] as const).map((kind) => (
+        <Fragment key={kind}>
+        {/* الالتزامات القريبة جزء من الثابتة، فتظهر فوقها مباشرة لا أول الصفحة */}
+        {kind === "fixed" && (
+        <>{!needsStart&&dueSoon.length>0&&<section aria-label="التزامات قريبة" className="rounded-2xl border border-saffron-500/40 bg-saffron-100/70 p-3 text-sm">
+        <p className="mb-1 font-bold text-saffron-800">التزامات واشتراكات قريبة · {dueSoon.length}</p>
+        {dueSoon.slice(0,5).map(d=>{const line=plan.lines.find(l=>l.id===d.id);return <div key={d.id} className="flex items-center justify-between gap-2 border-t border-saffron-500/20 py-1.5">
+          <span className="min-w-0"><bdi className="font-semibold">{d.title}</bdi> <span className={d.late?"text-over-600":"text-ink-500"}>· {d.late?"متأخر، يوم "+d.day:d.day===day?"اليوم":"يوم "+d.day}</span></span>
+          <span className="flex shrink-0 items-center gap-2"><span className="num">{money(d.amount)}</span>{line&&canEditLine(line)&&<button type="button" className="min-h-11 rounded-full bg-surface px-3 text-xs font-semibold text-teal-800" onClick={()=>setPaying(line)}>تم الدفع</button>}</span>
+        </div>})}
+      </section>}</>
+        )}
         <KindCard
           key={kind}
           ctx={ctx}
@@ -218,6 +222,7 @@ export function MonthBoard({ ctx, lastKnown, choosing, setChoosing, closing, set
           onPay={(l) => setPaying(l)}
           onDelete={(l) => setEditing({ line: l, isNew: false, deleting: true })}
         />
+        </Fragment>
       ))}
 
       {!needsStart&&alerts.length>0&&<details className="rounded-2xl bg-surface p-4 text-sm">

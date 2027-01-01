@@ -12,7 +12,7 @@ import type { Household, HouseholdMember, MoneyLine, MoneyMonth, MoneyTransfer, 
 import type { StorageAdapter } from "@/lib/storage";
 import { expirePlan, markPlanServed, planServedRecently, planWarming, readPlanSnapshot, writePlanSnapshot } from "@/lib/planCache";
 import { getPlanStore, type PlanStore } from "@/lib/planStorage";
-import { isManager, memberFor, monthAhead, monthTotals, planMonthKeys, roleOf, canEdit as canEditRole, isClosed } from "@/lib/plan";
+import { incomeBase, isManager, memberFor, monthTotals, planMonthKeys, roleOf, canEdit as canEditRole, isClosed } from "@/lib/plan";
 import { activityText, addMonths, formatMonth, monthKeyOf } from "@/lib/monthly";
 import { formatAmount, formatMoney } from "@/lib/format";
 import { Badge, Button, Card, EmptyState, Sheet, cx } from "../ui";
@@ -26,7 +26,7 @@ import { canSpend, tellSpent } from "@/lib/points";
 import { SettingsForm, SetupForm, type SetupResult } from "./PlanForms";
 import { Icon, IconChip } from "../Icon";
 
-const AHEAD_TILES = ["ثابت قادم", "مخطط للمتغير", "حر لك"];
+const AHEAD_TILES = ["الدخل", "الثابتة", "مصاريف الشهر"];
 const PLAN_TABS = [
   { key: "month" as const, label: "الشهر", icon: "moon" as const },
   { key: "pockets" as const, label: "الفائض", icon: "coins" as const },
@@ -422,12 +422,11 @@ export function PlanHome({
   const lastKnown = keys[keys.length - 1];
   const pool = t.income.actual + Math.max(0, t.prevCarry) + t.fromPockets;
   const spentPct = pool > 0 ? Math.min(100, (t.spent / pool) * 100) : 0;
-  const ahead = monthAhead(plan, monthKey);
   const md = monthDays(monthKey);
   // الشهر المقفل لا قادم فيه، فتظهر حصيلته
   const tiles: Tile[] = closed
     ? [{ label: "الدخل", value: formatAmount(t.income.actual, cur) }, { label: "المصروف", value: formatAmount(t.spent, cur) }, { label: "إلى الخزينة", value: formatAmount(t.toPockets, cur) }]
-    : [{ label: AHEAD_TILES[0], value: formatAmount(ahead.fixed, cur) }, { label: AHEAD_TILES[1], value: formatAmount(ahead.variable, cur) }, { label: AHEAD_TILES[2], value: formatAmount(ahead.free, cur), tone: ahead.free < 0 ? "over" : "save" }];
+    : [{ label: AHEAD_TILES[0], value: formatAmount(incomeBase(t), cur) }, { label: AHEAD_TILES[1], value: formatAmount(t.fixed.planned, cur) }, { label: AHEAD_TILES[2], value: formatAmount(t.variable.actual, cur), tone: t.variable.planned > 0 && t.variable.actual > t.variable.planned ? "over" : undefined }];
 
   // تنبيه: أحد أفراد البيت أقفل شهراً بعد آخر زيارة لي
   const news = plan.activity.find((a) => a.action === "close" && a.actorId !== profile.id && a.at > seen);
@@ -601,10 +600,8 @@ function HouseDanger({ household, isOwner, onReset, onDelete }: { household: Hou
 /** الدخل والمصروف لهذا الشهر، ونسبة التغير عن الشهر الماضي. النص يشرح الاتجاه ولا يعتمد على اللون وحده */
 function MonthTrend({ now, prev, money }: { now: ReturnType<typeof monthTotals>; prev: ReturnType<typeof monthTotals>; money: (n: number) => string }) {
   const change = (a: number, b: number) => (b > 0.004 ? Math.round(((a - b) / b) * 100) : null);
-  const inc = now.income.actual > 0 ? now.income.actual : now.income.planned;
   const rows: { label: string; value: number; delta: number | null; upIsBad: boolean; note?: string }[] = [
-    { label: "الدخل", value: inc, delta: change(inc, prev.income.actual > 0 ? prev.income.actual : prev.income.planned), upIsBad: false, note: now.income.actual > 0 ? undefined : "متوقع" },
-    { label: "المصروف", value: now.spent, delta: change(now.spent, prev.spent), upIsBad: true },
+    { label: "صرفت هذا الشهر", value: now.spent, delta: change(now.spent, prev.spent), upIsBad: true },
   ];
   return (
     <dl className="month-trend">
