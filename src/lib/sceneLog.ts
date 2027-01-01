@@ -2,11 +2,8 @@ import { getSupabase } from "./supabase";
 
 /** يسجل مدينة رحلة ما لها رسمة خاصة، مرة وحدة لكل رحلة ومدينة على هذا الجهاز.
  *  ما يرسل إلا اسم المدينة ودولتها (إن عرفناها)، والقاعدة تجمع عدد مرات ظهورها. */
-// التسجيل مطفأ لين يعتمد أحمد ترحيل جدول scene_requests في Supabase، ثم نضيف NEXT_PUBLIC_SCENE_LOG=1 في Vercel
-const ENABLED = process.env.NEXT_PUBLIC_SCENE_LOG === "1";
-
 export function logMissingScenes(eventId: string, missing: { city: string; country: string | null }[]) {
-  if (!ENABLED || typeof window === "undefined" || !missing.length) return;
+  if (typeof window === "undefined" || !missing.length) return;
   const db = getSupabase();
   if (!db) return;
   for (const m of missing.slice(0, 4)) {
