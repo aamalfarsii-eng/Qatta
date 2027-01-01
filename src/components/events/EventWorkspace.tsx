@@ -265,10 +265,13 @@ export function EventWorkspace({ taskFocus,startAtInvoices,onTaskSaved, openBill
               {/* الموعد مختصرًا في سطر واحد: «15 – 18 يناير · 3» */}
               {!monthly && dateRange(event.startDate, event.endDate, today()) && <><span aria-hidden> · </span>{dateRange(event.startDate, event.endDate, today())}</>}
               <span aria-hidden> · </span><span role="img" aria-label={`عدد المشاركين ${memberCount}`} className="num inline-flex items-center gap-0.5 align-middle"><Icon name="users" size={12} />{memberCount}</span>
-              {syncState === "saving" && "، جارٍ الحفظ…"}
-              {syncState === "error" && <span className="text-[#ff9b85]">، لم يُحفظ</span>}
-              {syncState === "saved" && savedFlash && <span role="status" className="text-[#34d399]"> · تم الحفظ ✓</span>}
             </p>
+            {/* حالة الحفظ في سطرها حتى ما يلتف سطر الموعد */}
+            {(syncState === "saving" || syncState === "error" || (syncState === "saved" && savedFlash)) && (
+              <p role="status" className={cx("text-xs font-semibold", syncState === "error" ? "text-[#ff9b85]" : syncState === "saved" ? "text-[#34d399]" : "head-muted")}>
+                {syncState === "saving" ? "جارٍ الحفظ…" : syncState === "error" ? "لم يُحفظ" : "تم الحفظ ✓"}
+              </p>
+            )}
             {syncState === "offline" && <p role="status" className="text-xs font-semibold text-[#ffd27a]">محفوظ على جهازك، يُرسل عند عودة الاتصال</p>}
           </div>
           <div className="flex shrink-0 items-center gap-1.5">
