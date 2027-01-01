@@ -1,0 +1,46 @@
+/* الشكل الزجاجي فوق التصميم الحالي: نفس الترتيب والمحتوى، بس الأسطح تصير زجاج شفاف مضيء.
+   يشتغل لما يكون على html الوسم data-glass. */
+html[data-glass] {
+  --gl-bg: linear-gradient(155deg, rgb(255 255 255 / 0.11), rgb(255 255 255 / 0.035) 60%, rgb(255 255 255 / 0.05));
+  --gl-line: rgb(255 255 255 / 0.16);
+  --gl-shadow: inset 0 1px 0 rgb(255 255 255 / 0.16), 0 18px 40px -26px rgb(0 0 0 / 0.75);
+}
+/* توهج ناعم خلف المحتوى عشان الزجاج يبان */
+html[data-glass] body::after {
+  content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background:
+    radial-gradient(48vmax 36vmax at 105% 30%, rgb(255 126 95 / 0.16), transparent 70%),
+    radial-gradient(52vmax 40vmax at -10% 70%, rgb(91 107 255 / 0.18), transparent 70%),
+    radial-gradient(40vmax 30vmax at 60% 110%, rgb(69 222 166 / 0.10), transparent 70%);
+}
+html[data-glass] :is(.frame, .tiles > div, .pulse-card, .pulse-shortcut, .home-account, .month-trend > div, .month-math,
+  .payday-card, .try-way:not(.is-main), .bg-surface, .bg-sand-50, .ev-face) {
+  background: var(--gl-bg) !important;
+  border-color: var(--gl-line) !important;
+  box-shadow: var(--gl-shadow) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  backdrop-filter: blur(18px) saturate(160%);
+}
+/* زجاج داخل زجاج: بدون ضباب ثاني عشان ما يثقل */
+html[data-glass] :is(.frame, .bg-surface, .bg-sand-50) :is(.frame, .bg-surface, .bg-sand-50, .pulse-card, .home-account) {
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+html[data-glass] .pulse-insights {
+  background: linear-gradient(155deg, color-mix(in srgb, var(--gold) 16%, transparent), rgb(255 255 255 / 0.04)) !important;
+  -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px);
+}
+/* شريط القائمة السفلي والجانبي */
+html[data-glass] .nav-glass {
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.09), rgb(255 255 255 / 0.03)) !important;
+  -webkit-backdrop-filter: blur(22px) saturate(170%); backdrop-filter: blur(22px) saturate(170%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.18);
+}
+/* لوحة الإضافة والنوافذ */
+html[data-glass] .glass.animate-sheet {
+  background: linear-gradient(170deg, rgb(40 52 86 / 0.82), rgb(18 24 42 / 0.9)) !important;
+  -webkit-backdrop-filter: blur(26px) saturate(170%); backdrop-filter: blur(26px) saturate(170%);
+  border: 1px solid var(--gl-line);
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  html[data-glass] :is(.frame, .tiles > div, .pulse-card, .home-account, .bg-surface) { background: rgb(var(--surface-rgb) / 0.96) !important; }
+}

@@ -6,6 +6,7 @@ import "@fontsource/ibm-plex-sans-arabic/700.css";
 import "./globals.css";
 import "./identity.css";
 import "./hisba-2027.css";
+import "./glass-skin.css";
 import { siteIndexable } from "@/lib/seo";
 import { THEME_BOOT } from "@/lib/theme";
 import { GalleryWall } from "@/components/art/GalleryWall";
@@ -68,7 +69,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="ar" dir="rtl" suppressHydrationWarning>
+    <html lang="ar" dir="rtl" data-glass="" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: MOVED_BOOT }} />
         <script dangerouslySetInnerHTML={{ __html: THEME_BOOT }} />
