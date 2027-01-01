@@ -35,7 +35,7 @@ export function AddChooser({
   onNew?: () => void;
   newLabel?: string;
   /** المشروع القائم: تسجيل دخل */
-  onIncome?: (amount: number | null) => void;
+  onIncome?: (amount: number | null, title: string) => void;
   onManual: (amount: number | null, title: string) => void;
   /** تفاصيل أكثر: مخطط، مسترجع، دافع آخر، تقسيم */
   onMore?: (amount: number | null, title: string) => void;
@@ -92,7 +92,7 @@ export function AddChooser({
           // نفس زرّي إضافة مصروف البيت: أحمر للمصروف وأخضر للدخل
           <div className="add-pair">
             <button type="button" className="press is-spend" onClick={() => onManual(amount, what.trim())}>− مصروف</button>
-            <button type="button" className="press is-income" onClick={() => onIncome(amount)}>+ دخل</button>
+            <button type="button" className="press is-income" onClick={() => onIncome(amount, what.trim())}>+ دخل</button>
           </div>
         ) : (
           <div className="add-pair is-one">

@@ -38,7 +38,7 @@ import { PlannerTabs } from "../planner/PlannerTabs";
 import { SuggestedItems } from "../planner/SuggestedItems";
 import { cancelSuggested } from "@/lib/suggested";
 import { ChatThread, EventSettings, EventTalk, ReceiptImport, SharePanel, SmartImport, SmartPlanner, TravelAssistant, prefetchEventTools } from "./lazyTools";
-import { buildView, hasBuild, mergeBuildView, netTotals, startIncome, tracksIncome } from "@/lib/income";
+import { buildView, hasBuild, INCOME_KEY, mergeBuildView, netTotals, startIncome, tracksIncome } from "@/lib/income";
 import { RunningBoard } from "../projects/RunningBoard";
 import { IncomeForm } from "../projects/IncomeForm";
 import { ProjectInvoices } from "../projects/ProjectInvoices";
@@ -237,8 +237,18 @@ export function EventWorkspace({ taskFocus,startAtInvoices,onTaskSaved, openBill
   // الدخل في أي مشروع: لو ما كان يسجّل الدخل يبدأ الحين، وكل ما قبله يبقى كلفة بناء
   const quickIncome = (amount: number | null, title?: string, from?: string) => {
     if (!project || ro) return;
-    if (!running) onFullChange(startIncome(full));
-    setIncomeForm({ date: today(), amount, title, from });
+    const b = running ? full : startIncome(full);
+    if (!amount || amount <= 0) {
+      if (!running) onFullChange(b);
+      return setIncomeForm({ date: today(), amount, title, from });
+    }
+    // المبلغ مكتوب: ينحفظ دخل مستلم باسمك مباشرة، مثل مصروف البيت، وتعديله بالضغط عليه
+    const item = {
+      ...createItem(event, { title: title || "دخل", categoryKey: INCOME_KEY }),
+      status: "paid" as const, plannedAmount: amount, actualAmount: amount, paidByParticipantId: me?.id ?? null, dueDate: today(), vendor: from || null, recurring: false,
+    };
+    onFullChange({ ...b, income: [...(b.income ?? []), item] });
+    notify("أُضيف الدخل. اضغط عليه لو تبي تعدّل");
   };
   // رسالة بنك واردة في مشروع: تنفتح كدخل مباشرة
   const onPasted = (text: string) => {
@@ -508,19 +518,19 @@ export function EventWorkspace({ taskFocus,startAtInvoices,onTaskSaved, openBill
               ? [{ key: "more", label: "المزيد", icon: "more" as IconName, active: moreTabs.some((t) => t.key === tab), onClick: () => setMoreOpen(true) }]
               : []),
         ]}
-        add={ro ? null : { label: monthly ? "إضافة مصروف للشهر" : running ? "إضافة دخل أو مصروف" : "إضافة مصروف", onClick: () => setAdding(true) }}
+        add={ro ? null : { label: monthly ? "إضافة مصروف للشهر" : project ? "إضافة دخل أو مصروف" : "إضافة مصروف", onClick: () => setAdding(true) }}
         context={{ back: event.type === "project" ? "المشاريع" : monthly ? "الشهري" : "الأحداث", name: event.name, onBack }}
       />
 
       <AddChooser
         open={adding}
         onClose={() => setAdding(false)}
-        title={monthly ? "إضافة مصروف للشهر" : running ? "إضافة دخل أو مصروف" : "إضافة مصروف"}
+        title={monthly ? "إضافة مصروف للشهر" : project ? "إضافة دخل أو مصروف" : "إضافة مصروف"}
         currency={event.baseCurrency}
         destinations={[{ id: event.id, label: monthly && monthKey ? `${event.name} · ${formatMonth(monthKey)}` : event.name, kind: "" }]}
         destination={event.id}
         onDestination={() => undefined}
-        onIncome={project ? (amount) => { setAdding(false); quickIncome(amount); } : undefined}
+        onIncome={project ? (amount, title) => { setAdding(false); quickIncome(amount, title || undefined); } : undefined}
         onManual={(amount, title) => { setAdding(false); quickSpend(amount, title); }}
         onMore={(amount, title) => { setAdding(false); addManual(amount, title); }}
         onFiles={(files) => { setAdding(false); openBills(files); }}

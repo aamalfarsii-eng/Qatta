@@ -273,3 +273,5 @@ body:has(.nav-context) .pb-nav { padding-bottom: calc(env(safe-area-inset-bottom
   html[data-rail-mini] :is(.nav-item > span, .nav-add-label, .nav-rail-toggle > span, .nav-context b) { display: none; }
 }
 @media (min-width: 64rem) and (prefers-reduced-motion: reduce) { .nav-bar { transition: none; } }
+/* الفواتير وحسابي في القائمة الجانبية على الكمبيوتر، فما نكررها في رأس الصفحة */
+@media (min-width: 64rem) { .dash .head-pill { display: none; } }

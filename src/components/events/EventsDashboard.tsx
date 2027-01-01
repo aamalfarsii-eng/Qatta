@@ -644,7 +644,7 @@ export function EventsDashboard({ openBills,
         newLabel={isPulse ? "إضافة جديد" : NEW_LABEL[listKind]}
         onNew={() => { setQuick(false); setCreating(isPulse ? "pick" : listKind); }}
         onManual={(amount, title) => addInto({ kind: "manual", amount, title })}
-        onIncome={addTo?.type === "project" && !addTo.projectStats?.restricted ? (amount) => addInto({ kind: "income", amount }) : undefined}
+        onIncome={addTo?.type === "project" && !addTo.projectStats?.restricted ? (amount, title) => addInto({ kind: "income", amount, title }) : undefined}
         onPaste={(text) => addInto({ kind: "paste", text })}
         onFiles={(files) => addInto({ kind: "bills", files })}
         onBills={() => addInto({ kind: "bills" })}
