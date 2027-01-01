@@ -1,30 +1,48 @@
-import type { CSSProperties } from "react";
 import type { MoneyLine } from "@/types/plan";
 import { CATEGORY_ICONS } from "@/types/budget";
 import { guessCategory } from "@/lib/categoryGuess";
 import { DeleteIcon, cx } from "../ui";
 import { Glyph, Icon } from "../Icon";
+import { Tank } from "../visual/Tank";
+import { getLang } from "@/lib/i18n";
 
-/** لون كل مظروف بترتيبه، حتى يُعرف من لونه */
-const TONES = ["56 189 248", "52 211 153", "255 126 95", "229 169 92", "167 139 250", "244 114 182"];
+const R = 46;
+const TICKS = 24;
 
-/** مصروف من مصاريف الشهر على شكل كرة: الماء بقدر الباقي من السقف وينزل مع الصرف، ويمتلئ أحمر عند التجاوز. الضغط عليها يفتح سطرها تحتها */
-export function Envelope({ line, at, open, money, amount, onPick }: { line: MoneyLine; at: number; open: boolean; money: (v: number) => string; amount: (v: number) => string; onPick: () => void }) {
+/**
+ * مصروف من مصاريف الشهر على شكل كرة مائية مثل كرة الشهر: الماء بقدر الباقي من السقف وينزل مع الصرف ويحمرّ عند التجاوز،
+ * وحولها قوس بقدر ما صُرف من السقف. الضغط عليها يفتح سطرها تحتها، والضغط مرة ثانية يسكّره.
+ */
+export function Envelope({ line, open, money, amount, onPick }: { line: MoneyLine; at: number; open: boolean; money: (v: number) => string; amount: (v: number) => string; onPick: () => void }) {
   const spent = line.actual ?? 0;
   const capped = line.planned > 0;
   const over = capped && spent > line.planned;
-  const left = capped ? Math.max(0, 1 - spent / line.planned) * 100 : 0;
-  const level = over ? 100 : capped ? Math.max(4, left) : 30;
+  const used = capped ? Math.min(1, spent / line.planned) : 0;
+  const level = over ? 0.12 : capped ? Math.max(0.06, 1 - used) : 0.3;
   const kind = guessCategory(line.title);
+  // القوس من أعلى الكرة باتجاه القراءة بقدر ما صُرف
+  const side = getLang() === "en" ? 1 : -1;
+  const at = (f: number, r: number) => ({ x: +(Math.sin(f * 2 * Math.PI) * r * side).toFixed(2), y: +(-Math.cos(f * 2 * Math.PI) * r).toFixed(2) });
+  const end = at(used, R);
   return (
-    <li className="envelope" data-over={over || undefined} data-open={open || undefined} style={{ "--tone": TONES[at % TONES.length] } as CSSProperties}>
+    <li className="envelope" data-over={over || undefined} data-open={open || undefined}>
       <button type="button" aria-expanded={open} onClick={onPick} className="press block w-full text-start">
-        {/* كرة يملاها الماء بقدر الباقي من السقف، وتحمرّ عند التجاوز */}
-        <span className="env-globe">
-          <span aria-hidden className="envelope-water" style={{ height: `${level}%` }} />
-          <span className="env-globe-text">
-            <span className="envelope-top">{kind ? <Glyph e={CATEGORY_ICONS[kind]} size={18} /> : <Icon name="receipt" size={18} />}</span>
-            <b className="num">{!capped ? "بلا سقف" : over ? "تجاوز" : `${Math.round(left)}٪`}</b>
+        <span className="env-globe" data-over={over || undefined}>
+          <svg aria-hidden viewBox="-62 -62 124 124">
+            {Array.from({ length: TICKS }, (_, i) => {
+              const a = at(i / TICKS, R + 4), b = at(i / TICKS, R + 8);
+              return <path key={i} d={`M${a.x} ${a.y} L${b.x} ${b.y}`} className="globe-tick" />;
+            })}
+            {capped && (over || used >= 0.999 ? <circle r={R} className="globe-arc" /> : used > 0.01 && <path d={`M0 ${-R} A${R} ${R} 0 ${used > 0.5 ? 1 : 0} ${side === 1 ? 1 : 0} ${end.x} ${end.y}`} className="globe-arc" />)}
+          </svg>
+          <span className="env-ball">
+            <Tank level={level} over={over} of={line.id} alive />
+            <span aria-hidden className="globe-shade" />
+            <span className="env-ball-text">
+              {kind ? <Glyph e={CATEGORY_ICONS[kind]} size={16} /> : <Icon name="receipt" size={16} />}
+              <small>{!capped ? "صرفت" : over ? "تجاوزت" : "باقي"}</small>
+              <b className="num">{amount(!capped ? spent : Math.abs(line.planned - spent))}</b>
+            </span>
           </span>
         </span>
         <span className="env-caption">
@@ -32,7 +50,8 @@ export function Envelope({ line, at, open, money, amount, onPick }: { line: Mone
             {line.isPrivate && <span title="خاص" aria-label="خاص"><Icon name="lock" size={13} /> </span>}
             {line.title}
           </span>
-          <span className="block w-full truncate text-xs text-ink-700">{capped ? <><span className="num">{amount(spent)}</span> <span>من</span> <span className="num">{amount(line.planned)}</span></> : <span className="num">{money(spent)}</span>}</span>
+          <span className="block w-full truncate text-xs text-ink-700">{capped ? <><span className="num">{amount(spent)}</span> <span>من</span> <span className="num">{amount(line.planned)}</span></> : <span>بلا سقف</span>}</span>
+          <span className="sr-only">{money(spent)}</span>
         </span>
       </button>
     </li>

@@ -26,7 +26,8 @@ import { canSpend, tellSpent } from "@/lib/points";
 import { SettingsForm, SetupForm, type SetupResult } from "./PlanForms";
 import { Icon, IconChip } from "../Icon";
 
-const AHEAD_TILES = ["الدخل", "الثابتة", "مصاريف الشهر"];
+/** مربعات الرأس: الدخل ناقص المصروف ناقص الادخار = الرقم اللي في المشهد */
+const AHEAD_TILES = ["الدخل", "صرفت", "ادخرت"];
 const PLAN_TABS = [
   { key: "month" as const, label: "الشهر", icon: "moon" as const },
   { key: "pockets" as const, label: "الفائض", icon: "coins" as const },
@@ -420,13 +421,16 @@ export function PlanHome({
   const closed = isClosed(plan, monthKey);
   const keys = planMonthKeys(plan);
   const lastKnown = keys[keys.length - 1];
-  const pool = t.income.actual + Math.max(0, t.prevCarry) + t.fromPockets;
+  // الراتب إذا ما وصل بعد نحسب على المتوقع ونكتب ذلك، عشان ما يطلع عجز وهمي أول الشهر
+  const expecting = !closed && t.income.actual <= 0 && t.income.planned > 0;
+  const left = expecting ? Math.round((t.remaining + t.income.planned) * 100) / 100 : t.remaining;
+  const pool = (expecting ? t.income.planned : t.income.actual) + Math.max(0, t.prevCarry) + t.fromPockets;
   const spentPct = pool > 0 ? Math.min(100, (t.spent / pool) * 100) : 0;
   const md = monthDays(monthKey);
   // الشهر المقفل لا قادم فيه، فتظهر حصيلته
   const tiles: Tile[] = closed
     ? [{ label: "الدخل", value: formatAmount(t.income.actual, cur) }, { label: "المصروف", value: formatAmount(t.spent, cur) }, { label: "إلى الخزينة", value: formatAmount(t.toPockets, cur) }]
-    : [{ label: AHEAD_TILES[0], value: formatAmount(incomeBase(t), cur) }, { label: AHEAD_TILES[1], value: formatAmount(t.fixed.planned, cur) }, { label: AHEAD_TILES[2], value: formatAmount(t.variable.actual, cur), tone: t.variable.planned > 0 && t.variable.actual > t.variable.planned ? "over" : undefined }];
+    : [{ label: expecting ? "الدخل المتوقع" : AHEAD_TILES[0], value: formatAmount(incomeBase(t), cur) }, { label: AHEAD_TILES[1], value: formatAmount(t.spent, cur) }, { label: AHEAD_TILES[2], value: formatAmount(t.toPockets, cur) }];
 
   // تنبيه: أحد أفراد البيت أقفل شهراً بعد آخر زيارة لي
   const news = plan.activity.find((a) => a.action === "close" && a.actorId !== profile.id && a.at > seen);
@@ -449,9 +453,9 @@ export function PlanHome({
             <svg aria-hidden width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" className="shrink-0"><path d="m6 9 6 6 6-6" /></svg>
           </button>
         }
-        label={store.mode === "cloud" && !fresh ? (stale ? "المتبقي · آخر نسخة محفوظة" : "المتبقي · جارٍ التحديث") : closed ? "أُقفل والمتبقي توزّع" : t.remaining < 0 ? "عجز الشهر" : "المتبقي من دخل الشهر"}
-        value={money(t.remaining)}
-        over={t.remaining < 0}
+        label={store.mode === "cloud" && !fresh ? (stale ? "المتبقي · آخر نسخة محفوظة" : "المتبقي · جارٍ التحديث") : closed ? "أُقفل والمتبقي توزّع" : left < 0 ? "صرفت أكثر من دخلك بـ" : expecting ? "الباقي لو وصل الراتب المتوقع" : "الباقي من دخل الشهر"}
+        value={money(Math.abs(left))}
+        over={left < 0}
         pct={spentPct}
         days={md.days}
         today={md.today}
@@ -465,8 +469,8 @@ export function PlanHome({
           </>
         }
       />
-      {/* الأرقام الرئيسية: الدخل والمصروف، واتجاه التغير عن الشهر الماضي إذا له بيانات */}
-      <MonthTrend now={t} prev={monthTotals(plan, addMonths(monthKey, -1))} money={money} />
+      {/* سطر الحساب: الدخل ناقص المصروف والادخار = الباقي، واتجاه المصروف عن الشهر الماضي */}
+      <MonthMath now={t} prev={monthTotals(plan, addMonths(monthKey, -1))} left={left} expecting={expecting} money={money} />
       {news && (
         <Card className="flex items-center gap-3 border-saffron-500/40 p-3">
           <IconChip name="moon" size={18} className="sm" />
@@ -598,24 +602,30 @@ function HouseDanger({ household, isOwner, onReset, onDelete }: { household: Hou
 }
 
 /** الدخل والمصروف لهذا الشهر، ونسبة التغير عن الشهر الماضي. النص يشرح الاتجاه ولا يعتمد على اللون وحده */
-function MonthTrend({ now, prev, money }: { now: ReturnType<typeof monthTotals>; prev: ReturnType<typeof monthTotals>; money: (n: number) => string }) {
-  const change = (a: number, b: number) => (b > 0.004 ? Math.round(((a - b) / b) * 100) : null);
-  const rows: { label: string; value: number; delta: number | null; upIsBad: boolean; note?: string }[] = [
-    { label: "صرفت هذا الشهر", value: now.spent, delta: change(now.spent, prev.spent), upIsBad: true },
-  ];
+/** سطر الحساب تحت الرأس: من وين جا الرقم الكبير، بالجمع والطرح، ومقارنة المصروف بالشهر الماضي */
+function MonthMath({ now, prev, left, expecting, money }: { now: ReturnType<typeof monthTotals>; prev: ReturnType<typeof monthTotals>; left: number; expecting: boolean; money: (n: number) => string }) {
+  const income = expecting ? now.income.planned : now.income.actual;
+  const parts = ([
+    { sign: "−", label: "صرفت", value: now.spent },
+    { sign: "−", label: "ادخرت", value: now.toPockets },
+    { sign: "+", label: "من الشهر الماضي", value: now.carryIn },
+    { sign: "+", label: "من الخزينة", value: now.fromPockets },
+    { sign: "−", label: "للشهر الجاي", value: now.carryOut },
+    { sign: "−", label: "للمصاريف المشتركة", value: now.toEvents },
+  ] as { sign: "+" | "−"; label: string; value: number }[]).filter((p) => p.value > 0.004 || p.label === "صرفت");
+  const delta = prev.spent > 0.004 ? Math.round(((now.spent - prev.spent) / prev.spent) * 100) : null;
   return (
-    <dl className="month-trend">
-      {rows.map((r) => (
-        <div key={r.label}>
-          <dt>{r.label}{r.note && <small> · {r.note}</small>}</dt>
-          <dd className="num">{money(r.value)}</dd>
-          {r.delta != null && r.delta !== 0 && (
-            <dd className="trend" data-bad={(r.delta > 0) === r.upIsBad || undefined}>
-              <span aria-hidden>{r.delta > 0 ? "▲" : "▼"}</span> <span className="num">{Math.abs(r.delta)}٪</span> <span>{r.delta > 0 ? "أعلى من الشهر الماضي" : "أقل من الشهر الماضي"}</span>
-            </dd>
-          )}
-        </div>
-      ))}
-    </dl>
+    <div className="month-math">
+      <p>
+        <span>{expecting ? "الدخل المتوقع" : "الدخل"} <b className="num">{money(income)}</b></span>
+        {parts.map((p) => <span key={p.label}> {p.sign} {p.label} <b className="num">{money(p.value)}</b></span>)}
+        <span> = {left < 0 ? "عجز" : "باقي"} <b className={cx("num", left < 0 && "text-over-600")}>{money(Math.abs(left))}</b></span>
+      </p>
+      {delta != null && delta !== 0 && (
+        <p className="trend" data-bad={delta > 0 || undefined}>
+          <span aria-hidden>{delta > 0 ? "▲" : "▼"}</span> <span>صرفك</span> <span className="num">{Math.abs(delta)}٪</span> <span>{delta > 0 ? "أعلى من الشهر الماضي" : "أقل من الشهر الماضي"}</span>
+        </p>
+      )}
+    </div>
   );
 }

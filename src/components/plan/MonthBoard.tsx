@@ -39,8 +39,8 @@ import { dateLocale } from "@/lib/i18n";
 
 const KIND_HINTS: Record<LineKind, string> = {
   income: "رواتب وأي دخل متوقع هذا الشهر",
-  fixed: "تتكرر كل شهر بنفس المبلغ، مثل الإيجار والأقساط",
-  variable: "بقالة وبنزين ومطاعم وأي مصروف تضيفه. الماء في كل مربع هو الباقي من سقفه",
+  fixed: "نفس المبلغ كل شهر، وتنتقل للشهر الجاي لحالها",
+  variable: "يتغير مبلغها كل شهر. لكل واحد سقف، والماء الباقي منه",
 };
 const KIND_ART: Record<LineKind, string> = { income: "🌊", fixed: "⚓", variable: "🐚" };
 
@@ -118,7 +118,11 @@ export function MonthBoard({ ctx, lastKnown, choosing, setChoosing, closing, set
       alive = false;
     };
   }, [monthlyEvents, key, ctx.storage, ctx.profile.id]);
-  const qattaToAdd = qatta.filter((q) => !lines.some((l) => l.seriesId === q.eventId));
+  // حصص المشتركة تُقترح للشهر الحالي والجاي بس، ونقدر نتجاهلها على هذا الجهاز
+  const [skipped, setSkipped] = useState<string[]>(() => { try { return JSON.parse(window.localStorage.getItem("hisba-share-skip") ?? "[]"); } catch { return []; } });
+  const skip = (id: string) => { const next = [...skipped, id]; setSkipped(next); try { window.localStorage.setItem("hisba-share-skip", JSON.stringify(next.slice(-60))); } catch { /* */ } };
+  const thisMonth = String(now.getFullYear()) + "-" + String(now.getMonth() + 1).padStart(2, "0");
+  const qattaToAdd = key < thisMonth ? [] : qatta.filter((q) => !lines.some((l) => l.seriesId === q.eventId) && !skipped.includes(`${q.eventId}:${key}`));
 
   // مبلغ اللوحة: المصروف المتغير صُرف فعلًا، والثابت والدخل مبلغهما المخطط
   const addLine = (kind: LineKind, amount: number | null = null, title = "") => {
@@ -171,6 +175,8 @@ export function MonthBoard({ ctx, lastKnown, choosing, setChoosing, closing, set
               <p className="min-w-0 text-sm">
                 حصتك في «{q.name}» هذا الشهر <b className="num">{money(q.amount)}</b>
               </p>
+              <span className="flex shrink-0 items-center gap-1">
+              <button type="button" onClick={() => skip(`${q.eventId}:${key}`)} className="press min-h-11 px-2 text-xs text-ink-500">تجاهل</button>
               <Button
                 size="sm"
                 variant="secondary"
@@ -183,6 +189,7 @@ export function MonthBoard({ ctx, lastKnown, choosing, setChoosing, closing, set
               >
                 أضفها
               </Button>
+              </span>
             </div>
           ))}
         </Card>
@@ -350,7 +357,8 @@ function KindCard({
 }) {
   const { money } = ctx;
   const [chosen, setPicked] = useState<string | null>(null);
-  const picked = lines.some((l) => l.id === chosen) ? chosen : lines[0]?.id;
+  // ولا كرة مفتوحة في البداية: الضغط يفتح تفاصيلها تحتها، والضغط مرة ثانية يسكّرها
+  const picked = lines.some((l) => l.id === chosen) ? chosen : null;
   if (lines.length === 0 && !hidden && !canAdd) return null;
   const planned = lines.reduce((a, l) => a + l.planned, 0) + (hidden?.planned ?? 0);
   const actual = lines.reduce((a, l) => a + (l.actual ?? 0), 0) + (hidden?.actual ?? 0);
@@ -358,18 +366,19 @@ function KindCard({
   const over = kind !== "income" && actual > planned && planned > 0;
   return (
     <Card className="overflow-hidden">
-      <div className="flex items-center justify-between gap-3 px-4 pt-4">
-        <div className="flex items-center gap-2.5">
-          <IconChip e={KIND_ART[kind]} size={18} className="sm" />
-          <div>
+      <div className="flex items-start justify-between gap-3 px-4 pt-4">
+        <div className="flex min-w-0 flex-1 items-start gap-2.5">
+          <IconChip e={KIND_ART[kind]} size={18} className="sm shrink-0" />
+          <div className="min-w-0">
             <h3 className="font-display text-lg font-bold leading-tight text-teal-900">{LINE_KIND_LABELS[kind]}</h3>
             <p className="text-xs text-ink-500">{KIND_HINTS[kind]}</p>
           </div>
         </div>
-        <div className="text-left">
+        <div className="shrink-0 whitespace-nowrap text-left">
+          <p className="text-2xs text-ink-500">{kind === "income" ? "وصل" : kind === "fixed" ? "دفعت" : "صرفت"}</p>
           <p className={cx("num text-base font-bold", over ? "text-over-600" : "text-ink-900")}>{money(actual)}</p>
           <p className="text-xs text-ink-500">
-            من <span className="num">{money(planned)}</span>
+            {kind === "variable" ? "من سقف" : kind === "income" ? "من المتوقع" : "من"} <span className="num">{money(planned)}</span>
           </p>
         </div>
       </div>
@@ -377,7 +386,7 @@ function KindCard({
         <ul className="envelopes is-globes">
           {lines.map((l, i) => (
             <Fragment key={l.id}>
-              <Envelope line={l} at={i} open={l.id === picked} money={money} amount={(v) => formatAmount(v, ctx.cur)} onPick={() => setPicked(l.id)} />
+              <Envelope line={l} at={i} open={l.id === picked} money={money} amount={(v) => formatAmount(v, ctx.cur)} onPick={() => setPicked(l.id === picked ? null : l.id)} />
               {l.id === picked && <EnvelopeLine line={l} who={family ? ctx.nameOf(l.ownerId) : null} money={money} editable={canEditLine(l)} onOpen={() => onOpen(l)} onPay={() => onPay(l)} onDelete={() => onDelete(l)} />}
             </Fragment>
           ))}
@@ -425,7 +434,7 @@ function KindCard({
       </ul>
       {canAdd && (
         <button type="button" onClick={onAdd} className="press w-full border-t border-teal-900/[0.06] py-3 text-sm font-semibold text-teal-700 hover:bg-teal-50/60">
-          + إضافة {kind === "income" ? "دخل" : kind === "fixed" ? "مصروف ثابت" : "مصروف متغير"}
+          + إضافة {kind === "income" ? "دخل" : kind === "fixed" ? "مصروف ثابت" : "لمصاريف الشهر"}
         </button>
       )}
     </Card>
