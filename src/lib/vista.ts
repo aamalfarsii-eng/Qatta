@@ -1,9 +1,15 @@
 // ما يقوله مشهد القسم: كم نورًا يبقى مضاء، وأي مرحلة من المبنى تظهر. الرسم في components/visual/Vista
 
-import type { EventType } from "../types/budget.ts";
+import type { EventBundle, EventType } from "../types/budget.ts";
+import { computeTransfers } from "./accounting.ts";
 
-/** مبنى المشروع: من الأساسات إلى مبنى مضيء، والمكتمل وحده يظهر بلا رافعة */
-export const buildStage = (progress: number) => (progress >= 100 ? 6 : progress <= 0 ? 0 : Math.min(5, 1 + Math.floor(progress / 20)));
+/** أدوار مبنى المشروع المكتملة، والدور الجاري يطلع بقدر الباقي من النسبة */
+export const STOREYS = 6;
+export const storeys = (progress: number) => {
+  const at = (Math.max(0, Math.min(100, progress)) * STOREYS) / 100;
+  const built = Math.floor(at + 1e-6);
+  return { built, part: Math.max(0, at - built) };
+};
 
 /** مشهد كل نوع: المصروف المشترك بيت بغرف، والمشروع القائم محل مفتوح، والباقي باسم نوعه */
 export type VistaKind = "trip" | "party" | "birthday" | "occasion" | "month" | "flat" | "shop" | "build";
@@ -15,3 +21,10 @@ export const shopLights = (income: number, expenses: number) =>
 
 /** كم نورً يبقى مضاء: ما دام فيه باقٍ يبقى واحد على الأقل */
 export const lampsLeft = (left: number, total: number) => (left <= 0 ? 0 : Math.max(1, Math.round(Math.min(1, left) * total)));
+
+/** أهل البيت المشترك: من عليه تحويل ينطفئ شباكه */
+export function residents(bundle: EventBundle): { name: string; clear: boolean }[] {
+  if (bundle.event.type !== "monthly") return [];
+  const owes = new Set(computeTransfers(bundle).map((t) => t.fromParticipantId));
+  return bundle.participants.filter((p) => !p.removedAt).map((p) => ({ name: p.displayName, clear: !owes.has(p.id) }));
+}

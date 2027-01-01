@@ -1,26 +1,15 @@
-import { buildStage, lampsLeft, type VistaKind } from "@/lib/vista";
+import { lampsLeft, type VistaKind } from "@/lib/vista";
 import { cx } from "../ui";
+import { Globe } from "./Globe";
+import { House, Shop, Site, type Resident } from "./Pieces";
 
 /** موضع كل نور في الصورة (٪ من عرضها وارتفاعها)، من آخر ما ينطفئ إلى أوله */
-const LAMPS: Record<Exclude<VistaKind, "build" | "trip">, { r: number; at: [number, number][] }> = {
+const LAMPS: Record<Exclude<VistaKind, "trip" | "flat" | "shop" | "build">, { r: number; at: [number, number][] }> = {
   month: { r: 13, at: [[0.9, 43.0], [6.7, 42.9], [12.6, 31.3], [12.6, 40.3], [17.3, 31.3], [17.3, 40.2], [23.7, 45.9], [26.3, 36.7], [33.0, 45.7], [38.9, 47.6], [44.1, 47.5], [51.8, 50.3], [56.5, 50.1]] },
   party: { r: 12, at: [[0.7, 25.0], [2.5, 28.2], [6.3, 27.6], [9.3, 31.3], [11.8, 29.7], [16.0, 33.6], [17.2, 31.1], [22.6, 35.2], [22.7, 32.0], [28.0, 32.3], [29.2, 35.9], [33.4, 32.1], [35.7, 36.0], [38.6, 31.4], [42.1, 35.3], [43.8, 30.1], [48.4, 33.8], [49.0, 28.3]] },
   birthday: { r: 6, at: [[13.5, 20.8], [13.7, 21.0], [15.9, 20.6], [16.8, 21.0], [19.8, 20.5], [21.2, 21.0], [23.5, 20.6], [24.5, 20.9], [25.4, 20.7]] },
   occasion: { r: 13, at: [[-0.6, 46.7], [4.7, 46.7], [9.9, 46.7], [15.2, 46.7], [20.5, 46.7], [25.7, 46.7], [31.1, 46.8], [36.2, 60.6], [36.3, 46.8], [56.3, 57.2]] },
-  flat: { r: 14, at: [[10.3, 48.4], [23.8, 48.0], [36.8, 47.6], [10.3, 33.9], [23.8, 33.8], [36.8, 33.7]] },
-  shop: { r: 13, at: [[34.1, 16.3], [34.3, 53.3], [25.4, 53.1], [25.1, 16.4], [42.7, 53.3], [42.9, 16.4], [16.7, 53.0], [16.3, 16.6], [49.7, 52.9], [50.7, 17.0], [8.1, 52.9], [7.7, 16.8], [54.0, 52.2], [55.4, 18.0]] },
 };
-
-/** مناطيد السفر فوق العلا، من آخر ما ينطفئ إلى أوله: الموضع والعرض ٪ من المشهد، والنقشة */
-const BALLOONS: { x: number; y: number; w: number; art: number }[] = [
-  { x: 18, y: 18, w: 25, art: 0 }, { x: 40, y: 29, w: 14, art: 1 }, { x: 53, y: 34, w: 9, art: 2 }, { x: 4, y: 38, w: 11, art: 3 }, { x: 33, y: 9, w: 8.5, art: 2 },
-  { x: 62.5, y: 27, w: 6, art: 0 }, { x: 64.5, y: 42, w: 4.6, art: 1 }, { x: 47, y: 44, w: 4, art: 3 }, { x: 72, y: 47, w: 3.4, art: 2 },
-];
-
-/** صورة مرسومة مرتين، بضوء الفجر وبضوء القمر: المتصفح ينزّل صورة المظهر المختار فقط */
-const Skin = ({ name, lit, mask }: { name: (look: "dawn" | "night") => string; lit?: boolean; mask?: string }) => (
-  <i className={cx("vista-img vista-skin", lit && "vista-lit")} style={{ "--day": `url(/scenes/${name("dawn")}.webp)`, "--night": `url(/scenes/${name("night")}.webp)`, maskImage: mask, WebkitMaskImage: mask } as React.CSSProperties} />
-);
 
 /** قمر الشهر: يطلع من الأفق أول الشهر ويبلغ أعلاه آخره */
 const path = (t: number) => ({ x: 61 - 30.5 * t ** 0.9, y: 48 - 29.5 * Math.sin((t * Math.PI) / 2) });
@@ -29,44 +18,29 @@ const path = (t: number) => ({ x: 61 - 30.5 * t ** 0.9, y: 48 - 29.5 * Math.sin(
  * مشهد القسم بعرض الشاشة. الصور مرسومة بإضاءة حقيقية مرتين: مطفأة ومضاءة،
  * وتظهر المضاءة حول الأنوار الباقية فقط، فينطفئ نور كلما صُرف جزء من الميزانية.
  */
-export function Vista({ kind, left = 1, progress = 0, days, today = 0 }: {
+export function Vista({ kind, left = 1, progress = 0, people = [], days, today = 0 }: {
   kind: VistaKind;
   /** الباقي من الميزانية 0..1 */
   left?: number;
   /** نسبة إنجاز المشروع */
   progress?: number;
+  /** المصاريف المشتركة: أهل البيت ومن صفّى منهم */
+  people?: Resident[];
   days?: number;
   today?: number;
 }) {
-  if (kind === "build") {
-    const s = buildStage(progress);
-    return <Frame kind={kind}><img key={s} src={`/scenes/build${s}.webp`} alt="" decoding="async" className="vista-img" /></Frame>;
-  }
-  if (kind === "trip") {
-    const up = lampsLeft(left, BALLOONS.length);
-    return (
-      <Frame kind={kind}>
-        <i className="vista-night" />
-        <Skin name={(look) => `trip-${look}`} />
-        {BALLOONS.map(({ x, y, w, art }, i) => (
-          <i key={i} className="vista-balloon" data-lit={i < up || undefined} style={{ left: `${x}%`, top: `${y}%`, width: `${w}%`, animationDelay: `${i * -2.3}s`, animationDuration: `${7 + (i % 4) * 1.6}s` }}>
-            <img src={`/scenes/balloon${art}-${i < up ? "on" : "off"}.webp`} alt="" decoding="async" />
-          </i>
-        ))}
-      </Frame>
-    );
-  }
+  // رسومات مخصوصة لحسبة: قطعة واحدة واقفة على أرض المشهد، تتغير مع الأرقام
+  if (kind === "trip" || kind === "flat" || kind === "shop" || kind === "build") return (
+    <div aria-hidden className={cx("vista has-piece", `is-${kind}`)}>
+      <div className="piece">
+        {kind === "trip" ? <Globe left={Math.max(0, Math.min(1, left))} /> : kind === "flat" ? <House people={people} /> : kind === "shop" ? <Shop left={left} /> : <Site progress={progress} />}
+      </div>
+    </div>
+  );
   const { r, at } = LAMPS[kind];
   const on = at.slice(0, lampsLeft(left, at.length));
   // الصورة المقصوصة 1050×842، فنصف القطر الرأسي أكبر بالنسبة
   const mask = on.map(([x, y]) => `radial-gradient(ellipse ${r}% ${(r * 1050) / 842}% at ${x}% ${y}%, #000 30%, transparent)`).join(",");
-  if (kind === "shop") return (
-    <Frame kind={kind}>
-      <i className="vista-night" />
-      <Skin name={(look) => `shop-${look}-off`} />
-      {on.length > 0 && <Skin name={(look) => `shop-${look}-on`} lit mask={on.length < at.length ? mask : undefined} />}
-    </Frame>
-  );
   const moon = days ? path(Math.min(1, today / days)) : null;
   return (
     <Frame kind={kind}>

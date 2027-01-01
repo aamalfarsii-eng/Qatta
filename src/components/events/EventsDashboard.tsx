@@ -46,7 +46,7 @@ import { SmsCode } from "../auth/SmsCode";
 import { smsLoginEnabled } from "@/lib/smsFlag";
 import { alertsByEvent, contractWarranties, dashboardAlerts, WARRANTY_WINDOW_DAYS, type Alert, type ContractWarranty } from "@/lib/alerts";
 import { Vista } from "../visual/Vista";
-import { shopLights, vistaOf } from "@/lib/vista";
+import { residents, shopLights, vistaOf } from "@/lib/vista";
 import { afterBack } from "@/lib/backStack";
 import { useBackStep } from "@/lib/useBackStep";
 import { isFresh } from "@/lib/eventsCache";
@@ -660,7 +660,7 @@ function EventScene({ e, face, details, today, onOpen, onStep }: { e: EventSumma
       of={e.id} name={e.name} icon={<Glyph e={EVENT_TYPE_ICONS[e.type]} size={17} />}
       note={project ? null : e.type === "monthly" ? "آخر شهر" : (dateRange(e.startDate, e.endDate, today) ?? EVENT_TYPE_LABELS[e.type])}
       label={label} value={value} over={over}
-      vista={<Vista kind={vistaOf(e.type, !!run)} progress={st?.progress ?? 0} left={run ? shopLights(run.income, run.expenses) : over ? 0 : 1 - pct / 100} />}
+      vista={<Vista kind={vistaOf(e.type, !!run)} people={mine ? residents(mine) : Array.from({ length: e.participantCount }, () => ({ name: "", clear: true }))} progress={st?.progress ?? 0} left={run ? shopLights(run.income, run.expenses) : over ? 0 : 1 - pct / 100} />}
       foot={!project && e.plannedTotal > 0 && <p className="mt-0.5 text-xs text-white/75">{caption}</p>}
       onOpen={onOpen} onPrev={onStep && (() => onStep(-1))} onNext={onStep && (() => onStep(1))}
       progress={project && !run ? st?.progress : undefined} stages={stages}
