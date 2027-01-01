@@ -45,7 +45,8 @@ export function AddChooser({
   /** النص من الحافظة إن سمح الجهاز بقراءتها */
   onPaste: (text: string) => void;
   /** وين ينضاف المصروف: يظهر قبل الحفظ ويقدر يغيّره */
-  destinations?: { id: string; label: string; kind: string }[];
+  /** group: عنوان مجموعة في القائمة (مثل «في هذه الصفحة»)؛ المجموعات تظهر بترتيب أول ظهور */
+  destinations?: { id: string; label: string; kind: string; group?: string }[];
   destination?: string;
   onDestination?: (id: string) => void;
   /** اختصارات إضافية تحت الزر، مثل «مبلغ مسترجع» و«تسجيل تسوية» في الرحلة */
@@ -73,7 +74,13 @@ export function AddChooser({
               <b className="min-w-0 flex-1 truncate text-sm text-ink-900" translate="no">{destinations[0].label}</b>
             ) : (
               <select aria-label="وجهة المصروف" value={destination} onChange={(e) => onDestination(e.target.value)} className="min-w-0 flex-1 truncate bg-transparent text-sm font-bold text-ink-900">
-                {destinations.map((d) => <option key={d.id} value={d.id}>{d.label} · {t(d.kind)}</option>)}
+                {destinations.some((d) => d.group)
+                  ? [...new Set(destinations.map((d) => d.group ?? ""))].map((g) => (
+                      <optgroup key={g} label={t(g)}>
+                        {destinations.filter((d) => (d.group ?? "") === g).map((d) => <option key={d.id} value={d.id}>{d.label} · {t(d.kind)}</option>)}
+                      </optgroup>
+                    ))
+                  : destinations.map((d) => <option key={d.id} value={d.id}>{d.label} · {t(d.kind)}</option>)}
               </select>
             )}
           </label>
