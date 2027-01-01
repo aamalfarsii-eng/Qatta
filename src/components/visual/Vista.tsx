@@ -1,22 +1,11 @@
-import { lampsLeft, type VistaKind } from "@/lib/vista";
+import type { VistaKind } from "@/lib/vista";
 import { cx } from "../ui";
-import { House, Shop, Site, Trip, type Resident } from "./Pieces";
+import { Birthday, Home, House, Occasion, Party, Shop, Site, Trip, type Resident } from "./Pieces";
 
-/** موضع كل نور في الصورة (٪ من عرضها وارتفاعها)، من آخر ما ينطفئ إلى أوله */
-const LAMPS: Record<Exclude<VistaKind, "trip" | "flat" | "shop" | "build">, { r: number; at: [number, number][] }> = {
-  month: { r: 13, at: [[0.9, 43.0], [6.7, 42.9], [12.6, 31.3], [12.6, 40.3], [17.3, 31.3], [17.3, 40.2], [23.7, 45.9], [26.3, 36.7], [33.0, 45.7], [38.9, 47.6], [44.1, 47.5], [51.8, 50.3], [56.5, 50.1]] },
-  party: { r: 12, at: [[0.7, 25.0], [2.5, 28.2], [6.3, 27.6], [9.3, 31.3], [11.8, 29.7], [16.0, 33.6], [17.2, 31.1], [22.6, 35.2], [22.7, 32.0], [28.0, 32.3], [29.2, 35.9], [33.4, 32.1], [35.7, 36.0], [38.6, 31.4], [42.1, 35.3], [43.8, 30.1], [48.4, 33.8], [49.0, 28.3]] },
-  birthday: { r: 6, at: [[13.5, 20.8], [13.7, 21.0], [15.9, 20.6], [16.8, 21.0], [19.8, 20.5], [21.2, 21.0], [23.5, 20.6], [24.5, 20.9], [25.4, 20.7]] },
-  occasion: { r: 13, at: [[-0.6, 46.7], [4.7, 46.7], [9.9, 46.7], [15.2, 46.7], [20.5, 46.7], [25.7, 46.7], [31.1, 46.8], [36.2, 60.6], [36.3, 46.8], [56.3, 57.2]] },
-};
+/** قمر الشهر: يطلع فوق البيت أول الشهر ويعلى مع أيامه */
+const path = (t: number) => ({ x: 57 - 21 * t, y: 34 - 19 * Math.sin((t * Math.PI) / 2) });
 
-/** قمر الشهر: يطلع من الأفق أول الشهر ويبلغ أعلاه آخره */
-const path = (t: number) => ({ x: 61 - 30.5 * t ** 0.9, y: 48 - 29.5 * Math.sin((t * Math.PI) / 2) });
-
-/**
- * مشهد القسم بعرض الشاشة. الصور مرسومة بإضاءة حقيقية مرتين: مطفأة ومضاءة،
- * وتظهر المضاءة حول الأنوار الباقية فقط، فينطفئ نور كلما صُرف جزء من الميزانية.
- */
+/** مشهد القسم كامل بعرض الشاشة: مرسوم ثلاثي الأبعاد لحسبة، أنواره وأدواره من أرقام العنصر نفسه */
 export function Vista({ kind, left = 1, progress = 0, people = [], days, today = 0 }: {
   kind: VistaKind;
   /** الباقي من الميزانية 0..1 */
@@ -28,34 +17,23 @@ export function Vista({ kind, left = 1, progress = 0, people = [], days, today =
   days?: number;
   today?: number;
 }) {
-  // مجسمات مخصوصة لحسبة: قطعة واحدة واقفة على أرض لامعة، تتغير مع الأرقام
-  if (kind === "trip" || kind === "flat" || kind === "shop" || kind === "build") return (
-    <Frame kind={kind}>
-      {kind === "trip" ? <Trip left={left} /> : kind === "flat" ? <House people={people} /> : kind === "shop" ? <Shop left={left} /> : <Site progress={progress} />}
-    </Frame>
-  );
-  const { r, at } = LAMPS[kind];
-  const on = at.slice(0, lampsLeft(left, at.length));
-  // الصورة المقصوصة 1050×842، فنصف القطر الرأسي أكبر بالنسبة
-  const mask = on.map(([x, y]) => `radial-gradient(ellipse ${r}% ${(r * 1050) / 842}% at ${x}% ${y}%, #000 30%, transparent)`).join(",");
   const moon = days ? path(Math.min(1, today / days)) : null;
   return (
-    <Frame kind={kind}>
-      {moon && days && (
-        <div className="vista-sky">
-          {Array.from({ length: days }, (_, i) => { const p = path((i + 1) / days); return <i key={i} data-past={i + 1 <= today || undefined} style={{ left: `${p.x}%`, top: `${p.y}%` }} />; })}
-          {today > 0 && <img src="/scenes/moon.webp" alt="" className="vista-moon" style={{ left: `${moon.x}%`, top: `${moon.y}%` }} />}
-        </div>
-      )}
-      <img src={`/scenes/${kind}-off.webp`} alt="" decoding="async" className="vista-img" />
-      {on.length > 0 && <img src={`/scenes/${kind}-on.webp`} alt="" decoding="async" className="vista-img vista-lit" style={{ maskImage: mask, WebkitMaskImage: mask }} />}
-    </Frame>
+    <div aria-hidden className={cx("vista", `is-${kind}`)}>
+      <div className="vista-art">
+        {kind === "trip" ? <Trip left={left} /> : kind === "flat" ? <House people={people} /> : kind === "build" ? <Site progress={progress} />
+          : kind === "shop" ? <Shop left={left} /> : kind === "party" ? <Party left={left} /> : kind === "birthday" ? <Birthday left={left} />
+          : kind === "occasion" ? <Occasion left={left} /> : <Home left={left} />}
+        {moon && days && (
+          <div className="vista-sky">
+            {Array.from({ length: days }, (_, i) => { const p = path((i + 1) / days); return <i key={i} data-past={i + 1 <= today || undefined} style={{ left: `${p.x}%`, top: `${p.y}%` }} />; })}
+            {today > 0 && <img src="/scenes/moon.webp" alt="" className="vista-moon" style={{ left: `${moon.x}%`, top: `${moon.y}%` }} />}
+          </div>
+        )}
+      </div>
+    </div>
   );
 }
-
-const Frame = ({ kind, children }: { kind: VistaKind; children: React.ReactNode }) => (
-  <div aria-hidden className={cx("vista", `is-${kind}`)}><div className="vista-art">{children}</div></div>
-);
 
 const MARKS: Record<VistaKind, string> = {
   trip: "M7.5 3h9v3.5h-9zM10.5 3v3.5M6 11.5l1.7-5h8.6l1.7 5M4.5 11.5h15a1 1 0 0 1 1 1v5h-17v-5a1 1 0 0 1 1-1zM5.5 17.5v2.5h2.8v-2.5M15.7 17.5v2.5h2.8v-2.5M6.3 14.5h1.7M16 14.5h1.7M10.5 14.5h3",

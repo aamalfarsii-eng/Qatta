@@ -62,7 +62,7 @@ export const viewport: Viewport = {
   viewportFit: "cover",
   // الكيبورد في أندرويد يصغّر الصفحة نفسها، فالنوافذ والأزرار تبقى فوقه
   interactiveWidget: "resizes-content",
-  themeColor: "#2a1233",
+  themeColor: "#17213d",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

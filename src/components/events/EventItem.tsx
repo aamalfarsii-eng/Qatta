@@ -30,7 +30,7 @@ export interface RowFace {
 }
 
 /** ألوان شرائح الفئات بترتيبها من الأكبر */
-const TONES = ["#38bdf8", "#e5a95c", "#34d399", "#ff7e5f", "#a78bfa", "#f472b6", "#facc15", "#94a3b8"];
+const TONES = ["#38bdf8", "#e5a95c", "#34d399", "#ff7e5f", "#60a5fa", "#f472b6", "#facc15", "#94a3b8"];
 
 /** تفاصيل الحدث الظاهر (فئاته وقطته)، بنسخة لكل تحديث حتى لا نعيد طلبها مع كل قلبة */
 const kept = new Map<string, EventBundle>();
