@@ -96,7 +96,8 @@ type LocalPlans = Record<string, Omit<PlanBundle, "hidden" | "activity"> & { ent
 
 class LocalPlanStore implements PlanStore {
   readonly mode = "local" as const;
-  constructor(private key: string = LOCAL_KEY) {}
+  private key: string;
+  constructor(key: string = LOCAL_KEY) { this.key = key; }
 
   private read(): LocalPlans {
     if (typeof window === "undefined") return {};
