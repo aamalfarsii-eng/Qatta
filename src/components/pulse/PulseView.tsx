@@ -64,7 +64,7 @@ export function usePulse(profile: Profile, events: EventSummary[], today: string
     setHidden(next);
     writeHiddenGroups(next);
   };
-  return { items, due: dueByCurrency(items), urgent: needsAction(items), hidden, toggle };
+  return { items, due: dueByCurrency(items), urgent: needsAction(items), hidden, toggle, house };
 }
 export type Pulse = ReturnType<typeof usePulse>;
 

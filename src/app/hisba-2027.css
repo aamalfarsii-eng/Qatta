@@ -118,3 +118,39 @@ body:has(.nav-context) .pb-nav { padding-bottom: calc(env(safe-area-inset-bottom
 .try-way small { font-size: 0.72rem; color: var(--color-ink-700); }
 .try-way.is-main { background: linear-gradient(135deg, var(--btn-1, #ff7e5f), var(--btn-2, #e85d3f)); color: #210c05; box-shadow: none; }
 .try-way.is-main small { color: rgb(33 12 5 / 0.8); }
+
+/* ===== رفيق حِسبة ===== */
+.buddy-btn { position: relative; display: grid; place-items: center; width: 44px; height: 44px; flex: none; border-radius: 16px; color: #fff; background: rgb(255 255 255 / 0.07); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.12); }
+.buddy-badge { position: absolute; top: 5px; inset-inline-end: 5px; width: 9px; height: 9px; border-radius: 50%; background: var(--gold); box-shadow: 0 0 0 2px rgb(0 0 0 / 0.35); }
+.buddy-btn[data-mood="nudge"] .buddy-badge { background: var(--color-over-600); }
+.buddy-hero { display: grid; place-items: center; width: 72px; height: 72px; flex: none; border-radius: 22px; background: color-mix(in srgb, var(--gold) 12%, transparent); color: var(--color-ink-700); }
+.buddy-action { display: flex; min-height: 52px; align-items: center; gap: 0.55rem; padding: 0 0.75rem; border-radius: 16px; text-align: start; font-size: 0.85rem; font-weight: 600; color: var(--color-ink-900); background: var(--color-sand-100); }
+.buddy { overflow: visible; }
+.buddy :is(.buddy-head, .buddy-eyes, .buddy-spark, .buddy-dots) { transform-box: fill-box; transform-origin: 50% 60%; }
+.buddy .buddy-eyes { transform-origin: 50% 50%; transition: transform 90ms ease-out; }
+.buddy .buddy-eyes.is-blink { transform: scaleY(0.12); }
+.buddy-skin { fill: color-mix(in srgb, var(--color-teal-600) 72%, #fff); stroke: rgb(255 255 255 / 0.5); stroke-width: 1.2; }
+.buddy-lid { fill: var(--color-saffron-500); }
+.buddy circle { transition: cx 160ms ease-out, cy 160ms ease-out; }
+.buddy-head { transition: transform 260ms cubic-bezier(0.3, 1.4, 0.5, 1); }
+.buddy.is-tilt .buddy-head { transform: rotate(-8deg); }
+.buddy-hello .buddy-head { animation: buddy-wave 1s ease-in-out 1; }
+.buddy-success .buddy-head { animation: buddy-hop 700ms cubic-bezier(0.3, 1.4, 0.5, 1) 2; }
+.buddy-success .buddy-spark { animation: buddy-pop 900ms ease-out 1 both; }
+.buddy-attention .buddy-head { animation: buddy-nod 800ms ease-in-out 1; }
+.buddy-nudge .buddy-head { animation: buddy-shake 600ms ease-in-out 1; }
+.buddy-think .buddy-dots { animation: buddy-dots 1.2s ease-in-out infinite; }
+@keyframes buddy-wave { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-10deg); } 60% { transform: rotate(7deg); } }
+@keyframes buddy-hop { 0%, 100% { transform: translateY(0); } 45% { transform: translateY(-5px) scale(1.04); } }
+@keyframes buddy-pop { from { opacity: 0; transform: scale(0.3); } 60% { opacity: 1; transform: scale(1.15); } to { opacity: 1; transform: scale(1); } }
+@keyframes buddy-nod { 0%, 100% { transform: rotate(0); } 30% { transform: rotate(6deg) translateY(1px); } 65% { transform: rotate(-3deg); } }
+@keyframes buddy-shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-2px); } 50% { transform: translateX(2px); } 75% { transform: translateX(-1px); } }
+@keyframes buddy-dots { 0%, 100% { opacity: 0.35; } 50% { opacity: 1; } }
+.buddy.is-still *, .buddy.is-still { animation: none !important; transition: none !important; }
+@media (prefers-reduced-motion: reduce) { .buddy *, .buddy { animation: none !important; transition: none !important; } }
+/* الشاشات الضيقة: الرأس أصغر شوي حتى يتسع الشعار والأزرار */
+@media (max-width: 379px) {
+  .dash .brand-spot { transform: scale(0.74); }
+  .buddy-btn { width: 40px; height: 40px; }
+  .head-pill { min-width: 44px; padding-inline: 0.3rem; }
+}

@@ -61,6 +61,8 @@ import { getLang, langHeaders, t as tr } from "@/lib/i18n";
 import { pushWidget } from "@/lib/widget";
 import { PLAN_ADD_EVENT, requestPlanAdd } from "@/components/plan/planEvents";
 import { PulseView, usePulse, type PulseTarget } from "../pulse/PulseView";
+import { Companion, CompanionSetting, useCompanionPrefs } from "../companion/Companion";
+import { companionMood, movesOf, newlySettled, readMoves, writeMoves } from "@/lib/companion";
 import { InsightsPanel } from "../insights/InsightsPanel";
 import { ALERT_KINDS, readAlertPrefs, writeAlertPrefs, type AlertPrefs } from "@/lib/alertPrefs";
 
@@ -338,6 +340,31 @@ export function EventsDashboard({ openBills,
     else if (to.to === "house") { pickMonthlyTab("house"); goSection("home"); }
     else { setInsightsFromPulse(true); goAccount("insights"); }
   };
+  // رفيق حِسبة: حالته من النبض والتحويلات الحقيقية
+  const [buddyPrefs, setBuddyPrefs] = useCompanionPrefs();
+  const [greeting, setGreeting] = useState(() => typeof window !== "undefined" && !window.sessionStorage.getItem("hisba-hello"));
+  useEffect(() => {
+    if (!greeting) return;
+    const t = setTimeout(() => { setGreeting(false); try { window.sessionStorage.setItem("hisba-hello", "1"); } catch { /* */ } }, 4000);
+    return () => clearTimeout(t);
+  }, [greeting]);
+  const [settled, setSettled] = useState<EventSummary[]>([]);
+  useEffect(() => {
+    if (loading || failed) return;
+    const before = readMoves(profile.id);
+    const done = newlySettled(before, events);
+    writeMoves(profile.id, movesOf(events));
+    if (!done.length) return;
+    setSettled(done);
+    const t = setTimeout(() => setSettled([]), 9000);
+    return () => clearTimeout(t);
+  }, [events, loading, failed, profile.id]);
+  const mood = companionMood({ loading, greeting, celebrate: settled.length > 0, items: pulse.items });
+  const buddyLine = mood === "think" ? "نجمع الأرقام…"
+    : mood === "success" ? <><span>تسوّت</span> «<span translate="no">{settled[0]?.name}</span>». <span>الحسابات صافية.</span></>
+    : mood === "nudge" ? <><span>فيه شي متأخر أو متجاوز يحتاج نظرة.</span> <span>شوفه في النظرة العامة.</span></>
+    : mood === "attention" ? <><span>عندك</span> <span className="num">{pulse.urgent}</span> <span>{pulse.urgent === 1 ? "أمر يحتاج انتباهك." : "أمور تحتاج انتباهك."}</span></>
+    : "كل شي تمام الحين.";
   const liveCount = (kind: NewKind) => events.filter((e) => (e.type === "project" || e.type === "monthly" ? e.type : "event") === kind && !isFinished(e, today)).length;
 
   return (
@@ -349,7 +376,18 @@ export function EventsDashboard({ openBills,
         <div className="safe-top relative">
           <div className="flex h-[70px] items-center justify-between px-4 pt-2">
             <span className="brand-spot"><LightLogo key={account ? "account" : section} /></span>
-            <div className="flex items-center gap-1.5 min-[400px]:gap-2.5">
+            <div className="flex items-center gap-1 min-[380px]:gap-1.5 min-[400px]:gap-2.5">
+              <Companion mood={mood} line={buddyLine} prefs={buddyPrefs} setPrefs={setBuddyPrefs} actions={[
+                { key: "pulse", label: "نبض حِسبة", icon: "grid", run: () => goSection("pulse") },
+                { key: "add", label: "إضافة مصروف", icon: "plus", run: () => {
+                  if (!events.some((e) => !isFinished(e, today) && !e.projectStats?.restricted) && !(mode === "cloud" && !demoMode())) return setCreating("pick");
+                  if (account) goAccount(null);
+                  if (!isPulse && !showList) onSectionChange("pulse");
+                  openQuick();
+                } },
+                { key: "bill", label: "تصوير فاتورة", icon: "camera", run: () => leaveAccount(() => { openBills(); window.scrollTo(0, 0); }) },
+                { key: "insights", label: "التحليل الذكي", icon: "spark", run: () => { setInsightsFromPulse(true); goAccount("insights"); } },
+              ]} />
               <button type="button" onClick={() => leaveAccount(() => { openBills(); window.scrollTo(0, 0); })} className="head-pill press">
                 <Icon name="receipt" size={19} /><span>فواتيري</span>
               </button>
@@ -372,8 +410,12 @@ export function EventsDashboard({ openBills,
         )}
         {!account && scene}
         {!account && isPulse && (
-          <Scene of="pulse" vista={<Vista kind="month" />} icon={<Icon name="user" size={17} />} name={firstName(profile.displayName)}
-            label={tr("اليوم")} value={todayLabel()} />
+          <Scene of="pulse" icon={<Icon name="user" size={17} />} name={firstName(profile.displayName)}
+            // مشهد البيت يوحي بحالة ميزانية الشهر (أنواره من المتبقي) والقمر بأيام الشهر، والضغط عليه يفتح مصروف البيت
+            vista={<Vista kind="month" left={pulse.house && pulse.house.available > 0 ? Math.max(0, Math.min(1, pulse.house.remaining / pulse.house.available)) : 1} days={monthLength()} today={new Date().getDate()} />}
+            label={tr("اليوم")} value={todayLabel()}
+            foot={pulse.house && <p className="mt-0.5 text-xs text-white/80"><span>مصروف البيت</span>: <span className="num">{formatMoney(Math.abs(pulse.house.remaining), pulse.house.currency)}</span> <span>{pulse.house.remaining < 0 ? "عجز" : "باقي"}</span></p>}
+            onOpen={pulse.house ? () => { pickMonthlyTab("house"); goSection("home"); } : undefined} openLabel={pulse.house ? tr("مصروف البيت") : undefined} />
         )}
         {!account && isHome && !shared && <div id={TOP_SLOT.scene} className="scene-slot" />}
         {!account && showList && !loading && !failed && !visibleEvents.length && (
@@ -1233,6 +1275,7 @@ function AccountMenu({ isAdmin, canFeedback, canSms, recovery, onPick, onSignOut
           <IconChip name="palette" size={18} className="sm" />
           <span className="flex-1">المظهر</span>
         </button>
+        <CompanionSetting />
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2.5 text-sm font-semibold">
           <IconChip name="globe" size={18} className="sm" />
           <span className="grow whitespace-nowrap">اللغة</span>
@@ -1423,6 +1466,8 @@ const firstName = (name: string) => {
 /** تاريخ اليوم للرأس: اليوم والشهر بالميلادي وبأرقام لاتينية مثل بقية التطبيق */
 const todayLabel = () =>
   new Intl.DateTimeFormat(getLang() === "en" ? "en-GB" : "ar-u-nu-latn-ca-gregory", { weekday: "long", day: "numeric", month: "long" }).format(new Date());
+/** عدد أيام الشهر الحالي، لقمر مشهد البيت */
+const monthLength = () => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate(); };
 const demoMode = () => typeof window !== "undefined" && window.sessionStorage.getItem("qatta-demo") === "1";
 
 /** إشعارات على هذا الجهاز (Web Push): رسائل المحادثة والإشارات والإعلانات تصل والتطبيق مغلق */
