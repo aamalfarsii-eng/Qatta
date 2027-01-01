@@ -39,7 +39,7 @@ export function CategoryAllocation({ bundle, onChange }: { bundle: EventBundle; 
         <p className="text-sm text-ink-700">ما وزّعت الميزانية على التصنيفات بعد. التوزيع يبيّن لك أي تصنيف قرّب يخلص.</p>
         <div className="mt-3 flex flex-wrap gap-2">
           {unmatched.length > 0 && (
-            <Button size="sm" className="flex-1" onClick={matchItems}>خصّص قدر المخطط في البنود</Button>
+            <Button size="md" className="w-full" onClick={matchItems}>خصّص قدر المخطط في البنود</Button>
           )}
           {bundle.event.type === "trip" && (
             <Button size="sm" variant="secondary" className="flex-1" onClick={autoAllocate} disabled={totals.plannedBase <= 0}>توزيع مقترح</Button>
