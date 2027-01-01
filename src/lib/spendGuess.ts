@@ -1,7 +1,7 @@
 /** كلمات تدل على قسم المصروف، عشان الصرف يروح لقسمه لحاله من زر + */
 const SPEND_HINTS: [RegExp, RegExp][] = [
-  [/مقاضي|بقال|سوبر|ماركت|بنده|التميمي|الدانوب|العثيم|كارفور|لولو|نستو|خضار|لحم|groc|panda|carrefour|lulu|danube|tamimi|othaim/i, /مقاضي|بقال|سوبر|groc/i],
-  [/بنزين|وقود|محطة|ساسكو|الدريس|بترومين|fuel|petrol|gas|sasco|aldrees|petromin/i, /بنزين|وقود|fuel|petrol/i],
+  [/مقاضي|بقال|سوبر|ماركت|هايبر|بنده|بندة|بن داود|المزرعة|نستو|banda|bindawood|nesto|hyper|farm|التميمي|الدانوب|العثيم|كارفور|لولو|نستو|خضار|لحم|groc|panda|carrefour|lulu|danube|tamimi|othaim/i, /مقاضي|بقال|سوبر|groc/i],
+  [/بنزين|وقود|محطة|ساسكو|الدريس|بترومين|نفط|fuel|naft|petrol|gas|sasco|aldrees|petromin/i, /بنزين|وقود|fuel|petrol/i],
   [/مطعم|مطاعم|قهوة|كوفي|كافيه|كافي|ستاربكس|جاهز|هنقر|مرسول|كيتا|عشاء|غداء|فطور|coffee|cafe|starbucks|jahez|hunger|restaurant/i, /مطعم|مطاعم|قهوة|كوفي|أكل|اكل|coffee|food|restaurant/i],
   [/صيدلي|دواء|علاج|مستشفى|عيادة|النهدي|الدواء|pharma|clinic/i, /صيدلي|دواء|علاج|صحة|pharma|health/i],
   [/ملابس|لبس|جزم|حذاء|أزياء|ازياء|cloth|shoe/i, /ملابس|لبس|cloth/i],
