@@ -119,7 +119,7 @@ export function PulseView({ pulse, hasData, today, loading, onGo }: {
           {!sec.urgent && urgent > 0 && <h3 className="px-1 pt-1 text-sm font-bold text-ink-700">{`للعلم · ${sec.count}`}</h3>}
           {sec.groups.map((g) => (
             <div key={g.group} className="space-y-1.5">
-              <p className="px-1 text-xs font-semibold text-ink-500"><span>{t(GROUP_LABELS[g.group])}</span> <span className="num">· {g.items.length}</span></p>
+              <p className="px-1 text-xs font-semibold text-ink-500"><span>{t(GROUP_LABELS[g.group])}</span> <span className="num">({g.items.length})</span></p>
               <ul className="pulse-grid">
                 {g.items.map((i) => (
               <li key={i.key}>

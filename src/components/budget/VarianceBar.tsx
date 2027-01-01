@@ -106,11 +106,11 @@ function SpendStat({ spend, currency }: { spend: Spendable; currency: string }) 
   const over = spend.available < -0.004;
   const rows: { label: string; value: number; sign?: "+" | "−"; hint: string }[] = [
     { label: "الميزانية", value: spend.budget, hint: "المبلغ اللي حطيته للحدث" },
-    ...(spend.reserve > 0 ? [{ label: "الاحتياطي", value: spend.reserve, sign: "+" as const, hint: "زيادة على جنب للطوارئ، ما تدخل في «تقدر تصرف»" }] : []),
-    { label: "المدفوع", value: spend.paid, sign: "−" as const, hint: "كل اللي اندفع فعلاً ودخل في القسمة" },
-    { label: "الباقي بدون صرف", value: spend.unspent, hint: "الميزانية مع الاحتياطي ناقص المدفوع" },
-    ...(spend.unpaidPlanned > 0 ? [{ label: "مخطط ما اندفع", value: spend.unpaidPlanned, sign: "−" as const, hint: "بنود في الخطة فلوسها محجوزة لين تندفع" }] : []),
-    ...(spend.reserve > 0 ? [{ label: "الاحتياطي", value: spend.reserve, sign: "−" as const, hint: "نخليه على جنب" }] : []),
+    { label: "محجوز للبنود", value: spend.reserved, sign: "−", hint: "خطة البنود كلها، أو المدفوع مع المخطط لو صار أكثر منها" },
+  ];
+  const parts: { label: string; value: number; hint: string }[] = [
+    { label: "منه مدفوع", value: spend.paid, hint: "اندفع فعلاً ودخل في القسمة" },
+    ...(spend.unpaidPlanned > 0 ? [{ label: "منه مخطط ما اندفع", value: spend.unpaidPlanned, hint: "فلوسه محجوزة لين يندفع" }] : []),
   ];
   return (
     <>
@@ -133,7 +133,12 @@ function SpendStat({ spend, currency }: { spend: Spendable; currency: string }) 
             ))}
             <li className="flex items-center justify-between gap-3 bg-sand-50 px-3 py-2 font-bold"><span>{over ? "= متجاوز" : "= تقدر تصرف"}</span><span className="num">{m(spend.available)}</span></li>
           </ul>
-          {Math.abs(spend.savings) > 0.004 && <p className="text-xs text-ink-500">{spend.savings > 0 ? `البنود المدفوعة جت أقل من خطتها بـ ${m(spend.savings)}، وهذا داخل في الرقم.` : `البنود المدفوعة جت أكثر من خطتها بـ ${m(-spend.savings)}، وهذا داخل في الرقم.`}</p>}
+          <ul className="space-y-1 text-xs text-ink-700">
+            {parts.map((r) => <li key={r.label} className="flex justify-between gap-3"><span>{r.label} <span className="text-ink-500">· {r.hint}</span></span><span className="num shrink-0">{m(r.value)}</span></li>)}
+            {spend.reserve > 0 && <li className="flex justify-between gap-3"><span>الاحتياطي <span className="text-ink-500">· على جنب للطوارئ، فوق الرقم</span></span><span className="num shrink-0">{m(spend.reserve)}</span></li>}
+            <li className="flex justify-between gap-3"><span>الباقي كله بدون صرف <span className="text-ink-500">· مع الاحتياطي</span></span><span className="num shrink-0">{m(spend.unspent)}</span></li>
+          </ul>
+          {Math.abs(spend.savings) > 0.004 && <p className="text-xs text-ink-500">{spend.savings > 0 ? `البنود المدفوعة جت أقل من خطتها بـ ${m(spend.savings)}. يبقى محجوز لها لين تعدّل خطتها.` : `البنود المدفوعة جت أكثر من خطتها بـ ${m(-spend.savings)}.`}</p>}
         </div>
       </Sheet>
     </>

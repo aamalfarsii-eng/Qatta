@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createEventBundle, createItem } from "../src/lib/factory.ts";
-import { spendable } from "../src/lib/accounting.ts";
+import { plannerRoom, spendable } from "../src/lib/accounting.ts";
 
 test("spendable: رحلة أبها النموذجية", () => {
   const me = { id: "me", phoneNormalized: "", displayName: "أنا", createdAt: "2027-01-01T00:00:00Z" };
@@ -22,7 +22,8 @@ test("spendable: رحلة أبها النموذجية", () => {
   assert.equal(s.unpaidPlanned, 450);
   assert.equal(s.savings, 30);
   assert.equal(s.unspent, 1770);
-  // 6000 + 600 − 600 − 4830 − 450
-  assert.equal(s.available, 720);
-  assert.equal(s.available, s.unspent - s.reserve - s.unpaidPlanned);
+  // نفس «المتاح لبنود جديدة»: 6000 − خطة البنود 5310
+  assert.equal(s.reserved, 5310);
+  assert.equal(s.available, 690);
+  assert.equal(s.available, plannerRoom(b));
 });

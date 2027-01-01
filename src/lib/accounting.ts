@@ -236,7 +236,7 @@ export function computeTotals(bundle: EventBundle): BudgetTotals {
   };
 }
 
-/** «كم أقدر أصرف الحين»: الميزانية مع الاحتياطي ناقص المدفوع، وناقص المخطط اللي ما اندفع، وناقص الاحتياطي نفسه */
+/** «كم أقدر أصرف الحين»: الميزانية ناقص المحجوز للبنود (خطتها كلها، أو المدفوع والمخطط لو زاد عنها). نفس رقم «المتاح لبنود جديدة»، والاحتياطي فوقه ما يدخل */
 export interface Spendable {
   /** الميزانية قبل الاحتياطي */
   budget: number;
@@ -246,9 +246,11 @@ export interface Spendable {
   unpaidPlanned: number;
   /** الفرق بين خطة البنود المدفوعة وما اندفع فيها فعلاً (موجب = وفّرت) */
   savings: number;
+  /** المحجوز للبنود: الأكبر من خطة البنود كلها، ومن المدفوع مع المخطط اللي ما اندفع */
+  reserved: number;
   /** كل الباقي بدون صرف = الميزانية مع الاحتياطي ناقص المدفوع */
   unspent: number;
-  /** الرقم الرئيسي: تقدر تصرفه على شي جديد بدون ما تلمس الاحتياطي أو المخطط */
+  /** الرقم الرئيسي: تقدر تصرفه على شي جديد بدون ما تلمس الاحتياطي أو المحجوز للبنود. سالب = متجاوز */
   available: number;
 }
 export function spendable(bundle: EventBundle): Spendable {
@@ -259,14 +261,16 @@ export function spendable(bundle: EventBundle): Spendable {
   const paidItems = bundle.items.filter((i) => itemActualBase(i, currency) != null);
   const unpaidPlanned = sum(unpaid.map((i) => itemPlannedBase(i, currency)));
   const savings = round2(sum(paidItems.map((i) => itemPlannedBase(i, currency))) - t.actualTotal);
+  const reserved = round2(Math.max(t.itemsPlanned, t.actualTotal + unpaidPlanned));
   return {
     budget: t.plannedBase,
     reserve: t.contingencyAmount,
     paid: t.actualTotal,
     unpaidPlanned,
     savings,
+    reserved,
     unspent: t.remainingBudget,
-    available: round2(t.plannedWithContingency - t.contingencyAmount - t.actualTotal - unpaidPlanned),
+    available: round2(t.plannedBase - reserved),
   };
 }
 
