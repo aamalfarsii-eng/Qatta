@@ -5,7 +5,7 @@ import type { BudgetTotals, EventBundle } from "@/types/budget";
 import { netTotals } from "@/lib/income";
 import { projectProgress } from "@/lib/project";
 import { logMissingScenes } from "@/lib/sceneLog";
-import { residents, shopLights, tripCities, tripPlace, vistaOf } from "@/lib/vista";
+import { residents, shopLights, tripCities, tripHotels, tripPlace, vistaOf } from "@/lib/vista";
 import { Vista } from "./Vista";
 
 /** مشهد العنصر نفسه خلف رأس شاشته الداخلية، بأنوار تتغير مع كل بند يتسجل */
@@ -13,7 +13,7 @@ export function HeadVista({ bundle, totals }: { bundle: EventBundle; totals: Bud
   const running = !!bundle.income;
   const net = running ? netTotals(bundle) : null;
   const plan = totals.plannedWithContingency;
-  const place = tripPlace(tripCities(bundle), bundle.event.name);
+  const place = tripPlace(tripCities(bundle), bundle.event.name, tripHotels(bundle));
   const isTrip = bundle.event.type === "trip";
   const missKey = isTrip ? place.missing.map((m) => m.city).join("|") : "";
   // المدن اللي ما لها رسمة تنسجل عشان نرسم الأكثر طلبًا

@@ -91,7 +91,7 @@ test("المبلغ الأطول يأخذ عرضًا أكبر فيصغر خطه",
 test("tripLand: مشهد السفر حسب الوجهة", async () => {
   const { tripLand } = await import("../src/lib/vista.ts");
   assert.equal(tripLand(["رحلة أبها"]), "mountain");
-  assert.equal(tripLand(["جدة", "رحلة أبها"]), "sea");
+  assert.equal(tripLand(["جدة", "رحلة أبها"]), "mountain");
   assert.equal(tripLand(["", "رحلة العلا"]), "desert");
   assert.equal(tripLand(["Dubai trip"]), "dubai");
   assert.equal(tripLand(["سفرة الشباب"]), "sea");
@@ -110,4 +110,12 @@ test("tripPlace: المدينة ثم دولتها ثم المدينة العام
   assert.deepEqual(tripPlace(["بانكوك"], "رحلة"), { land: "city", missing: [{ city: "بانكوك", country: null }] });
   assert.deepEqual(tripPlace([], "رحلة اليابان"), { land: "japan", missing: [] });
   assert.deepEqual(tripPlace([], "طلعة"), { land: "sea", missing: [] });
+  // غلطة حرف في الاسم، ورمز المطار، وأولوية الفندق ثم الاسم ثم الطيران
+  assert.equal(tripPlace([], "ايطايا").land, "italy");
+  assert.equal(tripPlace(["Montreal-Trudeau (YUL)"], "سويسرا").land, "mountain");
+  assert.equal(tripPlace(["King Khalid Intl (RUH)"], "اختبار").land, "riyadh");
+  assert.equal(tripPlace(["RIYADH"], "سفرة العلا").land, "desert");
+  assert.equal(tripPlace(["روما", "الرياض"], "سفرة العلا", 1).land, "italy");
+  assert.equal(tripPlace([], "مصروف البيت").land, "sea");
+  assert.equal(tripPlace([], "سفرة الشباب").land, "sea");
 });
