@@ -70,4 +70,5 @@ export const EN_2027: Record<string, string> = {
   "كل شي تمام الحين.": "All good right now.",
   "يتحرك": "Animated",
   "بانتظار اعتمادك": "Awaiting your approval",
+  "مصروف البيت هذا الشهر": "Home spending this month",
 };
