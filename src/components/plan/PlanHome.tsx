@@ -12,7 +12,7 @@ import type { Household, HouseholdMember, MoneyLine, MoneyMonth, MoneyTransfer, 
 import type { StorageAdapter } from "@/lib/storage";
 import { expirePlan, markPlanServed, planServedRecently, planWarming, readPlanSnapshot, writePlanSnapshot } from "@/lib/planCache";
 import { getPlanStore, type PlanStore } from "@/lib/planStorage";
-import { incomeBase, isManager, memberFor, monthTotals, planMonthKeys, roleOf, canEdit as canEditRole, isClosed } from "@/lib/plan";
+import { isManager, memberFor, monthTotals, planMonthKeys, roleOf, canEdit as canEditRole, isClosed } from "@/lib/plan";
 import { activityText, addMonths, formatMonth, monthKeyOf } from "@/lib/monthly";
 import { formatAmount, formatMoney } from "@/lib/format";
 import { Badge, Button, Card, EmptyState, Sheet, cx } from "../ui";
@@ -421,16 +421,21 @@ export function PlanHome({
   const closed = isClosed(plan, monthKey);
   const keys = planMonthKeys(plan);
   const lastKnown = keys[keys.length - 1];
-  // الراتب إذا ما وصل بعد نحسب على المتوقع ونكتب ذلك، عشان ما يطلع عجز وهمي أول الشهر
-  const expecting = !closed && t.income.actual <= 0 && t.income.planned > 0;
-  const left = expecting ? Math.round((t.remaining + t.income.planned) * 100) / 100 : t.remaining;
-  const pool = (expecting ? t.income.planned : t.income.actual) + Math.max(0, t.prevCarry) + t.fromPockets;
+  // الشهر المفتوح يُحسب لآخره: دخل متوقع ما وصل (مثل الراتب قبل موعده) يُضاف، والتزام ثابت ما انخصم يُطرح،
+  // وكلاهما مكتوب في سطر الحساب، عشان ما يطلع عجز وهمي أول الشهر ولا باقي منفوخ قبل الفواتير
+  const pendingOf = (kind: "income" | "fixed") => closed ? 0 : Math.round(plan.lines.filter((l) => l.monthKey === monthKey && l.kind === kind && l.actual == null).reduce((a, l) => a + l.planned, 0) * 100) / 100;
+  const incoming = pendingOf("income");
+  const dueFixed = pendingOf("fixed");
+  const expecting = incoming > 0;
+  const projecting = incoming > 0 || dueFixed > 0;
+  const left = Math.round((t.remaining + incoming - dueFixed) * 100) / 100;
+  const pool = t.income.actual + incoming + Math.max(0, t.prevCarry) + t.fromPockets;
   const spentPct = pool > 0 ? Math.min(100, (t.spent / pool) * 100) : 0;
   const md = monthDays(monthKey);
   // الشهر المقفل لا قادم فيه، فتظهر حصيلته
   const tiles: Tile[] = closed
     ? [{ label: "الدخل", value: formatAmount(t.income.actual, cur) }, { label: "المصروف", value: formatAmount(t.spent, cur) }, { label: "إلى الخزينة", value: formatAmount(t.toPockets, cur) }]
-    : [{ label: expecting ? "الدخل المتوقع" : AHEAD_TILES[0], value: formatAmount(incomeBase(t), cur) }, { label: AHEAD_TILES[1], value: formatAmount(t.spent, cur) }, { label: AHEAD_TILES[2], value: formatAmount(t.toPockets, cur) }];
+    : [{ label: expecting ? "الدخل مع المتوقع" : AHEAD_TILES[0], value: formatAmount(t.income.actual + incoming, cur) }, { label: AHEAD_TILES[1], value: formatAmount(t.spent, cur) }, { label: AHEAD_TILES[2], value: formatAmount(t.toPockets, cur) }];
 
   // تنبيه: أحد أفراد البيت أقفل شهراً بعد آخر زيارة لي
   const news = plan.activity.find((a) => a.action === "close" && a.actorId !== profile.id && a.at > seen);
@@ -453,7 +458,7 @@ export function PlanHome({
             <svg aria-hidden width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" className="shrink-0"><path d="m6 9 6 6 6-6" /></svg>
           </button>
         }
-        label={store.mode === "cloud" && !fresh ? (stale ? "المتبقي · آخر نسخة محفوظة" : "المتبقي · جارٍ التحديث") : closed ? "أُقفل والمتبقي توزّع" : left < 0 ? "صرفت أكثر من دخلك بـ" : expecting ? "الباقي لو وصل الراتب المتوقع" : "الباقي من دخل الشهر"}
+        label={store.mode === "cloud" && !fresh ? (stale ? "المتبقي · آخر نسخة محفوظة" : "المتبقي · جارٍ التحديث") : closed ? "أُقفل والمتبقي توزّع" : left < 0 ? (projecting ? "متوقع ينقصك آخر الشهر" : "صرفت أكثر من دخلك بـ") : projecting ? "المتوقع يبقى لك آخر الشهر" : "الباقي من دخل الشهر"}
         value={money(Math.abs(left))}
         over={left < 0}
         pct={spentPct}
@@ -470,7 +475,7 @@ export function PlanHome({
         }
       />
       {/* سطر الحساب: الدخل ناقص المصروف والادخار = الباقي، واتجاه المصروف عن الشهر الماضي */}
-      <MonthMath now={t} prev={monthTotals(plan, addMonths(monthKey, -1))} left={left} expecting={expecting} money={money} />
+      <MonthMath now={t} prev={monthTotals(plan, addMonths(monthKey, -1))} left={left} pending={incoming} due={dueFixed} money={money} />
       {news && (
         <Card className="flex items-center gap-3 border-saffron-500/40 p-3">
           <IconChip name="moon" size={18} className="sm" />
@@ -603,10 +608,11 @@ function HouseDanger({ household, isOwner, onReset, onDelete }: { household: Hou
 
 /** الدخل والمصروف لهذا الشهر، ونسبة التغير عن الشهر الماضي. النص يشرح الاتجاه ولا يعتمد على اللون وحده */
 /** سطر الحساب تحت الرأس: من وين جا الرقم الكبير، بالجمع والطرح، ومقارنة المصروف بالشهر الماضي */
-function MonthMath({ now, prev, left, expecting, money }: { now: ReturnType<typeof monthTotals>; prev: ReturnType<typeof monthTotals>; left: number; expecting: boolean; money: (n: number) => string }) {
-  const income = expecting ? now.income.planned : now.income.actual;
+function MonthMath({ now, prev, left, pending, due, money }: { now: ReturnType<typeof monthTotals>; prev: ReturnType<typeof monthTotals>; left: number; pending: number; due: number; money: (n: number) => string }) {
   const parts = ([
+    { sign: "+", label: "متوقع يوصل", value: pending },
     { sign: "−", label: "صرفت", value: now.spent },
+    { sign: "−", label: "ثابت باقي تدفعه", value: due },
     { sign: "−", label: "ادخرت", value: now.toPockets },
     { sign: "+", label: "من الشهر الماضي", value: now.carryIn },
     { sign: "+", label: "من الخزينة", value: now.fromPockets },
@@ -617,9 +623,9 @@ function MonthMath({ now, prev, left, expecting, money }: { now: ReturnType<type
   return (
     <div className="month-math">
       <p>
-        <span>{expecting ? "الدخل المتوقع" : "الدخل"} <b className="num">{money(income)}</b></span>
+        <span>{pending > 0 ? "وصلك" : "الدخل"} <b className="num">{money(now.income.actual)}</b></span>
         {parts.map((p) => <span key={p.label}> {p.sign} {p.label} <b className="num">{money(p.value)}</b></span>)}
-        <span> = {left < 0 ? "عجز" : "باقي"} <b className={cx("num", left < 0 && "text-over-600")}>{money(Math.abs(left))}</b></span>
+        <span> = {left < 0 ? (pending > 0 || due > 0 ? "متوقع ينقصك" : "عجز") : pending > 0 || due > 0 ? "متوقع يبقى" : "باقي"} <b className={cx("num", left < 0 && "text-over-600")}>{money(Math.abs(left))}</b></span>
       </p>
       {delta != null && delta !== 0 && (
         <p className="trend" data-bad={delta > 0 || undefined}>

@@ -122,4 +122,12 @@ export const EN_2027: Record<string, string> = {
   "ينسجل في {0} لشهر {1} حسب التاريخ": "Logged in {0} for {1} by its date",
   "التاريخ في {0}، وينسجل في {1}": "The date is in {0}; it will be logged in {1}",
   "تعديل البند: الاسم والسقف والحذف": "Edit item: name, cap, delete",
+  "الدخل مع المتوقع": "Income incl. expected",
+  "متوقع يوصل": "expected to arrive",
+  "وصلك": "Received",
+  "متوقع ينقصك آخر الشهر": "Expected shortfall by month end",
+  "المتوقع يبقى لك آخر الشهر": "Expected left by month end",
+  "ثابت باقي تدفعه": "fixed still to pay",
+  "متوقع ينقصك": "expected shortfall",
+  "متوقع يبقى": "expected left",
 };
