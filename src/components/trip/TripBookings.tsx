@@ -26,7 +26,7 @@ const blank = (kind: BookingKind = "hotel"): Booking => ({ id: uuid(), kind, tit
 const kindOf = (k: BookingKind) => BOOKING_KINDS.find((x) => x.id === k)!;
 
 /** الحجوزات والمدن في الرحلة: طيران وفنادق وتذاكر وسيارات، مع مستند الحجز وربطه ببند في الميزانية */
-export function TripBookings({ bundle, readOnly, mode, onChange, confirm, onConfirmOpened }: { bundle: EventBundle; readOnly: boolean; mode: string; onChange: (b: EventBundle) => void; /** بند خطة ضغط صاحبه «حجزته»: يُفتح تأكيده مباشرة */ confirm?: ExpenseItem | null; onConfirmOpened?: () => void }) {
+export function TripBookings({ bundle, readOnly, mode, onChange, confirm, onConfirmOpened, expanded }: { bundle: EventBundle; readOnly: boolean; mode: string; onChange: (b: EventBundle) => void; /** بند خطة ضغط صاحبه «حجزته»: يُفتح تأكيده مباشرة */ confirm?: ExpenseItem | null; onConfirmOpened?: () => void; /** في تبويب «الرحلة» وحدها: مفتوحة دايمًا */ expanded?: boolean }) {
   const { event } = bundle;
   // تذاكر قديمة انحفظت حجزًا لكل مسار تظهر حجزًا واحدًا، وتنحفظ كذا مع أول تعديل
   const list = useMemo(() => sortBookings(mergeLegBookings(event.bookings ?? [])), [event.bookings]);
@@ -333,7 +333,7 @@ export function TripBookings({ bundle, readOnly, mode, onChange, confirm, onConf
   };
 
   return (
-    <details className="frame rounded-[22px] p-4" open={list.length > 0 || undefined}>
+    <details className="frame rounded-[22px] p-4" open={expanded || list.length > 0 || undefined}>
       {shown && <PhotoViewer urls={[shown]} onClose={() => setShown(null)} />}
       <summary className="flex cursor-pointer list-none items-center gap-2 font-bold [&::-webkit-details-marker]:hidden">
         <span className="grid h-9 w-9 place-items-center rounded-xl bg-teal-50 text-teal-800"><Icon name="plane" size={18} /></span>

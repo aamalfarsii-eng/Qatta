@@ -415,7 +415,7 @@ export function EventWorkspace({ taskFocus,startAtInvoices,onTaskSaved, openBill
           <>
             {show("summary") && !project&&!monthly&&<RecapButton bundle={bundle}/>}
             {show("summary") && !project&&!monthly&&<EventSummaryPanel bundle={bundle}/>}
-            {show("trip") && event.type === "trip" && <TripBookings bundle={bundle} readOnly={ro} mode={storage.mode} onChange={onChange} confirm={booking} onConfirmOpened={() => setBooking(null)} />}
+            {show("trip") && event.type === "trip" && <TripBookings bundle={bundle} readOnly={ro} mode={storage.mode} onChange={onChange} confirm={booking} onConfirmOpened={() => setBooking(null)} expanded={splitEvent} />}
             {show("summary") && <MyBalanceCard bundle={bundle} meId={me?.id} onOpenSettlement={() => setTab("qatta")} />}
             {show("summary") && <UpcomingPayments bundle={bundle} onOpenItem={(item) => !ro && setEditing({ draft: item, isNew: false })} />}
             {show("plan") && event.budgetMode === "top_down" && !viewOnly && <CategoryAllocation bundle={bundle} onChange={(categories) => onChange({ ...bundle, categories })} />}
