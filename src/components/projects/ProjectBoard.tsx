@@ -89,6 +89,8 @@ function Ring({ value, size, stroke, color, children }: { value: number; size: n
 }
 
 const pct = (v: number) => `${Math.round(v * 100)}٪`;
+/** تاريخ بعد عدد أيام، بصيغة YYYY-MM-DD */
+const addDays = (day: string, n: number) => new Date(Date.parse(day) + n * 864e5).toISOString().slice(0, 10);
 
 export function ProjectBoard({ paymentAction,taskFocus,onTaskSaved,
   bundle,
@@ -126,6 +128,10 @@ export function ProjectBoard({ paymentAction,taskFocus,onTaskSaved,
   const report = useMemo(() => projectReport(bundle), [bundle]);
   const totals = computeTotals(bundle);
   const progress = projectProgress(phases, tasks);
+  // استهلاك الميزانية منفصل عن الإنجاز: نسبة المدفوع من الميزانية شاملة الاحتياطي
+  const used = totals.plannedWithContingency > 0 ? totals.actualTotal / totals.plannedWithContingency : 0;
+  // أول ما يحتاج المستخدم يشوفه: الدفعات خلال أسبوعين (والمتأخرة منها)
+  const soonPays = report.payments.filter((i) => i.dueDate && i.dueDate <= addDays(report.day, 14)).slice(0, 3);
   const left = daysLeft(event.endDate);
   const snagPhotoStore = useMemo(() => photoStore(storage.mode, event.id, { max: 720, quality: 0.65 }), [storage.mode, event.id]);
   const alerts = useMemo(() => projectAlerts(phases, []), [phases, tasks, shown, all]);
@@ -211,18 +217,18 @@ export function ProjectBoard({ paymentAction,taskFocus,onTaskSaved,
           <Ring value={progress} size={116} stroke={10} color="var(--color-saffron-400, #f4b860)">
             <span className="grid justify-items-center gap-0.5">
               <b className="num text-3xl font-bold leading-none">{pct(progress)}</b>
-              <span className="text-xs text-teal-100">الإنجاز</span>
+              <span className="text-xs text-teal-100">الإنجاز الفعلي</span>
             </span>
           </Ring>
           <div className="min-w-0 flex-1 space-y-2 text-sm">
+            {/* الإنجاز الفعلي في الدائرة، واستهلاك الميزانية هنا بنسبته. الأرقام نفسها في الشريط أعلى الصفحة فلا نكررها */}
             <div>
-              <p className="text-xs text-teal-100">المصروف من الميزانية</p>
-              <p>
-                <b className="num text-lg">{formatMoney(totals.actualTotal, event.baseCurrency)}</b>{" "}
-                <span className="text-teal-100">
-                  من <span className="num">{formatMoney(totals.plannedWithContingency, event.baseCurrency)}</span>
-                </span>
+              <p className="flex items-baseline justify-between gap-2 text-xs text-teal-100">
+                <span>استهلاك الميزانية</span>
+                <b className="num text-base text-white">{pct(used)}</b>
               </p>
+              <span className="meter mt-1" data-over={used > 1 || undefined}><i style={{ width: `${Math.min(100, used * 100)}%` }} /></span>
+              {used - progress > 0.15 && <p className="mt-1 text-xs font-semibold text-[#ffc9a8]">الصرف أسرع من الإنجاز بـ <span className="num">{Math.round((used - progress) * 100)}</span> نقطة</p>}
             </div>
             <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
               <span>
@@ -234,8 +240,19 @@ export function ProjectBoard({ paymentAction,taskFocus,onTaskSaved,
             </div>
           </div>
         </div>
-        {alerts.length > 0 && (
+        {(alerts.length > 0 || soonPays.length > 0) && (
           <ul className="mt-4 space-y-1.5 rounded-2xl bg-white/10 p-3 text-sm">
+            <li className="text-xs font-bold text-teal-100">يحتاج انتباهك</li>
+            {soonPays.map((i) => (
+              <li key={i.id} className="flex items-start gap-2">
+                <Icon name={i.dueDate! < report.day ? "alert" : "calendar"} size={15} />
+                <button type="button" disabled={!paymentAction} className="min-w-0 text-start underline-offset-4 enabled:hover:underline" onClick={() => paymentAction?.(i)}>
+                  <span>{i.dueDate! < report.day ? "دفعة متأخرة" : "دفعة قادمة"}</span>{" "}
+                  <b translate="no">{i.title}</b> <span className="num">{formatMoney(report.due(i), event.baseCurrency)}</span>{" "}
+                  <span className="text-teal-100">{formatDate(i.dueDate)}</span>
+                </button>
+              </li>
+            ))}
             {(expanded?alerts:alerts.slice(0, 4)).map((a, i) => (
               <li key={i} className="flex items-start gap-2">
                 <Icon name={a.kind === "overdue" ? "clock" : a.kind === "review" ? "hand" : "pause"} size={15} />
@@ -309,20 +326,21 @@ export function ProjectBoard({ paymentAction,taskFocus,onTaskSaved,
               {order === "asc" ? "↓ من أول مرحلة" : "↑ من الأحدث"}
             </button>
           </div>
-          <ol className="divide-y divide-sand-100">
+          {/* خط زمني عملي: المكتملة بالأخضر، الجارية بالنحاس، القادمة رمادية، ومصروف وإنجاز كل مرحلة في سطرها */}
+          <ol className="phase-tl divide-y divide-sand-100">
             {sortedPhases(phases, order).map((p) => {
               const open = selected?.id === p.id;
               const sum = report.timeline.find((x) => x.id === p.id);
               const cap = p.budget || sum?.planned || 0;
               const over = sum ? Math.max(0, sum.spent - cap) : 0;
               return (
-                <li key={p.id} id={`phase-${p.id}`} className="scroll-mt-24">
+                <li key={p.id} id={`phase-${p.id}`} data-status={p.status} className="scroll-mt-24">
                   <button onClick={() => setPicked(open ? null : p.id)} aria-expanded={open} className="press flex w-full items-center gap-3 py-3 text-start">
                     <Ring value={phaseProgress(p, tasks)} size={48} stroke={5} color={RING[p.status]}>
                       <b className="num text-2xs">{pct(phaseProgress(p, tasks))}</b>
                     </Ring>
                     <span className="min-w-0 flex-1">
-                      <b className="block break-words">{p.title}</b>
+                      <b className="block break-words">{p.title}{p.status === "active" && <span className="phase-now">الحالية</span>}</b>
                       <span className="block text-xs text-ink-500">
                         {WORK_STATUS[p.status]}
                         {(p.startDate || p.endDate) && <> · {p.startDate ? formatDate(p.startDate) : "بداية غير محددة"} — {p.endDate ? formatDate(p.endDate) : "نهاية غير محددة"}</>}
