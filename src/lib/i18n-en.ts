@@ -1,5 +1,6 @@
 // الترجمة الإنجليزية: المفتاح هو النص العربي كما يظهر في الواجهة.
 // نص ما له ترجمة هنا يبقى عربيًا، فالإضافة تدريجية وآمنة.
+import { EN_2027 } from "./i18n-en-2027.ts";
 
 export const EN: Record<string, string> = {
   "حسبة انتقلت لبيتها الجديد": "Hasba has a new home",
@@ -3303,6 +3304,7 @@ export const EN: Record<string, string> = {
   "وصلك رد على ملاحظتك": "You got a reply to your feedback", "ملاحظتك قيد الدراسة": "Your feedback is under review", "ملاحظتك نُفّذت، شكرًا لك": "Your feedback is done, thank you", "ملاحظتك وصلتنا": "We got your feedback",
   "ما فيه إشعارات. لما أحد يشير لك أو يرد على ملاحظتك، يوصلك هنا.": "No notifications. When someone mentions you or replies to your feedback, it shows here.",
   "بريدك إذا كتبته مع ملاحظة ترسلها لنا، لنرد عليك فقط.": "Your email if you add it to feedback you send us, used only to reply to you.",
+  ...EN_2027,
 };
 
 /** نصوص فيها أرقام أو أسماء متغيرة */

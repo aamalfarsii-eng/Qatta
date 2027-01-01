@@ -15,7 +15,7 @@ export function useAlertPrefs(): AlertPrefs {
 }
 
 /** ضمانات قريبة الانتهاء من الفواتير المحفوظة على هذا الجهاز (لا يُنشئ قاعدتها إن لم توجد) */
-function useWarranties(owner: string): WarrantyAlert[] {
+export function useWarranties(owner: string): WarrantyAlert[] {
   const [list, setList] = useState<WarrantyAlert[]>([]);
   useEffect(() => {
     if (!owner || typeof indexedDB === "undefined" || window.sessionStorage.getItem("qatta-demo") === "1") return;

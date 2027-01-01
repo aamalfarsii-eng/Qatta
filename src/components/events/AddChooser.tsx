@@ -7,6 +7,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { clipboardText, padAmount } from "@/lib/quickAdd";
 import { Icon, type IconName } from "../Icon";
 import { Button, Sheet } from "../ui";
+import { t } from "@/lib/i18n";
 import { QuickPad } from "./QuickPad";
 
 export function AddChooser({
@@ -21,6 +22,9 @@ export function AddChooser({
   onFiles,
   onBills,
   onPaste,
+  destinations,
+  destination,
+  onDestination,
 }: {
   open: boolean;
   onClose: () => void;
@@ -36,6 +40,10 @@ export function AddChooser({
   onBills: () => void;
   /** النص من الحافظة إن سمح الجهاز بقراءتها */
   onPaste: (text: string) => void;
+  /** وين ينضاف المصروف: يظهر قبل الحفظ ويقدر يغيّره */
+  destinations?: { id: string; label: string; kind: string }[];
+  destination?: string;
+  onDestination?: (id: string) => void;
 }) {
   const camera = useRef<HTMLInputElement>(null);
   const file = useRef<HTMLInputElement>(null);
@@ -51,6 +59,19 @@ export function AddChooser({
   return (
     <Sheet open={open} onClose={onClose} title={title}>
       <div className="space-y-3">
+        {destinations && destinations.length > 0 && onDestination && (
+          <label className="add-dest">
+            <Icon name="pin" size={16} />
+            <span className="shrink-0 text-xs font-semibold text-ink-700">ينضاف إلى</span>
+            {destinations.length === 1 ? (
+              <b className="min-w-0 flex-1 truncate text-sm text-ink-900" translate="no">{destinations[0].label}</b>
+            ) : (
+              <select aria-label="وجهة المصروف" value={destination} onChange={(e) => onDestination(e.target.value)} className="min-w-0 flex-1 truncate bg-transparent text-sm font-bold text-ink-900">
+                {destinations.map((d) => <option key={d.id} value={d.id}>{d.label} · {t(d.kind)}</option>)}
+              </select>
+            )}
+          </label>
+        )}
         <div className="grid grid-cols-3 gap-2">
           {ways.map((w) => (
             <button key={w.key} type="button" onClick={w.run} className={`quick-way press is-${w.key}`}>

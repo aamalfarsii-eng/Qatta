@@ -3,7 +3,7 @@
 // ميزانية البيت: خطة الشهر، الجيوب والخزينة، العائلة، والسنة.
 // الحفظ لكل سطر وحركة على حدة (متفائل: تظهر فوراً ثم تُحفظ، ولو فشل الحفظ نعيد التحميل).
 
-import { PLAN_ADD_EVENT } from "./planEvents";
+import { PLAN_ADD_EVENT, takePlanAdd } from "./planEvents";
 import { Mascot } from "@/components/art/Mascot";
 import { pruneHouseholdMarks } from "@/lib/housekeeping";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -127,8 +127,9 @@ export function PlanHome({
   // زر الإقفال في بطاقة القمر يفتح نفس نموذج الإقفال أسفل الشهر
   const [closing, setClosing] = useState(false);
   useEffect(() => {
-    const on = () => { setTab("month"); setChoosing(true); };
+    const on = () => { takePlanAdd(); setTab("month"); setChoosing(true); };
     window.addEventListener(PLAN_ADD_EVENT, on);
+    if (takePlanAdd()) on();
     return () => window.removeEventListener(PLAN_ADD_EVENT, on);
   }, []);
   const [housesOpen, setHousesOpen] = useState(false);

@@ -1,0 +1,76 @@
+/* ============================================================
+   تطوير تجربة حِسبة (يناير 2027): النظرة العامة، رأس الصفحة، وجهة المصروف، مساحة العنصر المفتوح.
+   الألوان من متغيرات المظهر فقط، فتشتغل في «صبح» و«ليل» وبالعربي والإنجليزي.
+   النحاس (--gold) للفعل الأساسي، الأخضر (save) للإيجابي، الأحمر (over) للتجاوز والتأخر فقط.
+   ============================================================ */
+
+/* رأس الصفحة: فواتيري وحسابي بعنوان مقروء. على الشاشات الضيقة العنوان تحت الأيقونة */
+.head-pill {
+  display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+  min-width: 48px; min-height: 44px; padding: 0.25rem 0.45rem; border-radius: 16px;
+  color: #fff; font-size: 11px; font-weight: 600; line-height: 1.1;
+  background: rgb(255 255 255 / 0.07); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.12);
+}
+.head-pill[aria-current="page"] { background: rgb(255 255 255 / 0.9); color: #14161c; }
+@media (min-width: 640px) {
+  .head-pill { flex-direction: row; gap: 0.4rem; padding: 0 0.85rem; border-radius: 999px; font-size: 13px; }
+}
+
+/* النظرة العامة */
+.pulse-custom {
+  display: inline-flex; align-items: center; gap: 0.35rem; min-height: 40px; padding: 0 0.8rem; border-radius: 999px; flex: none;
+  font-size: 0.8rem; font-weight: 600; color: var(--color-ink-700); background: var(--card, rgb(0 0 0 / 0.04)); box-shadow: inset 0 0 0 1px var(--card-line, var(--hairline, rgb(0 0 0 / 0.08)));
+}
+.pulse-due {
+  display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.35rem 0.75rem; padding: 0.6rem 0.9rem; border-radius: 16px;
+  font-size: 0.8rem; color: var(--color-ink-700); background: color-mix(in srgb, var(--gold) 9%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gold) 26%, transparent);
+}
+.pulse-due b { font-size: 1rem; color: var(--color-ink-900); }
+.pulse-grid { display: grid; gap: 0.6rem; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 768px) { .pulse-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 1200px) { .pulse-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.pulse-card {
+  position: relative; display: flex; width: 100%; height: 100%; align-items: center; gap: 0.7rem; padding: 0.8rem 0.85rem; text-align: start;
+  border-radius: 20px; background: var(--color-surface); border: 1px solid var(--card-line, var(--hairline, rgb(0 0 0 / 0.07)));
+  color: var(--color-ink-500);
+}
+.pulse-card::before { content: ""; position: absolute; inset-block: 14px; inset-inline-start: 0; width: 3px; border-radius: 3px; background: var(--pulse-tone, transparent); }
+.pulse-card[data-tone="danger"] { --pulse-tone: var(--color-over-600); }
+.pulse-card[data-tone="attention"] { --pulse-tone: var(--gold); }
+.pulse-card[data-tone="danger"] .ico-chip { color: var(--color-over-600); background: var(--color-over-50); box-shadow: none; }
+.pulse-kind { display: block; font-size: 0.75rem; font-weight: 600; color: var(--color-ink-700); }
+.pulse-card[data-tone="danger"] .pulse-kind { color: var(--color-over-600); }
+.pulse-meta { display: flex; min-width: 0; gap: 0.5rem; font-size: 0.75rem; color: var(--color-ink-700); }
+.pulse-amount { display: flex; flex-direction: column; align-items: flex-end; flex: none; text-align: end; }
+.pulse-amount small { font-size: 0.68rem; color: var(--color-ink-700); }
+.pulse-amount b { font-size: 1.05rem; color: var(--color-ink-900); }
+.pulse-amount b small { font-size: 0.7rem; color: var(--color-ink-700); }
+.pulse-card[data-tone="danger"] .pulse-amount b { color: var(--color-over-600); }
+.pulse-count { flex: none; min-width: 2rem; text-align: center; font-size: 1.25rem; color: var(--color-ink-900); }
+.pulse-insights {
+  display: flex; width: 100%; align-items: center; gap: 0.75rem; padding: 0.85rem 1rem; border-radius: 20px; text-align: start; color: var(--color-ink-700);
+  background: color-mix(in srgb, var(--gold) 8%, var(--color-surface)); border: 1px solid color-mix(in srgb, var(--gold) 30%, transparent);
+}
+
+/* وجهة المصروف في ورقة الإضافة */
+.add-dest {
+  display: flex; align-items: center; gap: 0.5rem; min-height: 48px; padding: 0 0.85rem; border-radius: 16px; color: var(--color-ink-700);
+  background: color-mix(in srgb, var(--gold) 8%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gold) 30%, transparent);
+}
+.add-dest select { min-height: 44px; appearance: auto; }
+.add-dest select option { color: #14161c; background: #fff; }
+
+/* داخل حدث أو مشروع: سطر صغير فوق الشريط يقول وين أنت، ورجوع واضح */
+.nav-context {
+  position: absolute; inset-inline: 0; bottom: 100%; display: flex; justify-content: center; pointer-events: none; padding-bottom: 6px;
+}
+.nav-context > div {
+  pointer-events: auto; display: inline-flex; max-width: calc(100% - 24px); align-items: center; gap: 0.35rem; min-height: 32px; padding: 0 0.35rem 0 0.35rem;
+  border-radius: 999px; font-size: 0.75rem; font-weight: 600; color: var(--color-ink-700);
+  background: color-mix(in srgb, var(--color-surface) 92%, transparent); box-shadow: 0 8px 20px -14px rgb(0 0 0 / 0.6), inset 0 0 0 1px var(--card-line, var(--hairline, rgb(0 0 0 / 0.08)));
+  -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+}
+.nav-context button { display: inline-flex; align-items: center; gap: 0.2rem; min-height: 28px; padding: 0 0.6rem; border-radius: 999px; color: var(--color-ink-900); background: color-mix(in srgb, var(--gold) 14%, transparent); }
+.nav-context b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-inline-end: 0.5rem; color: var(--color-ink-900); }
+/* مكان سطر المساحة فوق الشريط حتى ما يغطي آخر بطاقة */
+body:has(.nav-context) .pb-nav { padding-bottom: calc(env(safe-area-inset-bottom) + 9.5rem); }

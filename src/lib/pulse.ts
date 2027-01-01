@@ -1,0 +1,130 @@
+// «نبض حِسبة»: أهم ما يحتاج انتباه المستخدم الآن، من البيانات الموجودة فقط.
+// كل بطاقة تخص شيئًا واحدًا بعملته هو: لا نجمع ميزانية مشروع مع فلوس شخصية، ولا عملتين في رقم واحد.
+// لا طلبات شبكة هنا ولا ذكاء اصطناعي: دالة صافية تُختبر وحدها.
+
+import type { EventSummary, EventType } from "../types/budget.ts";
+import { isFinished } from "./finished.ts";
+
+/** مجموعات البطاقات التي يقدر المستخدم يخفيها من «تخصيص» */
+export type PulseGroup = "pays" | "settle" | "budget" | "projects" | "warranty" | "house" | "insights";
+export const PULSE_GROUPS: PulseGroup[] = ["pays", "settle", "budget", "projects", "warranty", "house", "insights"];
+
+export type PulseKind = "overdue" | "pay" | "settle" | "over" | "near" | "review" | "late" | "warranty" | "house-over" | "house-near";
+export type PulseTone = "danger" | "attention" | "calm";
+
+export interface PulseItem {
+  key: string;
+  kind: PulseKind;
+  group: PulseGroup;
+  tone: PulseTone;
+  /** العنصر الذي تفتحه البطاقة. بلا معرّف: الفواتير أو مصروف البيت */
+  eventId?: string;
+  eventType?: EventType;
+  name: string;
+  /** عنوان الدفعة أو المنتج */
+  what?: string;
+  count?: number;
+  amount?: number;
+  currency?: string;
+  date?: string | null;
+  /** نسبة المصروف من الميزانية */
+  pct?: number;
+}
+
+export interface PulseWarranty { billId: string; product: string; vendor: string; until: string; days: number }
+export interface PulseHouse { name: string; currency: string; spent: number; available: number; remaining: number }
+
+/** نافذة الدفعات القادمة في النبض */
+export const PAY_WINDOW_DAYS = 30;
+/** من هذه النسبة نقول إن الميزانية قاربت تنفد */
+export const NEAR_RATIO = 0.85;
+const MAX_PAYS = 5;
+
+const daysBetween = (from: string, to: string) => Math.round((Date.parse(to) - Date.parse(from)) / 864e5);
+const TONE_RANK: Record<PulseTone, number> = { danger: 0, attention: 1, calm: 2 };
+
+export function pulseItems(
+  events: EventSummary[],
+  today: string,
+  opts: { warranties?: PulseWarranty[]; house?: PulseHouse | null; hidden?: ReadonlySet<PulseGroup> } = {},
+): PulseItem[] {
+  const out: PulseItem[] = [];
+  const pays: PulseItem[] = [];
+  for (const e of events) {
+    if (e.archivedAt) continue;
+    const base = { eventId: e.id, eventType: e.type, name: e.name, currency: e.baseCurrency };
+    if (e.due?.overdue) {
+      out.push({ ...base, key: `overdue:${e.id}`, kind: "overdue", group: "pays", tone: "danger", count: e.due.overdue, amount: e.due.amount, date: e.due.next });
+    }
+    for (const p of e.pays ?? []) {
+      const d = daysBetween(today, p.date);
+      if (d < 0 || d > PAY_WINDOW_DAYS) continue;
+      pays.push({ ...base, key: `pay:${e.id}:${p.date}:${p.title}`, kind: "pay", group: "pays", tone: d <= 7 ? "attention" : "calm", what: p.title, amount: p.amount, date: p.date });
+    }
+    if (e.moves && e.type !== "project" && e.type !== "monthly" && e.participantCount > 1) {
+      out.push({ ...base, key: `settle:${e.id}`, kind: "settle", group: "settle", tone: e.unsettled ? "attention" : "calm", count: e.moves });
+    }
+    const live = !isFinished(e, today);
+    if (live && e.type !== "monthly" && !e.running && e.plannedTotal > 0) {
+      const ratio = e.actualTotal / e.plannedTotal;
+      const pct = Math.round(ratio * 100);
+      if (e.actualTotal - e.plannedTotal > 0.004) {
+        out.push({ ...base, key: `over:${e.id}`, kind: "over", group: "budget", tone: "danger", amount: e.actualTotal - e.plannedTotal, pct });
+      } else if (ratio >= NEAR_RATIO) {
+        out.push({ ...base, key: `near:${e.id}`, kind: "near", group: "budget", tone: "attention", amount: e.plannedTotal - e.actualTotal, pct });
+      }
+    }
+    const st = e.projectStats;
+    if (live && st) {
+      if (st.late) out.push({ ...base, key: `late:${e.id}`, kind: "late", group: "projects", tone: "danger", count: st.late });
+      if (st.review) out.push({ ...base, key: `review:${e.id}`, kind: "review", group: "projects", tone: "attention", count: st.review });
+    }
+  }
+  pays.sort((a, b) => (a.date ?? "").localeCompare(b.date ?? ""));
+  out.push(...pays.slice(0, MAX_PAYS));
+  for (const w of opts.warranties ?? []) {
+    out.push({ key: `warranty:${w.billId}:${w.product}:${w.until}`, kind: "warranty", group: "warranty", tone: w.days <= 7 ? "attention" : "calm", name: w.product, what: w.vendor, date: w.until, count: w.days });
+  }
+  const h = opts.house;
+  if (h) {
+    if (h.remaining < -0.004) {
+      out.push({ key: "house", kind: "house-over", group: "house", tone: "danger", name: h.name, amount: -h.remaining, currency: h.currency });
+    } else if (h.available > 0 && h.spent / h.available >= NEAR_RATIO) {
+      out.push({ key: "house", kind: "house-near", group: "house", tone: "attention", name: h.name, amount: h.remaining, currency: h.currency, pct: Math.round((h.spent / h.available) * 100) });
+    }
+  }
+  const hidden = opts.hidden;
+  return out
+    .filter((i) => !hidden?.has(i.group))
+    .sort((a, b) => TONE_RANK[a.tone] - TONE_RANK[b.tone] || (a.date ?? "9999").localeCompare(b.date ?? "9999"));
+}
+
+/** مجموع المستحق لكل عملة على حدة، لسطر الملخص. لا يُجمع عملتان أبدًا */
+export function dueByCurrency(items: PulseItem[]): { currency: string; amount: number }[] {
+  const sums = new Map<string, number>();
+  for (const i of items) {
+    if ((i.kind !== "pay" && i.kind !== "overdue") || !i.currency || !i.amount) continue;
+    sums.set(i.currency, (sums.get(i.currency) ?? 0) + i.amount);
+  }
+  return [...sums].map(([currency, amount]) => ({ currency, amount })).sort((a, b) => b.amount - a.amount);
+}
+
+/** ما يحتاج تصرفًا الآن (ليس للعلم فقط) */
+export const needsAction = (items: PulseItem[]) => items.filter((i) => i.tone !== "calm").length;
+
+const HIDDEN_KEY = "hisba-pulse-hidden";
+export function readHiddenGroups(store: Pick<Storage, "getItem"> | null = typeof window === "undefined" ? null : window.localStorage): Set<PulseGroup> {
+  try {
+    const raw = JSON.parse(store?.getItem(HIDDEN_KEY) ?? "[]");
+    return new Set((Array.isArray(raw) ? raw : []).filter((g): g is PulseGroup => PULSE_GROUPS.includes(g)));
+  } catch {
+    return new Set();
+  }
+}
+export function writeHiddenGroups(groups: Set<PulseGroup>, store: Pick<Storage, "setItem"> | null = typeof window === "undefined" ? null : window.localStorage): void {
+  try {
+    store?.setItem(HIDDEN_KEY, JSON.stringify([...groups]));
+  } catch {
+    /* التخزين ممنوع: يبقى الاختيار للجلسة */
+  }
+}

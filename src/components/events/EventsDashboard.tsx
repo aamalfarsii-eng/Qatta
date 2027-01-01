@@ -59,7 +59,8 @@ import { nativePush } from "@/lib/nativePush";
 import { getSupabase } from "@/lib/supabase";
 import { getLang, langHeaders, t as tr } from "@/lib/i18n";
 import { pushWidget } from "@/lib/widget";
-import { PLAN_ADD_EVENT } from "@/components/plan/planEvents";
+import { PLAN_ADD_EVENT, requestPlanAdd } from "@/components/plan/planEvents";
+import { PulseView, usePulse, type PulseTarget } from "../pulse/PulseView";
 import { InsightsPanel } from "../insights/InsightsPanel";
 import { ALERT_KINDS, readAlertPrefs, writeAlertPrefs, type AlertPrefs } from "@/lib/alertPrefs";
 
@@ -74,7 +75,7 @@ const SPINE: Record<EventType, string> = {
 };
 
 
-export type DashboardSection = "events" | "projects" | "home";
+export type DashboardSection = "pulse" | "events" | "projects" | "home";
 
 export function EventsDashboard({ openBills,
   profile,
@@ -146,6 +147,8 @@ export function EventsDashboard({ openBills,
 }) {
   const projects = section === "projects";
   const isHome = section === "home";
+  // «نظرة عامة»: نبض حِسبة، أول ما يفتح التطبيق
+  const isPulse = section === "pulse";
   // في «الشهري» قسمان: مصروف البيت، والصناديق المشتركة (القطة الشهرية سابقاً)
   const [monthlyTab, setMonthlyTab] = useState<MonthlyTab>(() => {
     if (typeof window === "undefined") return "house";
@@ -162,7 +165,7 @@ export function EventsDashboard({ openBills,
   const visibleEvents = events.filter((event) =>
     listKind === "project" ? event.type === "project" : listKind === "monthly" ? event.type === "monthly" : event.type !== "project" && event.type !== "monthly",
   );
-  const showList = !isHome || shared;
+  const showList = (!isHome && !isPulse) || shared;
   const [chosen, setChosen] = useState<Partial<Record<NewKind, ListTab>>>(() => ({ ...lastTab }));
   const [openFinished, setOpenFinished] = useState(false);
   const today = isoLocal(new Date());
@@ -174,7 +177,7 @@ export function EventsDashboard({ openBills,
     setChosen((x) => ({ ...x, [listKind]: t }));
     setOpenFinished(false);
   };
-  const isEvents = !isHome && !projects;
+  const isEvents = !isHome && !projects && !isPulse;
   // الأحداث المنتهية في تبويبها مع ما فات موعده وباقي حسابه. وفي غيرها تبقى مطوية آخر القائمة
   const ended = isEvents && tab === "second";
   const listed = live.filter((e) => listTabOf(e, today) === tab);
@@ -219,6 +222,7 @@ export function EventsDashboard({ openBills,
   const [lifted, setLifted] = useState<Partial<Record<NewKind, string>>>({});
   const step = (by: number) => {
     const { id } = pool[(at + by + pool.length) % pool.length];
+    setDestId(null);
     tops.current = new Map(rows().map((li) => [li, li.offsetTop]));
     setLifted((x) => ({ ...x, [listKind]: id }));
     pick(id);
@@ -292,9 +296,17 @@ export function EventsDashboard({ openBills,
   const tiles = face?.tiles ?? (projects && tab === "second" ? RUN_TILES : FOCUS_TILES).map((label) => ({ label, value: loading ? "…" : "—" }));
   // دفعات عناصر التبويب الظاهر وحده بمواعيدها، الأقرب أولًا
   const pays = showList && !loading ? listed.flatMap((e) => (e.pays ?? []).map((p) => ({ ...p, e }))).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 8) : [];
-  // زر + يضيف مصروفًا للعنصر المختار، أو ينشئ جديدًا إن لم يوجد
-  const addTo = showList && !loading && !failed && cur && !cur.projectStats?.restricted ? cur : null;
+  // زر + يضيف مصروفًا للعنصر المختار، أو ينشئ جديدًا إن لم يوجد. الوجهة ظاهرة في ورقة الإضافة ويقدر يغيّرها قبل الحفظ
+  const pulse = usePulse(profile, events, today);
+  const destPool = loading || failed ? [] : (isPulse ? events : visibleEvents)
+    .filter((e) => !isFinished(e, today) && !e.projectStats?.restricted)
+    .sort((a, b) => (isPulse ? b.updatedAt.localeCompare(a.updatedAt) : 0));
+  const houseDest = isPulse && mode === "cloud" && !demoMode();
+  const [destId, setDestId] = useState<string | null>(null);
+  const fallback = isPulse ? destPool[0] ?? null : showList && cur && !cur.projectStats?.restricted && !isFinished(cur, today) ? cur : destPool[0] ?? null;
+  const addTo = (isPulse || showList) ? destPool.find((e) => e.id === destId) ?? fallback : null;
   const [quick, setQuick] = useState(false);
+  const openQuick = () => { setDestId(null); setQuick(true); };
   const addInto = (q: DistributiveOmit<QuickStart, "eventId">) => {
     if (!addTo) return;
     setQuick(false);
@@ -317,20 +329,32 @@ export function EventsDashboard({ openBills,
     void afterBack().then(then);
   };
   const countOf = (kind: NewKind) => (loading ? "…" : events.filter((e) => (e.type === "project" || e.type === "monthly" ? e.type : "event") === kind).length);
-  const title = account ? ACCOUNT_TITLES[account] : isHome ? "الشهري" : projects ? "المشاريع" : "الأحداث";
+  const title = account ? ACCOUNT_TITLES[account] : isPulse ? "نظرة عامة" : isHome ? "الشهري" : projects ? "المشاريع" : "الأحداث";
+  // التحليل الذكي يُفتح من النظرة العامة: الرجوع منه يرجع لها لا لقائمة «حسابي»
+  const [insightsFromPulse, setInsightsFromPulse] = useState(false);
+  const pulseGo = (to: PulseTarget) => {
+    if (to.to === "event") openOne(to.id);
+    else if (to.to === "bills") { openBills(); window.scrollTo(0, 0); }
+    else if (to.to === "house") { pickMonthlyTab("house"); goSection("home"); }
+    else { setInsightsFromPulse(true); goAccount("insights"); }
+  };
+  const liveCount = (kind: NewKind) => events.filter((e) => (e.type === "project" || e.type === "monthly" ? e.type : "event") === kind && !isFinished(e, today)).length;
 
   return (
     <div className="dash screen-back mx-auto min-h-dvh max-w-6xl">
-      <header data-over={(!account && face?.over) || undefined} data-scene={isHome ? "home" : projects ? "projects" : "events"} className="hero-live hero-main relative overflow-hidden rounded-b-[32px] text-white">
+      <header data-over={(!account && face?.over) || undefined} data-scene={isPulse ? "pulse" : isHome ? "home" : projects ? "projects" : "events"} className="hero-live hero-main relative overflow-hidden rounded-b-[32px] text-white">
         <span aria-hidden className="aurora"><i /><i /><i /></span>
         <h1 className="sr-only">{title}</h1>
         {/* الشعار أول السطر وينكتب بالنور كلما فُتح القسم، والفواتير والتنبيهات آخره */}
         <div className="safe-top relative">
           <div className="flex h-[70px] items-center justify-between px-4 pt-2">
             <span className="brand-spot"><LightLogo key={account ? "account" : section} /></span>
-            <div className="flex items-center gap-2.5">
-              <button type="button" aria-label="فواتيري" title="فواتيري" onClick={() => leaveAccount(() => { openBills(); window.scrollTo(0, 0); })} className="head-btn press">
-                <Icon name="receipt" size={20} />
+            <div className="flex items-center gap-1.5 min-[400px]:gap-2.5">
+              <button type="button" onClick={() => leaveAccount(() => { openBills(); window.scrollTo(0, 0); })} className="head-pill press">
+                <Icon name="receipt" size={19} /><span>فواتيري</span>
+              </button>
+              <button type="button" aria-current={account ? "page" : undefined} onClick={() => goAccount(account === "menu" ? null : "menu")} className="head-pill press">
+                <Icon name="user" size={19} /><span>حسابي</span>
               </button>
               {mode === "cloud" && <NotificationsBell userId={profile.id} onOpenEvent={(id, focus) => leaveAccount(() => onOpen(id, focus))} onOpenFeedback={() => goAccount("replies")} onOpenPoints={() => goAccount("points")} onOpenBills={() => leaveAccount(() => { openBills(); window.scrollTo(0, 0); })} />}
             </div>
@@ -347,6 +371,10 @@ export function EventsDashboard({ openBills,
           </div>
         )}
         {!account && scene}
+        {!account && isPulse && (
+          <Scene of="pulse" vista={<Vista kind="month" />} icon={<Icon name="user" size={17} />} name={firstName(profile.displayName)}
+            label={tr("اليوم")} value={todayLabel()} />
+        )}
         {!account && isHome && !shared && <div id={TOP_SLOT.scene} className="scene-slot" />}
         {!account && showList && !loading && !failed && !visibleEvents.length && (
           <p className="lede relative max-w-[34ch] px-5 pb-4 pt-5 text-teal-100">
@@ -361,7 +389,7 @@ export function EventsDashboard({ openBills,
 
       {account ? (
         <main className="pb-nav space-y-3 px-4 pt-3">
-          <AccountBack onBack={() => goAccount(account === "menu" ? null : "menu")} />
+          <AccountBack onBack={() => { if (account === "insights" && insightsFromPulse) { setInsightsFromPulse(false); goAccount(null); } else goAccount(account === "menu" ? null : "menu"); }} />
           {account === "menu" ? (
             <>
               <Tiles className="on-edge" tiles={[{ label: "الأحداث", value: countOf("event") }, { label: "المشاريع", value: countOf("project") }, { label: "المشتركة", value: countOf("monthly") }]} />
@@ -382,7 +410,7 @@ export function EventsDashboard({ openBills,
           ) : (
             <section aria-label={ACCOUNT_TITLES[account]} className="rise space-y-3">
               <div className="flex items-center gap-3">
-                <button type="button" aria-label="رجوع لحسابي" onClick={() => goAccount("menu")} className="month-step press"><Chevron to="start" /></button>
+                <button type="button" aria-label={account === "insights" && insightsFromPulse ? "رجوع للنظرة العامة" : "رجوع لحسابي"} onClick={() => { if (account === "insights" && insightsFromPulse) { setInsightsFromPulse(false); goAccount(null); } else goAccount("menu"); }} className="month-step press"><Chevron to="start" /></button>
                 <h2 className="text-lg font-bold text-ink-900">{ACCOUNT_TITLES[account]}</h2>
               </div>
               {account === "points" && <PointsPanel onPick={goAccount} />}
@@ -415,6 +443,26 @@ export function EventsDashboard({ openBills,
       ) : (
       <main className="pb-nav space-y-3 px-4 pt-3">
         {isHome && !shared && <div id={TOP_SLOT.tiles} className="tiles-slot" />}
+        {isPulse && (
+          <Tiles className="on-edge" tiles={[
+            { label: "أحداث جارية", value: loading ? "…" : liveCount("event") },
+            { label: "مشاريع", value: loading ? "…" : liveCount("project") },
+            { label: "تحتاج انتباهك", value: loading ? "…" : pulse.urgent, tone: pulse.urgent ? "over" : undefined },
+          ]} />
+        )}
+        {isPulse && failed && (
+          <EmptyState art={<Mascot mood="hello" size={150} className="mx-auto" />} title="تعذّر تحميل القائمة">
+            <p>بياناتك محفوظة. تحقق من الاتصال ثم أعد المحاولة.</p>
+            <Button className="mx-auto mt-4 flex" onClick={onRetry}>إعادة المحاولة</Button>
+          </EmptyState>
+        )}
+        {isPulse && !failed && !loading && events.length === 0 && (
+          <EmptyState art={<Mascot mood="hello" size={150} className="mx-auto" />} title="هنا تشوف أهم شي أول">
+            <p>الدفعات القادمة، والتحويلات، والميزانيات اللي قربت تخلص، كلها تطلع هنا أول ما تبدأ.</p>
+            <Button className="mx-auto mt-4 flex" onClick={() => setCreating("pick")}><Icon name="plus" size={16} /> ابدأ بحدث أو مشروع</Button>
+          </EmptyState>
+        )}
+        {isPulse && !failed && (loading || events.length > 0) && <PulseView pulse={pulse} hasData={events.length > 0} today={today} loading={loading} onGo={pulseGo} />}
         {scene && <Tiles tiles={tiles} className="on-edge" />}
         {!isHome && !loading && !failed && visibleEvents.length > 0 && (
           <GlassTabs label={projects ? "قائمة المشاريع" : "قائمة الأحداث"} tabs={listTabs} value={tab} onChange={pickTab} />
@@ -505,27 +553,39 @@ export function EventsDashboard({ openBills,
 
       <NavBar
         items={[
+          { key: "pulse", label: "نظرة عامة", icon: "grid", active: !account && isPulse, onClick: () => goSection("pulse") },
           { key: "events", label: "الأحداث", icon: "party", active: !account && section === "events", onClick: () => goSection("events") },
           { key: "projects", label: "المشاريع", icon: "crane", active: !account && projects, onClick: () => goSection("projects") },
           { key: "home", label: "الشهري", icon: "moon", active: !account && isHome, onClick: () => goSection("home") },
-          { key: "account", label: "حسابي", icon: "user", active: !!account, onClick: () => goAccount("menu") },
         ]}
         add={{
           open: quick || !!creating,
-          label: account ? "إضافة جديد" : showList ? (addTo ? "إضافة" : NEW_LABEL[listKind]) : "إضافة لمصروف البيت",
+          label: account ? "إضافة جديد" : isPulse ? (addTo ? "إضافة مصروف" : "إضافة جديد") : showList ? (addTo ? "إضافة مصروف" : NEW_LABEL[listKind]) : "إضافة لمصروف البيت",
           // داخل مصروف البيت: الزر يضيف سطرًا للشهر نفسه، لا حدثًا أو مشروعًا جديدًا
-          onClick: () => (account ? setCreating("pick") : showList ? (addTo ? setQuick(true) : setCreating(listKind)) : mode === "cloud" && !demoMode() ? window.dispatchEvent(new Event(PLAN_ADD_EVENT)) : setCreating("pick")),
+          onClick: () => (account ? setCreating("pick") : isPulse || showList ? (addTo || houseDest ? openQuick() : setCreating(isPulse ? "pick" : listKind)) : mode === "cloud" && !demoMode() ? window.dispatchEvent(new Event(PLAN_ADD_EVENT)) : setCreating("pick")),
         }}
       />
 
       {/* المصروف يُضاف في العنصر الظاهر في البطاقة. نفتحه ونكمل فيه بنفس نماذجه وحفظه */}
       <AddChooser
-        open={quick && !!addTo}
+        open={quick && (!!addTo || houseDest)}
         onClose={() => setQuick(false)}
-        title={<>إضافة مصروف إلى <span className="text-teal-700" translate="no">{addTo?.name}</span></>}
+        title={addTo ? <>إضافة مصروف إلى <span className="text-teal-700" translate="no">{addTo.name}</span></> : "إضافة مصروف"}
         currency={addTo?.baseCurrency ?? homeCurrency()}
-        newLabel={NEW_LABEL[listKind]}
-        onNew={() => { setQuick(false); setCreating(listKind); }}
+        destinations={[
+          ...destPool.map((e) => ({ id: e.id, label: e.name, kind: e.type === "project" ? "مشروع" : e.type === "monthly" ? "مصروف مشترك" : "حدث" })),
+          ...(houseDest ? [{ id: "house", label: tr("مصروف البيت"), kind: "الشهري" }] : []),
+        ]}
+        destination={addTo?.id ?? "house"}
+        onDestination={(id) => {
+          if (id !== "house") return setDestId(id);
+          setQuick(false);
+          pickMonthlyTab("house");
+          goSection("home");
+          requestPlanAdd();
+        }}
+        newLabel={isPulse ? "إضافة جديد" : NEW_LABEL[listKind]}
+        onNew={() => { setQuick(false); setCreating(isPulse ? "pick" : listKind); }}
         onManual={(amount, title) => addInto({ kind: "manual", amount, title })}
         onPaste={(text) => addInto({ kind: "paste", text })}
         onFiles={(files) => addInto({ kind: "bills", files })}
@@ -1164,14 +1224,6 @@ function AccountMenu({ isAdmin, canFeedback, canSms, recovery, onPick, onSignOut
           <Icon name="forward" size={16} className="text-teal-800" />
         </button>
       )}
-      <button type="button" onClick={() => onPick("insights")} className="press flex w-full items-center gap-3 rounded-[20px] border border-teal-600/30 bg-teal-50 px-4 py-3.5 text-start">
-        <IconChip name="spark" size={18} className="sm" />
-        <span className="min-w-0 flex-1">
-          <b className="block text-sm text-teal-900">التحليل الذكي لكل حساباتك</b>
-          <span className="block text-xs text-ink-700">رحلاتك ومشاريعك وبيتك وفواتيرك في نظرة وحدة</span>
-        </span>
-        <Icon name="forward" size={16} className="text-teal-800" />
-      </button>
       <Card className="divide-y divide-sand-100 overflow-hidden">
         <button className={row} onClick={() => onPick("name")}>
           <IconChip name="pen" size={18} className="sm" />
@@ -1363,6 +1415,14 @@ function RenameForm({ current, onSubmit, onDone }: { current: string; onSubmit: 
   );
 }
 
+/** الاسم الأول للتحية في النظرة العامة */
+const firstName = (name: string) => {
+  const f = name.trim().split(/\s+/)[0] ?? "";
+  return f.length > 18 ? f.slice(0, 17) + "…" : f;
+};
+/** تاريخ اليوم للرأس: اليوم والشهر بالميلادي وبأرقام لاتينية مثل بقية التطبيق */
+const todayLabel = () =>
+  new Intl.DateTimeFormat(getLang() === "en" ? "en-GB" : "ar-u-nu-latn-ca-gregory", { weekday: "long", day: "numeric", month: "long" }).format(new Date());
 const demoMode = () => typeof window !== "undefined" && window.sessionStorage.getItem("qatta-demo") === "1";
 
 /** إشعارات على هذا الجهاز (Web Push): رسائل المحادثة والإشارات والإعلانات تصل والتطبيق مغلق */
