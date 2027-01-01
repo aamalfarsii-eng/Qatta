@@ -289,4 +289,6 @@ export const EN_2027: Record<string, string> = {
   "إنجاز": "done",
   "طي القائمة": "Collapse menu",
   "فتح القائمة": "Expand menu",
+  "تفاصيل أكثر: مخطط، مسترجع، دافع ثاني": "More: planned, refund, another payer",
+  "أُضيف المصروف. اضغط عليه لو تبي تعدّل": "Expense added. Tap it to edit",
 };

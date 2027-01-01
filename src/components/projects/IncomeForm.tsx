@@ -9,7 +9,7 @@ import { nowIso } from "@/lib/ids";
 import { AmountInput, Button, Field, Select, TextInput, Toggle, canAutoFocus } from "../ui";
 
 /** سجل دخل للمشروع القائم: إيجار، مبيعات، دفعة عميل… بعملة المشروع */
-export function IncomeForm({ event, participants, meId, initial, date, amount: typed, onSave, onDelete }: {
+export function IncomeForm({ event, participants, meId, initial, date, amount: typed, title: typedTitle, from: typedFrom, onSave, onDelete }: {
   event: BudgetEvent;
   participants: Participant[];
   meId?: string | null;
@@ -17,14 +17,17 @@ export function IncomeForm({ event, participants, meId, initial, date, amount: t
   date?: string;
   /** مبلغ كُتب في ورقة الإضافة */
   amount?: number | null;
+  /** من رسالة بنك أو من الوصف في ورقة الإضافة */
+  title?: string;
+  from?: string;
   onSave: (item: ExpenseItem) => void;
   onDelete?: () => void;
 }) {
-  const [title, setTitle] = useState(initial?.title ?? "");
+  const [title, setTitle] = useState(initial?.title ?? typedTitle ?? "");
   const [amount, setAmount] = useState<number | null>(initial ? initial.actualAmount ?? initial.plannedAmount : typed ?? null);
   const [received, setReceived] = useState(initial ? initial.actualAmount != null : true);
   const [on, setOn] = useState(initial?.dueDate ?? date ?? "");
-  const [from, setFrom] = useState(initial?.vendor ?? "");
+  const [from, setFrom] = useState(initial?.vendor ?? typedFrom ?? "");
   const [by, setBy] = useState(initial ? initial.paidByParticipantId ?? "" : meId ?? "");
   const [recurring, setRecurring] = useState(!!initial?.recurring);
   const [notes, setNotes] = useState(initial?.notes ?? "");
