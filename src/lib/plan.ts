@@ -222,6 +222,28 @@ export function monthAhead(plan: PlanBundle, key: string): { fixed: number; vari
   return { fixed: fromCents(fixed), variable: fromCents(variable), saving: fromCents(saving), income: fromCents(income), free: fromCents(toCents(t.remaining) + income - fixed - variable - saving) };
 }
 
+/**
+ * «كم أقدر أصرف لين الراتب»: الموجود الآن + الدخل اللي باقي يوصل هذا الشهر، ناقص الثابت اللي ما اندفع والادخار المخطط.
+ * سقوف المتغير داخلة فيه لأنها صرف. الأيام لين يوم الراتب (من سطر الدخل)، وإلا لين آخر الشهر.
+ */
+export function untilPayday(plan: PlanBundle, key: string, today: Date = new Date()): { spendable: number; days: number; daily: number; payday: number | null } {
+  const a = monthAhead(plan, key);
+  const spendable = fromCents(toCents(a.free) + toCents(a.variable));
+  const day = today.getDate();
+  const lastDay = new Date(today.getFullYear(), today.getMonth() + 1, 0).getDate();
+  const paydays = plan.lines.filter((l) => l.monthKey === key && l.kind === "income" && l.day != null).map((l) => Math.min(l.day as number, lastDay));
+  const upcoming = paydays.filter((d) => d > day).sort((x, y) => x - y)[0];
+  const payday = upcoming ?? (paydays.length ? Math.min(...paydays) : null);
+  let days: number;
+  if (upcoming != null) days = upcoming - day;
+  else if (payday != null) {
+    const nextLast = new Date(today.getFullYear(), today.getMonth() + 2, 0).getDate();
+    days = lastDay - day + Math.min(payday, nextLast);
+  } else days = lastDay - day + 1;
+  days = Math.max(1, days);
+  return { spendable, days, daily: spendable > 0 ? Math.floor((spendable / days) * 100) / 100 : 0, payday };
+}
+
 // ---------- دفعات الادخار ----------
 
 export interface SavingStatus {

@@ -16,6 +16,7 @@ import {
   makeTransfer,
   monthOf,
   monthTotals,
+  untilPayday,
   newLine,
   reopen,
   reopenIssue,
@@ -25,7 +26,7 @@ import {
   isYearClosed,
 } from "@/lib/plan";
 import { participantSummary } from "@/lib/accounting";
-import { addMonths, formatMonth, monthView, prevMonthKey } from "@/lib/monthly";
+import { addMonths, formatMonth, monthKeyOf, monthView, prevMonthKey } from "@/lib/monthly";
 import { WaveRule } from "../art/SeaArt";
 import { AmountInput, Badge, Button, canAutoFocus, Card, DeleteIcon, EmptyState, Field, Segmented, Select, Sheet, TextInput, Toggle, cx } from "../ui";
 import { QuickPad } from "../events/QuickPad";
@@ -57,6 +58,8 @@ export function MonthBoard({ ctx, lastKnown, choosing, setChoosing, closing, set
   const { plan, monthKey: key, money } = ctx;
   const closed = isClosed(plan, key);
   const t = monthTotals(plan, key);
+  // «كم أقدر أصرف لين الراتب»: للشهر الحالي فقط
+  const pay = key === monthKeyOf() ? untilPayday(plan, key) : null;
   const now=new Date();
   const day=now.getDate(),days=new Date(now.getFullYear(),now.getMonth()+1,0).getDate();
   const current=key===String(now.getFullYear())+"-"+String(now.getMonth()+1).padStart(2,"0");
@@ -211,6 +214,19 @@ export function MonthBoard({ ctx, lastKnown, choosing, setChoosing, closing, set
           <p className="text-xs text-ink-500"><bdi>{capsToCopy.map((l) => l.title).join("، ")}</bdi></p>
           <Button size="sm" variant="secondary" onClick={() => void ctx.saveLines(capsToCopy.map((l) => copyLineTo(plan, l, key)), "انتقلت السقوف")}>انقلها بنفس السقف</Button>
         </Card>
+      )}
+
+      {pay && !needsStart && lines.length > 0 && (
+        <section aria-label="كم أقدر أصرف لين الراتب" className="payday-card">
+          <p className="text-xs font-semibold text-ink-700">{pay.payday ? "تقدر تصرف لين الراتب" : "تقدر تصرف لين آخر الشهر"}</p>
+          <p className={cx("num font-display text-3xl font-bold", pay.spendable < 0 ? "text-over-600" : "text-ink-900")}>{money(pay.spendable)}</p>
+          <p className="text-sm text-ink-700">
+            {pay.spendable > 0
+              ? <>يعني <b className="num text-ink-900">{money(pay.daily)}</b> باليوم لمدة <b className="num">{pay.days}</b> يوم</>
+              : "ما يكفي الموجود للثابت والادخار الباقي هذا الشهر"}
+          </p>
+          <p className="mt-1 text-xs text-ink-500">الموجود والدخل اللي باقي يوصل، بعد الثابت اللي ما اندفع والادخار. سقوف المصاريف داخلة فيه.</p>
+        </section>
       )}
 
       {/* مصاريف الشهر بسقوفها فوق، ثم الدخل، والثابت آخر شي */}

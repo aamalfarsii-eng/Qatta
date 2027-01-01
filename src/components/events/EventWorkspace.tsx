@@ -154,6 +154,10 @@ export function EventWorkspace({ taskFocus,startAtInvoices,onTaskSaved, openBill
   // زر + يفتح طرق الإضافة كلها في مكان واحد (يدوي، تصوير، ملف، من فواتيري، لصق رسالة)
   const running = project && tracksIncome(full);
   // «الدخل والمصاريف» ظاهر دائمًا فوق المشروع لمن يديره، ولو ما بدأ الدخل بعد. والمشروع القائم من أوله لا تظهر له مراحل
+  // صفحة الحدث (رحلة أو مناسبة) مقسومة تبويبات بدل صفحة طويلة
+  const [evView, setEvView] = useState<"summary" | "items" | "plan" | "trip">("summary");
+  const splitEvent = !project && !monthly;
+  const show = (v: "summary" | "items" | "plan" | "trip") => !splitEvent || evView === v;
   const [workView, setWorkView] = useState<"money" | "phases" | "bills">(startAtInvoices && !limited ? "bills" : !running || taskFocus ? "phases" : "money");
   const build = project ? buildView(full) : full;
   const moneyTab = project && !limited && (running || (canLead(role!) && !viewOnlyAccess));
@@ -189,6 +193,8 @@ export function EventWorkspace({ taskFocus,startAtInvoices,onTaskSaved, openBill
   const upsertItem = (item: ExpenseItem) => {
     if (ro) return;
     const exists = bundle.items.some((i) => i.id === item.id);
+    // البند الجديد يبان في تبويب المصروفات
+    if (!exists && splitEvent) { setTab("budget"); setEvView("items"); }
     onChange({ ...bundle, items: exists ? bundle.items.map((i) => (i.id === item.id ? item : i)) : [...bundle.items, item] });
     // البند الذي حُفظ يلمع مكانه في القائمة حتى تعرف وين راح
     window.setTimeout(() => {
@@ -203,6 +209,7 @@ export function EventWorkspace({ taskFocus,startAtInvoices,onTaskSaved, openBill
   };
   // بند خطة ضغط صاحبه «حجزته»: ننتقل للحجوزات ونفتح تأكيده
   const [booking, setBooking] = useState<ExpenseItem | null>(null);
+  useEffect(() => { if (booking && splitEvent) setEvView("trip"); }, [booking, splitEvent]);
   const bookItem = (item: ExpenseItem) => { setBooking(item); setTab("budget"); };
   const cancelPlanned = (ids: string[]) => {
     const { bundle: next, removed } = cancelSuggested(bundle, ids);
@@ -339,7 +346,15 @@ export function EventWorkspace({ taskFocus,startAtInvoices,onTaskSaved, openBill
       )}
 
       <main key={tab} className="pb-nav settle mx-auto max-w-5xl space-y-4 px-4 pt-4">
-        {!limited && (tab === "budget" || tab === "planner") && (!running || hasBuild(full)) && <BudgetBreakdown bundle={build === full ? bundle : build} />}
+        {tab === "budget" && splitEvent && (
+          <SubTabs label="أقسام الحدث" value={evView} onChange={setEvView} tabs={[
+            { key: "summary", label: "الملخص" },
+            { key: "items", label: "المصروفات" },
+            { key: "plan", label: "التخطيط" },
+            ...(event.type === "trip" ? [{ key: "trip" as const, label: "الرحلة" }] : []),
+          ]} />
+        )}
+        {!limited && (tab === "budget" || tab === "planner") && (!running || hasBuild(full)) && (!splitEvent || tab !== "budget" || evView === "plan") && <BudgetBreakdown bundle={build === full ? bundle : build} />}
         {viewOnlyAccess && tab !== "talk" && (
           <p className="rounded-xl bg-sand-100 px-3 py-2 text-xs text-ink-700"><Icon name="eye" size={14} /> صلاحيتك هنا مشاهدة فقط. تقدر تتكلم في المحادثة وترسل اقتراح لصاحب الحدث.</p>
         )}
@@ -398,13 +413,13 @@ export function EventWorkspace({ taskFocus,startAtInvoices,onTaskSaved, openBill
         {tab === "work" && project && (limited || workView === "phases" || (!moneyTab && workView !== "bills")) && <ProjectBoard paymentAction={ro?undefined:(item,vendor)=>item?setEditing({draft:item,isNew:false}):openNew(undefined,{vendor:vendor??null,status:"planned"})} taskFocus={initialTask} onTaskSaved={onTaskSaved} bundle={limited ? full : build} profile={profile} storage={storage} onChange={(next) => onFullChange(limited ? next : mergeBuildView(full, next))} notify={notify} />}
         {tab === "budget" && (
           <>
-            {!project&&!monthly&&<RecapButton bundle={bundle}/>}
-            {!project&&!monthly&&<EventSummaryPanel bundle={bundle}/>}
-            {event.type === "trip" && <TripBookings bundle={bundle} readOnly={ro} mode={storage.mode} onChange={onChange} confirm={booking} onConfirmOpened={() => setBooking(null)} />}
-            <MyBalanceCard bundle={bundle} meId={me?.id} onOpenSettlement={() => setTab("qatta")} />
-            <UpcomingPayments bundle={bundle} onOpenItem={(item) => !ro && setEditing({ draft: item, isNew: false })} />
-            {event.budgetMode === "top_down" && !viewOnly && <CategoryAllocation bundle={bundle} onChange={(categories) => onChange({ ...bundle, categories })} />}
-            <BudgetLedger
+            {show("summary") && !project&&!monthly&&<RecapButton bundle={bundle}/>}
+            {show("summary") && !project&&!monthly&&<EventSummaryPanel bundle={bundle}/>}
+            {show("trip") && event.type === "trip" && <TripBookings bundle={bundle} readOnly={ro} mode={storage.mode} onChange={onChange} confirm={booking} onConfirmOpened={() => setBooking(null)} />}
+            {show("summary") && <MyBalanceCard bundle={bundle} meId={me?.id} onOpenSettlement={() => setTab("qatta")} />}
+            {show("summary") && <UpcomingPayments bundle={bundle} onOpenItem={(item) => !ro && setEditing({ draft: item, isNew: false })} />}
+            {show("plan") && event.budgetMode === "top_down" && !viewOnly && <CategoryAllocation bundle={bundle} onChange={(categories) => onChange({ ...bundle, categories })} />}
+            {show("items") && <BudgetLedger
               bundle={bundle}
               readOnly={ro}
               onUpdateItem={ro ? undefined : upsertItem}
@@ -417,7 +432,7 @@ export function EventWorkspace({ taskFocus,startAtInvoices,onTaskSaved, openBill
                 const amount = String(x.actualAmount ?? x.plannedAmount ?? "");
                 openBills(undefined, { vendor: x.vendor || x.title, amount, date: x.dueDate ?? "", currency: x.currency, products: [{ name: x.title, price: amount, serial: "", until: "" }] });
               }}
-            />
+            />}
             {project && !viewOnly && <ProjectTools bundle={bundle} onChange={onChange} />}
           </>
         )}
