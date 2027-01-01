@@ -14,7 +14,7 @@ import type { StorageAdapter } from "@/lib/storage";
 import { computeTotals, itemActualBase, itemPlannedBase } from "@/lib/accounting";
 import { formatDate, formatMoney } from "@/lib/format";
 import { uuid } from "@/lib/ids";
-import { projectReport } from "@/lib/projectReport";
+import { projectHealth, projectReport } from "@/lib/projectReport";
 import {
   ASSIGNABLE_ROLES,
   PHASE_STATUSES,
@@ -133,6 +133,7 @@ export function ProjectBoard({ paymentAction,taskFocus,onTaskSaved,
   // أول ما يحتاج المستخدم يشوفه: الدفعات خلال أسبوعين (والمتأخرة منها)
   const soonPays = report.payments.filter((i) => i.dueDate && i.dueDate <= addDays(report.day, 14)).slice(0, 3);
   const left = daysLeft(event.endDate);
+  const health = totals.plannedWithContingency > 0 ? projectHealth(progress, report) : null;
   const snagPhotoStore = useMemo(() => photoStore(storage.mode, event.id, { max: 720, quality: 0.65 }), [storage.mode, event.id]);
   const alerts = useMemo(() => projectAlerts(phases, []), [phases, tasks, shown, all]);
   const editingTask = tasks.find((t) => t.id === editing) ?? null;
@@ -228,7 +229,6 @@ export function ProjectBoard({ paymentAction,taskFocus,onTaskSaved,
                 <b className="num text-base text-white">{pct(used)}</b>
               </p>
               <span className="meter mt-1" data-over={used > 1 || undefined}><i style={{ width: `${Math.min(100, used * 100)}%` }} /></span>
-              {used - progress > 0.15 && <p className="mt-1 text-xs font-semibold text-[#ffc9a8]">الصرف أسرع من الإنجاز بـ <span className="num">{Math.round((used - progress) * 100)}</span> نقطة</p>}
             </div>
             <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
               <span>
@@ -240,6 +240,25 @@ export function ProjectBoard({ paymentAction,taskFocus,onTaskSaved,
             </div>
           </div>
         </div>
+        {health && (
+          // صحة المشروع: الفرق بين الصرف والإنجاز، والباقي بعد الدفعة القادمة
+          <div className="mt-4 grid grid-cols-2 gap-2 rounded-2xl bg-white/10 p-3 text-sm" aria-label="صحة المشروع">
+            <div className="min-w-0">
+              <p className="text-xs text-teal-100">الصرف مقابل الإنجاز</p>
+              <p className={health.tone === "spend-ahead" ? "font-bold text-[#ffc9a8]" : "font-bold"}>
+                <span className="num" dir="ltr">{health.gap > 0 ? "+" : ""}{health.gap}</span> <span>نقطة</span>{" · "}
+                <span>{health.tone === "balanced" ? "متوازن" : health.tone === "spend-ahead" ? "الصرف أسرع" : "الإنجاز أسرع"}</span>
+              </p>
+            </div>
+            {health.next && health.afterNext != null && (
+              <div className="min-w-0">
+                <p className="text-xs text-teal-100">يبقى بعد الدفعة القادمة</p>
+                <p className={health.afterNext < 0 ? "num font-bold text-[#ffc9a8]" : "num font-bold"}>{formatMoney(health.afterNext, event.baseCurrency)}</p>
+              </div>
+            )}
+            {health.gap > 0 && <p className="col-span-2 text-xs text-teal-100">تقدّم الصرف على الإنجاز يكون طبيعي أحيانًا بسبب شراء المواد أو الدفعات المقدّمة.</p>}
+          </div>
+        )}
         {(alerts.length > 0 || soonPays.length > 0 || report.lateTasks.length + report.review.length > 0) && (
           <ul className="mt-4 space-y-1.5 rounded-2xl bg-white/10 p-3 text-sm">
             <li className="text-xs font-bold text-teal-100">يحتاج انتباهك</li>

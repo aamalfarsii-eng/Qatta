@@ -51,3 +51,24 @@ function displayVendor(items:ExpenseItem[]):string{
   for(const i of items){const n=(i.vendor??"").trim().replace(/\s+/g," ");count.set(n,(count.get(n)??0)+1)}
   return [...count].sort((a,b)=>b[1]-a[1])[0]?.[0]??"";
 }
+
+/** صحة المشروع: الإنجاز مقابل الصرف، والباقي من الميزانية بعد الدفعة القادمة */
+export function projectHealth(progress: number, r: Pick<ReturnType<typeof projectReport>, "totals" | "payments" | "due" | "day">) {
+  const budget = r.totals.plannedWithContingency;
+  const spentPct = budget > 0 ? (r.totals.actualTotal / budget) * 100 : 0;
+  const donePct = progress * 100;
+  const gap = Math.round((spentPct - donePct) * 10) / 10;
+  const next = r.payments.find((i) => !i.dueDate || i.dueDate >= r.day) ?? r.payments[0] ?? null;
+  const nextAmount = next ? r.due(next) : 0;
+  const left = budget - r.totals.actualTotal;
+  return {
+    donePct: Math.round(donePct * 10) / 10,
+    spentPct: Math.round(spentPct * 10) / 10,
+    gap,
+    /** balanced: الفرق ١٠ نقاط أو أقل */
+    tone: (Math.abs(gap) <= 10 ? "balanced" : gap > 0 ? "spend-ahead" : "work-ahead") as "balanced" | "spend-ahead" | "work-ahead",
+    next,
+    nextAmount,
+    afterNext: budget > 0 ? Math.round((left - nextAmount) * 100) / 100 : null,
+  };
+}

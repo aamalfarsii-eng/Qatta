@@ -275,3 +275,6 @@ body:has(.nav-context) .pb-nav { padding-bottom: calc(env(safe-area-inset-bottom
 @media (min-width: 64rem) and (prefers-reduced-motion: reduce) { .nav-bar { transition: none; } }
 /* الفواتير وحسابي في القائمة الجانبية على الكمبيوتر، فما نكررها في رأس الصفحة */
 @media (min-width: 64rem) { .dash .head-pill { display: none; } }
+
+/* مصروف البيت: كم أقدر أصرف لين الراتب */
+.payday-card { padding: 1rem 1.1rem; border-radius: 22px; background: var(--color-surface); border: 1px solid color-mix(in srgb, var(--gold) 35%, transparent); }
