@@ -18,7 +18,9 @@ interface Coin { x: number; y: number; vy: number; spin: number; wet: number }
  * يقف الرسم تمامًا إذا خرج عن الشاشة أو اختفت الصفحة، ومع «تقليل الحركة» يُرسم مرة واحدة ساكنًا.
  * زخرفة فقط: الأرقام مكتوبة فوقه، فهو مخفي عن قارئ الشاشة.
  */
-export function Tank({ level, over = false, drops, of, className, alive = false, boat = false, rider }: {
+export function Tank({ level, over = false, drops, of, className, alive = false, boat = false, rider, calm = false }: {
+  /** ماء ساكن بلا موج ولا حركة (مثل الالتزامات الثابتة) */
+  calm?: boolean;
   /** ارتفاع الماء بين 0 و1 */
   level: number;
   over?: boolean;
@@ -59,7 +61,7 @@ export function Tank({ level, over = false, drops, of, className, alive = false,
     const host = el?.parentElement;
     const g = el?.getContext("2d");
     if (!el || !host || !g) return;
-    const still = reducedMotion();
+    const still = calm || reducedMotion();
     const s = makeSurface(COLS);
     const coins: Coin[] = [];
     let w = 0, h = 0, frame = 0, timer = 0, last = 0, clock = 0;
