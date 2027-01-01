@@ -46,7 +46,7 @@ import { SmsCode } from "../auth/SmsCode";
 import { smsLoginEnabled } from "@/lib/smsFlag";
 import { alertsByEvent, contractWarranties, dashboardAlerts, WARRANTY_WINDOW_DAYS, type Alert, type ContractWarranty } from "@/lib/alerts";
 import { Vista } from "../visual/Vista";
-import { residents, shopLights, tripLand, tripTexts, vistaOf } from "@/lib/vista";
+import { residents, shopLights, tripCities, tripHotels, tripPlace, vistaOf } from "@/lib/vista";
 import { afterBack } from "@/lib/backStack";
 import { useBackStep } from "@/lib/useBackStep";
 import { isFresh } from "@/lib/eventsCache";
@@ -413,7 +413,7 @@ export function EventsDashboard({ openBills,
         {!account && isPulse && (
           <Scene of="pulse" icon={<Icon name="user" size={17} />} name={firstName(profile.displayName)}
             // مشهد البيت يوحي بحالة ميزانية الشهر (أنواره من المتبقي) والقمر بأيام الشهر. بدون اختصارات هنا: الاختصارات يختارها المستخدم من «تخصيص»
-            vista={<Vista kind="month" left={pulse.house && pulse.house.available > 0 ? Math.max(0, Math.min(1, pulse.house.remaining / pulse.house.available)) : 1} days={monthLength()} today={new Date().getDate()} />}
+            vista={<Vista kind="island" />}
             label={tr("اليوم")} value={todayLabel()} />
         )}
         {!account && isHome && !shared && <div id={TOP_SLOT.scene} className="scene-slot" />}
@@ -761,7 +761,7 @@ function EventScene({ e, face, details, today, onOpen, onStep }: { e: EventSumma
       of={e.id} name={e.name} icon={<Glyph e={EVENT_TYPE_ICONS[e.type]} size={17} />}
       note={project ? null : e.type === "monthly" ? "آخر شهر" : (dateRange(e.startDate, e.endDate, today) ?? EVENT_TYPE_LABELS[e.type])}
       label={label} value={value} over={over}
-      vista={<Vista kind={vistaOf(e.type, !!run)} land={tripLand(mine ? tripTexts(mine) : [e.name])} people={mine ? residents(mine) : Array.from({ length: e.participantCount }, () => ({ name: "", clear: true }))} progress={st?.progress ?? 0} left={run ? shopLights(run.income, run.expenses) : over ? 0 : 1 - pct / 100} />}
+      vista={<Vista kind={vistaOf(e.type, !!run)} land={(mine ? tripPlace(tripCities(mine), mine.event.name, tripHotels(mine)) : tripPlace([], e.name)).land} people={mine ? residents(mine) : Array.from({ length: e.participantCount }, () => ({ name: "", clear: true }))} progress={st?.progress ?? 0} left={run ? shopLights(run.income, run.expenses) : over ? 0 : 1 - pct / 100} />}
       foot={!project && e.plannedTotal > 0 && <p className="mt-0.5 text-xs text-white/75">{caption}</p>}
       onOpen={onOpen} onPrev={onStep && (() => onStep(-1))} onNext={onStep && (() => onStep(1))}
       progress={project && !run ? st?.progress : undefined} stages={stages}
@@ -1466,7 +1466,6 @@ const firstName = (name: string) => {
 const todayLabel = () =>
   new Intl.DateTimeFormat(getLang() === "en" ? "en-GB" : "ar-u-nu-latn-ca-gregory", { weekday: "long", day: "numeric", month: "long" }).format(new Date());
 /** عدد أيام الشهر الحالي، لقمر مشهد البيت */
-const monthLength = () => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate(); };
 const demoMode = () => typeof window !== "undefined" && window.sessionStorage.getItem("qatta-demo") === "1";
 
 /** إشعارات على هذا الجهاز (Web Push): رسائل المحادثة والإشارات والإعلانات تصل والتطبيق مغلق */
