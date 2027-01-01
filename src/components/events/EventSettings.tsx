@@ -43,7 +43,7 @@ export function EventSettings({
 
   return (
     <Card className="p-4">
-      <SectionTitle>{project ? "إعدادات المشروع" : "إعدادات الحدث"}</SectionTitle>
+      <SectionTitle hint="كل تعديل هنا ينحفظ تلقائيًا، وما يحتاج زر حفظ">{project ? "إعدادات المشروع" : "إعدادات الحدث"}</SectionTitle>
       <div className="space-y-4">
         <Field label={project ? "اسم المشروع" : "اسم الحدث"}>
           <TextInput value={event.name} onChange={(e) => set({ name: e.target.value })} />

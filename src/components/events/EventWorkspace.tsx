@@ -240,6 +240,14 @@ export function EventWorkspace({ taskFocus,startAtInvoices,onTaskSaved, openBill
   // زر الرجوع يبقى ظاهرًا بعد النزول في الصفحة: الآيفون ما فيه زر رجوع بالجهاز
   const head = useRef<HTMLElement>(null);
   const headAway = useOutOfView(head);
+  // الحفظ تلقائي بلا زر: «تم الحفظ» تظهر ثانيتين بعد كل حفظ حتى يعرف إن تعديله انحفظ
+  const [savedFlash, setSavedFlash] = useState(false);
+  useEffect(() => {
+    if (syncState !== "saved") return;
+    setSavedFlash(true);
+    const t = setTimeout(() => setSavedFlash(false), 2500);
+    return () => clearTimeout(t);
+  }, [syncState]);
 
   return (
     <div className="screen-in in-scene min-h-dvh">
@@ -259,6 +267,7 @@ export function EventWorkspace({ taskFocus,startAtInvoices,onTaskSaved, openBill
               <span aria-hidden> · </span><span role="img" aria-label={`عدد المشاركين ${memberCount}`} className="num inline-flex items-center gap-0.5 align-middle"><Icon name="users" size={12} />{memberCount}</span>
               {syncState === "saving" && "، جارٍ الحفظ…"}
               {syncState === "error" && <span className="text-[#ff9b85]">، لم يُحفظ</span>}
+              {syncState === "saved" && savedFlash && <span role="status" className="text-[#34d399]"> · تم الحفظ ✓</span>}
             </p>
             {syncState === "offline" && <p role="status" className="text-xs font-semibold text-[#ffd27a]">محفوظ على جهازك، يُرسل عند عودة الاتصال</p>}
           </div>
