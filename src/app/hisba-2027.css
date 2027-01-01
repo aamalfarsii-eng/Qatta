@@ -175,6 +175,17 @@ body:has(.nav-context) .pb-nav { padding-bottom: calc(env(safe-area-inset-bottom
 .globe-tick { stroke: var(--color-ink-500); stroke-width: 1.4; opacity: 0.45; }
 .globe-arc { fill: none; stroke: var(--gold, #e5a95c); stroke-width: 4.2; stroke-linecap: round; }
 .env-globe[data-over] .globe-arc { stroke: rgb(var(--water-warn)); }
+/* الالتزام الثابت: ماء ساكن، وحلقة متقطعة هادئة، ويخضرّ قوسه إذا انسدّ */
+.env-globe[data-fixed] .globe-tick { opacity: 0.35; }
+.env-globe[data-fixed] .env-ball { filter: saturate(0.75); }
+.env-globe[data-paid] .globe-arc { stroke: var(--color-save-600); }
+/* زرّا الإضافة: أحمر للمصروف وأخضر للدخل */
+.add-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
+.add-pair > button { min-height: 3.25rem; border-radius: 1rem; font-weight: 700; color: #fff; }
+.add-pair > .is-spend { background: var(--color-over-600); }
+.add-pair > .is-income { background: var(--color-save-600); }
+.add-pair > button:disabled { opacity: 0.45; }
+[data-theme="night"] .add-pair > button { color: #0b1620; }
 .env-ball { position: absolute; top: 50%; left: 50%; width: 72%; aspect-ratio: 1; overflow: hidden; border-radius: 50%; color: #fff; transform: translate(-50%, -50%); background: radial-gradient(circle at 35% 28%, #2c2a2d, #15181f 55%, #0d1016); box-shadow: 0 6px 24px -10px color-mix(in srgb, var(--nav-glow, #e5a95c) 60%, transparent); --sea-1: 33 70 91; --sea-2: 17 35 47; --sea-3: 11 13 18; }
 .envelope[data-open] .env-ball { box-shadow: 0 0 0 2px var(--gold, #e5a95c), 0 6px 24px -10px color-mix(in srgb, var(--nav-glow, #e5a95c) 60%, transparent); }
 .globe-shade { position: absolute; inset: 0; border-radius: 50%; pointer-events: none; box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.12), inset -8px -10px 22px -8px rgb(0 0 0 / 0.6); }

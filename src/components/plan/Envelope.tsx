@@ -14,20 +14,25 @@ const TICKS = 24;
  * وحولها قوس بقدر ما صُرف من السقف. الضغط عليها يفتح سطرها تحتها، والضغط مرة ثانية يسكّره.
  */
 export function Envelope({ line, open, money, amount, onPick }: { line: MoneyLine; at: number; open: boolean; money: (v: number) => string; amount: (v: number) => string; onPick: () => void }) {
+  const fixed = line.kind === "fixed";
   const spent = line.actual ?? 0;
   const capped = line.planned > 0;
-  const over = capped && spent > line.planned;
+  // الثابت: الماء بقدر الباقي من السداد وساكن. المتغير: الماء بقدر الباقي من السقف ويتحرك
+  const paid = fixed && capped && spent >= line.planned - 0.004;
+  const over = !fixed && capped && spent > line.planned;
   const used = capped ? Math.min(1, spent / line.planned) : 0;
-  const level = over ? 0.12 : capped ? Math.max(0.06, 1 - used) : 0.3;
+  const level = fixed ? (paid ? 0.06 : Math.max(0.06, 1 - used)) : over ? 0.12 : capped ? Math.max(0.06, 1 - used) : 0.3;
   const kind = guessCategory(line.title);
   // القوس من أعلى الكرة باتجاه القراءة بقدر ما صُرف
   const side = getLang() === "en" ? 1 : -1;
   const at = (f: number, r: number) => ({ x: +(Math.sin(f * 2 * Math.PI) * r * side).toFixed(2), y: +(-Math.cos(f * 2 * Math.PI) * r).toFixed(2) });
   const end = at(used, R);
+  const label = fixed ? (paid ? "مدفوع" : spent > 0 ? "باقي" : "يندفع") : !capped ? "صرفت" : over ? "تجاوزت" : "باقي";
+  const shown = fixed ? (paid ? line.planned : line.planned - spent) : !capped ? spent : Math.abs(line.planned - spent);
   return (
-    <li className="envelope" data-over={over || undefined} data-open={open || undefined}>
+    <li className="envelope" data-over={over || undefined} data-open={open || undefined} data-fixed={fixed || undefined}>
       <button type="button" aria-expanded={open} onClick={onPick} className="press block w-full text-start">
-        <span className="env-globe" data-over={over || undefined}>
+        <span className="env-globe" data-over={over || undefined} data-fixed={fixed || undefined} data-paid={paid || undefined}>
           <svg aria-hidden viewBox="-62 -62 124 124">
             {Array.from({ length: TICKS }, (_, i) => {
               const a = at(i / TICKS, R + 4), b = at(i / TICKS, R + 8);
@@ -36,12 +41,12 @@ export function Envelope({ line, open, money, amount, onPick }: { line: MoneyLin
             {capped && (over || used >= 0.999 ? <circle r={R} className="globe-arc" /> : used > 0.01 && <path d={`M0 ${-R} A${R} ${R} 0 ${used > 0.5 ? 1 : 0} ${side === 1 ? 1 : 0} ${end.x} ${end.y}`} className="globe-arc" />)}
           </svg>
           <span className="env-ball">
-            <Tank level={level} over={over} of={line.id} alive />
+            <Tank key={fixed ? "calm" : "live"} level={level} over={over} of={line.id} alive={!fixed} calm={fixed} />
             <span aria-hidden className="globe-shade" />
             <span className="env-ball-text">
-              {kind ? <Glyph e={CATEGORY_ICONS[kind]} size={16} /> : <Icon name="receipt" size={16} />}
-              <small>{!capped ? "صرفت" : over ? "تجاوزت" : "باقي"}</small>
-              <b className="num">{amount(!capped ? spent : Math.abs(line.planned - spent))}</b>
+              {fixed ? <Icon name={paid ? "check" : "lock"} size={16} /> : kind ? <Glyph e={CATEGORY_ICONS[kind]} size={16} /> : <Icon name="receipt" size={16} />}
+              <small>{label}</small>
+              <b className="num">{amount(shown)}</b>
             </span>
           </span>
         </span>
@@ -50,7 +55,9 @@ export function Envelope({ line, open, money, amount, onPick }: { line: MoneyLin
             {line.isPrivate && <span title="خاص" aria-label="خاص"><Icon name="lock" size={13} /> </span>}
             {line.title}
           </span>
-          <span className="block w-full truncate text-xs text-ink-700">{capped ? <><span className="num">{amount(spent)}</span> <span>من</span> <span className="num">{amount(line.planned)}</span></> : <span>بلا سقف</span>}</span>
+          <span className="block w-full truncate text-xs text-ink-700">
+            {fixed ? <span>{line.day ? `ثابت · يوم ${line.day}` : "ثابت كل شهر"}</span> : capped ? <><span className="num">{amount(spent)}</span> <span>من</span> <span className="num">{amount(line.planned)}</span></> : <span>بلا سقف</span>}
+          </span>
           <span className="sr-only">{money(spent)}</span>
         </span>
       </button>
@@ -58,7 +65,6 @@ export function Envelope({ line, open, money, amount, onPick }: { line: MoneyLin
   );
 }
 
-/** سطر المظروف المفتوح: الباقي منه، والصرف والتعديل والحذف */
 export function EnvelopeLine({ line, who, money, editable, onOpen, onPay, onDelete }: { line: MoneyLine; who: string | null; money: (v: number) => string; editable: boolean; onOpen: () => void; onPay: () => void; onDelete: () => void }) {
   const left = line.planned - (line.actual ?? 0);
   const more = [who, line.note].filter(Boolean).join("، ");
