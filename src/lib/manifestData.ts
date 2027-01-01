@@ -20,9 +20,9 @@ export type AppManifest = {
 };
 
 const ICONS: Icon[] = [
-  { src: "/icon-192.png?v=6", sizes: "192x192", type: "image/png", purpose: "any" },
-  { src: "/icon-512.png?v=6", sizes: "512x512", type: "image/png", purpose: "any" },
-  { src: "/icon-512.png?v=6", sizes: "512x512", type: "image/png", purpose: "maskable" },
+  { src: "/icon-192.png?v=7", sizes: "192x192", type: "image/png", purpose: "any" },
+  { src: "/icon-512.png?v=7", sizes: "512x512", type: "image/png", purpose: "any" },
+  { src: "/icon-512.png?v=7", sizes: "512x512", type: "image/png", purpose: "maskable" },
 ];
 
 export const MANIFEST_EN_PATH = "/manifest-en.webmanifest";
@@ -32,8 +32,8 @@ const BASE = {
   scope: "/",
   display: "standalone" as const,
   orientation: "portrait" as const,
-  background_color: "#0b0d12",
-  theme_color: "#0b0d12",
+  background_color: "#1b202d",
+  theme_color: "#1b202d",
   icons: ICONS,
   // يتيح للصفحة أن تعرف أن حسبة مثبتة على الجوال (getInstalledRelatedApps)، فعندها يعرض التطبيق المثبت الإشعارات لا كروم
   related_applications: ["https://gethisba.com", "https://qatta.allinlingo.com"].flatMap((site) => ["/manifest.webmanifest", MANIFEST_EN_PATH].map((p) => ({ platform: "webapp", url: site + p }))),
