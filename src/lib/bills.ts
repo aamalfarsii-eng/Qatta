@@ -18,6 +18,13 @@ export function expiry(day:string,months:number) {
 export function remaining(until:string,today=localDay()) {
   return until ? Math.round((Date.parse(until)-Date.parse(today))/86400000) : null;
 }
+/** بحث فقط. لا تغيّر تطبيع البصمات أو الأرقام المخزنة. */
+export function invoiceQuery(raw: string) {
+  const key = (s: string) => normalize(s).replace(/٫/g, ".").replace(/[٬,]/g, "").replace(/ٱ/g, "ا");
+  const term = key(raw);
+  return (fields: string[]) => !term || fields.some(field => key(field).includes(term));
+}
+
 export function normalize(text:string) {
   return toLatinDigits(text).toLowerCase().normalize("NFKC").replace(/[أإآ]/g,"ا").replace(/[\u064b-\u065fـ]/g,"").replace(/[\s–-]+/g,"");
 }

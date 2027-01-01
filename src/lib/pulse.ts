@@ -110,6 +110,16 @@ export function dueByCurrency(items: PulseItem[]): { currency: string; amount: n
 }
 
 /** ما يحتاج تصرفًا الآن (ليس للعلم فقط) */
+export function pulseCounts(items: PulseItem[]) {
+  const counts = new Map<PulseGroup, number>();
+  for (const i of items) {
+    // Warranty count is a duration. A settlement card can represent several transfers.
+    const amount = i.kind === "warranty" ? 1 : i.count ?? 1;
+    counts.set(i.group, (counts.get(i.group) ?? 0) + amount);
+  }
+  return [...counts.entries()];
+}
+
 export const needsAction = (items: PulseItem[]) => items.filter((i) => i.tone !== "calm").length;
 
 const HIDDEN_KEY = "hisba-pulse-hidden";

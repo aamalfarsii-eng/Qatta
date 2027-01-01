@@ -699,6 +699,17 @@ export interface BudgetParts {
   total: number;
 }
 
+/** معاينة محلية للوفر. لا تُعدّل سجل المدفوعات ولا مبالغ الخطة. */
+export function availableParts(parts: BudgetParts, currency: string, includeSavings: boolean) {
+  const { round2 } = money(currency);
+  const savings = Math.max(0, parts.rest);
+  return {
+    unspent: round2(parts.total - parts.paid),
+    available: round2(parts.free + (includeSavings ? savings : 0)),
+    held: includeSavings ? 0 : savings,
+  };
+}
+
 /** يقسم الميزانية إلى أجزاء مجموعها يساوي الإجمالي تمامًا */
 export function budgetParts(bundle: EventBundle): BudgetParts {
   const cur = bundle.event.baseCurrency;

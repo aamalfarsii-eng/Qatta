@@ -5,7 +5,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import type { EventSummary, Profile } from "@/types/budget";
-import { dueByCurrency, needsAction, pulseItems, PULSE_GROUPS, PULSE_SHORTCUTS, readHiddenGroups, readShortcuts, writeHiddenGroups, writeShortcuts, type PulseGroup, type PulseHouse, type PulseItem, type PulseShortcut } from "@/lib/pulse";
+import { dueByCurrency, needsAction, pulseCounts, pulseItems, PULSE_GROUPS, PULSE_SHORTCUTS, readHiddenGroups, readShortcuts, writeHiddenGroups, writeShortcuts, type PulseGroup, type PulseHouse, type PulseItem, type PulseShortcut } from "@/lib/pulse";
 import { formatMoney } from "@/lib/format";
 import { shortDate } from "@/lib/dateRange";
 import { PLAN_SNAPSHOT_EVENT, readPlanSnapshot } from "@/lib/planCache";
@@ -87,6 +87,9 @@ export function PulseView({ pulse, hasData, today, loading, onGo }: {
   onGo: (target: PulseTarget) => void;
 }) {
   const { items, due, urgent, hidden, toggle, shortcuts, toggleShortcut } = pulse;
+  const [group, chooseGroup] = useState<PulseGroup | null>(null);
+  const groups = pulseCounts(items);
+  const active = groups.length > 1 && groups.some(([g]) => g === group) ? group : null;
   const [customizing, setCustomizing] = useState(false);
   const go = (i: PulseItem) => onGo(i.eventId ? { to: "event", id: i.eventId } : i.group === "house" ? { to: "house" } : { to: "bills" });
 
@@ -94,10 +97,10 @@ export function PulseView({ pulse, hasData, today, loading, onGo }: {
     <section aria-label="نبض حِسبة" className="pulse rise space-y-3">
       <div className="flex items-end justify-between gap-3 px-1">
         <div className="min-w-0">
-          <h2 className="text-lg font-bold text-ink-900">{loading ? "نجمع الأرقام…" : urgent ? "يحتاج انتباهك" : items.length ? "للعلم فقط" : "كل شي تمام"}</h2>
+          <h2 className="text-lg font-bold text-ink-900">{loading ? "نجمع الأرقام…" : items.length ? "المتابعة" : "كل شي تمام"}</h2>
           {!loading && (
             <p className="text-sm text-ink-700">
-              {urgent ? <><span className="num">{urgent}</span> {urgent === 1 ? "أمر" : "أمور"}</> : items.length ? "ما فيه شي مستعجل" : "ما فيه دفعات أو تنبيهات الحين"}
+              {urgent ? <><span>بطاقات عاجلة</span> <b className="num">{urgent}</b> <span>من إجمالي</span> <b className="num">{items.length}</b></> : items.length ? "ما فيه شي مستعجل" : "ما فيه دفعات أو تنبيهات الحين"}
             </p>
           )}
         </div>
@@ -113,9 +116,19 @@ export function PulseView({ pulse, hasData, today, loading, onGo }: {
         </p>
       )}
 
+      {!loading && groups.length > 1 && (
+        <div role="group" aria-label="تصفية المتابعة" className="flex flex-wrap gap-2">
+          {([ [null,"الكل",items.length], ...groups.map(([g,count]) => [g, GROUP_LABEL[g],count] as const) ] as const).map(([key,label,count]) => (
+            <button type="button" key={key ?? "all"} aria-pressed={active === key} onClick={() => chooseGroup(key)}
+              className={`press min-h-11 rounded-full px-3 text-sm font-semibold ${active === key ? "btn-primary" : "bg-surface text-ink-700"}`}>
+              {label} {key && <b className="num ms-1">{count}</b>}
+            </button>
+          ))}
+        </div>
+      )}
       {!loading && items.length > 0 && (
         <ul className="pulse-grid">
-          {items.map((i) => (
+          {items.filter(i => !active || i.group === active).map((i) => (
             <li key={i.key}>
               <button type="button" onClick={() => go(i)} className="pulse-card press" data-tone={i.tone}>
                 <IconChip name={ICON[i.kind]} size={18} className="sm" />

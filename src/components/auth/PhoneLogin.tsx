@@ -133,11 +133,11 @@ export function PhoneLogin({ storage, onSignedIn, onRegistered, onDemo, initialM
         <h1 className="space-y-4">
           <BrandSignature width={224} className="h-auto w-44 sm:w-56" priority />
           <span className="title-md block text-white">
-            خطّط للميزانية، وقسّم المصاريف بالعدل.
+            كل حساباتك، في حِسبة واحدة.
           </span>
         </h1>
         <ul className="benefits lede mt-5 space-y-1.5 text-teal-100">
-          {["المخطط مقابل الفعلي لحظة بلحظة، بأي عملة.", "مصروف البيت ومصاريفك المشتركة، شهراً بشهر.", "نقلّل التحويلات ونوضّح من يدفع لمن."].map((line) => (
+          {["تابع مشاريعك واحفظ فواتيرك وضماناتك.", "مصروف البيت ومصاريفك المشتركة، شهراً بشهر.", "قسّم مصاريف رحلاتك واعرف من يدفع لمن."].map((line) => (
             <li key={line} className="flex items-center gap-2.5">
               <WaveRule className="h-2 w-5 shrink-0 text-saffron-500" />
               {line}
@@ -158,12 +158,12 @@ export function PhoneLogin({ storage, onSignedIn, onRegistered, onDemo, initialM
               </button>
               {onDemo && (
                 <button type="button" className="try-way press is-main" onClick={onDemo}>
-                  <b>جرّب التطبيق كامل</b>
+                  <b>استكشف حِسبة</b>
                   <small>ببيانات نموذجية</small>
                 </button>
               )}
             </div>
-            <p className="mt-2 text-xs leading-relaxed text-ink-700">التجربة على جهازك فقط وما تنحفظ في السحابة. لما تسجّل، تقدر تنقل الأحداث الجديدة اللي سويتها في التجربة لحسابك.</p>
+            <p className="mt-2 text-xs leading-relaxed text-ink-700">الشهري والفواتير أمثلة محدودة. سجّل من نفس التبويب لنقل الأحداث الجديدة فقط. الخروج يمسح التجربة.</p>
           </section>
           <Segmented
             value={mode}
@@ -356,7 +356,7 @@ export function PhoneLogin({ storage, onSignedIn, onRegistered, onDemo, initialM
           <div aria-live="polite"><p>نصيب أحمد {third?100:110} ريال</p><p>من خالد إلى أحمد {third?100:110} ريال</p><p>من سارة إلى أحمد {third?100:80} ريال</p></div>
           <p>{third?"الحلوى موزعة على الثلاثة، 20 ريالًا لكل شخص.":"سارة تشارك في الوجبة فقط. الحلوى على أحمد وخالد بالتساوي."}</p>
           <div className="flex gap-2">
-            {onDemo && <Button variant="secondary" className="flex-1" onClick={()=>{example(false);onDemo()}}>جرّب التطبيق كامل</Button>}
+            {onDemo && <Button variant="secondary" className="flex-1" onClick={()=>{example(false);onDemo()}}>استكشف حِسبة</Button>}
             <Button className="flex-1" onClick={()=>{example(false);setMode("signup")}}>إنشاء حساب</Button>
           </div>
         </div>

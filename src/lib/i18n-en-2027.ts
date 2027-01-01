@@ -1,5 +1,23 @@
 // ترجمات تطوير تجربة حِسبة (يناير 2027). منفصلة حتى لا تتعارض مع تعديلات الملف الكبير.
 export const EN_2027: Record<string, string> = {
+  "بطاقات عاجلة": "Urgent cards",
+  "من إجمالي": "out of",
+  "المتابعة": "Follow-up",
+  "تصفية المتابعة": "Filter follow-up",
+
+  "غير المصروف": "Unspent",
+  "الرصيد غير المصروف": "Unspent balance",
+  "يشمل الوفر في هذه المعاينة": "Includes savings in this preview",
+  "الرصيد يساوي الميزانية مع الاحتياطي ناقص المدفوع. نستبعد من المتاح الاحتياطي والبنود غير المدفوعة ونفصل الوفر.": "Unspent is the budget including the reserve, less payments. Available excludes the reserve and unpaid items, with savings shown separately.",
+  "احتساب الوفر ضمن المتاح": "Include savings in available funds",
+  "معاينة فقط، لا تغيّر الخطة أو التوزيع التلقائي.": "Preview only. Your plan and automatic allocation stay unchanged.",
+  "ابحث بالمتجر أو الصنف أو الرقم أو المبلغ أو التاريخ": "Search by store, item, number, amount or date",
+  "كل حساباتك، في حِسبة واحدة.": "All your finances in one Hisba.",
+  "تابع مشاريعك واحفظ فواتيرك وضماناتك.": "Track projects, receipts and warranties.",
+  "قسّم مصاريف رحلاتك واعرف من يدفع لمن.": "Split trip expenses and see who owes whom.",
+  "استكشف حِسبة": "Explore Hisba",
+  "الشهري والفواتير أمثلة محدودة. سجّل من نفس التبويب لنقل الأحداث الجديدة فقط. الخروج يمسح التجربة.": "Monthly and receipts are limited samples. Register in this tab to keep new events only. Leaving clears the demo.",
+
   "نوع البند": "Entry type",
   "مصروف مدفوع": "Paid expense",
   "بند مخطط": "Planned item",

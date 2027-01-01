@@ -72,7 +72,7 @@ export function VarianceBar({ totals, currency, contingencyPercent, className, s
         </div>
         )}
         {/* المشروع تحت التنفيذ: الباقي من الميزانية ليس وفرًا نهائيًا، فلا نلوّنه أخضر */}
-        <Stat label={building ? "باقي من الميزانية" : "المتبقي"} value={totals.remainingBudget} currency={currency} tone={totals.remainingBudget < -0.004 ? "over" : totals.remainingBudget > 0.004 && !building ? "up" : undefined} />
+        <Stat label={building ? "باقي من الميزانية" : "غير المصروف"} value={totals.remainingBudget} currency={currency} tone={totals.remainingBudget < -0.004 ? "over" : totals.remainingBudget > 0.004 && !building ? "up" : undefined} />
         </div>
       </div>
       {/* أنوار المشهد هي مؤشر الصرف، وتبقى النسبة لقارئ الشاشة */}

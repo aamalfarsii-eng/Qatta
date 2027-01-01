@@ -488,7 +488,7 @@ export function EventsDashboard({ openBills,
           <Tiles className="on-edge" tiles={[
             { label: "أحداث جارية", value: loading ? "…" : liveCount("event") },
             { label: "مشاريع", value: loading ? "…" : liveCount("project") },
-            { label: "تحتاج انتباهك", value: loading ? "…" : pulse.urgent, tone: pulse.items.some((i) => i.tone === "danger") ? "over" : undefined },
+            { label: "بطاقات عاجلة", value: loading ? "…" : pulse.urgent, tone: pulse.items.some((i) => i.tone === "danger") ? "over" : undefined },
           ]} />
         )}
         {isPulse && failed && (

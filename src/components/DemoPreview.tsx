@@ -1,21 +1,26 @@
 "use client";
 
 import { useState } from "react";
+import { invoiceQuery } from "@/lib/bills";
 import { t } from "@/lib/i18n";
 import { formatAmount, formatMoney } from "@/lib/format";
 import { formatMonth, monthKeyOf } from "@/lib/monthly";
 import { MonthDial } from "./plan/MonthDial";
 
-const invoices: { title: string; number: string; lines: [string, number][] }[] = [
-  { title: "متجر المنزل", number: "001", lines: [["غلاية", 140], ["أكواب", 60]] },
-  { title: "سوق الحي", number: "002", lines: [["فاكهة", 35], ["خضار", 45], ["خبز", 10]] },
+const invoices: { title: string; number: string; date: string; lines: [string, number][] }[] = [
+  { title: "متجر المنزل", number: "001", date:"2026-12-18", lines: [["غلاية", 140], ["أكواب", 60]] },
+  { title: "سوق الحي", number: "002", date:"2026-12-24", lines: [["فاكهة", 35], ["خضار", 45], ["خبز", 10]] },
 ];
 const money = (amount: number) => formatMoney(amount, "SAR");
 
 export default function DemoPreview({ kind }: { kind: "home" | "bills" }) {
   const [query, setQuery] = useState("");
   const [groceries, setGroceries] = useState(1200);
-  const matches = invoices.filter(i => [i.number, i.title, ...i.lines.map(([name]) => name)].some(s => s.includes(query.trim()) || t(s).toLowerCase().includes(query.trim().toLowerCase())));
+  const matchQuery = invoiceQuery(query);
+  const matches = invoices.filter(i => matchQuery([
+    i.number, i.date, i.title, t(i.title), String(i.lines.reduce((sum, [,price]) => sum + price, 0)),
+    ...i.lines.flatMap(([name,price]) => [name,t(name),String(price)]),
+  ]));
   return (
     <section className="space-y-4 rounded-2xl bg-surface p-4 text-ink-900">
       <p className="text-sm text-ink-700">مثال تفاعلي ببيانات افتراضية. لا يُحفظ أي تغيير هنا.</p>
@@ -43,7 +48,7 @@ export default function DemoPreview({ kind }: { kind: "home" | "bills" }) {
         </>
       ) : (
         <>
-          <label className="block">ابحث بالمتجر أو الصنف أو رقم الحفظ
+          <label className="block">ابحث بالمتجر أو الصنف أو الرقم أو المبلغ أو التاريخ
             <input type="search" className="mt-2 block min-h-11 w-full rounded-xl border border-sand-200 bg-surface px-3"
               value={query} onChange={e => setQuery(e.target.value)} placeholder="مثلاً غلاية" />
           </label>
@@ -51,6 +56,7 @@ export default function DemoPreview({ kind }: { kind: "home" | "bills" }) {
           {matches.map(i => (
             <details key={i.number} className="rounded-xl bg-sand-50 p-3">
               <summary className="min-h-11 cursor-pointer font-semibold">{i.number} · {i.title} · {money(i.lines.reduce<number>((sum, [,price]) => sum + price, 0))}</summary>
+              <time dir="ltr" className="text-sm text-ink-700">{i.date}</time>
               {i.lines.map(([name,price]) => <p key={name}>{name} · {money(price)}</p>)}
             </details>
           ))}
