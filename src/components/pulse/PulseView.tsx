@@ -28,7 +28,7 @@ const GROUP_LABEL: Record<PulseGroup, string> = {
   budget: "الميزانيات التي قاربت تنفد",
   projects: "مهام المشاريع والاعتمادات",
   warranty: "الضمانات القريبة",
-  house: "مصروف البيت",
+  house: "تنبيهات مصروف البيت",
   insights: "التحليل الذكي",
 };
 const SHORTCUT: Record<PulseShortcut, { label: string; icon: IconName }> = {

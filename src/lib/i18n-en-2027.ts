@@ -74,4 +74,5 @@ export const EN_2027: Record<string, string> = {
   "الاختصارات": "Shortcuts",
   "اختصارات تفتح لك أقسام معيّنة من هنا. ما يطلع منها إلا اللي تختاره.": "Shortcuts to sections you choose. Only the ones you pick show here.",
   "اختصاراتك": "Your shortcuts",
+  "تنبيهات مصروف البيت": "Household alerts",
 };
