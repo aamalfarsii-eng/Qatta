@@ -157,3 +157,55 @@ export function readShortcuts(store: Pick<Storage, "getItem"> | null = typeof wi
 export function writeShortcuts(list: PulseShortcut[], store: Pick<Storage, "setItem"> | null = typeof window === "undefined" ? null : window.localStorage): void {
   try { store?.setItem(SHORTCUTS_KEY, JSON.stringify(list)); } catch { /* التخزين ممتلئ أو ممنوع */ }
 }
+
+/** أهم n بطاقات للرئيسية: المستعجل أول بنفس ترتيب الأقسام، والباقي يطلع عند «عرض الكل» */
+export function pulseTop(items: PulseItem[], n = 3): { sections: ReturnType<typeof pulseSections>; hidden: number } {
+  const all = pulseSections(items);
+  let left = n;
+  const sections = [] as ReturnType<typeof pulseSections>;
+  for (const sec of all) {
+    if (left <= 0) break;
+    const groups = [] as typeof sec.groups;
+    for (const g of sec.groups) {
+      if (left <= 0) break;
+      const take = g.items.slice(0, left);
+      left -= take.length;
+      groups.push({ group: g.group, items: take });
+    }
+    sections.push({ urgent: sec.urgent, count: groups.reduce((s, g) => s + g.items.length, 0), groups });
+  }
+  return { sections, hidden: items.length - (n - left) };
+}
+
+export interface ActiveAccount {
+  id: string;
+  name: string;
+  type: EventType;
+  currency: string;
+  /** الرقم الأهم: المتبقي من الميزانية، أو صافي الشهر للمشروع القائم */
+  value: number;
+  label: "المتبقي" | "متجاوز" | "صافي الشهر" | "المصروف";
+  /** نسبة المصروف من الميزانية، أو الإنجاز للمشروع */
+  pct: number | null;
+  pctLabel: "مصروف" | "إنجاز";
+  updatedAt: string;
+}
+
+/** حساباتك النشطة: الأحداث والمشاريع اللي ما خلصت، آخر ما تعدّل أول */
+export function activeAccounts(events: EventSummary[], today: string, n = 4): ActiveAccount[] {
+  return events
+    .filter((e) => !e.archivedAt && e.type !== "monthly" && !isFinished(e, today) && !e.projectStats?.restricted)
+    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+    .slice(0, n)
+    .map((e) => {
+      const base = { id: e.id, name: e.name, type: e.type, currency: e.baseCurrency, updatedAt: e.updatedAt };
+      const progress = e.projectStats?.progress;
+      if (e.running) return { ...base, value: e.running.net, label: "صافي الشهر" as const, pct: progress ?? null, pctLabel: "إنجاز" as const };
+      if (e.plannedTotal <= 0) return { ...base, value: e.actualTotal, label: "المصروف" as const, pct: progress ?? null, pctLabel: "إنجاز" as const };
+      const left = e.plannedTotal - e.actualTotal;
+      const spentPct = Math.round((e.actualTotal / e.plannedTotal) * 100);
+      return progress != null
+        ? { ...base, value: Math.abs(left), label: left < -0.004 ? "متجاوز" as const : "المتبقي" as const, pct: progress, pctLabel: "إنجاز" as const }
+        : { ...base, value: Math.abs(left), label: left < -0.004 ? "متجاوز" as const : "المتبقي" as const, pct: spentPct, pctLabel: "مصروف" as const };
+    });
+}

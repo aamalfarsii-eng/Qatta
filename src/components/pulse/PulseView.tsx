@@ -5,7 +5,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import type { EventSummary, Profile } from "@/types/budget";
-import { dueByCurrency, GROUP_LABELS, needsAction, pulseItems, pulseSections, PULSE_GROUPS, PULSE_SHORTCUTS, readHiddenGroups, readShortcuts, writeHiddenGroups, writeShortcuts, type PulseGroup, type PulseHouse, type PulseItem, type PulseShortcut } from "@/lib/pulse";
+import { dueByCurrency, GROUP_LABELS, needsAction, pulseItems, pulseSections, pulseTop, PULSE_GROUPS, PULSE_SHORTCUTS, readHiddenGroups, readShortcuts, writeHiddenGroups, writeShortcuts, type PulseGroup, type PulseHouse, type PulseItem, type PulseShortcut } from "@/lib/pulse";
 import { formatMoney } from "@/lib/format";
 import { shortDate } from "@/lib/dateRange";
 import { PLAN_SNAPSHOT_EVENT, readPlanSnapshot } from "@/lib/planCache";
@@ -88,6 +88,8 @@ export function PulseView({ pulse, hasData, today, loading, onGo }: {
 }) {
   const { items, due, urgent, hidden, toggle, shortcuts, toggleShortcut } = pulse;
   const [customizing, setCustomizing] = useState(false);
+  const [showAll, setShowAll] = useState(false);
+  const view = showAll ? { sections: pulseSections(items), hidden: 0 } : pulseTop(items, 3);
   const go = (i: PulseItem) => onGo(i.eventId ? { to: "event", id: i.eventId } : i.group === "house" ? { to: "house" } : { to: "bills" });
 
   return (
@@ -113,7 +115,7 @@ export function PulseView({ pulse, hasData, today, loading, onGo }: {
         </p>
       )}
 
-      {!loading && pulseSections(items).map((sec) => (
+      {!loading && view.sections.map((sec) => (
         <section key={String(sec.urgent)} aria-label={sec.urgent ? "يحتاج انتباهك" : "للعلم"} className="space-y-2">
           {/* عدد كل قسم يطابق بطاقاته: المستعجل فوق، وللعلم تحته */}
           {!sec.urgent && urgent > 0 && <h3 className="px-1 pt-1 text-sm font-bold text-ink-700">{`للعلم · ${sec.count}`}</h3>}
@@ -151,6 +153,12 @@ export function PulseView({ pulse, hasData, today, loading, onGo }: {
           ))}
         </section>
       ))}
+
+      {!loading && (view.hidden > 0 || (showAll && items.length > 3)) && (
+        <button type="button" onClick={() => setShowAll(!showAll)} className="pulse-more press">
+          {showAll ? <span>{t("عرض أقل")}</span> : <><span>{t("عرض الكل")}</span> <span className="num">({items.length})</span></>}
+        </button>
+      )}
 
       {!loading && shortcuts.length > 0 && (
         <div className="pulse-shortcuts" role="group" aria-label="اختصاراتك">

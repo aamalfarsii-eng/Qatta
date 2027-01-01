@@ -282,4 +282,11 @@ export const EN_2027: Record<string, string> = {
   "حِسبة — كل حساباتك، في حِسبة واحدة": "Hasba — all your accounts in one place",
   "كل حساباتك، في حِسبة واحدة.": "All your accounts, in one Hasba.",
   "نظّم مصروفك، قسّم تكاليف رحلاتك، تابع مشاريعك، واحفظ فواتيرك في مكان واحد.": "Organize your spending, split trip costs, track your projects, and keep your invoices in one place.",
+  "إجراءات سريعة": "Quick actions",
+  "حساباتك النشطة": "Your active accounts",
+  "رحلة أو مناسبة": "Trip or occasion",
+  "باقي من مصروف البيت هذا الشهر": "Left of the house budget this month",
+  "إنجاز": "done",
+  "طي القائمة": "Collapse menu",
+  "فتح القائمة": "Expand menu",
 };

@@ -61,6 +61,7 @@ import { getLang, langHeaders, t as tr } from "@/lib/i18n";
 import { pushWidget } from "@/lib/widget";
 import { PLAN_ADD_EVENT, requestPlanAdd } from "@/components/plan/planEvents";
 import { PulseView, usePulse, type PulseTarget } from "../pulse/PulseView";
+import { ActiveAccounts, QuickActions, type QuickAction } from "../pulse/HomeBlocks";
 import { Companion, CompanionSetting, useCompanionPrefs } from "../companion/Companion";
 import { companionMood, movesOf, newlySettled, readMoves, writeMoves } from "@/lib/companion";
 import { InsightsPanel } from "../insights/InsightsPanel";
@@ -341,6 +342,12 @@ export function EventsDashboard({ openBills,
     else if (to.to === "shared") { pickMonthlyTab("shared"); goSection("home"); }
     else { setInsightsFromPulse(true); goAccount("insights"); }
   };
+  // الإجراءات السريعة في الرئيسية: نفس ما يسويه زر + والرفيق
+  const quickGo = (a: QuickAction) => {
+    if (a === "spend") return addTo || houseDest ? openQuick() : setCreating("pick");
+    if (a === "bill") { openBills(); window.scrollTo(0, 0); return; }
+    setCreating(a);
+  };
   // رفيق حِسبة: حالته من النبض والتحويلات الحقيقية
   const [buddyPrefs, setBuddyPrefs] = useCompanionPrefs();
   const [greeting, setGreeting] = useState(() => typeof window !== "undefined" && !window.sessionStorage.getItem("hisba-hello"));
@@ -414,7 +421,9 @@ export function EventsDashboard({ openBills,
           <Scene of="pulse" icon={<Icon name="user" size={17} />} name={firstName(profile.displayName)}
             // مشهد البيت يوحي بحالة ميزانية الشهر (أنواره من المتبقي) والقمر بأيام الشهر. بدون اختصارات هنا: الاختصارات يختارها المستخدم من «تخصيص»
             vista={<Vista kind="island" />}
-            label={tr("اليوم")} value={todayLabel()} />
+            {...(pulse.house
+              ? { label: tr("باقي من مصروف البيت هذا الشهر"), value: formatMoney(pulse.house.remaining, pulse.house.currency), over: pulse.house.remaining < 0, onOpen: () => pulseGo({ to: "house" }), openLabel: tr("التفاصيل") }
+              : { label: tr("اليوم"), value: todayLabel() })} />
         )}
         {!account && isHome && !shared && <div id={TOP_SLOT.scene} className="scene-slot" />}
         {!account && showList && !loading && !failed && !visibleEvents.length && (
@@ -503,7 +512,9 @@ export function EventsDashboard({ openBills,
             <Button className="mx-auto mt-4 flex" onClick={() => setCreating("pick")}><Icon name="plus" size={16} /> ابدأ بحدث أو مشروع</Button>
           </EmptyState>
         )}
+        {isPulse && !failed && !loading && <QuickActions onPick={quickGo} />}
         {isPulse && !failed && (loading || events.length > 0) && <PulseView pulse={pulse} hasData={events.length > 0} today={today} loading={loading} onGo={pulseGo} />}
+        {isPulse && !failed && !loading && <ActiveAccounts events={events} today={today} onOpen={(id) => pulseGo({ to: "event", id })} />}
         {scene && <Tiles tiles={tiles} className="on-edge" />}
         {!isHome && !isPulse && !loading && !failed && visibleEvents.length > 0 && (
           <GlassTabs label={projects ? "قائمة المشاريع" : "قائمة الأحداث"} tabs={listTabs} value={tab} onChange={pickTab} />
@@ -598,6 +609,11 @@ export function EventsDashboard({ openBills,
           { key: "events", label: "الأحداث", icon: "party", active: !account && section === "events", onClick: () => goSection("events") },
           { key: "projects", label: "المشاريع", icon: "crane", active: !account && projects, onClick: () => goSection("projects") },
           { key: "home", label: "الشهري", icon: "moon", active: !account && isHome, onClick: () => goSection("home") },
+        ]}
+        rail={[
+          { key: "bills", label: "فواتيري", icon: "receipt", onClick: () => leaveAccount(() => { openBills(); window.scrollTo(0, 0); }) },
+          { key: "insights", label: "التحليل الذكي", icon: "spark", active: account === "insights", onClick: () => { setInsightsFromPulse(false); goAccount("insights"); } },
+          { key: "account", label: "حسابي", icon: "user", active: !!account && account !== "insights", onClick: () => goAccount("menu") },
         ]}
         add={{
           open: quick || !!creating,
