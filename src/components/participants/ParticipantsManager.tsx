@@ -3,21 +3,22 @@ import { ask, tell } from "@/lib/dialog";
 
 import { useEffect, useRef, useState } from "react";
 import type { EventBundle, Participant, Profile } from "@/types/budget";
-import { computeBalances } from "@/lib/accounting";
 import { createParticipant } from "@/lib/factory";
 import { formatMoney } from "@/lib/format";
+import { paidBy } from "@/lib/paidBy";
 import { participantLinks, participantNet, removeParticipantSafely, settleParticipantShare, spreadParticipantShare, type ShareOnRemove } from "@/lib/accounting";
 import { uuid } from "@/lib/ids";
 import { siteUrl } from "@/lib/supabase";
 import { t as tr } from "@/lib/i18n";
 import { splitsV2Enabled } from "@/lib/features";
-import { moneyFromMonth, activeParticipants, formatMonth, monthlyBalances, prevMonthKey, removeFromMonth, setWeightFrom, weightIn } from "@/lib/monthly";
+import { moneyFromMonth, activeParticipants, formatMonth, monthView, prevMonthKey, removeFromMonth, setWeightFrom, weightIn } from "@/lib/monthly";
 import { homeCountry, formatPhoneDisplay, isValidPhone, looksLikePhone, normalizePhone, toLatinDigits } from "@/lib/phone";
 import type { ContactResult, StorageAdapter } from "@/lib/storage";
 import { contactsSupported, type PickedContact, inviteText, isIOS, pickContacts, pickProblem, smsTo, whatsappTo } from "@/lib/contacts";
 import { Avatar, Badge, Button, Card, SectionTitle, Sheet, TextInput, cx } from "../ui";
 import { Icon } from "../Icon";
 import { JoinLink } from "../join/JoinLink";
+import { PaidBySheet } from "./PaidBySheet";
 import { ApprovePerson, usePendingPeople } from "./ApprovePerson";
 
 export function ParticipantsManager({
@@ -53,7 +54,9 @@ export function ParticipantsManager({
   const [guestName, setGuestName] = useState("");
   const [results, setResults] = useState<ContactResult[]>([]);
   const [searching, setSearching] = useState(false);
-  const balances = monthKey ? monthlyBalances(bundle, monthKey) : computeBalances(bundle);
+  const shown = monthKey ? monthView(bundle, monthKey) : bundle;
+  const [paidOf, setPaidOf] = useState<string | null>(null);
+  const paidPerson = paidOf ? shown.participants.find((p) => p.id === paidOf) : undefined;
 
   const waiting = usePendingPeople(event.id, storage.mode === "cloud" && event.ownerId === profile.id && !readOnly,
     bundle.participants.filter((p) => !p.profileId && p.phoneNormalized && !p.removedAt).map((p) => p.id).join());
@@ -286,6 +289,7 @@ export function ParticipantsManager({
           </div>
         )}
       </Sheet>
+      <PaidBySheet name={paidPerson?.displayName ?? ""} paid={paidPerson ? paidBy(shown, paidPerson.id) : null} currency={event.baseCurrency} onClose={() => setPaidOf(null)} />
       {locked && <p className="rounded-xl bg-sand-100 px-3 py-2 text-xs text-ink-700">هذا الشهر مقفل. أعد فتحه لتعديل المشاركين.</p>}
       {!locked && !readOnly && <Card className="p-4">
         <SectionTitle hint={monthKey ? `يدخل المصروف المشترك من ${formatMonth(monthKey)} وما بعده` : "ابحث برقم الجوال أو الاسم — ستظهر الرحلة تلقائياً في حسابه عند تسجيله بنفس الرقم"}>إضافة مشارك</SectionTitle>
@@ -352,7 +356,7 @@ export function ParticipantsManager({
           {participants.map((p) => {
             const isOwner = p.profileId === event.ownerId;
             const isMe = p.profileId === profile.id || p.phoneNormalized === profile.phoneNormalized;
-            const bal = balances.find((b) => b.participantId === p.id);
+            const paid = paidBy(shown, p.id);
             return (
               <li key={p.id} className="px-4 py-3">
                 <div className="flex items-start gap-3">
@@ -381,10 +385,11 @@ export function ParticipantsManager({
                       </button>
                     </div>
                   )}
-                  {bal && bal.paid > 0 && (
-                    <p className="mt-0.5 text-xs text-ink-700">
-                      دفع <span className="num font-semibold text-ink-900">{formatMoney(bal.paid, event.baseCurrency)}</span>
-                    </p>
+                  {(paid.count > 0 || paid.transfers.length > 0) && (
+                    <button type="button" onClick={() => setPaidOf(p.id)} aria-haspopup="dialog" className="press mt-1.5 inline-flex min-h-10 max-w-full items-center gap-2 rounded-full bg-sand-100 px-3.5 text-xs text-ink-700">
+                      <span>دفع <b className="num font-semibold text-ink-900">{formatMoney(paid.total, event.baseCurrency)}</b></span>
+                      <span className="font-semibold text-teal-800">التفاصيل</span>
+                    </button>
                   )}
                   {canSetAccess && !isOwner && (
                     <div className="mt-2 space-y-1.5">
