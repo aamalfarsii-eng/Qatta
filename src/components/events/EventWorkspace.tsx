@@ -14,7 +14,7 @@ import { createItem } from "@/lib/factory";
 import {EventSummaryPanel} from "./EventSummaryPanel";
 import { formatMoney } from "@/lib/format";
 import { computeTotals, plannerRoom } from "@/lib/accounting";
-import { formatDate } from "@/lib/format";
+import { dateRange } from "@/lib/dateRange";
 import { activeParticipants, closeMonth, formatMonth, isMonthly, latestMonthKey, mergeMonthView, monthView, monthsOf, reopenMonth, startNextMonth } from "@/lib/monthly";
 import type { StorageAdapter } from "@/lib/storage";
 import { siteUrl } from "@/lib/supabase";
@@ -240,6 +240,14 @@ export function EventWorkspace({ taskFocus,startAtInvoices,onTaskSaved, openBill
   // زر الرجوع يبقى ظاهرًا بعد النزول في الصفحة: الآيفون ما فيه زر رجوع بالجهاز
   const head = useRef<HTMLElement>(null);
   const headAway = useOutOfView(head);
+  // الحفظ تلقائي بلا زر: «تم الحفظ» تظهر ثانيتين بعد كل حفظ حتى يعرف إن تعديله انحفظ
+  const [savedFlash, setSavedFlash] = useState(false);
+  useEffect(() => {
+    if (syncState !== "saved") return;
+    setSavedFlash(true);
+    const t = setTimeout(() => setSavedFlash(false), 2500);
+    return () => clearTimeout(t);
+  }, [syncState]);
 
   return (
     <div className="screen-in in-scene min-h-dvh">
@@ -254,11 +262,16 @@ export function EventWorkspace({ taskFocus,startAtInvoices,onTaskSaved, openBill
             <p className="head-muted truncate text-xs">
               <Glyph e={EVENT_TYPE_ICONS[event.type]} size={14} /> {EVENT_TYPE_LABELS[event.type]}
               {monthly && monthKey && `، ${formatMonth(monthKey)}`}
-              {event.startDate && `، ${formatDate(event.startDate)}`}
-              {event.endDate && ` إلى ${formatDate(event.endDate)}`}، عدد المشاركين {memberCount}
-              {syncState === "saving" && "، جارٍ الحفظ…"}
-              {syncState === "error" && <span className="text-[#ff9b85]">، لم يُحفظ</span>}
+              {/* الموعد مختصرًا في سطر واحد: «15 – 18 يناير · 3» */}
+              {!monthly && dateRange(event.startDate, event.endDate, today()) && <><span aria-hidden> · </span>{dateRange(event.startDate, event.endDate, today())}</>}
+              <span aria-hidden> · </span><span role="img" aria-label={`عدد المشاركين ${memberCount}`} className="num inline-flex items-center gap-0.5 align-middle"><Icon name="users" size={12} />{memberCount}</span>
             </p>
+            {/* حالة الحفظ في سطرها حتى ما يلتف سطر الموعد */}
+            {(syncState === "saving" || syncState === "error" || (syncState === "saved" && savedFlash)) && (
+              <p role="status" className={cx("text-xs font-semibold", syncState === "error" ? "text-[#ff9b85]" : syncState === "saved" ? "text-[#34d399]" : "head-muted")}>
+                {syncState === "saving" ? "جارٍ الحفظ…" : syncState === "error" ? "لم يُحفظ" : "تم الحفظ ✓"}
+              </p>
+            )}
             {syncState === "offline" && <p role="status" className="text-xs font-semibold text-[#ffd27a]">محفوظ على جهازك، يُرسل عند عودة الاتصال</p>}
           </div>
           <div className="flex shrink-0 items-center gap-1.5">

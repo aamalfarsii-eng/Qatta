@@ -3,6 +3,9 @@
 
 export const EN: Record<string, string> = {
   "حسبة انتقلت لبيتها الجديد": "Hasba has a new home",
+  "ما وزّعت الميزانية على التصنيفات بعد. التوزيع يبيّن لك أي تصنيف قرّب يخلص.": "You haven't split the budget across categories yet. Splitting it shows which category is running low.",
+  "خصّص قدر المخطط في البنود": "Match planned items", "وزّع بنفسك": "Split it yourself",
+  "كل تعديل هنا ينحفظ تلقائيًا، وما يحتاج زر حفظ": "Every change here saves automatically, no save button needed", "تم الحفظ ✓": "Saved ✓",
   "حسابك وبياناتك كلها هناك.": "Your account and all your data are there.",
   "ادخل بنفس رقمك ورمزك.": "Sign in with the same number and PIN.",
   "نزّل التطبيق الجديد وثبّته": "Download and install the new app",

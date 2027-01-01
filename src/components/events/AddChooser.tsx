@@ -66,7 +66,7 @@ export function AddChooser({
         </QuickPad>
         <div className="flex gap-2">
           {onIncome && <Button size="lg" variant="secondary" className="flex-1" onClick={() => onIncome(amount)}>دخل</Button>}
-          <Button size="lg" className="flex-[2]" onClick={() => onManual(amount, what.trim())}>{onIncome ? "مصروف" : amount || what.trim() ? "متابعة" : "إدخال يدوي"}</Button>
+          <Button size="lg" className="flex-[2]" onClick={() => onManual(amount, what.trim())}>{onIncome ? "مصروف" : "متابعة"}</Button>
         </div>
         <div className="flex items-center justify-center gap-2 text-sm font-semibold text-teal-800">
           <button type="button" onClick={onBills} className="press flex min-h-11 items-center gap-1.5 px-3"><Icon name="receipt" size={17} /> من فواتيري</button>
