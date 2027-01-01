@@ -76,6 +76,8 @@ export const Birthday = ({ left }: { left: number }) => <><Lit kind="birthday" l
 /** المناسبة: ثريات الخيمة وفوانيس المدخل بقدر الباقي */
 export const Occasion = ({ left }: { left: number }) => <><Lit kind="occasion" left={left} /><Clouds /></>;
 /** مصروف البيت: شبابيك بيت العائلة بقدر الباقي */
+/** مشهد «نظرة عامة»: جزيرة طايرة فوق الغيوم، صورة وحدة بدون أنوار مربوطة بأي رقم */
+export const Island = () => <><Pic src="island" /><Clouds /></>;
 export const Home = ({ left }: { left: number }) => <><Lit kind="month" left={left} /><Clouds /></>;
 
 /** مشروع تحت التنفيذ: يطلع دورًا دورًا مع الإنجاز، وحمولة الرافعة والشيول يتحركون لين يخلص */

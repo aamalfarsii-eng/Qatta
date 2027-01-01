@@ -11,7 +11,8 @@ export const storeys = (progress: number) => Math.floor((Math.max(0, Math.min(10
 export const rooms = (people: number) => [4, 6, 9].find((n) => people <= n) ?? 12;
 
 /** مشهد كل نوع: المصروف المشترك بيت بغرف، والمشروع القائم محل مفتوح، والباقي باسم نوعه */
-export type VistaKind = "trip" | "party" | "birthday" | "occasion" | "month" | "flat" | "shop" | "build";
+/** island: مشهد «نظرة عامة»، جزيرة طايرة خيالية ما لها علاقة بأي قسم */
+export type VistaKind = "trip" | "party" | "birthday" | "occasion" | "month" | "flat" | "shop" | "build" | "island";
 export const vistaOf = (type: EventType, running = false): VistaKind => (type === "project" ? (running ? "shop" : "build") : type === "monthly" ? "flat" : type);
 
 /** أنوار المحل: الرابح نصفها على الأقل ويزيد مع هامشه، والخسران ينطفئ. وقبل أي حركة يبقى منوّرًا */

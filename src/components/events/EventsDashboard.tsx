@@ -413,7 +413,7 @@ export function EventsDashboard({ openBills,
         {!account && isPulse && (
           <Scene of="pulse" icon={<Icon name="user" size={17} />} name={firstName(profile.displayName)}
             // مشهد البيت يوحي بحالة ميزانية الشهر (أنواره من المتبقي) والقمر بأيام الشهر. بدون اختصارات هنا: الاختصارات يختارها المستخدم من «تخصيص»
-            vista={<Vista kind="month" left={pulse.house && pulse.house.available > 0 ? Math.max(0, Math.min(1, pulse.house.remaining / pulse.house.available)) : 1} days={monthLength()} today={new Date().getDate()} />}
+            vista={<Vista kind="island" />}
             label={tr("اليوم")} value={todayLabel()} />
         )}
         {!account && isHome && !shared && <div id={TOP_SLOT.scene} className="scene-slot" />}
@@ -1466,7 +1466,6 @@ const firstName = (name: string) => {
 const todayLabel = () =>
   new Intl.DateTimeFormat(getLang() === "en" ? "en-GB" : "ar-u-nu-latn-ca-gregory", { weekday: "long", day: "numeric", month: "long" }).format(new Date());
 /** عدد أيام الشهر الحالي، لقمر مشهد البيت */
-const monthLength = () => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate(); };
 const demoMode = () => typeof window !== "undefined" && window.sessionStorage.getItem("qatta-demo") === "1";
 
 /** إشعارات على هذا الجهاز (Web Push): رسائل المحادثة والإشارات والإعلانات تصل والتطبيق مغلق */

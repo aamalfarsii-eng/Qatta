@@ -1,6 +1,6 @@
 import type { TripLand, VistaKind } from "@/lib/vista";
 import { cx } from "../ui";
-import { Birthday, Home, House, Occasion, Party, Shop, Site, Trip, type Resident } from "./Pieces";
+import { Birthday, Home, House, Island, Occasion, Party, Shop, Site, Trip, type Resident } from "./Pieces";
 
 /** قمر الشهر: يطلع فوق البيت أول الشهر ويعلى مع أيامه */
 const path = (t: number) => ({ x: 57 - 21 * t, y: 34 - 19 * Math.sin((t * Math.PI) / 2) });
@@ -25,7 +25,7 @@ export function Vista({ kind, left = 1, progress = 0, people = [], days, today =
       <div className="vista-art">
         {kind === "trip" ? <Trip left={left} land={land} /> : kind === "flat" ? <House people={people} /> : kind === "build" ? <Site progress={progress} />
           : kind === "shop" ? <Shop left={left} /> : kind === "party" ? <Party left={left} /> : kind === "birthday" ? <Birthday left={left} />
-          : kind === "occasion" ? <Occasion left={left} /> : <Home left={left} />}
+          : kind === "occasion" ? <Occasion left={left} /> : kind === "island" ? <Island /> : <Home left={left} />}
         {moon && days && (
           <div className="vista-sky">
             {Array.from({ length: days }, (_, i) => { const p = path((i + 1) / days); return <i key={i} data-past={i + 1 <= today || undefined} style={{ left: `${p.x}%`, top: `${p.y}%` }} />; })}
@@ -45,6 +45,7 @@ const MARKS: Record<VistaKind, string> = {
   month: "M3 20.500h18M5 20.500V11l1.2-1.500L7.4 11l1.2-1.500V5.500L10 3.800l1.3 1.7 1.3-1.700L14 5.500v5l1.3-1.3 1.4 1.3 1.3-1.3 1.2 1.300v10M10 20.500V17a1.3 1.3 0 0 1 2.6 0v3.500M10.3 8.500h2M10.3 12h2M16.6 14h.8",
   flat: "M4 20.5V8.5L12 3.5l8 5v12zM4 14.5h16M12 8.5v12M7 11.5h2M15 11.5h2M7 17.5h2M15 17.5h2",
   shop: "M4.5 11v9.5h15V11M3 8.5 5 4h14l2 4.5a2.25 2.25 0 0 1-4.5 0 2.25 2.25 0 0 1-4.5 0 2.25 2.25 0 0 1-4.5 0 2.25 2.25 0 0 1-4.5 0zM14 20.5v-6h3v6M7 14.5h4v3H7z",
+  island: "M4 11.5h16c-.8 3.200-3.800 5.500-8 5.500s-7.200-2.300-8-5.500zM12 11.5V6.5M12 6.5c-1.800-1.600-3.800-1.600-5 0M12 6.5c1.800-1.600 3.800-1.600 5 0M12 6.5c-.6-1.600-1.800-2.600-3.200-3M12 17v3.500M9 19.5h6",
   build: "M3 20.500h18M6 20.500V9.500h8v11M14 13h4v7.500M9 12.500h2M9 16h2M4 6.500h15M7.5 9.500V3.500L4 6.500M7.5 3.5 17 6.500V9",
 };
 
