@@ -103,9 +103,12 @@ export function PulseView({ pulse, hasData, today, loading, onGo }: {
             </p>
           )}
         </div>
-        <button type="button" onClick={() => setCustomizing(true)} className="pulse-custom press">
-          <Icon name="gear" size={16} /> تخصيص
-        </button>
+        <div className="flex shrink-0 items-center gap-1.5">
+          <HideAmounts />
+          <button type="button" onClick={() => setCustomizing(true)} className="pulse-custom press">
+            <Icon name="gear" size={16} /> تخصيص
+          </button>
+        </div>
       </div>
 
       {due.length > 0 && (
@@ -238,3 +241,20 @@ function KIND_LABEL(i: PulseItem): string {
   }
 }
 
+
+/** إخفاء المبالغ: يغبّش كل الأرقام المالية في التطبيق، ويبقى بعد إعادة الفتح على هذا الجهاز */
+function HideAmounts() {
+  const [on, setOn] = useState(false);
+  useEffect(() => setOn(document.documentElement.hasAttribute("data-hide-amounts")), []);
+  const flip = () => {
+    const next = !on;
+    setOn(next);
+    document.documentElement.toggleAttribute("data-hide-amounts", next);
+    try { window.localStorage.setItem("qatta-hide-amounts", next ? "1" : "0"); } catch { /* */ }
+  };
+  return (
+    <button type="button" onClick={flip} className="pulse-custom press" aria-pressed={on} aria-label={on ? "إظهار المبالغ" : "إخفاء المبالغ"} title={on ? "إظهار المبالغ" : "إخفاء المبالغ"}>
+      <Icon name="eye" size={16} />
+    </button>
+  );
+}

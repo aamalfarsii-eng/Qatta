@@ -306,3 +306,13 @@ body:has(.fan-layer) .nav-bar { z-index: 46; }
 .add-extras button { display: flex; min-height: 44px; align-items: center; justify-content: center; gap: 0.35rem; border-radius: 14px; font-size: 0.85rem; font-weight: 600; color: var(--color-ink-900); background: color-mix(in srgb, var(--color-ink-900) 5%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-ink-900) 13%, transparent); }
 .add-extras .is-refund svg { color: var(--color-save-600); }
 .add-extras .is-settle svg { color: var(--gold); }
+
+/* آخر العمليات في الرئيسية */
+.home-recent { display: grid; gap: 0; overflow: hidden; border-radius: 20px; background: var(--color-surface); border: 1px solid var(--card-line, var(--hairline)); }
+.home-recent li + li { border-top: 1px solid var(--card-line, var(--hairline)); }
+.home-recent button { display: flex; width: 100%; min-height: 56px; align-items: center; gap: 0.65rem; padding: 0.55rem 0.85rem; }
+.home-recent b[data-in] { color: var(--color-save-600); }
+
+/* إخفاء المبالغ: تغبيش الأرقام المالية */
+html[data-hide-amounts] :is(.num, .home-account-num b, .pulse-due, [class*="money"]) { filter: blur(7px); transition: filter 160ms ease; }
+html[data-hide-amounts] .pulse-custom[aria-pressed="true"] { color: var(--gold); }

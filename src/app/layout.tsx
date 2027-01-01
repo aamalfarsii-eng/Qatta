@@ -73,6 +73,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <head>
         <script dangerouslySetInnerHTML={{ __html: MOVED_BOOT }} />
         <script dangerouslySetInnerHTML={{ __html: THEME_BOOT }} />
+        <script dangerouslySetInnerHTML={{ __html: "try{if(localStorage.getItem('qatta-hide-amounts')==='1')document.documentElement.setAttribute('data-hide-amounts','')}catch(e){}" }} />
         {/* معاينة الزجاجي: ?glass=0 يرجع الشكل الحالي للمقارنة */}
         <script dangerouslySetInnerHTML={{ __html: "try{var q=new URLSearchParams(location.search).get('glass');if(q)sessionStorage.setItem('glass',q);if(sessionStorage.getItem('glass')==='0')document.documentElement.removeAttribute('data-glass')}catch(e){}" }} />
         <script dangerouslySetInnerHTML={{ __html: LANG_BOOT }} />

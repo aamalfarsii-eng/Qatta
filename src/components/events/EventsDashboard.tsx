@@ -61,7 +61,7 @@ import { getLang, langHeaders, t as tr } from "@/lib/i18n";
 import { pushWidget } from "@/lib/widget";
 import { PLAN_ADD_EVENT, requestPlanAdd } from "@/components/plan/planEvents";
 import { PulseView, usePulse, type PulseTarget } from "../pulse/PulseView";
-import { ActiveAccounts, type QuickAction } from "../pulse/HomeBlocks";
+import { ActiveAccounts, RecentOps, type QuickAction } from "../pulse/HomeBlocks";
 import { AddFan } from "../pulse/AddFan";
 import { Companion, CompanionSetting, useCompanionPrefs } from "../companion/Companion";
 import { companionMood, movesOf, newlySettled, readMoves, writeMoves } from "@/lib/companion";
@@ -519,6 +519,7 @@ export function EventsDashboard({ openBills,
         )}
         {isPulse && !failed && (loading || events.length > 0) && <PulseView pulse={pulse} hasData={events.length > 0} today={today} loading={loading} onGo={pulseGo} />}
         {isPulse && !failed && !loading && <ActiveAccounts events={events} today={today} onOpen={(id) => pulseGo({ to: "event", id })} />}
+        {isPulse && !failed && !loading && <RecentOps events={events} loadBundle={loadBundle} onOpen={(id) => pulseGo({ to: "event", id })} />}
         {scene && <Tiles tiles={tiles} className="on-edge" />}
         {!isHome && !isPulse && !loading && !failed && visibleEvents.length > 0 && (
           <GlassTabs label={projects ? "قائمة المشاريع" : "قائمة الأحداث"} tabs={listTabs} value={tab} onChange={pickTab} />
