@@ -26,6 +26,7 @@ export function AddChooser({
   destinations,
   destination,
   onDestination,
+  extras,
 }: {
   open: boolean;
   onClose: () => void;
@@ -47,6 +48,8 @@ export function AddChooser({
   destinations?: { id: string; label: string; kind: string }[];
   destination?: string;
   onDestination?: (id: string) => void;
+  /** اختصارات إضافية تحت الزر، مثل «مبلغ مسترجع» و«تسجيل تسوية» في الرحلة */
+  extras?: { key: string; label: string; icon: IconName; run: (amount: number | null, title: string) => void }[];
 }) {
   const camera = useRef<HTMLInputElement>(null);
   const file = useRef<HTMLInputElement>(null);
@@ -97,6 +100,15 @@ export function AddChooser({
         ) : (
           <div className="add-pair is-one">
             <button type="button" className="press is-spend" onClick={() => onManual(amount, what.trim())}>− مصروف</button>
+          </div>
+        )}
+        {extras && extras.length > 0 && (
+          <div className="add-extras">
+            {extras.map((x) => (
+              <button key={x.key} type="button" onClick={() => x.run(amount, what.trim())} className={`press is-${x.key}`}>
+                <Icon name={x.icon} size={16} /> {t(x.label)}
+              </button>
+            ))}
           </div>
         )}
         {onMore && <button type="button" onClick={() => onMore(amount, what.trim())} className="press mx-auto flex min-h-10 items-center px-3 text-sm font-semibold text-ink-700">{t("تفاصيل أكثر: مخطط، مسترجع، دافع ثاني")}</button>}

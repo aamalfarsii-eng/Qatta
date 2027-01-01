@@ -96,18 +96,19 @@ type LocalPlans = Record<string, Omit<PlanBundle, "hidden" | "activity"> & { ent
 
 class LocalPlanStore implements PlanStore {
   readonly mode = "local" as const;
+  constructor(private key: string = LOCAL_KEY) {}
 
   private read(): LocalPlans {
     if (typeof window === "undefined") return {};
     try {
-      return JSON.parse(window.localStorage.getItem(LOCAL_KEY) || "{}") as LocalPlans;
+      return JSON.parse(window.localStorage.getItem(this.key) || "{}") as LocalPlans;
     } catch {
       return {};
     }
   }
   private write(db: LocalPlans) {
     try {
-      window.localStorage.setItem(LOCAL_KEY, JSON.stringify(db));
+      window.localStorage.setItem(this.key, JSON.stringify(db));
     } catch {
       throw new Error("تعذّر الحفظ محلياً (قد تكون مساحة المتصفح ممتلئة)");
     }
@@ -526,4 +527,36 @@ export function getPlanStore(): PlanStore {
     store = sb ? new SupabasePlanStore(sb) : new LocalPlanStore();
   }
   return store;
+}
+
+// ---------- التجربة قبل التسجيل: بيت نموذجي محلي، يُمسح مع الخروج من التجربة ----------
+export const DEMO_PLAN_KEY = "qatta:demo:plan";
+let demoStore: LocalPlanStore | null = null;
+export function getDemoPlanStore(): PlanStore {
+  return (demoStore ??= new LocalPlanStore(DEMO_PLAN_KEY));
+}
+export function clearDemoPlan(): void {
+  try { window.localStorage.removeItem(DEMO_PLAN_KEY); } catch { /* */ }
+}
+/** يجهّز «بيت التجربة» بأرقام نموذجية للشهر الحالي إن لم يكن موجودًا */
+export async function seedDemoPlan(profile: Profile, monthKey: string, name: string): Promise<void> {
+  const store = getDemoPlanStore();
+  if ((await store.listHouseholds(profile)).length) return;
+  const id = await store.createHousehold(profile, { name, currency: "SAR", settings: { ...DEFAULT_SETTINGS, setupDone: true } });
+  const plan = await store.loadPlan(id);
+  const me = plan?.members[0];
+  if (!me) return;
+  const ts = nowIso();
+  await store.upsertMonth({ householdId: id, key: monthKey, status: "open", closedAt: null, closedBy: null, reopenedAt: null, reopenedBy: null });
+  const line = (kind: MoneyLine["kind"], title: string, planned: number, actual: number | null, day: number | null, recurring = true): MoneyLine =>
+    ({ id: uuid(), householdId: id, monthKey, kind, title, planned, actual, ownerId: me.id, isPrivate: false, recurring, seriesId: recurring ? uuid() : null, day, note: null, createdAt: ts, updatedAt: ts });
+  await store.upsertLines([
+    line("income", "الراتب", 8000, 8000, 27),
+    line("fixed", "الإيجار", 2500, 2500, 1),
+    line("fixed", "الكهرباء", 350, null, 15),
+    line("fixed", "الجوال والنت", 300, 300, 5),
+    line("variable", "المقاضي", 2000, 1240, null),
+    line("variable", "البنزين", 500, 200, null),
+    line("variable", "المطاعم", 600, 570, null),
+  ]);
 }

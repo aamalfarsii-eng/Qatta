@@ -346,7 +346,7 @@ export function EventsDashboard({ openBills,
   // مروحة زر +: مكان الزر عشان تطلع حوله
   const [fan, setFan] = useState<DOMRect | null>(null);
   const closeFan = useCallback(() => setFan(null), []);
-  const addSpend = () => (account ? setCreating("pick") : isPulse || showList ? (addTo || houseDest ? openQuick() : setCreating(isPulse ? "pick" : listKind)) : mode === "cloud" && !demoMode() ? window.dispatchEvent(new Event(PLAN_ADD_EVENT)) : setCreating("pick"));
+  const addSpend = () => (account ? setCreating("pick") : isPulse || showList ? (addTo || houseDest ? openQuick() : setCreating(isPulse ? "pick" : listKind)) : mode === "cloud" || demoMode() ? window.dispatchEvent(new Event(PLAN_ADD_EVENT)) : setCreating("pick"));
   // الإجراءات السريعة: نفس ما يسويه زر + والرفيق
   const quickGo = (a: QuickAction) => {
     if (a === "spend") return addTo || houseDest ? openQuick() : setCreating("pick");

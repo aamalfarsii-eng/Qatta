@@ -29,7 +29,8 @@ import { runHousekeeping } from "@/lib/housekeeping";
 import { setHomeCountry } from "@/lib/phone";
 import { clearPlanSnapshot, warmPlan } from "@/lib/planCache";
 import { clearEventsSnapshot, isFresh, putSummary, readEventsSnapshot, writeEventsSnapshot } from "@/lib/eventsCache";
-import { getPlanStore } from "@/lib/planStorage";
+import { clearDemoPlan, getPlanStore } from "@/lib/planStorage";
+import { clearDemoBills, demoBillsOwner, seedDemoBills } from "@/lib/demoBills";
 import { prefetchEventTools } from "@/components/events/lazyTools";
 
 import dynamic from "next/dynamic";
@@ -41,7 +42,6 @@ import {myRole,canLead} from "@/lib/project";
 const Loading=()=> <MascotLoader />;
 const EventsDashboard=dynamic(()=>import("@/components/events/EventsDashboard").then(m=>m.EventsDashboard),{ssr:false,loading:Loading});
 const EventWorkspace=dynamic(()=>import("@/components/events/EventWorkspace").then(m=>m.EventWorkspace),{ssr:false,loading:Loading});
-const DemoPreview = dynamic(() => import("@/components/DemoPreview"), { ssr: false, loading: Loading });
 const PlanHome=dynamic(()=>import("@/components/plan/PlanHome").then(m=>m.PlanHome),{ssr:false,loading:Loading});
 const MyTasks=dynamic(()=>import("@/components/projects/MyTasks").then(m=>m.MyTasks),{ssr:false});
 const Bills=dynamic(()=>import("@/components/bills/Bills"),{ssr:false,loading:Loading});
@@ -87,11 +87,11 @@ export default function Home() {
     label("");
     if(uid&&storage.mode==="cloud")return listenBills(uid,label);
   },[uid,storage]);
-  const [demoBills, setDemoBills] = useState(false);
   function openBills(files?:File[],seed?:Partial<Bill>,long?:boolean){
     if (demo) {
-      if (files?.length || seed) notify("لم يتم رفع أي ملف. حفظ الفواتير يتطلب حسابًا.");
-      else setDemoBills(true);
+      if (files?.length || seed) { notify("لم يتم رفع أي ملف. قراءة الفواتير وحفظها تتطلب حسابًا."); return; }
+      // فواتير نموذجية في أرشيف محلي منفصل، تنمسح مع الخروج من التجربة
+      if (profile) void seedDemoBills(demoBillsOwner(profile.id)).catch(() => undefined).then(() => { showArchive({}); window.scrollTo(0, 0); });
       return;
     }
     cameFrom.current=bundle?window.scrollY:null;
@@ -663,8 +663,9 @@ export default function Home() {
       }
     }
     window.sessionStorage.removeItem("qatta-demo");
-    setDemoBills(false);
     exitDemo();
+    clearDemoPlan();
+    if (profile) clearDemoBills(demoBillsOwner(profile.id));
     setLoginMode(next);
     listFor.current = null;
     setListState("empty");
@@ -761,10 +762,7 @@ export default function Home() {
         if(b.event.id===review.group.at(-1)?.event.id)window.dispatchEvent(new CustomEvent("bills-sent",{detail:{id:b.event.id,name:b.event.name}}));
         notify("حُفظت البنود في "+b.event.name);
       }}/>}
-      {demo && <Sheet open={demoBills} onClose={() => setDemoBills(false)} title="فواتيري">
-        <DemoPreview kind="bills" />
-      </Sheet>}
-      {archive&&<div hidden={!!review}><Bills key={profile.id} owner={profile.id} close={()=>showArchive(null)} openEvent={(id,bills)=>void openEvent(id,undefined,undefined,bills)} events={events} current={bundle?.event.id} initialFiles={archive.files} long={archive.long} seed={archive.seed} syncLabel={storage.mode==="cloud"?syncLabel||"جارٍ التحقق من المزامنة…":"محفوظ على هذا الجهاز فقط"} send={async(ids,bill,file,personal)=>{
+      {archive&&<div hidden={!!review}><Bills key={profile.id} owner={demo ? demoBillsOwner(profile.id) : profile.id} close={()=>showArchive(null)} openEvent={(id,bills)=>void openEvent(id,undefined,undefined,bills)} events={events} current={bundle?.event.id} initialFiles={archive.files} long={archive.long} seed={archive.seed} syncLabel={storage.mode==="cloud"?syncLabel||"جارٍ التحقق من المزامنة…":"محفوظ على هذا الجهاز فقط"} send={async(ids,bill,file,personal)=>{
         await flush();
         const group=await Promise.all(ids.map(async id=>{
         const b=await storage.getBundle(id);
@@ -805,7 +803,7 @@ export default function Home() {
             setDashboardSection(s);
             window.localStorage.setItem("qatta-section", s);
           }}
-          home={demo ? <DemoPreview kind="home" /> : <PlanHome profile={profile} events={events} storage={storage} notify={notify} />}
+          home={<PlanHome profile={profile} events={events} storage={storage} notify={notify} demo={demo} />}
           projectsTop={<MyTasks profile={profile} storage={storage} onOpen={(id,taskId)=>void openEvent(id,undefined,taskId)} reloadKey={events} />}
           events={events}
           loadBundle={(id) => storage.getBundle(id)}
