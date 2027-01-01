@@ -90,3 +90,14 @@ test("حفظ المخفي من التخصيص واسترجاعه، ويتجاه�
   mem.set("hisba-pulse-hidden", JSON.stringify(["x", "house"]));
   assert.deepEqual([...readHiddenGroups(store)], ["house"]);
 });
+
+test("الاختصارات: ما فيه شي افتراضيًا، ونحفظ اختيار المستخدم بترتيب ثابت", async () => {
+  const { readShortcuts, writeShortcuts } = await import("../src/lib/pulse.ts");
+  const mem = new Map<string, string>();
+  const store = { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => { mem.set(k, v); } };
+  assert.deepEqual(readShortcuts(store), []);
+  writeShortcuts(["shared", "house"], store);
+  assert.deepEqual(readShortcuts(store), ["house", "shared"]);
+  mem.set("hisba-pulse-shortcuts", "not json");
+  assert.deepEqual(readShortcuts(store), []);
+});

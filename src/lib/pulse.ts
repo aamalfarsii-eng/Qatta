@@ -128,3 +128,19 @@ export function writeHiddenGroups(groups: Set<PulseGroup>, store: Pick<Storage, 
     /* التخزين ممنوع: يبقى الاختيار للجلسة */
   }
 }
+
+/** اختصارات يختارها المستخدم بنفسه من «تخصيص»: ما يطلع شي منها إلا باختياره */
+export type PulseShortcut = "house" | "shared";
+export const PULSE_SHORTCUTS: PulseShortcut[] = ["house", "shared"];
+const SHORTCUTS_KEY = "hisba-pulse-shortcuts";
+export function readShortcuts(store: Pick<Storage, "getItem"> | null = typeof window === "undefined" ? null : window.localStorage): PulseShortcut[] {
+  try {
+    const raw = JSON.parse(store?.getItem(SHORTCUTS_KEY) ?? "[]");
+    return PULSE_SHORTCUTS.filter((k) => Array.isArray(raw) && raw.includes(k));
+  } catch {
+    return [];
+  }
+}
+export function writeShortcuts(list: PulseShortcut[], store: Pick<Storage, "setItem"> | null = typeof window === "undefined" ? null : window.localStorage): void {
+  try { store?.setItem(SHORTCUTS_KEY, JSON.stringify(list)); } catch { /* التخزين ممتلئ أو ممنوع */ }
+}

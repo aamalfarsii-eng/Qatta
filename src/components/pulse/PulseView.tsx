@@ -5,7 +5,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import type { EventSummary, Profile } from "@/types/budget";
-import { dueByCurrency, needsAction, pulseItems, PULSE_GROUPS, readHiddenGroups, writeHiddenGroups, type PulseGroup, type PulseHouse, type PulseItem } from "@/lib/pulse";
+import { dueByCurrency, needsAction, pulseItems, PULSE_GROUPS, PULSE_SHORTCUTS, readHiddenGroups, readShortcuts, writeHiddenGroups, writeShortcuts, type PulseGroup, type PulseHouse, type PulseItem, type PulseShortcut } from "@/lib/pulse";
 import { formatMoney } from "@/lib/format";
 import { shortDate } from "@/lib/dateRange";
 import { PLAN_SNAPSHOT_EVENT, readPlanSnapshot } from "@/lib/planCache";
@@ -17,7 +17,7 @@ import { BigMoney, Chevron } from "../Scene";
 import { Sheet } from "../ui";
 import { t } from "@/lib/i18n";
 
-export type PulseTarget = { to: "event"; id: string } | { to: "bills" } | { to: "house" } | { to: "insights" };
+export type PulseTarget = { to: "event"; id: string } | { to: "bills" } | { to: "house" } | { to: "shared" } | { to: "insights" };
 
 const ICON: Record<PulseItem["kind"], IconName> = {
   overdue: "alert", pay: "calendar", settle: "swap", over: "alert", near: "chart", review: "check", late: "clock", warranty: "shield", "house-over": "home", "house-near": "home",
@@ -29,7 +29,11 @@ const GROUP_LABEL: Record<PulseGroup, string> = {
   projects: "مهام المشاريع والاعتمادات",
   warranty: "الضمانات القريبة",
   house: "مصروف البيت",
-  insights: "اختصار التحليل الذكي",
+  insights: "التحليل الذكي",
+};
+const SHORTCUT: Record<PulseShortcut, { label: string; icon: IconName }> = {
+  house: { label: "مصروف البيت", icon: "home" },
+  shared: { label: "المصاريف المشتركة", icon: "swap" },
 };
 
 /** مصروف البيت لهذا الشهر من آخر نسخة محفوظة على الجهاز، إن وجدت */
@@ -46,6 +50,7 @@ export function usePulse(profile: Profile, events: EventSummary[], today: string
   const prefs = useAlertPrefs();
   const warranties = useWarranties(profile.id);
   const [hidden, setHidden] = useState<Set<PulseGroup>>(() => readHiddenGroups());
+  const [shortcuts, setShortcuts] = useState<PulseShortcut[]>(() => readShortcuts());
   const [house, setHouse] = useState<PulseHouse | null>(() => houseNow(profile.id));
   useEffect(() => {
     const on = () => setHouse(houseNow(profile.id));
@@ -64,7 +69,12 @@ export function usePulse(profile: Profile, events: EventSummary[], today: string
     setHidden(next);
     writeHiddenGroups(next);
   };
-  return { items, due: dueByCurrency(items), urgent: needsAction(items), hidden, toggle, house };
+  const toggleShortcut = (k: PulseShortcut) => {
+    const next = shortcuts.includes(k) ? shortcuts.filter((x) => x !== k) : PULSE_SHORTCUTS.filter((x) => x === k || shortcuts.includes(x));
+    setShortcuts(next);
+    writeShortcuts(next);
+  };
+  return { items, due: dueByCurrency(items), urgent: needsAction(items), hidden, toggle, shortcuts, toggleShortcut, house };
 }
 export type Pulse = ReturnType<typeof usePulse>;
 
@@ -76,7 +86,7 @@ export function PulseView({ pulse, hasData, today, loading, onGo }: {
   loading: boolean;
   onGo: (target: PulseTarget) => void;
 }) {
-  const { items, due, urgent, hidden, toggle } = pulse;
+  const { items, due, urgent, hidden, toggle, shortcuts, toggleShortcut } = pulse;
   const [customizing, setCustomizing] = useState(false);
   const go = (i: PulseItem) => onGo(i.eventId ? { to: "event", id: i.eventId } : i.group === "house" ? { to: "house" } : { to: "bills" });
 
@@ -133,6 +143,18 @@ export function PulseView({ pulse, hasData, today, loading, onGo }: {
         </ul>
       )}
 
+      {!loading && shortcuts.length > 0 && (
+        <div className="pulse-shortcuts" role="group" aria-label="اختصاراتك">
+          {shortcuts.map((k) => (
+            <button key={k} type="button" onClick={() => onGo({ to: k })} className="pulse-shortcut press">
+              <Icon name={SHORTCUT[k].icon} size={16} />
+              <span>{SHORTCUT[k].label}</span>
+              <Chevron to="end" size={14} />
+            </button>
+          ))}
+        </div>
+      )}
+
       {!loading && !hidden.has("insights") && hasData && (
         <button type="button" onClick={() => onGo({ to: "insights" })} className="pulse-insights press">
           <IconChip name="spark" size={18} className="sm" />
@@ -145,9 +167,10 @@ export function PulseView({ pulse, hasData, today, loading, onGo }: {
       )}
 
       <Sheet open={customizing} onClose={() => setCustomizing(false)} title="تخصيص النظرة العامة">
+        <h3 className="mb-1 text-sm font-bold text-ink-900">البطاقات</h3>
         <p className="mb-3 text-sm text-ink-700">اختر البطاقات اللي تبيها هنا. البطاقة ما تطلع إلا إذا فيه شي يخصها.</p>
         <ul className="space-y-2">
-          {PULSE_GROUPS.map((g) => (
+          {PULSE_GROUPS.filter((g) => g !== "insights").map((g) => (
             <li key={g}>
               <label className="press flex min-h-12 items-center gap-3 rounded-2xl bg-sand-100 px-4 text-sm font-semibold text-ink-900">
                 <input type="checkbox" className="size-5 accent-[var(--gold)]" checked={!hidden.has(g)} onChange={() => toggle(g)} />
@@ -155,6 +178,24 @@ export function PulseView({ pulse, hasData, today, loading, onGo }: {
               </label>
             </li>
           ))}
+        </ul>
+        <h3 className="mb-1 mt-5 text-sm font-bold text-ink-900">الاختصارات</h3>
+        <p className="mb-3 text-sm text-ink-700">اختصارات تفتح لك أقسام معيّنة من هنا. ما يطلع منها إلا اللي تختاره.</p>
+        <ul className="space-y-2">
+          {PULSE_SHORTCUTS.map((k) => (
+            <li key={k}>
+              <label className="press flex min-h-12 items-center gap-3 rounded-2xl bg-sand-100 px-4 text-sm font-semibold text-ink-900">
+                <input type="checkbox" className="size-5 accent-[var(--gold)]" checked={shortcuts.includes(k)} onChange={() => toggleShortcut(k)} />
+                <span className="flex-1">{SHORTCUT[k].label}</span>
+              </label>
+            </li>
+          ))}
+          <li>
+            <label className="press flex min-h-12 items-center gap-3 rounded-2xl bg-sand-100 px-4 text-sm font-semibold text-ink-900">
+              <input type="checkbox" className="size-5 accent-[var(--gold)]" checked={!hidden.has("insights")} onChange={() => toggle("insights")} />
+              <span className="flex-1">{GROUP_LABEL.insights}</span>
+            </label>
+          </li>
         </ul>
       </Sheet>
     </section>

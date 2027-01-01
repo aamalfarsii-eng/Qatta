@@ -300,8 +300,6 @@ export function EventsDashboard({ openBills,
   const pays = showList && !loading ? listed.flatMap((e) => (e.pays ?? []).map((p) => ({ ...p, e }))).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 8) : [];
   // زر + يضيف مصروفًا للعنصر المختار، أو ينشئ جديدًا إن لم يوجد. الوجهة ظاهرة في ورقة الإضافة ويقدر يغيّرها قبل الحفظ
   const pulse = usePulse(profile, events, today);
-  // سطر البيت في النظرة العامة: فقط لما يكون للشهر دخل أو صرف فعلي، عشان ما يطلع «0 باقي» بلا معنى
-  const houseLine = !!pulse.house && (pulse.house.available > 0 || pulse.house.remaining < 0);
   const destPool = loading || failed ? [] : (isPulse ? events : visibleEvents)
     .filter((e) => !isFinished(e, today) && !e.projectStats?.restricted)
     .sort((a, b) => (isPulse ? b.updatedAt.localeCompare(a.updatedAt) : 0));
@@ -340,6 +338,7 @@ export function EventsDashboard({ openBills,
     if (to.to === "event") openOne(to.id);
     else if (to.to === "bills") { openBills(); window.scrollTo(0, 0); }
     else if (to.to === "house") { pickMonthlyTab("house"); goSection("home"); }
+    else if (to.to === "shared") { pickMonthlyTab("shared"); goSection("home"); }
     else { setInsightsFromPulse(true); goAccount("insights"); }
   };
   // رفيق حِسبة: حالته من النبض والتحويلات الحقيقية
@@ -413,16 +412,9 @@ export function EventsDashboard({ openBills,
         {!account && scene}
         {!account && isPulse && (
           <Scene of="pulse" icon={<Icon name="user" size={17} />} name={firstName(profile.displayName)}
-            // مشهد البيت يوحي بحالة ميزانية الشهر (أنواره من المتبقي) والقمر بأيام الشهر.
-            // سطر مصروف البيت يظهر بس لما يكون للشهر دخل أو صرف، ويفتح الشهري عند الضغط (بدون زر يشبه «رجوع»)
-            vista={<Vista kind="month" left={!houseLine ? 1 : pulse.house!.available > 0 ? Math.max(0, Math.min(1, pulse.house!.remaining / pulse.house!.available)) : 0} days={monthLength()} today={new Date().getDate()} />}
-            label={tr("اليوم")} value={todayLabel()}
-            foot={houseLine && (
-              <button type="button" onClick={() => { pickMonthlyTab("house"); goSection("home"); }} className="press mt-1 inline-flex items-center gap-1 text-xs text-white/85 underline-offset-2 hover:underline">
-                <span>مصروف البيت هذا الشهر</span>: <span className="num">{formatMoney(Math.abs(pulse.house!.remaining), pulse.house!.currency)}</span> <span>{pulse.house!.remaining < 0 ? "عجز" : "باقي"}</span>
-                <span aria-hidden className="opacity-70"><Chevron to="end" /></span>
-              </button>
-            )} />
+            // مشهد البيت يوحي بحالة ميزانية الشهر (أنواره من المتبقي) والقمر بأيام الشهر. بدون اختصارات هنا: الاختصارات يختارها المستخدم من «تخصيص»
+            vista={<Vista kind="month" left={pulse.house && pulse.house.available > 0 ? Math.max(0, Math.min(1, pulse.house.remaining / pulse.house.available)) : 1} days={monthLength()} today={new Date().getDate()} />}
+            label={tr("اليوم")} value={todayLabel()} />
         )}
         {!account && isHome && !shared && <div id={TOP_SLOT.scene} className="scene-slot" />}
         {!account && showList && !loading && !failed && !visibleEvents.length && (
