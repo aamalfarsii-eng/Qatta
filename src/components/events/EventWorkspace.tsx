@@ -47,7 +47,7 @@ import { myRole, seesAll, canLead, today } from "@/lib/project";
 import { Glyph, Icon, type IconName } from "../Icon";
 import { NavBar } from "../NavBar";
 import { guessCategory } from "@/lib/categoryGuess";
-import { amountDraft, takeQuickAdd } from "@/lib/quickAdd";
+import { explicitDraft, takeQuickAdd, type EntryIntent } from "@/lib/quickAdd";
 
 type Tab = "work" | "budget" | "talk" | "people" | "qatta" | "import" | "planner" | "share" | "settings";
 
@@ -222,13 +222,13 @@ export function EventWorkspace({ taskFocus,startAtInvoices,onTaskSaved, openBill
   const openNew = (categoryKey?: CategoryKey, draft: ItemDraft = {}) =>
     setEditing({ draft: { ...draft, categoryKey: categoryKey ?? bundle.categories[0]?.key ?? "supplies", autoCategory: categoryKey == null && draft.categoryKey == null }, isNew: true });
 
-  const addManual = (amount: number | null, title = "") => openNew((title && guessCategory(title, bundle.categories)) || undefined, { ...amountDraft(event, amount, today(), running), ...(title ? { title } : {}), ...(running ? { dueDate: today() } : {}) });
+  const addManual = (amount: number | null, title = "", intent: EntryIntent = "paid") => openNew((title && guessCategory(title, bundle.categories)) || undefined, { ...explicitDraft(amount, intent), ...(title ? { title } : {}), ...(running ? { dueDate: today() } : {}) });
   // إضافة بدأت من زر + في الصفحة الرئيسية: نكملها هنا مرة واحدة
   useEffect(() => {
     const q = takeQuickAdd(event.id);
     if (!q) return;
     if (ro) return notify(locked ? "هذا الشهر مقفل، فما نقدر نضيف فيه" : "صلاحيتك هنا مشاهدة فقط");
-    if (q.kind === "manual") addManual(q.amount, q.title);
+    if (q.kind === "manual") addManual(q.amount, q.title, q.intent);
     else if (q.kind === "paste") setPasting(q.text);
     else openBills(q.files);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -497,7 +497,8 @@ export function EventWorkspace({ taskFocus,startAtInvoices,onTaskSaved, openBill
         destination={event.id}
         onDestination={() => undefined}
         onIncome={running ? (amount) => { setAdding(false); setIncomeForm({ date: today(), amount }); } : undefined}
-        onManual={(amount, title) => { setAdding(false); addManual(amount, title); }}
+        onSettle={!ro && tabs.some(t => t.key === "qatta") && bundle.participants.length > 1 ? () => { setAdding(false); setTab("qatta"); window.scrollTo(0, 0); } : undefined}
+        onManual={(amount, title, intent) => { setAdding(false); addManual(amount, title, intent); }}
         onFiles={(files) => { setAdding(false); openBills(files); }}
         onBills={() => { setAdding(false); openBills(); }}
         onPaste={(text) => { setAdding(false); setPasting(text); }}

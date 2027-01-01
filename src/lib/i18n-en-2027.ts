@@ -1,5 +1,16 @@
 // ترجمات تطوير تجربة حِسبة (يناير 2027). منفصلة حتى لا تتعارض مع تعديلات الملف الكبير.
 export const EN_2027: Record<string, string> = {
+  "نوع البند": "Entry type",
+  "مصروف مدفوع": "Paid expense",
+  "بند مخطط": "Planned item",
+  "تسجيل تسوية": "Record settlement",
+  "متابعة المصروف": "Review expense",
+  "متابعة الاسترجاع": "Review refund",
+  "متابعة التخطيط": "Review plan",
+  "حفظ الاسترجاع": "Save refund",
+  "حفظ المصروف": "Save expense",
+  "حفظ في الخطة": "Save to plan",
+
   "ينضاف إلى": "Adding to",
   "وجهة المصروف": "Expense destination",
   "لم يُحفظ": "Not saved",

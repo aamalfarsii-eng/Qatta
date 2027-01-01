@@ -4,7 +4,7 @@
 // ومعها رفع ملف، ومن فواتيري المحفوظة، والدخل للمشروع القائم.
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { clipboardText, padAmount } from "@/lib/quickAdd";
+import { clipboardText, padAmount, type EntryIntent } from "@/lib/quickAdd";
 import { Icon, type IconName } from "../Icon";
 import { Button, Sheet } from "../ui";
 import { t } from "@/lib/i18n";
@@ -19,6 +19,7 @@ export function AddChooser({
   newLabel,
   onIncome,
   onManual,
+  onSettle,
   onFiles,
   onBills,
   onPaste,
@@ -35,7 +36,8 @@ export function AddChooser({
   newLabel?: string;
   /** المشروع القائم: تسجيل دخل */
   onIncome?: (amount: number | null) => void;
-  onManual: (amount: number | null, title: string) => void;
+  onManual: (amount: number | null, title: string, intent: EntryIntent) => void;
+  onSettle?: () => void;
   onFiles: (files: File[]) => void;
   onBills: () => void;
   /** النص من الحافظة إن سمح الجهاز بقراءتها */
@@ -49,7 +51,8 @@ export function AddChooser({
   const file = useRef<HTMLInputElement>(null);
   const [value, setValue] = useState("");
   const [what, setWhat] = useState("");
-  useEffect(() => { if (open) { setValue(""); setWhat(""); } }, [open]);
+  const [intent, setIntent] = useState<EntryIntent>("paid");
+  useEffect(() => { if (open) { setIntent("paid"); setValue(""); setWhat(""); } }, [open]);
   const amount = padAmount(value);
   const ways: { key: string; icon: IconName; label: string; run: () => void }[] = [
     { key: "paste", icon: "clipboard", label: "لصق رسالة بنك", run: () => void clipboardText().then(onPaste) },
@@ -80,16 +83,23 @@ export function AddChooser({
             </button>
           ))}
         </div>
-        <QuickPad value={value} currency={currency} onChange={setValue} onEnter={() => onManual(amount, what.trim())}>
+        <div className="grid grid-cols-3 gap-1 rounded-2xl bg-sand-100 p-1" role="group" aria-label="نوع البند">
+          {([["paid", "مصروف مدفوع"], ["planned", "بند مخطط"], ["refund", "مبلغ مسترجع"]] as const).map(([key, label]) =>
+            <button key={key} type="button" aria-pressed={intent === key} onClick={() => setIntent(key)}
+              className={`press min-h-11 rounded-xl px-1 text-sm font-bold ${intent === key ? "btn-primary" : "text-ink-700"}`}>{label}</button>
+          )}
+        </div>
+        <QuickPad value={value} currency={currency} onChange={setValue} onEnter={() => onManual(amount, what.trim(), intent)}>
           <label className="quick-field">
-            <input aria-label="الوصف" placeholder="الوصف أو المتجر" autoComplete="off" enterKeyHint="next" value={what} maxLength={120} onChange={(e) => setWhat(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); onManual(amount, what.trim()); } }} />
+            <input aria-label="الوصف" placeholder="الوصف أو المتجر" autoComplete="off" enterKeyHint="next" value={what} maxLength={120} onChange={(e) => setWhat(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); onManual(amount, what.trim(), intent); } }} />
           </label>
         </QuickPad>
         <div className="flex gap-2">
-          {onIncome && <Button size="lg" variant="secondary" className="flex-1" onClick={() => onIncome(amount)}>دخل</Button>}
-          <Button size="lg" className="flex-[2]" onClick={() => onManual(amount, what.trim())}>{onIncome ? "مصروف" : "متابعة"}</Button>
+          {onIncome && intent === "paid" && <Button size="lg" variant="secondary" className="flex-1" onClick={() => onIncome(amount)}>دخل</Button>}
+          <Button size="lg" className="flex-[2]" onClick={() => onManual(amount, what.trim(), intent)}>{intent === "paid" ? "متابعة المصروف" : intent === "refund" ? "متابعة الاسترجاع" : "متابعة التخطيط"}</Button>
         </div>
-        <div className="flex items-center justify-center gap-2 text-sm font-semibold text-teal-800">
+        <div className="flex flex-wrap items-center justify-center gap-2 text-sm font-semibold text-teal-800">
+          {onSettle && <button type="button" onClick={onSettle} className="press flex min-h-11 items-center gap-1.5 px-3"><Icon name="swap" size={17} /> تسجيل تسوية</button>}
           <button type="button" onClick={onBills} className="press flex min-h-11 items-center gap-1.5 px-3"><Icon name="receipt" size={17} /> من فواتيري</button>
           {onNew && <button type="button" onClick={onNew} className="press flex min-h-11 items-center gap-1.5 px-3"><Icon name="plus" size={16} /> {newLabel}</button>}
         </div>

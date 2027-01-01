@@ -2,7 +2,8 @@ import type { BudgetEvent } from "../types/budget.ts";
 import { toLatinDigits } from "./phone.ts";
 
 /** ما بدأه المستخدم من زر + في الصفحة الرئيسية، ويكمله داخل الحدث بعد فتحه */
-export type QuickStart = { eventId: string } & ({ kind: "manual"; amount: number | null; title?: string } | { kind: "paste"; text: string } | { kind: "bills"; files?: File[] });
+export type EntryIntent = "paid" | "planned" | "refund";
+export type QuickStart = { eventId: string } & ({ kind: "manual"; amount: number | null; title?: string; intent?: EntryIntent } | { kind: "paste"; text: string } | { kind: "bills"; files?: File[] });
 
 let waiting: QuickStart | null = null;
 export const startQuickAdd = (q: QuickStart): void => void (waiting = q);
@@ -32,6 +33,16 @@ export function amountDraft(event: Pick<BudgetEvent, "startDate">, amount: numbe
   return running || !event.startDate || event.startDate <= today
     ? { plannedAmount: amount, actualAmount: amount, status: "paid" as const }
     : { plannedAmount: amount, status: "planned" as const };
+}
+
+/** زر الإضافة يحمل اختيار المستخدم حتى قبل بدء الرحلة. يبقى افتراض التاريخ لبقية مسارات التخطيط. */
+export function explicitDraft(amount: number | null, intent: EntryIntent) {
+  if (intent === "planned") return { plannedAmount: amount ?? undefined, status: "planned" as const };
+  const refund = intent === "refund";
+  return {
+    plannedAmount: refund ? 0 : amount ?? undefined, actualAmount: amount == null ? null : refund ? -amount : amount,
+    status: "paid" as const, refundIntent: refund,
+  };
 }
 
 /** نص الحافظة إن سمح المتصفح بقراءتها، وإلا نص فارغ ويلصق المستخدم بنفسه */

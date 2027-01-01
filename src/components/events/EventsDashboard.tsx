@@ -627,7 +627,7 @@ export function EventsDashboard({ openBills,
         }}
         newLabel={isPulse ? "إضافة جديد" : NEW_LABEL[listKind]}
         onNew={() => { setQuick(false); setCreating(isPulse ? "pick" : listKind); }}
-        onManual={(amount, title) => addInto({ kind: "manual", amount, title })}
+        onManual={(amount, title, intent) => addInto({ kind: "manual", amount, title, intent })}
         onPaste={(text) => addInto({ kind: "paste", text })}
         onFiles={(files) => addInto({ kind: "bills", files })}
         onBills={() => addInto({ kind: "bills" })}

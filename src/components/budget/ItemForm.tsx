@@ -15,7 +15,7 @@ import { AmountInput, Button, canAutoFocus, Field, Select, TextInput, cx } from 
 import { Glyph } from "../Icon";
 
 /** autoCategory: التصنيف افتراضي فقط، فنقترحه من اسم البند */
-export type ItemDraft = Partial<ExpenseItem> & { autoCategory?: boolean };
+export type ItemDraft = Partial<ExpenseItem> & { autoCategory?: boolean; refundIntent?: boolean };
 
 /** هل بدأ الحدث؟ قبل بدايته نفترض أن البند مخطط، وبعدها نفترض أنه مدفوع */
 function startedAlready(event: BudgetEvent): boolean {
@@ -68,11 +68,11 @@ export function ItemForm({
   const keptPlan = editing && !wasPaid && (initial?.plannedAmount ?? 0) > 0 ? initial!.plannedAmount! : null;
 
   const [title, setTitle] = useState(initial?.title ?? "");
-  const [paid, setPaid] = useState(editing ? wasPaid : initial?.actualAmount != null || (initial?.status!=="planned" && initial?.plannedAmount == null && (running || startedAlready(event))));
+  const [paid, setPaid] = useState(editing ? wasPaid : initial?.actualAmount != null || initial?.status === "paid" || (initial?.status!=="planned" && initial?.plannedAmount == null && (running || startedAlready(event))));
   const [partial,setPartial]=useState(event.type==="project" && wasPaid && initial?.status!=="paid");
   const entry = readEntry(wasPaid ? initial!.actualAmount : initial?.plannedAmount);
   const [amount, setAmount] = useState<number | null>(entry.amount);
-  const [refundOn, setRefundOn] = useState(entry.refund);
+  const [refundOn, setRefundOn] = useState(entry.refund || (!editing && !!initial?.refundIntent));
   // الاسترجاع مبلغ وصل فعلًا، فلا معنى له في بند غير مدفوع
   const refund = paid && refundOn;
   // المبلغ المخطط يظهر منفصلاً فقط إن اختلف عن المدفوع
@@ -145,7 +145,9 @@ export function ItemForm({
   const isPartial=partial&&partialAllowed(event.type,paid,refund);
   const invalidPartial=isPartial&&(!(amount&&amount>0)||(planOverride??keptPlan??0)<=amount);
   const [amountError, setAmountError] = useState(false);
+  const saving = useRef(false);
   const save = () => {
+    if (saving.current) return;
     if (amountRejected(amount, title, refund)) {
       setAmountError(true);
       return;
@@ -191,7 +193,8 @@ export function ItemForm({
       return;
     }
     setIssue(null);
-    onSave(draft);
+    saving.current = true;
+    try { onSave(draft); } finally { window.setTimeout(() => { saving.current = false; }, 500); }
   };
 
   // Enter في أي حقل يحفظ البند: نُخرج المؤشر أولًا ليُعتمد المبلغ المكتوب، ثم نحفظ بعد تحديث الحالة
@@ -449,7 +452,7 @@ export function ItemForm({
       {foreign&&!details&&<button type="button" onClick={()=>setDetails(true)}>{hint} · تعديل سعر الصرف</button>}
       <div className="flex gap-2 pt-1">
         <Button size="lg" className="h-14 flex-1 text-lg" onClick={save}>
-          {needsPayer ? (refund ? "حدد من استلم" : "حدد من دفع") : "حفظ"}
+          {needsPayer ? (refund ? "حدد من استلم" : "حدد من دفع") : editing ? "حفظ" : refund ? "حفظ الاسترجاع" : paid ? "حفظ المصروف" : "حفظ في الخطة"}
         </Button>
         {onDelete && (
           <Button size="lg" variant="danger" className="h-14" onClick={onDelete}>
