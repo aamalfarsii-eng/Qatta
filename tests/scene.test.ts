@@ -93,6 +93,21 @@ test("tripLand: مشهد السفر حسب الوجهة", async () => {
   assert.equal(tripLand(["رحلة أبها"]), "mountain");
   assert.equal(tripLand(["جدة", "رحلة أبها"]), "sea");
   assert.equal(tripLand(["", "رحلة العلا"]), "desert");
-  assert.equal(tripLand(["Dubai trip"]), "city");
+  assert.equal(tripLand(["Dubai trip"]), "dubai");
   assert.equal(tripLand(["سفرة الشباب"]), "sea");
+  assert.equal(tripLand(["مصروف البيت"]), "sea");
+});
+
+test("tripPlace: المدينة ثم دولتها ثم المدينة العامة، ويسجل المدن اللي ما لها رسمة", async () => {
+  const { tripPlace } = await import("../src/lib/vista.ts");
+  assert.deepEqual(tripPlace(["روما"], "صيف"), { land: "italy", missing: [] });
+  assert.deepEqual(tripPlace(["ميلانو", "جدة"], "صيف"), { land: "italy", missing: [{ city: "ميلانو", country: "Italy" }] });
+  assert.deepEqual(tripPlace(["Manchester"]), { land: "london", missing: [{ city: "Manchester", country: "United Kingdom" }] });
+  assert.deepEqual(tripPlace(["أبوظبي"]), { land: "dubai", missing: [{ city: "أبوظبي", country: "UAE" }] });
+  assert.deepEqual(tripPlace(["المدينة المنورة"]), { land: "umrah", missing: [] });
+  assert.deepEqual(tripPlace(["طرابزون"]), { land: "mountain", missing: [] });
+  assert.deepEqual(tripPlace(["المملكة المتحدة"]).land, "london");
+  assert.deepEqual(tripPlace(["بانكوك"], "رحلة"), { land: "city", missing: [{ city: "بانكوك", country: null }] });
+  assert.deepEqual(tripPlace([], "رحلة اليابان"), { land: "japan", missing: [] });
+  assert.deepEqual(tripPlace([], "طلعة"), { land: "sea", missing: [] });
 });
