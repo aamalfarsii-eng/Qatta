@@ -28,11 +28,11 @@ import { participantSummary } from "@/lib/accounting";
 import { addMonths, formatMonth, monthView, prevMonthKey } from "@/lib/monthly";
 import { WaveRule } from "../art/SeaArt";
 import { AmountInput, Badge, Button, canAutoFocus, Card, DeleteIcon, EmptyState, Field, Segmented, Select, Sheet, TextInput, Toggle, cx } from "../ui";
-import { SmartImport } from "../events/lazyTools";
 import { QuickPad } from "../events/QuickPad";
 import { Envelope } from "./Envelope";
 import { clipboardText, padAmount } from "@/lib/quickAdd";
 import { guessLine } from "@/lib/spendGuess";
+import { parseBankSms, type BankSms } from "@/lib/bankSms";
 import { formatAmount } from "@/lib/format";
 import type { PlanCtx } from "./PlanHome";
 import { Icon, IconChip } from "../Icon";
@@ -72,7 +72,13 @@ export function MonthBoard({ ctx, lastKnown, choosing, setChoosing, closing, set
   const [paying, setPayingLine] = useState<MoneyLine | null>(null);
   const [viewing, setViewing] = useState<MoneyLine | null>(null);
   const [fixing, setFixing] = useState<MoneyLine | null>(null);
-  const [prefill, setPrefill] = useState<{ amount: number | null; note: string } | null>(null);
+  const [prefill, setPrefill] = useState<Prefill | null>(null);
+  const readSms = (text: string) => {
+    const sms = parseBankSms(text);
+    if (sms.amount == null) return false;
+    setPrefill({ amount: sms.amount, note: sms.party ?? sms.label ?? "", date: sms.date, direction: sms.direction, sms, n: Date.now() });
+    return true;
+  };
   const setPaying = (l: MoneyLine | null) => setPayingLine(l);
   const [pasting, setPasting] = useState<string | null>(null);
   const [saving, setSaving] = useState<"emergency" | "investment" | null>(null);
@@ -297,11 +303,11 @@ export function MonthBoard({ ctx, lastKnown, choosing, setChoosing, closing, set
       <Sheet open={choosing} onClose={() => { setChoosing(false); setPrefill(null); }} title={`أضف · ${formatMonth(key)}`}>
         {!ctx.canEdit || closed ? <p className="text-sm text-ink-700">{closed ? "هذا الشهر مقفل. افتحه من أسفل الصفحة أو انتقل للشهر الجاي لإضافة سطر." : "صلاحيتك هنا مشاهدة فقط."}</p> : choosing && (
           <AddForm
-            key={key + (prefill ? "p" : "")}
+            key={key + (prefill ? "p" + prefill.n : "")}
             ctx={ctx}
             lines={[...lines.filter((l) => l.kind === "variable" && canEditLine(l)), ...lines.filter((l) => l.kind === "fixed" && canEditLine(l))]}
             prefill={prefill}
-            onPaste={() => void clipboardText().then((text) => { setChoosing(false); setPrefill(null); setPasting(text); })}
+            onPaste={() => void clipboardText().then((text) => { if (readSms(text)) return; setChoosing(false); setPrefill(null); setPasting(text); })}
             onDone={() => { setChoosing(false); setPrefill(null); }}
           />
         )}
@@ -318,8 +324,8 @@ export function MonthBoard({ ctx, lastKnown, choosing, setChoosing, closing, set
       <Sheet open={!!paying} onClose={() => setPaying(null)} title={paying?.kind === "income" ? "وصل الدخل" : paying?.kind === "variable" ? "سجّل صرف" : "سجّل الدفع"}>
         {paying && <PayForm key={paying.id} ctx={ctx} line={paying} onDone={() => setPaying(null)} />}
       </Sheet>
-      <Sheet open={pasting != null} onClose={() => setPasting(null)} title="لصق رسالة بنك">
-        {pasting != null && <SmartImport event={{ baseCurrency: ctx.cur }} pasted={pasting} onUse={(d) => { setPasting(null); setPrefill({ amount: d.actualAmount != null ? Math.round(d.actualAmount * (d.exchangeRate ?? 1) * 100) / 100 : null, note: d.title ?? "" }); setChoosing(true); }} />}
+      <Sheet open={pasting != null} onClose={() => setPasting(null)} title="رسالة البنك">
+        {pasting != null && <BankPaste text={pasting} onUse={(text) => { if (readSms(text)) { setPasting(null); setChoosing(true); return true; } return false; }} />}
       </Sheet>
       <Sheet open={!!saving} onClose={() => setSaving(null)} title={saving === "emergency" ? "دفعة الطوارئ" : "دفعة الاستثمار"}>
         {saving && <SavingForm ctx={ctx} kind={saving} onDone={() => setSaving(null)} />}
@@ -631,8 +637,33 @@ function PayForm({ ctx, line, onDone }: { ctx: PlanCtx; line: MoneyLine; onDone:
 
 // ------------------------------------------------------------
 
+interface Prefill {
+  amount: number | null;
+  note: string;
+  date?: string | null;
+  direction?: "in" | "out" | null;
+  sms?: BankSms;
+  n?: number;
+}
+
+const formatDay = (d: string) => new Date(d + "T12:00:00").toLocaleDateString(dateLocale(), { day: "numeric", month: "long" });
+
+/** لصق رسالة البنك يدويًا إذا ما قدرنا نقرأ الحافظة */
+function BankPaste({ text: start, onUse }: { text: string; onUse: (text: string) => boolean }) {
+  const [text, setText] = useState(start);
+  const [failed, setFailed] = useState(false);
+  return (
+    <div className="space-y-3">
+      <p className="text-sm text-ink-700">الصق رسالة البنك هنا، ونطلع منها المبلغ ومن مين أو لمين والتاريخ، ومصروف ولا دخل.</p>
+      <textarea value={text} onChange={(e) => { setText(e.target.value); setFailed(false); }} rows={6} aria-label="رسالة البنك" placeholder="مثال: حوالة واردة من أحمد بمبلغ 5000 ريال" className="w-full rounded-xl border border-sand-200 bg-sand-50 p-3 text-sm outline-none focus:border-teal-600 focus:bg-surface" />
+      {failed && <p className="text-sm font-semibold text-over-600">ما لقيت مبلغ في الرسالة. تأكد إنك نسختها كاملة.</p>}
+      <Button className="w-full" disabled={!text.trim()} onClick={() => { if (!onUse(text)) setFailed(true); }}>اقرأ الرسالة</Button>
+    </div>
+  );
+}
+
 /** زر +: مكان الإضافة الوحيد. تكتب المبلغ، وتختار كرة المصروف من فوق، ثم زر أحمر للمصروف أو أخضر للدخل */
-function AddForm({ ctx, lines, prefill, onPaste, onDone }: { ctx: PlanCtx; lines: MoneyLine[]; prefill: { amount: number | null; note: string } | null; onPaste: () => void; onDone: () => void }) {
+function AddForm({ ctx, lines, prefill, onPaste, onDone }: { ctx: PlanCtx; lines: MoneyLine[]; prefill: Prefill | null; onPaste: () => void; onDone: () => void }) {
   const { plan, monthKey: key, money } = ctx;
   const today = localDay();
   const thisMonth = today.slice(0, 7);
@@ -640,11 +671,13 @@ function AddForm({ ctx, lines, prefill, onPaste, onDone }: { ctx: PlanCtx; lines
   const [typed, setTyped] = useState(prefill?.amount != null ? String(prefill.amount) : "");
   const [note, setNote] = useState(prefill?.note ?? "");
   const [picked, setPicked] = useState<string | null>(null);
-  const [day, setDay] = useState(key === thisMonth ? today : key < thisMonth ? `${key}-${String(last).padStart(2, "0")}` : `${key}-01`);
+  const [day, setDay] = useState(prefill?.date?.startsWith(key) ? prefill.date : key === thisMonth ? today : key < thisMonth ? `${key}-${String(last).padStart(2, "0")}` : `${key}-01`);
+  const sms = prefill?.sms ?? null;
+  const smsMonth = prefill?.date?.slice(0, 7) ?? null;
   const [step, setStep] = useState<null | "newSpend" | "income">(null);
   const [title, setTitle] = useState("");
   const [cap, setCap] = useState<number | null>(null);
-  const [notYet, setNotYet] = useState(false);
+  const [received, setReceived] = useState(true);
   const [busy, setBusy] = useState(false);
   const guess = guessLine(note, lines);
   const choice = picked === "new" ? null : lines.find((l) => l.id === picked) ?? guess;
@@ -679,7 +712,7 @@ function AddForm({ ctx, lines, prefill, onPaste, onDone }: { ctx: PlanCtx; lines
   const income = (recurring: boolean) => {
     const name = title.trim() || note.trim() || (recurring ? "الراتب" : "دخل");
     const base = newLine(plan, ctx.meId, { kind: "income", monthKey: key, title: name, planned: amount ?? 0, recurring });
-    void commit({ ...base, actual: notYet ? null : amount, day: recurring ? dayOfMonth : null }, `انضاف «${name}» للدخل`, false);
+    void commit({ ...base, actual: received ? amount : null, day: recurring ? dayOfMonth : null, note: sms?.label ?? null }, `انضاف «${name}» للدخل`, false);
   };
 
   if (step) {
@@ -691,7 +724,7 @@ function AddForm({ ctx, lines, prefill, onPaste, onDone }: { ctx: PlanCtx; lines
         </Field>
         {step === "income" ? (
           <>
-            <Toggle checked={notYet} onChange={setNotYet} label="لسا ما وصل" hint="ينحسب متوقع لين تعلّمه وصل" />
+            <Toggle checked={received} onChange={setReceived} label={received ? "وصلني" : "لسا ما وصلني"} hint={received ? "ينحسب في دخل الشهر الحين" : "ينحسب متوقع لين يوصل"} />
             <p className="text-xs font-semibold text-ink-700">يتكرر كل شهر؟</p>
             <div className="grid grid-cols-2 gap-2">
               <Button variant="secondary" disabled={busy} onClick={() => income(false)}>مرة وحدة<br /><span className="text-xs font-normal">حوالة، مكافأة</span></Button>
@@ -714,8 +747,20 @@ function AddForm({ ctx, lines, prefill, onPaste, onDone }: { ctx: PlanCtx; lines
     );
   }
 
+  const incomeTitle = () => (sms?.direction === "in" && sms.party ? (/حوال/.test(sms.label ?? "") ? `حوالة من ${sms.party}` : sms.party) : note.trim());
   return (
     <div className="space-y-3">
+      {sms && (
+        <div className="rounded-2xl border border-teal-900/10 bg-teal-50/70 p-3 text-sm">
+          <p className="text-xs font-semibold text-teal-700">من رسالة البنك</p>
+          <p className="font-semibold text-ink-900">{[sms.label, sms.direction === "in" ? "دخل" : sms.direction === "out" ? "مصروف" : null].filter(Boolean).join(" · ")}</p>
+          <p className="text-xs text-ink-700">{[sms.party ? (sms.direction === "in" ? `من ${sms.party}` : sms.party) : null, sms.amount != null ? money(sms.amount) : null, sms.date ? formatDay(sms.date) : null].filter(Boolean).join(" · ")}</p>
+          {sms.currency && sms.currency !== ctx.cur && <p className="mt-1 text-xs text-saffron-800">{`العملة في الرسالة ${sms.currency}، راجع المبلغ`}</p>}
+          {smsMonth && smsMonth !== key && (
+            <button type="button" className="mt-1 min-h-10 text-xs font-semibold text-teal-800 underline" onClick={() => ctx.setMonthKey(smsMonth)}>{`تاريخها في ${formatMonth(smsMonth)}، سجّلها هناك`}</button>
+          )}
+        </div>
+      )}
       {key !== thisMonth && (
         <div className="flex items-center justify-between gap-2 rounded-2xl bg-saffron-100/80 px-3 py-2 text-xs text-saffron-800">
           <span>{`ينسجل في ${formatMonth(key)}، مو الشهر الحالي`}</span>
@@ -741,8 +786,8 @@ function AddForm({ ctx, lines, prefill, onPaste, onDone }: { ctx: PlanCtx; lines
         </Field>
       </QuickPad>
       <div className="add-pair">
-        <button type="button" className="press is-spend" disabled={!ok || busy} onClick={spend}>− مصروف</button>
-        <button type="button" className="press is-income" disabled={!ok || busy} onClick={() => { setTitle(note.trim()); setStep("income"); }}>+ دخل</button>
+        <button type="button" className={cx("press is-spend", sms?.direction === "out" && "is-suggest")} disabled={!ok || busy} onClick={spend}>− مصروف</button>
+        <button type="button" className={cx("press is-income", sms?.direction === "in" && "is-suggest")} disabled={!ok || busy} onClick={() => { setTitle(incomeTitle()); setStep("income"); }}>+ دخل</button>
       </div>
       <button type="button" onClick={onPaste} className="press flex min-h-11 w-full items-center justify-center gap-2 text-sm font-semibold text-teal-700">
         <Icon name="clipboard" size={18} /> أو الصق رسالة البنك

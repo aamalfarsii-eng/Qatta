@@ -185,6 +185,7 @@ body:has(.nav-context) .pb-nav { padding-bottom: calc(env(safe-area-inset-bottom
 .add-pair > .is-spend { background: var(--color-over-600); }
 .add-pair > .is-income { background: var(--color-save-600); }
 .add-pair > button:disabled { opacity: 0.45; }
+.add-pair > .is-suggest { box-shadow: 0 0 0 3px var(--color-surface), 0 0 0 5px currentColor; }
 [data-theme="night"] .add-pair > button { color: #0b1620; }
 .env-ball { position: absolute; top: 50%; left: 50%; width: 72%; aspect-ratio: 1; overflow: hidden; border-radius: 50%; color: #fff; transform: translate(-50%, -50%); background: radial-gradient(circle at 35% 28%, #2c2a2d, #15181f 55%, #0d1016); box-shadow: 0 6px 24px -10px color-mix(in srgb, var(--nav-glow, #e5a95c) 60%, transparent); --sea-1: 33 70 91; --sea-2: 17 35 47; --sea-3: 11 13 18; }
 .envelope[data-open] .env-ball { box-shadow: 0 0 0 2px var(--gold, #e5a95c), 0 6px 24px -10px color-mix(in srgb, var(--nav-glow, #e5a95c) 60%, transparent); }
