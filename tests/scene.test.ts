@@ -105,14 +105,15 @@ test("tripPlace: المدينة ثم دولتها ثم المدينة العام
   assert.deepEqual(tripPlace(["Manchester"]), { land: "london", missing: [{ city: "Manchester", country: "United Kingdom" }] });
   assert.deepEqual(tripPlace(["أبوظبي"]), { land: "dubai", missing: [{ city: "أبوظبي", country: "UAE" }] });
   assert.deepEqual(tripPlace(["المدينة المنورة"]), { land: "umrah", missing: [] });
-  assert.deepEqual(tripPlace(["طرابزون"]), { land: "mountain", missing: [] });
+  assert.deepEqual(tripPlace(["طرابزون"]), { land: "alps", missing: [] });
   assert.deepEqual(tripPlace(["المملكة المتحدة"]).land, "london");
   assert.deepEqual(tripPlace(["بانكوك"], "رحلة"), { land: "city", missing: [{ city: "بانكوك", country: null }] });
   assert.deepEqual(tripPlace([], "رحلة اليابان"), { land: "japan", missing: [] });
   assert.deepEqual(tripPlace([], "طلعة"), { land: "sea", missing: [] });
   // غلطة حرف في الاسم، ورمز المطار، وأولوية الفندق ثم الاسم ثم الطيران
   assert.equal(tripPlace([], "ايطايا").land, "italy");
-  assert.equal(tripPlace(["Montreal-Trudeau (YUL)"], "سويسرا").land, "mountain");
+  assert.equal(tripPlace(["Montreal-Trudeau (YUL)"], "سويسرا").land, "alps");
+  assert.equal(tripPlace([], "رحلة أبها").land, "mountain");
   assert.equal(tripPlace(["King Khalid Intl (RUH)"], "اختبار").land, "riyadh");
   assert.equal(tripPlace(["RIYADH"], "سفرة العلا").land, "desert");
   assert.equal(tripPlace(["روما", "الرياض"], "سفرة العلا", 1).land, "italy");

@@ -31,18 +31,19 @@ export function residents(bundle: EventBundle): { name: string; clear: boolean }
 
 /** مشهد وجهة السفر. sea هو مشهد البحر المتحرك الأصلي، وكل ما سواه صورة في public/scenes/{day,night}/trip-<مشهد>.webp */
 export type TripLand =
-  | "sea" | "mountain" | "desert" | "umrah" | "islands" | "city"
+  | "sea" | "mountain" | "alps" | "desert" | "umrah" | "islands" | "city"
   | "riyadh" | "dubai" | "istanbul" | "cairo" | "london" | "paris" | "kl"
   | "italy" | "greece" | "japan" | "china";
 /** المشاهد التي لها صورة جاهزة. sea ليس منها لأنه فيديو */
 export const TRIP_ART: ReadonlySet<TripLand> = new Set<TripLand>([
-  "mountain", "desert", "umrah", "islands", "city", "riyadh", "dubai", "istanbul", "cairo", "london", "paris", "kl", "italy", "greece", "japan", "china",
+  "mountain", "alps", "desert", "umrah", "islands", "city", "riyadh", "dubai", "istanbul", "cairo", "london", "paris", "kl", "italy", "greece", "japan", "china",
 ]);
 
 /** المدن التي لها مشهدها الخاص. تُفحص أولًا */
 const CITY_SCENES: [TripLand, string[]][] = [
   ["umrah", ["مكة", "مكة المكرمة", "مكه", "المدينة المنورة", "المدينه المنوره", "العمرة", "عمرة", "makkah", "mecca", "madinah", "medina", "umrah"]],
-  ["mountain", ["أبها", "السودة", "الطائف", "الباحة", "النماص", "تنومة", "فيفا", "الهدا", "الشفا", "بلجرشي", "رجال ألمع", "خميس مشيط", "طرابزون", "أوزنجول", "اوزنجول", "abha", "taif", "baha", "trabzon", "uzungol"]],
+  ["mountain", ["أبها", "السودة", "الطائف", "الباحة", "النماص", "تنومة", "فيفا", "الهدا", "الشفا", "بلجرشي", "رجال ألمع", "خميس مشيط", "abha", "taif", "baha"]],
+  ["alps", ["طرابزون", "أوزنجول", "اوزنجول", "trabzon", "uzungol"]],
   ["desert", ["العلا", "العُلا", "حائل", "الربع الخالي", "مدائن صالح", "الحجر", "البتراء", "وادي رم", "alula", "al ula", "hail", "petra", "wadi rum"]],
   ["sea", ["جدة", "ينبع", "أملج", "الخبر", "الدمام", "شرم الشيخ", "الغردقة", "jeddah", "yanbu", "umluj", "khobar", "dammam", "sharm el sheikh", "hurghada"]],
   ["islands", ["المالديف", "بالي", "سيشل", "موريشيوس", "بوكيت", "لنكاوي", "maldives", "bali", "seychelles", "mauritius", "phuket", "langkawi"]],
@@ -73,10 +74,10 @@ const COUNTRY_SCENES: { scene: TripLand; country: string; words: string[] }[] = 
   { scene: "greece", country: "Greece", words: ["اليونان", "ميكونوس", "كريت", "greece", "mykonos", "crete"] },
   { scene: "japan", country: "Japan", words: ["اليابان", "كيوتو", "أوساكا", "اوساكا", "japan", "kyoto", "osaka"] },
   { scene: "china", country: "China", words: ["الصين", "شنغهاي", "قوانغتشو", "شنزن", "china", "shanghai", "guangzhou", "shenzhen"] },
-  { scene: "mountain", country: "Georgia", words: ["جورجيا", "تبليسي", "باتومي", "georgia", "tbilisi", "batumi"] },
-  { scene: "mountain", country: "Switzerland", words: ["سويسرا", "زيورخ", "جنيف", "انترلاكن", "إنترلاكن", "لوسيرن", "switzerland", "zurich", "geneva", "interlaken", "lucerne", "alps"] },
-  { scene: "mountain", country: "Bosnia", words: ["البوسنة", "سراييفو", "bosnia", "sarajevo"] },
-  { scene: "mountain", country: "Azerbaijan", words: ["أذربيجان", "اذربيجان", "ازربيجان", "باكو", "قبالة", "azerbaijan", "baku", "gabala"] },
+  { scene: "alps", country: "Georgia", words: ["جورجيا", "تبليسي", "باتومي", "georgia", "tbilisi", "batumi"] },
+  { scene: "alps", country: "Switzerland", words: ["سويسرا", "زيورخ", "جنيف", "انترلاكن", "إنترلاكن", "لوسيرن", "switzerland", "zurich", "geneva", "interlaken", "lucerne", "alps"] },
+  { scene: "alps", country: "Bosnia", words: ["البوسنة", "سراييفو", "bosnia", "sarajevo"] },
+  { scene: "alps", country: "Azerbaijan", words: ["أذربيجان", "اذربيجان", "ازربيجان", "باكو", "قبالة", "azerbaijan", "baku", "gabala"] },
 ];
 
 /** توحيد الكتابة: الهمزات والتاء المربوطة والألف المقصورة والتشكيل وحالة الأحرف */
@@ -114,7 +115,7 @@ const AIRPORTS: Record<string, { scene: TripLand; own: boolean; country: string 
   AHB: { scene: "mountain", own: true, country: null }, TIF: { scene: "mountain", own: true, country: null }, ULH: { scene: "desert", own: true, country: null },
   HAS: { scene: "desert", own: true, country: null }, MED: { scene: "umrah", own: true, country: null },
   DXB: { scene: "dubai", own: true, country: null }, DWC: { scene: "dubai", own: true, country: null }, AUH: { scene: "dubai", own: false, country: "UAE" }, SHJ: { scene: "dubai", own: false, country: "UAE" },
-  IST: { scene: "istanbul", own: true, country: null }, SAW: { scene: "istanbul", own: true, country: null }, AYT: { scene: "istanbul", own: false, country: "Turkey" }, TZX: { scene: "mountain", own: true, country: null },
+  IST: { scene: "istanbul", own: true, country: null }, SAW: { scene: "istanbul", own: true, country: null }, AYT: { scene: "istanbul", own: false, country: "Turkey" }, TZX: { scene: "alps", own: true, country: null },
   CAI: { scene: "cairo", own: true, country: null }, SPX: { scene: "cairo", own: true, country: null }, HBE: { scene: "cairo", own: false, country: "Egypt" }, SSH: { scene: "sea", own: true, country: null }, HRG: { scene: "sea", own: true, country: null },
   LHR: { scene: "london", own: true, country: null }, LGW: { scene: "london", own: true, country: null }, STN: { scene: "london", own: true, country: null }, LCY: { scene: "london", own: true, country: null }, MAN: { scene: "london", own: false, country: "United Kingdom" }, EDI: { scene: "london", own: false, country: "United Kingdom" },
   CDG: { scene: "paris", own: true, country: null }, ORY: { scene: "paris", own: true, country: null }, NCE: { scene: "paris", own: false, country: "France" },
@@ -124,8 +125,8 @@ const AIRPORTS: Record<string, { scene: TripLand; own: boolean; country: string 
   ATH: { scene: "greece", own: true, country: null }, JTR: { scene: "greece", own: true, country: null },
   NRT: { scene: "japan", own: true, country: null }, HND: { scene: "japan", own: true, country: null }, KIX: { scene: "japan", own: false, country: "Japan" },
   PEK: { scene: "china", own: true, country: null }, PKX: { scene: "china", own: true, country: null }, PVG: { scene: "china", own: false, country: "China" },
-  ZRH: { scene: "mountain", own: false, country: "Switzerland" }, GVA: { scene: "mountain", own: false, country: "Switzerland" }, TBS: { scene: "mountain", own: false, country: "Georgia" },
-  GYD: { scene: "mountain", own: false, country: "Azerbaijan" }, SJJ: { scene: "mountain", own: false, country: "Bosnia" },
+  ZRH: { scene: "alps", own: false, country: "Switzerland" }, GVA: { scene: "alps", own: false, country: "Switzerland" }, TBS: { scene: "alps", own: false, country: "Georgia" },
+  GYD: { scene: "alps", own: false, country: "Azerbaijan" }, SJJ: { scene: "alps", own: false, country: "Bosnia" },
 };
 
 /** مشهد نص واحد: مشهد المدينة إن وجد، ثم مشهد دولتها، ثم رمز المطار، ثم لا شيء */
