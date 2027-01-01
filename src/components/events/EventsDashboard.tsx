@@ -345,6 +345,8 @@ export function EventsDashboard({ openBills,
   };
   // مروحة زر +: مكان الزر عشان تطلع حوله
   const [fan, setFan] = useState<DOMRect | null>(null);
+  /** قوائم الجوال: حساباتي (الأحداث والمشاريع والشهري) والمزيد */
+  const [phoneSheet, setPhoneSheet] = useState<"accounts" | "more" | null>(null);
   const closeFan = useCallback(() => setFan(null), []);
   const addSpend = () => (account ? setCreating("pick") : isPulse || showList ? (addTo || houseDest ? openQuick() : setCreating(isPulse ? "pick" : listKind)) : mode === "cloud" || demoMode() ? window.dispatchEvent(new Event(PLAN_ADD_EVENT)) : setCreating("pick"));
   // الإجراءات السريعة: نفس ما يسويه زر + والرفيق
@@ -615,6 +617,12 @@ export function EventsDashboard({ openBills,
           { key: "projects", label: "المشاريع", icon: "crane", active: !account && projects, onClick: () => goSection("projects") },
           { key: "home", label: "الشهري", icon: "moon", active: !account && isHome, onClick: () => goSection("home") },
         ]}
+        phone={[
+          { key: "pulse", label: "الرئيسية", icon: "grid", active: !account && isPulse, onClick: () => goSection("pulse") },
+          { key: "accounts", label: "حساباتي", icon: "party", active: !account && !isPulse, onClick: () => setPhoneSheet("accounts") },
+          { key: "bills", label: "فواتيري", icon: "receipt", onClick: () => leaveAccount(() => { openBills(); window.scrollTo(0, 0); }) },
+          { key: "more", label: "المزيد", icon: "user", active: !!account, onClick: () => setPhoneSheet("more") },
+        ]}
         rail={[
           { key: "bills", label: "فواتيري", icon: "receipt", onClick: () => leaveAccount(() => { openBills(); window.scrollTo(0, 0); }) },
           { key: "insights", label: "التحليل الذكي", icon: "spark", active: account === "insights", onClick: () => { setInsightsFromPulse(false); goAccount("insights"); } },
@@ -628,6 +636,26 @@ export function EventsDashboard({ openBills,
           onClick: () => { if (fan) return setFan(null); setFan(document.querySelector<HTMLElement>(".nav-add")?.getBoundingClientRect() ?? null); },
         }}
       />
+
+      <Sheet open={!!phoneSheet} onClose={() => setPhoneSheet(null)} title={phoneSheet === "more" ? "المزيد" : "حساباتي"}>
+        <div className="grid gap-2">
+          {(phoneSheet === "more"
+            ? [
+                { key: "insights", label: "التحليل الذكي", icon: "spark" as const, run: () => { setInsightsFromPulse(false); goAccount("insights"); } },
+                { key: "account", label: "حسابي", icon: "user" as const, run: () => goAccount("menu") },
+              ]
+            : [
+                { key: "events", label: "الأحداث", icon: "party" as const, run: () => goSection("events") },
+                { key: "projects", label: "المشاريع", icon: "crane" as const, run: () => goSection("projects") },
+                { key: "home", label: "الشهري", icon: "moon" as const, run: () => goSection("home") },
+              ]
+          ).map((x) => (
+            <button key={x.key} type="button" onClick={() => { setPhoneSheet(null); x.run(); }} className="press flex min-h-12 items-center gap-3 rounded-2xl bg-surface px-4 text-start font-semibold">
+              <Icon name={x.icon} size={20} />{x.label}
+            </button>
+          ))}
+        </div>
+      </Sheet>
 
       <AddFan open={!!fan} anchor={fan} onClose={closeFan} items={[
         { key: "spend", label: isHome && !showList ? "إضافة لمصروف البيت" : "إضافة مصروف", icon: "plus", size: "big", color: "#ffbd6b", run: addSpend },

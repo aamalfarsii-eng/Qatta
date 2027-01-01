@@ -47,15 +47,32 @@ function useRail(): [boolean, () => void] {
   return [mini, toggle];
 }
 
-export function NavBar({ items, add, context, rail }: {
+/** تحت عرض الكمبيوتر (64rem) نعرض قائمة الجوال إن وُجدت */
+function usePhone() {
+  const [phone, setPhone] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia("(max-width: 63.99rem)");
+    const on = () => setPhone(mq.matches);
+    on();
+    mq.addEventListener("change", on);
+    return () => mq.removeEventListener("change", on);
+  }, []);
+  return phone;
+}
+
+export function NavBar({ items: wide, add, context, rail, phone: phoneItems }: {
   items: NavItem[];
   add?: { label: string; onClick: () => void; /** ورقة الإضافة مفتوحة: تدور علامة + */ open?: boolean } | null;
   /** داخل حدث أو مشروع: سطر فوق الشريط باسم المساحة وزر رجوع للقسم */
   context?: { back: string; name: string; onBack: () => void };
   /** روابط إضافية تطلع في القائمة الجانبية على الكمبيوتر فقط */
   rail?: NavItem[];
+  /** تبويبات الجوال: تحل محل items تحت 64rem */
+  phone?: NavItem[];
 }) {
   const [mini, toggleMini] = useRail();
+  const onPhone = usePhone();
+  const items = onPhone && phoneItems ? phoneItems : wide;
   const half = Math.ceil(items.length / 2);
   const start = add ? items.slice(0, half) : items;
   const end = add ? items.slice(half) : [];

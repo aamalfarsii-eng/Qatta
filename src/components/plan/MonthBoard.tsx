@@ -227,6 +227,7 @@ export function MonthBoard({ ctx, lastKnown, choosing, setChoosing, closing, set
               : "ما يكفي الموجود للثابت والادخار الباقي هذا الشهر"}
           </p>
           <p className="mt-1 text-xs text-ink-500">الموجود والدخل اللي باقي يوصل، بعد الثابت اللي ما اندفع والادخار. سقوف المصاريف داخلة فيه.</p>
+          <PurchaseSim spendable={pay.spendable} days={pay.days} money={money} />
         </section>
       )}
 
@@ -1213,4 +1214,26 @@ function ClosedCard({ ctx }: { ctx: PlanCtx }) {
 function localDay(d = new Date()): string {
   const z = (n: number) => String(n).padStart(2, "0");
   return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}`;
+}
+
+/** «لو اشتريت جوال بـ 1,500 كم يبقى لي؟»: تجربة على الرقم فقط، ما تسجّل شي */
+function PurchaseSim({ spendable, days, money }: { spendable: number; days: number; money: (v: number) => string }) {
+  const [price, setPrice] = useState<number | null>(null);
+  const left = price != null && price > 0 ? Math.round((spendable - price) * 100) / 100 : null;
+  return (
+    <details className="mt-2 border-t border-ink-900/10 pt-2 text-sm">
+      <summary className="cursor-pointer font-semibold text-teal-800">لو اشتريت شي، كم يبقى لي؟</summary>
+      <label className="mt-2 block text-xs text-ink-500">السعر
+        <AmountInput value={price} onCommit={setPrice} nullable ariaLabel="سعر الشراء" className="mt-1 h-11" />
+      </label>
+      {left != null && (
+        <p className={cx("mt-2", left < 0 && "text-over-600")}>
+          {left >= 0
+            ? <>يبقى لك <b className="num">{money(left)}</b>{days > 0 && <>، يعني <b className="num">{money(Math.round((left / days) * 100) / 100)}</b> باليوم لمدة <b className="num">{days}</b> يوم</>}.</>
+            : <>ما يكفي. ينقصك <b className="num">{money(-left)}</b> لين الراتب.</>}
+          <span className="block text-xs text-ink-500">تجربة بس، ما انسجل شي.</span>
+        </p>
+      )}
+    </details>
+  );
 }

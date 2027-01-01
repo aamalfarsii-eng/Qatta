@@ -1,4 +1,5 @@
 "use client";
+import {priceBefore} from "@/lib/priceCompare";
 import { matchesSearch } from "@/lib/search";
 import { billsCsv, billsPrintHtml } from "@/lib/billExport";
 import { downloadText, printHtml } from "@/lib/tableExport";
@@ -188,7 +189,12 @@ export default function Bills({owner,close,openEvent,events=[],current,initialFi
       const ps:Product[]=Array.isArray(r.products)?r.products.filter((p:Product)=>p.name).map((p:Product)=>localize({name:p.name,printed:p.printed,sku:p.sku||"",price:p.price||"",qty:qtyField(p.qty),serial:p.serial||"",until:p.until||""})):[];
       change({tax:r.tax!=null&&r.tax>0?String(r.tax):draft.tax,receipt:r.receipt||draft.receipt,vendor:r.vendor||draft.vendor,ref:r.invoiceNumber||(!local&&r.vendor==="مكتبة جرير"&&/^\d{4}$/.test(draft.ref)?"":draft.ref),date:r.date||draft.date,amount:r.amount!=null?String(r.amount):draft.amount,
         currency:SUPPORTED_CURRENCIES.find(c=>c===r.currency)||draft.currency,products:ps.length?ps:draft.products});
-      say(t(info)+" · "+[t("راجع البيانات وعدد المنتجات مع الأصل قبل الحفظ."),!r.invoiceNumber&&t("لم يتضح الرقم الكامل."),r.amount==null&&t("الإجمالي غير واضح."),!ps.length&&t("أضف المنتجات يدويًا."),!r.date&&t("لم يتضح تاريخ الشراء."),!r.currency&&t("لم تتضح العملة.")].filter(Boolean).join(" "));
+      // دقة القراءة: كم حقل أساسي اتضح، وهل مجموع المنتجات يطابق الإجمالي
+      const found=[r.vendor,r.date,r.amount!=null,r.currency,ps.length>0].filter(Boolean).length;
+      const priced=ps.filter(p=>Number(p.price)>0);
+      const match=r.amount!=null&&priced.length===ps.length&&ps.length>0&&Math.abs(priced.reduce((a,p)=>a+Number(p.price),0)-r.amount)<0.011;
+      const level=r.amount==null||found<=2?"منخفضة":found===5&&match?"عالية":"متوسطة";
+      say(t("دقة القراءة: {x}",{x:t(level)})+" · "+t(info)+" · "+[t("راجع البيانات وعدد المنتجات مع الأصل قبل الحفظ."),!r.invoiceNumber&&t("لم يتضح الرقم الكامل."),r.amount==null&&t("الإجمالي غير واضح."),!ps.length&&t("أضف المنتجات يدويًا."),!r.date&&t("لم يتضح تاريخ الشراء."),!r.currency&&t("لم تتضح العملة.")].filter(Boolean).join(" "));
     },"تعذّرت القراءة التلقائية. الأصل ما زال مرفقًا. الصق نص الفاتورة أو أكمل يدويًا.");
   }
   async function save(){
@@ -395,6 +401,7 @@ export default function Bills({owner,close,openEvent,events=[],current,initialFi
           {draft.folder&&<p>مكان الورقة · {draft.folder}</p>}{draft.notes&&<p>{draft.notes}</p>}<h2>المنتجات والضمان</h2>
           {draft.products.map((p,i)=><section key={i}><b dir="auto">{p.printed||p.name}</b>{p.printed&&p.printed!==p.name&&<span>{p.name}</span>}
             {p.price&&<p>{qtyOf(p)!==1&&<>الكمية {qtyOf(p)} × {money(String(unitPrice(Number(p.price),qtyOf(p),draft.currency)),draft.currency)} = </>}{money(p.price,draft.currency)}</p>}
+            {(()=>{const was=priceBefore(draft,p,rows);if(!was)return null;const d=Math.abs(was.diff);return <p className={was.diff>0?"text-over-600":was.diff<0?"text-save-600":"text-ink-500"}>{was.diff===0?`نفس سعره في ${was.date}`:`${was.diff>0?"أغلى":"أرخص"} بـ ${money(String(d),draft.currency)} للحبة من آخر شراء (${was.date}${was.vendor?" · "+was.vendor:""})`}</p>})()}
             {p.sku&&<p>رقم الصنف · <bdi>{p.sku}</bdi></p>}
             {p.barcode&&<p>الباركود · <bdi>{p.barcode}</bdi></p>}
             {p.serial&&<p>الرقم التسلسلي · <bdi>{p.serial}</bdi></p>}
