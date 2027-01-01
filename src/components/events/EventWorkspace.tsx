@@ -47,7 +47,7 @@ import { myRole, seesAll, canLead, today } from "@/lib/project";
 import { Glyph, Icon, type IconName } from "../Icon";
 import { NavBar } from "../NavBar";
 import { guessCategory } from "@/lib/categoryGuess";
-import { parseBankSms } from "@/lib/bankSms";
+import { parseBankSms, smsNote } from "@/lib/bankSms";
 import { amountDraft, takeQuickAdd } from "@/lib/quickAdd";
 
 type Tab = "work" | "budget" | "talk" | "people" | "qatta" | "import" | "planner" | "share" | "settings";
@@ -252,8 +252,11 @@ export function EventWorkspace({ taskFocus,startAtInvoices,onTaskSaved, openBill
   };
   // رسالة بنك واردة في مشروع: تنفتح كدخل مباشرة
   const onPasted = (text: string) => {
-    const sms = project ? parseBankSms(text) : null;
-    if (sms?.direction === "in" && sms.amount) return quickIncome(sms.amount, sms.label ?? undefined, sms.party ?? undefined);
+    const sms = parseBankSms(text);
+    const sameCur = !sms.currency || sms.currency === event.baseCurrency;
+    if (project && sms.direction === "in" && sms.amount && sameCur) return quickIncome(sms.amount, sms.label ?? undefined, sms.party ?? undefined);
+    // رسالة شراء واضحة: تنحفظ مصروف باسم التاجر مباشرة
+    if (sms.direction === "out" && sms.amount && sameCur && smsNote(sms)) return quickSpend(sms.amount, smsNote(sms));
     setPasting(text);
   };
   // إضافة بدأت من زر + في الصفحة الرئيسية: نكملها هنا مرة واحدة

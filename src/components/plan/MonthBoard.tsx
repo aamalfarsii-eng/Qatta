@@ -32,7 +32,7 @@ import { QuickPad } from "../events/QuickPad";
 import { Envelope } from "./Envelope";
 import { clipboardText, padAmount } from "@/lib/quickAdd";
 import { guessLine } from "@/lib/spendGuess";
-import { parseBankSms, type BankSms } from "@/lib/bankSms";
+import { parseBankSms, smsNote, type BankSms } from "@/lib/bankSms";
 import { formatAmount } from "@/lib/format";
 import type { PlanCtx } from "./PlanHome";
 import { Icon, IconChip } from "../Icon";
@@ -76,7 +76,7 @@ export function MonthBoard({ ctx, lastKnown, choosing, setChoosing, closing, set
   const readSms = (text: string) => {
     const sms = parseBankSms(text);
     if (sms.amount == null) return false;
-    setPrefill({ amount: sms.amount, note: sms.party ?? sms.label ?? "", date: sms.date, direction: sms.direction, sms, n: Date.now() });
+    setPrefill({ amount: sms.amount, note: smsNote(sms), date: sms.date, direction: sms.direction, sms, n: Date.now() });
     return true;
   };
   const setPaying = (l: MoneyLine | null) => setPayingLine(l);
