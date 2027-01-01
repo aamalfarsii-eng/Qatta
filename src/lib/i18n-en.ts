@@ -3031,6 +3031,17 @@ export const EN: Record<string, string> = {
   "ما وصلنا إذن الحركة. اقفل حسبة وافتحها من جديد، ثم فعّلها واختر «سماح».": "We didn't get motion access. Close and reopen Hisba, turn this on again and choose Allow.",
   "تلميح: هز الجوال في أي وقت يفتح القطة السريعة": "Tip: shake your phone anytime to open Quick split",
 
+  // ما دفعه كل مشارك
+  "وش دفع {name}": "What {name} paid",
+  "إجمالي ما دفعه": "Total paid",
+  "دفع جزء من {v}": "Paid part of {v}",
+  "بيانات البند ناقصة، وما دخل في الحساب": "Item details are incomplete, so it isn't counted",
+  "تحويلات القطة": "Split transfers",
+  "حوّل إلى {name}": "Paid to {name}",
+  "استلم من {name}": "Received from {name}",
+  "التحويلات بين المشاركين، وما تنحسب ضمن إجمالي ما دفعه.": "Transfers between participants. They aren't part of the total paid.",
+  "دخل استلمه": "Income received",
+
   // ملخص الرحلة المتحرك
   "{n} أيام": "{n} days", "{n} أشخاص": "{n} people", "{n} مصروف": "{n} expenses", "صرفتوا مع بعض": "You spent together",
   "يعني {v} في اليوم": "That's {v} a day", "استخدمتوا {p}٪ من الميزانية": "You used {p}% of the budget",
