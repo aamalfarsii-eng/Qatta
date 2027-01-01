@@ -1,11 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { computeTransfers } from "../src/lib/accounting.ts";
 import { emWidth } from "../src/lib/fit.ts";
 import { upcomingPays } from "../src/lib/alerts.ts";
 import { dateRange } from "../src/lib/dateRange.ts";
 import { buildDemoDb } from "../src/lib/demo.ts";
 import { monthAhead, monthTotals, newLine } from "../src/lib/plan.ts";
-import { buildStage, lampsLeft, shopLights, vistaOf } from "../src/lib/vista.ts";
+import { lampsLeft, residents, rooms, shopLights, storeys, vistaOf } from "../src/lib/vista.ts";
 import { DEFAULT_SETTINGS, type PlanBundle } from "../src/types/plan.ts";
 
 const demo = (type: string) => Object.values(buildDemoDb().bundles).find((b) => b.event.type === type)!;
@@ -54,7 +55,20 @@ test("أنوار المشهد بقدر الباقي، ولا تنطفئ كلها
 });
 
 test("مبنى المشروع يرتفع مع الإنجاز، ولا يكتمل قبل ١٠٠٪", () => {
-  assert.deepEqual([0, 5, 20, 44, 60, 99, 100].map(buildStage), [0, 1, 2, 3, 4, 5, 6]);
+  assert.deepEqual([0, 5, 20, 44, 60, 99, 100].map((p) => storeys(p)), [0, 0, 1, 2, 3, 5, 6]);
+  assert.deepEqual([0, 1, 4, 5, 6, 7, 10, 12, 30].map(rooms), [4, 4, 4, 6, 6, 9, 12, 12, 12]);
+});
+
+test("البيت المشترك: شباك من عليه تحويل ينطفئ وحده", () => {
+  const trip = demo("trip");
+  const b = { ...trip, event: { ...trip.event, type: "monthly" as const } };
+  assert.ok(residents(b).some((p) => !p.clear));
+  const all = residents(b);
+  assert.equal(all.length, b.participants.filter((p) => !p.removedAt).length);
+  const owes = new Set(computeTransfers(b).map((t) => t.fromParticipantId));
+  assert.equal(all.filter((p) => !p.clear).length, owes.size);
+  assert.ok(residents({ ...b, items: [], settlements: [] }).every((p) => p.clear));
+  assert.deepEqual(residents(demo("trip")), []);
 });
 
 test("المحل الرابح منوّر والخسران منطفئ، ولكل نوع مشهده", () => {
