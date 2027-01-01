@@ -1,7 +1,7 @@
 // الثيمات: تُحفظ في الجهاز وتُطبّق قبل أول رسم (انظر THEME_BOOT في layout)
 
 export const THEMES = [
-  { id: "dawn", name: "صبح", mood: "سماء ملوّنة ونور دافئ", meta: "#0e1c48" },
+  { id: "dawn", name: "صبح", mood: "سماء ملوّنة ونور دافئ", meta: "#2a1233" },
   { id: "obsidian", name: "ليل", mood: "أسود دافئ بلمسة نحاس ومرجان", meta: "#0b0d12" },
 ] as const;
 

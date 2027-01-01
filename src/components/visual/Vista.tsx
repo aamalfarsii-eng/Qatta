@@ -1,7 +1,6 @@
 import { lampsLeft, type VistaKind } from "@/lib/vista";
 import { cx } from "../ui";
-import { Globe } from "./Globe";
-import { House, Shop, Site, type Resident } from "./Pieces";
+import { House, Shop, Site, Trip, type Resident } from "./Pieces";
 
 /** موضع كل نور في الصورة (٪ من عرضها وارتفاعها)، من آخر ما ينطفئ إلى أوله */
 const LAMPS: Record<Exclude<VistaKind, "trip" | "flat" | "shop" | "build">, { r: number; at: [number, number][] }> = {
@@ -29,13 +28,11 @@ export function Vista({ kind, left = 1, progress = 0, people = [], days, today =
   days?: number;
   today?: number;
 }) {
-  // رسومات مخصوصة لحسبة: قطعة واحدة واقفة على أرض المشهد، تتغير مع الأرقام
+  // مجسمات مخصوصة لحسبة: قطعة واحدة واقفة على أرض لامعة، تتغير مع الأرقام
   if (kind === "trip" || kind === "flat" || kind === "shop" || kind === "build") return (
-    <div aria-hidden className={cx("vista has-piece", `is-${kind}`)}>
-      <div className="piece">
-        {kind === "trip" ? <Globe left={Math.max(0, Math.min(1, left))} /> : kind === "flat" ? <House people={people} /> : kind === "shop" ? <Shop left={left} /> : <Site progress={progress} />}
-      </div>
-    </div>
+    <Frame kind={kind}>
+      {kind === "trip" ? <Trip left={left} /> : kind === "flat" ? <House people={people} /> : kind === "shop" ? <Shop left={left} /> : <Site progress={progress} />}
+    </Frame>
   );
   const { r, at } = LAMPS[kind];
   const on = at.slice(0, lampsLeft(left, at.length));

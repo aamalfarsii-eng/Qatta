@@ -6,7 +6,7 @@ import { upcomingPays } from "../src/lib/alerts.ts";
 import { dateRange } from "../src/lib/dateRange.ts";
 import { buildDemoDb } from "../src/lib/demo.ts";
 import { monthAhead, monthTotals, newLine } from "../src/lib/plan.ts";
-import { lampsLeft, residents, shopLights, storeys, vistaOf } from "../src/lib/vista.ts";
+import { lampsLeft, residents, rooms, shopLights, storeys, vistaOf } from "../src/lib/vista.ts";
 import { DEFAULT_SETTINGS, type PlanBundle } from "../src/types/plan.ts";
 
 const demo = (type: string) => Object.values(buildDemoDb().bundles).find((b) => b.event.type === type)!;
@@ -55,8 +55,8 @@ test("أنوار المشهد بقدر الباقي، ولا تنطفئ كلها
 });
 
 test("مبنى المشروع يرتفع مع الإنجاز، ولا يكتمل قبل ١٠٠٪", () => {
-  assert.deepEqual([0, 5, 20, 44, 60, 99, 100].map((p) => storeys(p).built), [0, 0, 1, 2, 3, 5, 6]);
-  assert.ok(Math.abs(storeys(25).part - 0.5) < 1e-9);
+  assert.deepEqual([0, 5, 20, 44, 60, 99, 100].map((p) => storeys(p)), [0, 0, 1, 2, 3, 5, 6]);
+  assert.deepEqual([0, 1, 4, 5, 6, 7, 10, 12, 30].map(rooms), [4, 4, 4, 6, 6, 9, 12, 12, 12]);
 });
 
 test("البيت المشترك: شباك من عليه تحويل ينطفئ وحده", () => {

@@ -3,13 +3,12 @@
 import type { EventBundle, EventType } from "../types/budget.ts";
 import { computeTransfers } from "./accounting.ts";
 
-/** أدوار مبنى المشروع المكتملة، والدور الجاري يطلع بقدر الباقي من النسبة */
+/** أدوار مبنى المشروع المكتملة من ستة. السادس لا يكتمل إلا مع ١٠٠٪ */
 export const STOREYS = 6;
-export const storeys = (progress: number) => {
-  const at = (Math.max(0, Math.min(100, progress)) * STOREYS) / 100;
-  const built = Math.floor(at + 1e-6);
-  return { built, part: Math.max(0, at - built) };
-};
+export const storeys = (progress: number) => Math.floor((Math.max(0, Math.min(100, progress)) * STOREYS) / 100 + 1e-6);
+
+/** بيت المصاريف المشتركة مرسوم بأربعة أحجام، نختار أصغر واحد يكفي أهله */
+export const rooms = (people: number) => [4, 6, 9].find((n) => people <= n) ?? 12;
 
 /** مشهد كل نوع: المصروف المشترك بيت بغرف، والمشروع القائم محل مفتوح، والباقي باسم نوعه */
 export type VistaKind = "trip" | "party" | "birthday" | "occasion" | "month" | "flat" | "shop" | "build";

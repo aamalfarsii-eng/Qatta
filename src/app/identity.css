@@ -13,15 +13,15 @@
   --color-teal-50: #221b13; --color-teal-100: #eadfce; --color-teal-600: #d6974a; --color-teal-700: #e5a95c;
   --color-teal-800: #edbf82; --color-teal-900: #f6dcb4; --color-teal-950: #05060a;
   --color-saffron-100: #321a14; --color-saffron-500: #ff7e5f; --color-saffron-800: #ffb8a3;
-  --color-sand-50: #0b0d12; --color-sand-100: #1b1e26; --color-sand-200: #282c36; --color-sand-300: #3d424f;
-  --color-ink-900: #ffffff; --color-ink-700: #dfe4ef; --color-ink-500: #aeb8cc;
-  --color-surface: #161920;
+  --color-sand-50: #0f0c0c; --color-sand-100: #221c1a; --color-sand-200: #322a26; --color-sand-300: #4d423c;
+  --color-ink-900: #ffffff; --color-ink-700: #efe6de; --color-ink-500: #c4b6aa;
+  --color-surface: #1b1614;
   --color-over-50: #2f1517; --color-over-600: #f87171; --color-save-50: #0c2a20; --color-save-600: #34d399;
   --hero-1: #3a2a1a; --hero-2: #15151a; --hero-3: #0b0d12;
   --btn-1: #ff7e5f; --btn-2: #e85d3f;
   --blob: #e5a95c;
   --tint-a: #e5a95c; --tint-b: #e85d3f; --tint-c: #15171f;
-  --surface-rgb: 22 25 32;
+  --surface-rgb: 27 22 20;
   --shade-rgb: 0 0 0;
   --hairline: rgb(255 255 255 / 0.09);
   --glow-healthy: #e5a95c;
@@ -38,7 +38,7 @@
 [data-theme="lavender"] { --water: 176 148 245; }
 [data-theme="coffee"] { --water: 224 170 120; --water-crest: 255 236 214; }
 
-[data-theme="obsidian"] body::before { background: radial-gradient(circle at 50% -10%, rgb(229 169 92 / 0.14), transparent 50%), #0b0d12; }
+[data-theme="obsidian"] body::before { background: radial-gradient(circle at 50% -10%, rgb(229 169 92 / 0.14), transparent 50%), #0f0c0c; }
 /* الخلفية ضوء واحد ثابت: الطبقات المتحركة المضبّبة خلف بطاقات الزجاج تثقل الجوال */
 [data-theme="obsidian"] .gallery-wall { display: none; }
 
@@ -137,7 +137,7 @@
 /* قبل وصول المربعات: نفس مكانها */
 .tiles-slot { min-height: 35px; }
 .tiles > div { min-width: 0; padding: 0.45rem 0.75rem; border-radius: 18px; background: var(--color-surface); border: 1px solid var(--hairline, rgb(0 0 0 / 0.06)); box-shadow: 0 16px 30px -18px rgb(0 0 0 / 0.5); }
-[data-theme="obsidian"] .tiles > div { background: linear-gradient(165deg, #1f2940, #101626); border-color: rgb(150 175 230 / 0.2); }
+[data-theme="obsidian"] .tiles > div { background: linear-gradient(165deg, #33261d, #1a1513); border-color: rgb(229 169 92 / 0.24); }
 .tiles dt { font-size: 0.75rem; color: var(--color-ink-500); }
 .tiles dd { --max: 1.05rem; font-weight: 600; line-height: 1.6rem; color: var(--color-ink-900); }
 .tiles [data-tone="over"] dd { color: var(--color-over-600); }
@@ -150,9 +150,9 @@
 .ev { display: grid; min-width: 0; perspective: 1200px; }
 .ev[data-first] { order: -1; }
 .ev-face { position: relative; grid-area: 1 / 1; display: flex; min-width: 0; flex-direction: column; overflow: hidden; border-radius: 26px; border: 1px solid color-mix(in srgb, var(--color-ink-900) 9%, transparent); background: var(--color-surface); -webkit-backface-visibility: hidden; backface-visibility: hidden; transition: transform 640ms cubic-bezier(0.3, 0.9, 0.3, 1), border-color 260ms; }
-[data-theme="obsidian"] .ev-face { background: linear-gradient(165deg, #171e2f, #0f141f); }
+[data-theme="obsidian"] .ev-face { background: linear-gradient(165deg, #241c18, #151211); }
 .ev[data-on] .ev-face { background: linear-gradient(160deg, color-mix(in srgb, var(--tone) 13%, transparent), transparent 60%), var(--color-surface); border-color: color-mix(in srgb, var(--tone) 34%, transparent); box-shadow: 0 20px 34px -26px rgb(0 0 0 / 0.8); }
-[data-theme="obsidian"] .ev[data-on] .ev-face { background: linear-gradient(165deg, #202a44, #121827); border-color: color-mix(in srgb, var(--tone) 70%, transparent); }
+[data-theme="obsidian"] .ev[data-on] .ev-face { background: linear-gradient(165deg, #3a2a1f, #1d1714); border-color: color-mix(in srgb, var(--tone) 70%, transparent); }
 .ev-face::before { content: ""; position: absolute; inset-block: 18px; inset-inline-start: 0; width: 3px; border-radius: 3px; background: var(--tone); opacity: 0.5; }
 .ev[data-on] .ev-face::before { opacity: 1; box-shadow: 0 0 14px var(--tone); }
 /* الظهر لا يطيل السطر إلا وهو مقلوب */
@@ -213,20 +213,11 @@
 [dir="ltr"] .vista::after { transform: scaleX(-1); }
 .vista-art { position: absolute; bottom: calc(var(--drop) * -1 - var(--low, 0px)); left: 0; width: min(100%, 480px); aspect-ratio: 1050 / 842; --side: linear-gradient(90deg, #000 74%, transparent); --sky: linear-gradient(#000, #000); -webkit-mask: var(--side), var(--sky); -webkit-mask-composite: source-in; mask: var(--side), var(--sky); mask-composite: intersect; }
 [dir="ltr"] .vista-art { left: auto; right: 0; transform: scaleX(-1); }
-/* القطع المرسومة: واقفة على أرض لامعة عند آخر السطر، وانعكاسها يذوب تحتها */
-.piece { position: absolute; bottom: 84px; left: 8px; width: 192px; aspect-ratio: 200 / 220; animation: vista-in 600ms ease both; -webkit-box-reflect: below -9px linear-gradient(transparent 76%, rgb(0 0 0 / 0.3)); }
-.piece > * { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-[dir="ltr"] .piece { left: auto; right: 8px; }
-.head-vista .piece { bottom: 102px; width: 136px; }
-.piece-light { transition: fill 900ms var(--glide); }
-.piece-bulb { animation: piece-bulb 2.4s ease-in-out infinite alternate; }
-@keyframes piece-bulb { from { opacity: 0.55; } to { opacity: 1; } }
-.piece-hook { transform-box: view-box; transform-origin: 81px 34px; animation: piece-hook 5s ease-in-out infinite alternate; }
-@keyframes piece-hook { from { transform: rotate(-4deg) translateX(-7px); } to { transform: rotate(4deg) translateX(7px); } }
-.piece-flag { transform-box: fill-box; transform-origin: left; animation: piece-flag 2.6s ease-in-out infinite alternate; }
-@keyframes piece-flag { from { transform: skewY(-5deg); } to { transform: skewY(6deg) scaleX(0.93); } }
-@media (max-width: 350px) { .piece { width: 150px; left: 2px; } [dir="ltr"] .piece { right: 2px; } }
-@media (prefers-reduced-motion: reduce) { .piece, .piece-bulb, .piece-hook, .piece-flag { animation: none; } }
+/* داخل الحدث: المجسم أصغر فيبقى سطر التفاصيل فوقه مقروءًا */
+.head-vista :is(.is-trip, .is-flat, .is-shop, .is-build) .vista-art { width: min(74%, 360px); }
+/* طرف مظلة المحل ما يلصق بحافة الشاشة */
+.is-shop .vista-art { margin-left: 8px; --side: linear-gradient(90deg, transparent, #000 3%, #000 74%, transparent); }
+[dir="ltr"] .is-shop .vista-art { margin: 0 8px 0 0; }
 .is-month { --low: 10px; }
 [data-theme="obsidian"] .vista { bottom: -63px; --drop: 0px; border-radius: 0; -webkit-mask-image: linear-gradient(#000 calc(100% - 125px), transparent calc(100% - 6px)); mask-image: linear-gradient(#000 calc(100% - 125px), transparent calc(100% - 6px)); }
 /* داخل الحدث والمشروع: نفس المشهد خلف العنوان، والأرقام لوح زجاج تحته */
@@ -243,12 +234,21 @@ html:not([data-theme="obsidian"]) .head-vista { background: var(--hero-2); borde
 @keyframes vista-in { from { opacity: 0; } }
 .vista-lit { animation: vista-in 900ms 250ms ease both, vista-glow 4.5s 1200ms ease-in-out infinite alternate; }
 @keyframes vista-glow { from { filter: brightness(1); } to { filter: brightness(1.13); } }
+.vista-share { position: absolute; inset: 0; transition: opacity 900ms var(--glide); }
+.vista-plane { animation: vista-in 700ms ease both, vista-fly 5s 700ms ease-in-out infinite alternate; }
+@keyframes vista-fly { from { translate: 0 0; } to { translate: 1.3% -1.5%; } }
+.vista-art { container-type: inline-size; }
+.vista-letter { position: absolute; translate: -50% -72%; line-height: 1; font-weight: 700; color: rgb(214 190 176 / 0.72); transform: skewY(-3deg); animation: vista-in 900ms 250ms ease both; }
+.vista-letter[data-on] { color: #4a1c06; }
+[dir="ltr"] .vista-letter { transform: scaleX(-1) skewY(3deg); }
+/* خريطة الأرض لا تُقلب في الإنجليزي: تنتقل لليمين كما هي */
+[dir="ltr"] .is-trip .vista-art { transform: translateX(44%); --side: linear-gradient(90deg, transparent, #000 5%); }
 .vista-sky { position: absolute; inset: 0; }
 .vista-sky i { position: absolute; width: 2.5px; height: 2.5px; margin: -1.25px; border-radius: 50%; background: rgb(255 255 255 / 0.26); }
 .vista-sky i[data-past] { background: var(--gold, #e5a95c); }
 .vista-moon { position: absolute; width: 30px; height: 30px; margin: -15px; border-radius: 50%; box-shadow: 0 0 26px 7px rgb(244 214 160 / 0.4); }
 .scene[data-over] .vista { filter: sepia(0.25) hue-rotate(-14deg); }
-@media (prefers-reduced-motion: reduce) { .vista-img, .vista-lit, .scene > .scene-plan { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .vista-img, .vista-lit, .vista-letter, .scene > .scene-plan { animation: none; } }
 
 /* علامة السطر النحاسية */
 .mark { width: 52px; height: 52px; flex: none; }
@@ -405,37 +405,35 @@ html:not([data-moved="web"]) .moved-web, html:not([data-moved="app"]) .moved-app
   /* الصورة تذوب عند الحافتين، فلا حد حاد بين اللوح والصفحة */
   .vista-art { --side: linear-gradient(90deg, transparent, #000 13%, #000 78%, transparent); }
   .dash .vista-art { width: 100%; }
-  .dash .piece { width: min(300px, 78%); left: 24px; }
-  [dir="ltr"] .dash .piece { left: auto; right: 24px; }
   .bar-glass:not(.is-away) { width: min(62rem, 100% - 2rem); margin-inline: auto; }
 }
 
 /* ---------- الصبح ---------- */
 /* نفس هوية obsidian («ليل») بقطعها كلها، وهنا ما يختلف فقط: سماء ملوّنة خلف المشاهد وزجاج أفتح */
 [data-sky="dawn"] {
-  --color-teal-50: #2c2f5c; --color-teal-600: #ffa940; --color-teal-700: #ffbf62; --color-saffron-100: #55253a; --color-sand-50: #0c1a42;
-  --color-sand-100: #1b2f66; --color-sand-200: #28407f; --color-sand-300: #4562a8; --color-ink-900: #ffffff; --color-ink-700: #e2e9ff;
-  --color-ink-500: #b9c8f2; --color-surface: #142556; --color-over-50: #561f3a; --color-over-600: #ff948c; --color-save-50: #06493f;
-  --color-save-600: #3ff0ac; --hero-1: #8f431c; --hero-2: #1d2f72; --hero-3: #0e1c48; --tint-c: #122250;
-  --surface-rgb: 20 37 86; --hairline: rgb(150 180 255 / 0.2); --gold: #ffbf62; --nav-glow: #ffbf62; --card: rgb(120 160 255 / 0.1);
-  --card-line: rgb(150 180 255 / 0.22);
+  --color-teal-50: #4a2440; --color-teal-600: #ffa940; --color-teal-700: #ffc06a; --color-saffron-100: #5e2430; --color-sand-50: #240f2c;
+  --color-sand-100: #41203f; --color-sand-200: #5a2f50; --color-sand-300: #855070; --color-ink-900: #ffffff; --color-ink-700: #ffe9dc;
+  --color-ink-500: #e6bfc0; --color-surface: #35183a; --color-over-50: #641d33; --color-over-600: #ff9a8c; --color-save-50: #0f4a40;
+  --color-save-600: #4ff0b0; --hero-1: #a24a1e; --hero-2: #57244e; --hero-3: #2a1233; --tint-c: #35183a;
+  --surface-rgb: 53 24 58; --hairline: rgb(255 200 170 / 0.18); --gold: #ffc06a; --nav-glow: #ffc06a; --card: rgb(255 180 150 / 0.09);
+  --card-line: rgb(255 200 170 / 0.2);
 }
-[data-sky="dawn"] body::before { background: radial-gradient(90vw 40vh at 100% 38%, rgb(255 120 60 / 0.16), transparent 72%), radial-gradient(90vw 46vh at -10% 72%, rgb(40 100 255 / 0.34), transparent 72%), radial-gradient(80vw 34vh at 100% 100%, rgb(255 126 95 / 0.2), transparent 72%), linear-gradient(#0e1c48, #0a1538); }
-[data-sky="dawn"] .glass.animate-sheet { background: rgb(17 32 77 / 0.985) !important; }
-[data-sky="dawn"] .event-head { --head-bg: #122250; --head-ink: #f3f4f6; }
-[data-sky="dawn"] .tiles > div { background: linear-gradient(165deg, #2d54ad, #1a357c); border-color: rgb(150 185 255 / 0.38); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.2), 0 16px 28px -18px rgb(4 8 24 / 0.8); }
-[data-sky="dawn"] .tiles > div[data-tone="save"] { background: linear-gradient(165deg, #0c7a64, #075045); border-color: rgb(52 211 153 / 0.4); }
-[data-sky="dawn"] .ev-face { background: linear-gradient(165deg, #1c3474, #122456); border-color: rgb(140 175 255 / 0.24); }
-[data-sky="dawn"] .ev[data-on] .ev-face { background: linear-gradient(165deg, #2a4ba0, #172c68); border-color: color-mix(in srgb, var(--tone) 85%, transparent); }
-[data-sky="dawn"] .vista { background: radial-gradient(70% 30% at 30% 58%, rgb(255 170 70 / 0.85), transparent 76%), linear-gradient(180deg, #0f2460 0%, #2450b4 24%, #6a4fc0 41%, #ff7f5c 57%, #4a2a6a 70%, #122250 86%); }
-[data-sky="dawn"][dir="ltr"] .vista { background: radial-gradient(70% 30% at 70% 58%, rgb(255 170 70 / 0.85), transparent 76%), linear-gradient(180deg, #0f2460 0%, #2450b4 24%, #6a4fc0 41%, #ff7f5c 57%, #4a2a6a 70%, #122250 86%); }
-[data-sky="dawn"] .vista-img { filter: brightness(1.32) saturate(1.16); }
-[data-sky="dawn"] .vista::after { background: radial-gradient(72% 46% at 94% 52%, rgb(18 24 52 / 0.66), transparent); }
-[data-sky="dawn"] :is(.scene-name, .month-pick, .head-btn) { background: rgb(14 32 92 / 0.62); }
-[data-sky="dawn"] .head-vista .vista::after { background: radial-gradient(90% 44% at 76% 14%, rgb(16 26 60 / 0.62) 30%, transparent); }
-[data-sky="dawn"] .bar-glass:not(.is-away) { background: rgb(18 34 82 / 0.78) !important; }
-[data-sky="dawn"] .nav-glass { background: linear-gradient(180deg, rgb(140 175 255 / 0.14), transparent 45%), rgb(15 29 74 / 0.95); }
-[data-sky="dawn"] .nav-add { border-color: #0e1c48; background: linear-gradient(135deg, var(--add-1), var(--add-2)) padding-box, #0e1c48; }
+[data-sky="dawn"] body::before { background: radial-gradient(90vw 40vh at 100% 40%, rgb(255 120 60 / 0.24), transparent 72%), radial-gradient(90vw 46vh at -10% 74%, rgb(200 50 110 / 0.24), transparent 72%), radial-gradient(80vw 34vh at 100% 100%, rgb(255 140 80 / 0.2), transparent 72%), linear-gradient(#2a1233, #200d28); }
+[data-sky="dawn"] .glass.animate-sheet { background: rgb(50 22 54 / 0.985) !important; }
+[data-sky="dawn"] .event-head { --head-bg: #35183a; --head-ink: #fff6ef; }
+[data-sky="dawn"] .tiles > div { background: linear-gradient(165deg, #8d3f4e, #532449); border-color: rgb(255 200 160 / 0.36); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.2), 0 16px 28px -18px rgb(20 4 20 / 0.8); }
+[data-sky="dawn"] .tiles > div[data-tone="save"] { background: linear-gradient(165deg, #17705a, #0e4a42); border-color: rgb(79 240 176 / 0.4); }
+[data-sky="dawn"] .ev-face { background: linear-gradient(165deg, #54274d, #371a3d); border-color: rgb(255 200 170 / 0.2); }
+[data-sky="dawn"] .ev[data-on] .ev-face { background: linear-gradient(165deg, #7f3a50, #4a2145); border-color: color-mix(in srgb, var(--tone) 85%, transparent); }
+[data-sky="dawn"] .vista { background: radial-gradient(80% 26% at 30% 62%, rgb(255 196 110 / 0.9), transparent 76%), linear-gradient(180deg, #2a1442 0%, #5b2766 24%, #b4476a 42%, #f57f54 57%, #ffae62 64%, #6a2c4a 72%, #2e1436 88%); }
+[data-sky="dawn"][dir="ltr"] .vista { background: radial-gradient(80% 26% at 70% 62%, rgb(255 196 110 / 0.9), transparent 76%), linear-gradient(180deg, #2a1442 0%, #5b2766 24%, #b4476a 42%, #f57f54 57%, #ffae62 64%, #6a2c4a 72%, #2e1436 88%); }
+[data-sky="dawn"] .vista-img { filter: brightness(1.06); }
+[data-sky="dawn"] .vista::after { background: radial-gradient(72% 46% at 94% 52%, rgb(44 14 44 / 0.7), transparent); }
+[data-sky="dawn"] :is(.scene-name, .month-pick, .head-btn) { background: rgb(58 22 60 / 0.6); }
+[data-sky="dawn"] .head-vista .vista::after { background: radial-gradient(90% 44% at 76% 14%, rgb(44 16 48 / 0.62) 30%, transparent); }
+[data-sky="dawn"] .bar-glass:not(.is-away) { background: rgb(58 24 60 / 0.78) !important; }
+[data-sky="dawn"] .nav-glass { background: linear-gradient(180deg, rgb(255 200 170 / 0.14), transparent 45%), rgb(50 22 54 / 0.95); }
+[data-sky="dawn"] .nav-add { border-color: #2a1233; background: linear-gradient(135deg, var(--add-1), var(--add-2)) padding-box, #2a1233; }
 @media (min-width: 64rem) {
   [data-sky="dawn"] .dash .vista { --fade: linear-gradient(#000 calc(100% - 125px), transparent calc(100% - 6px)), linear-gradient(90deg, transparent, #000 13%, #000 82%, transparent); -webkit-mask: var(--fade); -webkit-mask-composite: source-in; mask: var(--fade); mask-composite: intersect; }
 }
