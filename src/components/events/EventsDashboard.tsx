@@ -6,7 +6,7 @@ import { ask, tell, askText } from "@/lib/dialog";
 
 import dynamic from "next/dynamic";
 import { LightLogo } from "@/components/brand/LightLogo";
-import { useEffect, useLayoutEffect, useRef, useState, type ClipboardEvent, type CSSProperties, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ClipboardEvent, type CSSProperties, type ReactNode } from "react";
 import type { EventBundle, EventSummary, EventType, Profile } from "@/types/budget";
 import { EVENT_TYPE_ICONS, EVENT_TYPE_LABELS, SUPPORTED_CURRENCIES } from "@/types/budget";
 import type { NewEventInput } from "@/lib/factory";
@@ -61,7 +61,8 @@ import { getLang, langHeaders, t as tr } from "@/lib/i18n";
 import { pushWidget } from "@/lib/widget";
 import { PLAN_ADD_EVENT, requestPlanAdd } from "@/components/plan/planEvents";
 import { PulseView, usePulse, type PulseTarget } from "../pulse/PulseView";
-import { ActiveAccounts, QuickActions, type QuickAction } from "../pulse/HomeBlocks";
+import { ActiveAccounts, type QuickAction } from "../pulse/HomeBlocks";
+import { AddFan } from "../pulse/AddFan";
 import { Companion, CompanionSetting, useCompanionPrefs } from "../companion/Companion";
 import { companionMood, movesOf, newlySettled, readMoves, writeMoves } from "@/lib/companion";
 import { InsightsPanel } from "../insights/InsightsPanel";
@@ -342,7 +343,11 @@ export function EventsDashboard({ openBills,
     else if (to.to === "shared") { pickMonthlyTab("shared"); goSection("home"); }
     else { setInsightsFromPulse(true); goAccount("insights"); }
   };
-  // الإجراءات السريعة في الرئيسية: نفس ما يسويه زر + والرفيق
+  // مروحة زر +: مكان الزر عشان تطلع حوله
+  const [fan, setFan] = useState<DOMRect | null>(null);
+  const closeFan = useCallback(() => setFan(null), []);
+  const addSpend = () => (account ? setCreating("pick") : isPulse || showList ? (addTo || houseDest ? openQuick() : setCreating(isPulse ? "pick" : listKind)) : mode === "cloud" && !demoMode() ? window.dispatchEvent(new Event(PLAN_ADD_EVENT)) : setCreating("pick"));
+  // الإجراءات السريعة: نفس ما يسويه زر + والرفيق
   const quickGo = (a: QuickAction) => {
     if (a === "spend") return addTo || houseDest ? openQuick() : setCreating("pick");
     if (a === "bill") { openBills(); window.scrollTo(0, 0); return; }
@@ -512,7 +517,6 @@ export function EventsDashboard({ openBills,
             <Button className="mx-auto mt-4 flex" onClick={() => setCreating("pick")}><Icon name="plus" size={16} /> ابدأ بحدث أو مشروع</Button>
           </EmptyState>
         )}
-        {isPulse && !failed && !loading && <QuickActions onPick={quickGo} />}
         {isPulse && !failed && (loading || events.length > 0) && <PulseView pulse={pulse} hasData={events.length > 0} today={today} loading={loading} onGo={pulseGo} />}
         {isPulse && !failed && !loading && <ActiveAccounts events={events} today={today} onOpen={(id) => pulseGo({ to: "event", id })} />}
         {scene && <Tiles tiles={tiles} className="on-edge" />}
@@ -616,12 +620,20 @@ export function EventsDashboard({ openBills,
           { key: "account", label: "حسابي", icon: "user", active: !!account && account !== "insights", onClick: () => goAccount("menu") },
         ]}
         add={{
-          open: quick || !!creating,
+          open: quick || !!creating || !!fan,
           label: account ? "إضافة جديد" : isPulse ? (addTo ? "إضافة مصروف" : "إضافة جديد") : showList ? (addTo ? "إضافة مصروف" : NEW_LABEL[listKind]) : "إضافة لمصروف البيت",
           // داخل مصروف البيت: الزر يضيف سطرًا للشهر نفسه، لا حدثًا أو مشروعًا جديدًا
-          onClick: () => (account ? setCreating("pick") : isPulse || showList ? (addTo || houseDest ? openQuick() : setCreating(isPulse ? "pick" : listKind)) : mode === "cloud" && !demoMode() ? window.dispatchEvent(new Event(PLAN_ADD_EVENT)) : setCreating("pick")),
+          // الزر يفتح مروحة الاختصارات، و«إضافة مصروف» فيها يسوي نفس ما كان يسويه الزر
+          onClick: () => { if (fan) return setFan(null); setFan(document.querySelector<HTMLElement>(".nav-add")?.getBoundingClientRect() ?? null); },
         }}
       />
+
+      <AddFan open={!!fan} anchor={fan} onClose={closeFan} items={[
+        { key: "spend", label: isHome && !showList ? "إضافة لمصروف البيت" : "إضافة مصروف", icon: "plus", size: "big", color: "#ffbd6b", run: addSpend },
+        { key: "bill", label: "تصوير فاتورة", icon: "camera", size: "mid", color: "#ff7e5f", run: () => quickGo("bill") },
+        { key: "event", label: "رحلة أو مناسبة", icon: "calendar", size: "mid", color: "#45dea6", run: () => quickGo("event") },
+        { key: "project", label: "مشروع جديد", icon: "crane", size: "small", color: "#8fb3ff", run: () => quickGo("project") },
+      ]} />
 
       {/* المصروف يُضاف في العنصر الظاهر في البطاقة. نفتحه ونكمل فيه بنفس نماذجه وحفظه */}
       <AddChooser
