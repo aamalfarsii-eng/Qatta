@@ -13,7 +13,7 @@ import { CATEGORY_LABELS, EVENT_TYPE_ICONS, EVENT_TYPE_LABELS } from "@/types/bu
 import { createItem } from "@/lib/factory";
 import {EventSummaryPanel} from "./EventSummaryPanel";
 import { formatMoney } from "@/lib/format";
-import { computeTotals, plannerRoom } from "@/lib/accounting";
+import { computeTotals, spendable, plannerRoom } from "@/lib/accounting";
 import { dateRange } from "@/lib/dateRange";
 import { activeParticipants, closeMonth, formatMonth, isMonthly, latestMonthKey, mergeMonthView, monthView, monthsOf, reopenMonth, startNextMonth } from "@/lib/monthly";
 import type { StorageAdapter } from "@/lib/storage";
@@ -292,7 +292,7 @@ export function EventWorkspace({ taskFocus,startAtInvoices,onTaskSaved, openBill
 
       {/* الشريط ثابت أعلى الشاشة في الجوال والكمبيوتر */}
       {!limited && (
-        <VarianceBar onBack={onBack} away={headAway} running={running && !(tab === "work" && workView === "phases") ? netTotals(bundle) : undefined} totals={running ? computeTotals(build) : totals} currency={event.baseCurrency} contingencyPercent={event.contingencyPercent} building={event.type === "project" && !running && !event.archivedAt} />
+        <VarianceBar onBack={onBack} away={headAway} running={running && !(tab === "work" && workView === "phases") ? netTotals(bundle) : undefined} totals={running ? computeTotals(build) : totals} currency={event.baseCurrency} contingencyPercent={event.contingencyPercent} building={event.type === "project" && !running && !event.archivedAt} spend={!running && !project && !monthly ? spendable(bundle) : undefined} />
       )}
 
       {limited && headAway && (

@@ -101,3 +101,15 @@ test("الاختصارات: ما فيه شي افتراضيًا، ونحفظ ا�
   mem.set("hisba-pulse-shortcuts", "not json");
   assert.deepEqual(readShortcuts(store), []);
 });
+
+import { pulseSections } from "../src/lib/pulse.ts";
+test("pulseSections: عدد المستعجل يطابق بطاقاته، وللعلم قسم منفصل مجمّع", () => {
+  const mk = (key: string, group: "pays" | "settle" | "projects", tone: "danger" | "attention" | "calm") => ({ key, kind: "pay" as const, group, tone, name: key });
+  const secs = pulseSections([mk("a", "pays", "attention"), mk("b", "projects", "attention"), mk("c", "pays", "calm"), mk("d", "settle", "calm")]);
+  assert.equal(secs.length, 2);
+  assert.equal(secs[0].urgent, true);
+  assert.equal(secs[0].count, 2);
+  assert.deepEqual(secs[0].groups.map((g) => g.group), ["pays", "projects"]);
+  assert.equal(secs[1].count, 2);
+  assert.deepEqual(secs[1].groups.map((g) => g.group), ["pays", "settle"]);
+});

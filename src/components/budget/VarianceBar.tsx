@@ -3,14 +3,16 @@
 import type { BudgetTotals } from "@/types/budget";
 import { currencySymbol, formatAmount, formatMoney, formatNumber } from "@/lib/format";
 import type { NetTotals } from "@/lib/income";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
+import type { Spendable } from "@/lib/accounting";
+import { Sheet } from "../ui";
 import { Icon } from "../Icon";
 import { fit } from "@/lib/fit";
 import { cx } from "../ui";
 
 
 /** شريط الملخص الثابت: المخطط (شامل الاحتياطي) مقابل الفعلي، الانحراف، ونصيب الفرد */
-export function VarianceBar({ totals, currency, contingencyPercent, className, sticky = true, running, onBack, away = false, building = false }: { /** مشروع تحت التنفيذ: المتبقي ليس وفرًا، ونعرض نسبة استهلاك الميزانية بدل الفرق */ building?: boolean; /** زر رجوع يظهر في الشريط بعد ما يختفي رأس الصفحة */ onBack?: () => void; away?: boolean; /** المشروع القائم: كل الدخل والمصاريف والصافي بدل الميزانية */ running?: NetTotals; totals: BudgetTotals; currency: string; contingencyPercent: number; className?: string; sticky?: boolean }) {
+export function VarianceBar({ totals, currency, contingencyPercent, className, sticky = true, running, onBack, away = false, building = false, spend }: { /** «كم أقدر أصرف الحين» وتفاصيله */ spend?: Spendable; /** مشروع تحت التنفيذ: المتبقي ليس وفرًا، ونعرض نسبة استهلاك الميزانية بدل الفرق */ building?: boolean; /** زر رجوع يظهر في الشريط بعد ما يختفي رأس الصفحة */ onBack?: () => void; away?: boolean; /** المشروع القائم: كل الدخل والمصاريف والصافي بدل الميزانية */ running?: NetTotals; totals: BudgetTotals; currency: string; contingencyPercent: number; className?: string; sticky?: boolean }) {
   const back: ReactNode = onBack && away && (
     <button type="button" onClick={onBack} aria-label="رجوع" className="press drop-in grid size-11 shrink-0 place-items-center self-center rounded-full bg-white/10 hover:bg-white/20">
       <Icon name="back" size={18} />
@@ -72,7 +74,11 @@ export function VarianceBar({ totals, currency, contingencyPercent, className, s
         </div>
         )}
         {/* المشروع تحت التنفيذ: الباقي من الميزانية ليس وفرًا نهائيًا، فلا نلوّنه أخضر */}
+        {spend && !building ? (
+          <SpendStat spend={spend} currency={currency} />
+        ) : (
         <Stat label={building ? "باقي من الميزانية" : "المتبقي"} value={totals.remainingBudget} currency={currency} tone={totals.remainingBudget < -0.004 ? "over" : totals.remainingBudget > 0.004 && !building ? "up" : undefined} />
+        )}
         </div>
       </div>
       {/* أنوار المشهد هي مؤشر الصرف، وتبقى النسبة لقارئ الشاشة */}
@@ -90,5 +96,46 @@ function Stat({ label, value, currency, tone, unit = false }: { label: string; v
         {formatAmount(value, currency)}
       </p>
     </div>
+  );
+}
+
+/** الرقم الرئيسي «تقدر تصرف»، وضغطه يفتح من وين جا */
+function SpendStat({ spend, currency }: { spend: Spendable; currency: string }) {
+  const [open, setOpen] = useState(false);
+  const m = (v: number) => formatMoney(v, currency);
+  const over = spend.available < -0.004;
+  const rows: { label: string; value: number; sign?: "+" | "−"; hint: string }[] = [
+    { label: "الميزانية", value: spend.budget, hint: "المبلغ اللي حطيته للحدث" },
+    ...(spend.reserve > 0 ? [{ label: "الاحتياطي", value: spend.reserve, sign: "+" as const, hint: "زيادة على جنب للطوارئ، ما تدخل في «تقدر تصرف»" }] : []),
+    { label: "المدفوع", value: spend.paid, sign: "−" as const, hint: "كل اللي اندفع فعلاً ودخل في القسمة" },
+    { label: "الباقي بدون صرف", value: spend.unspent, hint: "الميزانية مع الاحتياطي ناقص المدفوع" },
+    ...(spend.unpaidPlanned > 0 ? [{ label: "مخطط ما اندفع", value: spend.unpaidPlanned, sign: "−" as const, hint: "بنود في الخطة فلوسها محجوزة لين تندفع" }] : []),
+    ...(spend.reserve > 0 ? [{ label: "الاحتياطي", value: spend.reserve, sign: "−" as const, hint: "نخليه على جنب" }] : []),
+  ];
+  return (
+    <>
+      <button type="button" onClick={() => setOpen(true)} className="fit-box min-w-0 text-start" title={m(spend.available)} aria-haspopup="dialog">
+        <p className="head-muted flex gap-1 text-xs"><span className="truncate">{over ? "متجاوز" : "تقدر تصرف"}</span><span aria-hidden className="shrink-0">ⓘ</span></p>
+        <p style={fit(formatAmount(spend.available, currency))} className={cx("num fit [--max:1.25rem] font-semibold leading-snug", over ? "head-accent" : "head-up")}>{formatAmount(Math.abs(spend.available), currency)}</p>
+      </button>
+      <Sheet open={open} onClose={() => setOpen(false)} title="كم تقدر تصرف الحين">
+        <div className="space-y-3 text-sm">
+          <p className={cx("rounded-2xl p-3 text-center", over ? "bg-over-50 text-over-600" : "bg-save-50 text-save-600")}>
+            <span className="block text-xs">{over ? "صرفت والمخطط أكثر من الميزانية بـ" : "تقدر تصرف على شي جديد"}</span>
+            <b className="num text-2xl">{m(Math.abs(spend.available))}</b>
+          </p>
+          <ul className="divide-y divide-sand-100 rounded-2xl border border-sand-200">
+            {rows.map((r, i) => (
+              <li key={i} className="flex items-start justify-between gap-3 px-3 py-2">
+                <span className="min-w-0"><span className="block font-semibold text-ink-900">{r.label}</span><span className="block text-xs text-ink-500">{r.hint}</span></span>
+                <span className="num shrink-0 font-semibold">{r.sign ? r.sign + " " : ""}{m(r.value)}</span>
+              </li>
+            ))}
+            <li className="flex items-center justify-between gap-3 bg-sand-50 px-3 py-2 font-bold"><span>{over ? "= متجاوز" : "= تقدر تصرف"}</span><span className="num">{m(spend.available)}</span></li>
+          </ul>
+          {Math.abs(spend.savings) > 0.004 && <p className="text-xs text-ink-500">{spend.savings > 0 ? `البنود المدفوعة جت أقل من خطتها بـ ${m(spend.savings)}، وهذا داخل في الرقم.` : `البنود المدفوعة جت أكثر من خطتها بـ ${m(-spend.savings)}، وهذا داخل في الرقم.`}</p>}
+        </div>
+      </Sheet>
+    </>
   );
 }

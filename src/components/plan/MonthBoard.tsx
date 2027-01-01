@@ -687,7 +687,11 @@ function AddForm({ ctx, lines, prefill, onPaste, onDone }: { ctx: PlanCtx; lines
   // المصروف بدون وصف ولا كرة يروح لكرة «متفرقات» وحدة بدل بنود كثيرة باسم «مصروف»
   const misc = lines.find((l) => l.kind === "variable" && l.title.trim() === "متفرقات");
 
+  // ضغطتين سريعة على الزر ما تسجّل المبلغ مرتين
+  const sending = useRef(false);
   const commit = async (line: MoneyLine, msg: string, entry: boolean) => {
+    if (sending.current) return;
+    sending.current = true;
     const stamp = new Date().toISOString();
     setBusy(true);
     try {
@@ -698,6 +702,7 @@ function AddForm({ ctx, lines, prefill, onPaste, onDone }: { ctx: PlanCtx; lines
       }
       onDone();
     } finally {
+      sending.current = false;
       setBusy(false);
     }
   };
@@ -772,11 +777,15 @@ function FixedSheet({ ctx, line, onDone, onEdit }: { ctx: PlanCtx; line: MoneyLi
   const left = Math.max(0, Math.round((line.planned - paid) * 100) / 100);
   const [part, setPart] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
+  const sending = useRef(false);
   const save = async (actual: number | null, msg: string) => {
+    if (sending.current) return;
+    sending.current = true;
     setBusy(true);
     try {
-      if (await ctx.saveLines([{ ...line, actual, updatedAt: new Date().toISOString() }], msg)) onDone();
+      if (await ctx.saveLines([{ ...line, actual: actual == null ? null : Math.round(actual * 100) / 100, updatedAt: new Date().toISOString() }], msg)) onDone();
     } finally {
+      sending.current = false;
       setBusy(false);
     }
   };

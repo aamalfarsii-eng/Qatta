@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { BudgetEvent, ExpenseItem, Participant } from "@/types/budget";
 import { currencyDecimals } from "@/lib/accounting";
 import { createItem } from "@/lib/factory";
@@ -33,8 +33,12 @@ export function IncomeForm({ event, participants, meId, initial, date, amount: t
   const people = participants.filter((p) => !p.removedAt || p.id === by);
   const partners = people.filter((p) => p.weight > 0).length > 1;
 
+  // ضغطتين سريعة على الحفظ ما تضيف الدخل مرتين
+  const sent = useRef(false);
   const save = () => {
     if (!(amount && amount > 0)) return setError(true);
+    if (sent.current) return;
+    sent.current = true;
     const base = initial ?? createItem(event, { title: title || "دخل", categoryKey: INCOME_KEY });
     onSave({
       ...base,

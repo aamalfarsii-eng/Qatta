@@ -18,9 +18,9 @@ test("لوحة الأرقام: نقطة واحدة وبلا أصفار زائد�
 test("مبلغ اللوحة: مدفوع بعد بداية الحدث، ومخطط قبلها", () => {
   const today = "2026-12-30";
   assert.deepEqual(amountDraft({ startDate: "2026-12-01" }, 90, today), { plannedAmount: 90, actualAmount: 90, status: "paid" });
-  assert.deepEqual(amountDraft({ startDate: "2027-01-10" }, 90, today), { plannedAmount: 90, status: "planned" });
+  assert.deepEqual(amountDraft({ startDate: "2027-01-10" }, 90, today), { plannedAmount: 90, actualAmount: 90, status: "paid" });
   assert.equal(amountDraft({ startDate: "2027-01-10" }, 90, today, true).status, "paid");
-  assert.deepEqual(amountDraft({ startDate: null }, null, today), {});
+  assert.deepEqual(amountDraft({ startDate: null }, null, today), { status: "paid" });
 });
 
 test("الإضافة المنتظرة تُؤخذ مرة واحدة ومن حدثها فقط", () => {

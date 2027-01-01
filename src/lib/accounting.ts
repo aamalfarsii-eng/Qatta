@@ -236,6 +236,40 @@ export function computeTotals(bundle: EventBundle): BudgetTotals {
   };
 }
 
+/** «كم أقدر أصرف الحين»: الميزانية مع الاحتياطي ناقص المدفوع، وناقص المخطط اللي ما اندفع، وناقص الاحتياطي نفسه */
+export interface Spendable {
+  /** الميزانية قبل الاحتياطي */
+  budget: number;
+  reserve: number;
+  paid: number;
+  /** بنود مخططة ما اندفعت بعد: فلوسها محجوزة */
+  unpaidPlanned: number;
+  /** الفرق بين خطة البنود المدفوعة وما اندفع فيها فعلاً (موجب = وفّرت) */
+  savings: number;
+  /** كل الباقي بدون صرف = الميزانية مع الاحتياطي ناقص المدفوع */
+  unspent: number;
+  /** الرقم الرئيسي: تقدر تصرفه على شي جديد بدون ما تلمس الاحتياطي أو المخطط */
+  available: number;
+}
+export function spendable(bundle: EventBundle): Spendable {
+  const currency = bundle.event.baseCurrency;
+  const { sum, round2 } = money(currency);
+  const t = computeTotals(bundle);
+  const unpaid = bundle.items.filter((i) => itemActualBase(i, currency) == null);
+  const paidItems = bundle.items.filter((i) => itemActualBase(i, currency) != null);
+  const unpaidPlanned = sum(unpaid.map((i) => itemPlannedBase(i, currency)));
+  const savings = round2(sum(paidItems.map((i) => itemPlannedBase(i, currency))) - t.actualTotal);
+  return {
+    budget: t.plannedBase,
+    reserve: t.contingencyAmount,
+    paid: t.actualTotal,
+    unpaidPlanned,
+    savings,
+    unspent: t.remainingBudget,
+    available: round2(t.plannedWithContingency - t.contingencyAmount - t.actualTotal - unpaidPlanned),
+  };
+}
+
 /** المبلغ غير الموزّع على بنود (مفيد لمساعد التخطيط في نمط الميزانية الكلية) */
 export function unallocatedBudget(bundle: EventBundle): number {
   const t = computeTotals(bundle);
