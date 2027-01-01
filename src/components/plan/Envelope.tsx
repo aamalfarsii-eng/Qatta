@@ -8,7 +8,7 @@ import { Glyph, Icon } from "../Icon";
 /** لون كل مظروف بترتيبه، حتى يُعرف من لونه */
 const TONES = ["56 189 248", "52 211 153", "255 126 95", "229 169 92", "167 139 250", "244 114 182"];
 
-/** مظروف مصروف متغير: السائل بقدر الباقي من السقف وينزل مع الصرف، ويمتلئ أحمر عند التجاوز. الضغط عليه يفتح سطره تحته */
+/** مصروف من مصاريف الشهر على شكل كرة: الماء بقدر الباقي من السقف وينزل مع الصرف، ويمتلئ أحمر عند التجاوز. الضغط عليها يفتح سطرها تحتها */
 export function Envelope({ line, at, open, money, amount, onPick }: { line: MoneyLine; at: number; open: boolean; money: (v: number) => string; amount: (v: number) => string; onPick: () => void }) {
   const spent = line.actual ?? 0;
   const capped = line.planned > 0;
@@ -18,13 +18,16 @@ export function Envelope({ line, at, open, money, amount, onPick }: { line: Mone
   const kind = guessCategory(line.title);
   return (
     <li className="envelope" data-over={over || undefined} data-open={open || undefined} style={{ "--tone": TONES[at % TONES.length] } as CSSProperties}>
-      <span aria-hidden className="envelope-water" style={{ height: `${level * 0.86}%` }} />
-      <button type="button" aria-expanded={open} onClick={onPick} className="press relative flex h-full w-full flex-col justify-between p-3 text-start">
-        <span className="envelope-top flex w-full items-center justify-between">
-          {kind ? <Glyph e={CATEGORY_ICONS[kind]} size={18} /> : <Icon name="receipt" size={18} />}
-          <span className="num text-xs font-bold">{!capped ? "بلا سقف" : over ? "تجاوز" : `${Math.round(left)}٪`}</span>
+      <button type="button" aria-expanded={open} onClick={onPick} className="press block w-full text-start">
+        {/* كرة يملاها الماء بقدر الباقي من السقف، وتحمرّ عند التجاوز */}
+        <span className="env-globe">
+          <span aria-hidden className="envelope-water" style={{ height: `${level}%` }} />
+          <span className="env-globe-text">
+            <span className="envelope-top">{kind ? <Glyph e={CATEGORY_ICONS[kind]} size={18} /> : <Icon name="receipt" size={18} />}</span>
+            <b className="num">{!capped ? "بلا سقف" : over ? "تجاوز" : `${Math.round(left)}٪`}</b>
+          </span>
         </span>
-        <span className="block w-full">
+        <span className="env-caption">
           <span className="block w-full truncate text-sm font-semibold text-ink-900">
             {line.isPrivate && <span title="خاص" aria-label="خاص"><Icon name="lock" size={13} /> </span>}
             {line.title}

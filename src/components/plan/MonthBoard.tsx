@@ -374,7 +374,7 @@ function KindCard({
         </div>
       </div>
       {kind === "variable" && lines.length > 0 && (
-        <ul className="envelopes">
+        <ul className="envelopes is-globes">
           {lines.map((l, i) => (
             <Fragment key={l.id}>
               <Envelope line={l} at={i} open={l.id === picked} money={money} amount={(v) => formatAmount(v, ctx.cur)} onPick={() => setPicked(l.id)} />
