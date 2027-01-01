@@ -76,7 +76,8 @@ export function ProjectOverview({updateItems,add,bundle,edit,openTask,openPhase,
  {r.timeline.some(p=>p.late)&&<button className={row} onClick={()=>setTab(1)}>مراحل تجاوزت موعدها <b>{r.timeline.filter(p=>p.late).length}</b></button>}
  {warranties.length>0&&<div className="border-b border-sand-100 py-3"><strong>ضمانات تنتهي خلال 30 يومًا ({warranties.length})</strong>
  {warranties.map(w=><p key={w.id} className="mt-1 break-words text-xs text-ink-700"><bdi>{w.title}</bdi>{w.contractor&&<> · <bdi>{w.contractor}</bdi></>} · <bdi>{formatDate(w.warranty)}</bdi></p>)}</div>}
- {[...r.lateTasks,...r.review].map(t=><button className={row} key={t.id} onClick={()=>openTask(t.id)}><span className="min-w-0 break-words">{t.title}</span><small className="shrink-0">{t.status==="review"?"بانتظار الاعتماد":"متأخرة · "+formatDate(t.dueDate)}</small></button>)}
+ {/* المهام المتأخرة والاعتمادات صارت أول شي في رأس المشروع، فما نكررها هنا إلا إذا كثرت */}
+ {[...r.lateTasks,...r.review].slice(4).map(t=><button className={row} key={t.id} onClick={()=>openTask(t.id)}><span className="min-w-0 break-words">{t.title}</span><small className="shrink-0">{t.status==="review"?"بانتظار الاعتماد":"متأخرة · "+formatDate(t.dueDate)}</small></button>)}
  <details className="mt-3 rounded-2xl bg-sand-100 p-3">
  <summary className="cursor-pointer font-bold">مساعد المشروع</summary>
  <div className="my-2 flex flex-wrap gap-1">{["بماذا أبدأ؟","وين التجاوز؟","متى أدفع؟"].map((q,i)=><button key={q} className={question===i?"rounded-xl bg-teal-800 p-2 text-xs text-white":link} aria-pressed={question===i} onClick={()=>setQuestion(i)}>{q}</button>)}</div>

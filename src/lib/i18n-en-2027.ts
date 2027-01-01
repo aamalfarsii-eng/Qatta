@@ -69,4 +69,5 @@ export const EN_2027: Record<string, string> = {
   "فيه شي متأخر أو متجاوز يحتاج نظرة.": "Something is late or over budget and needs a look.",
   "كل شي تمام الحين.": "All good right now.",
   "يتحرك": "Animated",
+  "بانتظار اعتمادك": "Awaiting your approval",
 };

@@ -240,9 +240,18 @@ export function ProjectBoard({ paymentAction,taskFocus,onTaskSaved,
             </div>
           </div>
         </div>
-        {(alerts.length > 0 || soonPays.length > 0) && (
+        {(alerts.length > 0 || soonPays.length > 0 || report.lateTasks.length + report.review.length > 0) && (
           <ul className="mt-4 space-y-1.5 rounded-2xl bg-white/10 p-3 text-sm">
             <li className="text-xs font-bold text-teal-100">يحتاج انتباهك</li>
+            {/* المهام المتأخرة والاعتمادات المطلوبة قبل أي شي ثاني، وتنفتح بضغطة */}
+            {[...report.lateTasks, ...report.review].slice(0, 4).map((t) => (
+              <li key={t.id} className="flex items-start gap-2">
+                <Icon name={t.status === "review" ? "hand" : "clock"} size={15} />
+                <button type="button" className="min-w-0 text-start underline-offset-4 hover:underline" onClick={() => setEditing(t.id)}>
+                  <span>{t.status === "review" ? "بانتظار اعتمادك" : "مهمة متأخرة"}</span> <b translate="no">{t.title}</b>
+                </button>
+              </li>
+            ))}
             {soonPays.map((i) => (
               <li key={i.id} className="flex items-start gap-2">
                 <Icon name={i.dueDate! < report.day ? "alert" : "calendar"} size={15} />

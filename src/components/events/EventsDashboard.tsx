@@ -391,7 +391,7 @@ export function EventsDashboard({ openBills,
               <button type="button" onClick={() => leaveAccount(() => { openBills(); window.scrollTo(0, 0); })} className="head-pill press">
                 <Icon name="receipt" size={19} /><span>فواتيري</span>
               </button>
-              <button type="button" aria-current={account ? "page" : undefined} onClick={() => goAccount(account === "menu" ? null : "menu")} className="head-pill press">
+              <button type="button" aria-current={account && !(account === "insights" && insightsFromPulse) ? "page" : undefined} onClick={() => goAccount(account === "menu" ? null : "menu")} className="head-pill press">
                 <Icon name="user" size={19} /><span>حسابي</span>
               </button>
               {mode === "cloud" && <NotificationsBell userId={profile.id} onOpenEvent={(id, focus) => leaveAccount(() => onOpen(id, focus))} onOpenFeedback={() => goAccount("replies")} onOpenPoints={() => goAccount("points")} onOpenBills={() => leaveAccount(() => { openBills(); window.scrollTo(0, 0); })} />}
@@ -489,7 +489,7 @@ export function EventsDashboard({ openBills,
           <Tiles className="on-edge" tiles={[
             { label: "أحداث جارية", value: loading ? "…" : liveCount("event") },
             { label: "مشاريع", value: loading ? "…" : liveCount("project") },
-            { label: "تحتاج انتباهك", value: loading ? "…" : pulse.urgent, tone: pulse.urgent ? "over" : undefined },
+            { label: "تحتاج انتباهك", value: loading ? "…" : pulse.urgent, tone: pulse.items.some((i) => i.tone === "danger") ? "over" : undefined },
           ]} />
         )}
         {isPulse && failed && (
