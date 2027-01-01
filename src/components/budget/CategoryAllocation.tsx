@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import type { BudgetCategory, EventBundle } from "@/types/budget";
 import { CATEGORY_ICONS } from "@/types/budget";
 import { computeCategoryBreakdown, computeTotals, money, suggestAllocations } from "@/lib/accounting";
@@ -28,6 +29,26 @@ export function CategoryAllocation({ bundle, onChange }: { bundle: EventBundle; 
     const s = suggestAllocations(totals.plannedBase,undefined,cur);
     onChange(bundle.categories.map((c) => ({ ...c, allocatedAmount: s[c.key] })));
   };
+
+  // قبل أي توزيع: بطاقة قصيرة بخطوة واضحة بدل خانات كلها أصفار، والخانات تنفتح لمن يبي يوزّع بنفسه
+  const [manual, setManual] = useState(false);
+  if (allocatedSum <= 0 && !manual) {
+    return (
+      <Card className="p-4">
+        <SectionTitle hint={`الميزانية الكلية ${formatMoney(totals.plannedBase, cur)} قبل الاحتياطي`}>تقسيم الميزانية على التصنيفات</SectionTitle>
+        <p className="text-sm text-ink-700">ما وزّعت الميزانية على التصنيفات بعد. التوزيع يبيّن لك أي تصنيف قرّب يخلص.</p>
+        <div className="mt-3 flex flex-wrap gap-2">
+          {unmatched.length > 0 && (
+            <Button size="sm" className="flex-1" onClick={matchItems}>خصّص قدر المخطط في البنود</Button>
+          )}
+          {bundle.event.type === "trip" && (
+            <Button size="sm" variant="secondary" className="flex-1" onClick={autoAllocate} disabled={totals.plannedBase <= 0}>توزيع مقترح</Button>
+          )}
+          <Button size="sm" variant="ghost" className="flex-1" onClick={() => setManual(true)}>وزّع بنفسك</Button>
+        </div>
+      </Card>
+    );
+  }
 
   return (
     <Card className="p-4">

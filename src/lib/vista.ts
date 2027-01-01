@@ -27,3 +27,28 @@ export function residents(bundle: EventBundle): { name: string; clear: boolean }
   const owes = new Set(computeTransfers(bundle).map((t) => t.fromParticipantId));
   return bundle.participants.filter((p) => !p.removedAt).map((p) => ({ name: p.displayName, clear: !owes.has(p.id) }));
 }
+
+/** طبيعة وجهة السفر في مشهده: بحر (الافتراضي)، جبال، صحراء، أو مدينة */
+export type TripLand = "sea" | "mountain" | "desert" | "city";
+/** الطبائع التي لها رسم جاهز في public/scenes/{day,night}/trip-<land>.webp، وما سواها يرجع لمشهد البحر */
+export const TRIP_ART: ReadonlySet<TripLand> = new Set<TripLand>(["sea"]);
+const LANDS: [TripLand, string[]][] = [
+  ["mountain", ["أبها", "ابها", "السودة", "الطائف", "الباحة", "النماص", "تنومة", "فيفا", "الهدا", "الشفا", "بلجرشي", "رجال ألمع", "جورجيا", "تبليسي", "سويسرا", "زيورخ", "انترلاكن", "إنترلاكن", "البوسنة", "طرابزون", "أوزنجول", "ازربيجان", "أذربيجان", "قبالة", "abha", "taif", "baha", "alps", "switzerland", "interlaken", "georgia", "tbilisi", "trabzon"]],
+  ["desert", ["العلا", "العُلا", "حائل", "الربع الخالي", "نيوم", "تبوك", "مدائن صالح", "الحجر", "البتراء", "وادي رم", "الجوف", "alula", "al ula", "hail", "petra", "wadi rum"]],
+  ["city", ["دبي", "الرياض", "القاهرة", "لندن", "باريس", "اسطنبول", "إسطنبول", "نيويورك", "طوكيو", "سيول", "كوالالمبور", "سنغافورة", "الدوحة", "dubai", "riyadh", "cairo", "london", "paris", "istanbul", "new york", "tokyo", "seoul", "kuala lumpur", "singapore", "doha"]],
+  ["sea", ["جدة", "ينبع", "أملج", "املج", "الخبر", "الدمام", "المالديف", "بالي", "جزر", "شاطئ", "بحر", "jeddah", "maldives", "bali", "beach", "island"]],
+];
+/** أول طبيعة تطابق مدينة حجز أو اسم الحدث. النصوص بالترتيب: مدن الفنادق ثم بقية الحجوزات ثم الاسم */
+export function tripLand(texts: (string | null | undefined)[]): TripLand {
+  for (const raw of texts) {
+    const t = (raw ?? "").toLowerCase();
+    if (!t) continue;
+    for (const [land, words] of LANDS) if (words.some((w) => t.includes(w))) return land;
+  }
+  return "sea";
+}
+/** نصوص حدث الرحلة التي تدل على وجهته */
+export function tripTexts(bundle: EventBundle): string[] {
+  const books = bundle.event.bookings ?? [];
+  return [...books.filter((b) => b.kind === "hotel").map((b) => b.city), ...books.filter((b) => b.kind !== "hotel").map((b) => b.city), bundle.event.name];
+}

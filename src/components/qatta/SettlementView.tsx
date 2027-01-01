@@ -132,7 +132,7 @@ export function SettlementView({
                   <div className="mt-3 flex items-center justify-between gap-2 border-t border-sand-100 pt-2.5">
                     <button className="press inline-flex min-h-9 items-center gap-1 rounded-full px-3 text-xs font-semibold text-ink-700 hover:bg-sand-50" onClick={()=>remind&&t.fromParticipantId!==highlightParticipantId?setReminding(t.fromParticipantId):setMessage("تذكير بتسوية "+event.name+" — "+name(t.fromParticipantId)+"، المبلغ المتبقي عليك لصالح "+name(t.toParticipantId)+" هو "+formatMoney(t.amount,cur)+". إذا تم التحويل أرسل التأكيد، وشكرًا.")}><Icon name="chat" size={14} /> تجهيز تذكير</button>
                     {!readOnly && (
-                      <Button size="sm" onClick={() => setConfirming({ t, amount: t.amount, note: "" })}>
+                      <Button size="sm" variant="secondary" onClick={() => setConfirming({ t, amount: t.amount, note: "" })}>
                         <Icon name="tick" size={15} /> تم التحويل
                       </Button>
                     )}

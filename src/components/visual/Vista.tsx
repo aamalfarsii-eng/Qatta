@@ -1,4 +1,4 @@
-import type { VistaKind } from "@/lib/vista";
+import type { TripLand, VistaKind } from "@/lib/vista";
 import { cx } from "../ui";
 import { Birthday, Home, House, Occasion, Party, Shop, Site, Trip, type Resident } from "./Pieces";
 
@@ -6,8 +6,10 @@ import { Birthday, Home, House, Occasion, Party, Shop, Site, Trip, type Resident
 const path = (t: number) => ({ x: 57 - 21 * t, y: 34 - 19 * Math.sin((t * Math.PI) / 2) });
 
 /** مشهد القسم كامل بعرض الشاشة: مرسوم ثلاثي الأبعاد لحسبة، أنواره وأدواره من أرقام العنصر نفسه */
-export function Vista({ kind, left = 1, progress = 0, people = [], days, today = 0 }: {
+export function Vista({ kind, left = 1, progress = 0, people = [], days, today = 0, land }: {
   kind: VistaKind;
+  /** السفر: طبيعة الوجهة */
+  land?: TripLand;
   /** الباقي من الميزانية 0..1 */
   left?: number;
   /** نسبة إنجاز المشروع */
@@ -21,7 +23,7 @@ export function Vista({ kind, left = 1, progress = 0, people = [], days, today =
   return (
     <div aria-hidden className={cx("vista", `is-${kind}`)}>
       <div className="vista-art">
-        {kind === "trip" ? <Trip left={left} /> : kind === "flat" ? <House people={people} /> : kind === "build" ? <Site progress={progress} />
+        {kind === "trip" ? <Trip left={left} land={land} /> : kind === "flat" ? <House people={people} /> : kind === "build" ? <Site progress={progress} />
           : kind === "shop" ? <Shop left={left} /> : kind === "party" ? <Party left={left} /> : kind === "birthday" ? <Birthday left={left} />
           : kind === "occasion" ? <Occasion left={left} /> : <Home left={left} />}
         {moon && days && (

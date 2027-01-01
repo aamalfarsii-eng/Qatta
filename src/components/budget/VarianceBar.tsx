@@ -48,7 +48,8 @@ export function VarianceBar({ totals, currency, contingencyPercent, className, s
         {back}
         <div className="grid min-w-0 flex-1 grid-cols-3 gap-x-3 sm:grid-cols-4">
         <Stat unit label={contingencyPercent > 0 ? "مع الاحتياطي" : "المخطط"} value={totals.plannedWithContingency} currency={currency} />
-        <Stat label="المدفوع" value={totals.actualTotal} currency={currency} tone={totals.actualTotal <= 0.004 ? undefined : over ? "over" : "up"} />
+        <Stat label="المدفوع" value={totals.actualTotal} currency={currency} tone={over ? "over" : undefined} />
+        {/* الأخضر للمتبقي وحده، والمدفوع محايد ما لم يتجاوز الخطة */}
         <div className="hidden min-w-0 sm:block">
           <p className="head-muted truncate text-xs">الفرق عن الخطة</p>
           {totals.actualTotal <= 0.004 ? (

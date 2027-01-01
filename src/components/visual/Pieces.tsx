@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import { lampsLeft, rooms, storeys } from "@/lib/vista";
+import { lampsLeft, rooms, storeys, TRIP_ART, type TripLand } from "@/lib/vista";
 import { cx } from "../ui";
 
 /** شباك في البيت المشترك: حرف صاحبه، ومنوّر إذا ما عليه شي */
@@ -105,7 +105,8 @@ export function House({ people }: { people: Resident[] }) {
 }
 
 /** السفر: سيارة العائلة على طريق البحر، مقطع قصير يدور. فنار الطريق يخفت كلما صُرف من الميزانية */
-export function Trip({ left }: { left: number }) {
+export function Trip({ left, land = "sea" }: { left: number; /** طبيعة الوجهة: لغير البحر صورة ثابتة خاصة بها إن وُجدت */ land?: TripLand }) {
+  const own = land !== "sea" && TRIP_ART.has(land);
   const ref = useRef<HTMLVideoElement>(null);
   const [look, setLook] = useState<"day" | "night" | null>(null);
   useEffect(() => {
@@ -125,6 +126,7 @@ export function Trip({ left }: { left: number }) {
     io.observe(v);
     return () => io.disconnect();
   }, [look]);
+  if (own) return <Pic src={`trip-${land}`} />;
   return (
     <>
       <Pic src="trip" />

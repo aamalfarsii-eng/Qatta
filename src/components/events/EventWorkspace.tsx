@@ -14,7 +14,7 @@ import { createItem } from "@/lib/factory";
 import {EventSummaryPanel} from "./EventSummaryPanel";
 import { formatMoney } from "@/lib/format";
 import { computeTotals, plannerRoom } from "@/lib/accounting";
-import { formatDate } from "@/lib/format";
+import { dateRange } from "@/lib/dateRange";
 import { activeParticipants, closeMonth, formatMonth, isMonthly, latestMonthKey, mergeMonthView, monthView, monthsOf, reopenMonth, startNextMonth } from "@/lib/monthly";
 import type { StorageAdapter } from "@/lib/storage";
 import { siteUrl } from "@/lib/supabase";
@@ -254,8 +254,9 @@ export function EventWorkspace({ taskFocus,startAtInvoices,onTaskSaved, openBill
             <p className="head-muted truncate text-xs">
               <Glyph e={EVENT_TYPE_ICONS[event.type]} size={14} /> {EVENT_TYPE_LABELS[event.type]}
               {monthly && monthKey && `، ${formatMonth(monthKey)}`}
-              {event.startDate && `، ${formatDate(event.startDate)}`}
-              {event.endDate && ` إلى ${formatDate(event.endDate)}`}، عدد المشاركين {memberCount}
+              {/* الموعد مختصرًا في سطر واحد: «15 – 18 يناير · 3» */}
+              {!monthly && dateRange(event.startDate, event.endDate, today()) && <><span aria-hidden> · </span>{dateRange(event.startDate, event.endDate, today())}</>}
+              <span aria-hidden> · </span><span role="img" aria-label={`عدد المشاركين ${memberCount}`} className="num inline-flex items-center gap-0.5 align-middle"><Icon name="users" size={12} />{memberCount}</span>
               {syncState === "saving" && "، جارٍ الحفظ…"}
               {syncState === "error" && <span className="text-[#ff9b85]">، لم يُحفظ</span>}
             </p>

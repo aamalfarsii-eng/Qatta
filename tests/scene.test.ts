@@ -87,3 +87,12 @@ test("المبلغ الأطول يأخذ عرضًا أكبر فيصغر خطه",
   assert.ok(emWidth("197,173.22") > emWidth("6,600"));
   assert.ok(emWidth("") >= 1);
 });
+
+test("tripLand: مشهد السفر حسب الوجهة", async () => {
+  const { tripLand } = await import("../src/lib/vista.ts");
+  assert.equal(tripLand(["رحلة أبها"]), "mountain");
+  assert.equal(tripLand(["جدة", "رحلة أبها"]), "sea");
+  assert.equal(tripLand(["", "رحلة العلا"]), "desert");
+  assert.equal(tripLand(["Dubai trip"]), "city");
+  assert.equal(tripLand(["سفرة الشباب"]), "sea");
+});
