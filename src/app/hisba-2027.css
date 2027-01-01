@@ -181,6 +181,7 @@ body:has(.nav-context) .pb-nav { padding-bottom: calc(env(safe-area-inset-bottom
 .env-globe[data-paid] .globe-arc { stroke: var(--color-save-600); }
 /* زرّا الإضافة: أحمر للمصروف وأخضر للدخل */
 .add-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
+.add-pair.is-one { grid-template-columns: 1fr; }
 .add-pair > button { min-height: 3.25rem; border-radius: 1rem; font-weight: 700; color: #fff; }
 .add-pair > .is-spend { background: var(--color-over-600); }
 .add-pair > .is-income { background: var(--color-save-600); }
@@ -200,3 +201,77 @@ body:has(.nav-context) .pb-nav { padding-bottom: calc(env(safe-area-inset-bottom
 .month-math b { color: var(--color-ink-900); font-weight: 700; }
 .month-math .trend { font-size: 0.8125rem; color: var(--color-save-600); }
 .month-math .trend[data-bad] { color: var(--color-over-600); }
+
+/* ---------- الرئيسية: إجراءات سريعة وحساباتك النشطة ---------- */
+.home-quick { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.5rem; }
+.home-quick-btn {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.35rem; min-height: 76px; padding: 0.6rem 0.25rem;
+  border-radius: 18px; font-size: 0.8rem; font-weight: 600; line-height: 1.25; text-align: center; color: var(--color-ink-900);
+  background: var(--color-surface); border: 1px solid var(--card-line, var(--hairline));
+}
+.home-quick-btn svg { color: var(--gold); }
+.home-quick-btn[data-main] { color: #fff; background: linear-gradient(160deg, color-mix(in srgb, var(--gold) 92%, #fff), var(--gold)); border-color: transparent; }
+.home-quick-btn[data-main] svg { color: #fff; }
+[data-theme="night"] .home-quick-btn[data-main], [data-sky="dawn"] .home-quick-btn[data-main] { color: #1a1208; }
+[data-theme="night"] .home-quick-btn[data-main] svg, [data-sky="dawn"] .home-quick-btn[data-main] svg { color: #1a1208; }
+.pulse-more {
+  display: flex; width: 100%; align-items: center; justify-content: center; gap: 0.3rem; min-height: 44px; border-radius: 14px;
+  font-size: 0.875rem; font-weight: 600; color: var(--color-ink-700); background: transparent; border: 1px dashed var(--card-line, var(--hairline));
+}
+.home-link { display: inline-flex; align-items: center; gap: 0.2rem; min-height: 40px; font-size: 0.85rem; font-weight: 600; color: var(--gold); }
+.home-accounts { display: grid; gap: 0.5rem; }
+@media (min-width: 40rem) { .home-accounts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.home-account {
+  display: flex; width: 100%; flex-direction: column; gap: 0.45rem; padding: 0.8rem 0.9rem; border-radius: 20px; text-align: start;
+  background: var(--color-surface); border: 1px solid var(--card-line, var(--hairline));
+}
+.home-account-num { display: flex; align-items: baseline; justify-content: space-between; gap: 0.5rem; }
+.home-account-num small { font-size: 0.8rem; color: var(--color-ink-700); }
+.home-account-num b { font-size: 1.3rem; color: var(--color-ink-900); }
+.home-account[data-over] .home-account-num :is(b, small) { color: var(--color-over-600); }
+.home-account-bar { position: relative; display: block; height: 6px; margin-bottom: 1.1rem; border-radius: 999px; background: color-mix(in srgb, var(--color-ink-500) 22%, transparent); }
+.home-account-bar i { position: absolute; inset-block: 0; inset-inline-start: 0; border-radius: inherit; background: var(--gold); }
+.home-account[data-over] .home-account-bar i { background: var(--color-over-600); }
+.home-account-bar small { position: absolute; top: 9px; inset-inline-start: 0; font-size: 0.72rem; color: var(--color-ink-700); }
+
+/* على الكمبيوتر صورة الرئيسية أقصر: الوضع المالي أهم من المشهد */
+@media (min-width: 64rem) {
+  .dash > .hero-main[data-scene="pulse"] .scene { height: clamp(220px, calc(100dvh - 560px), 280px); }
+  .dash > .hero-main[data-scene="pulse"] .vista { --ground: clamp(240px, calc(100dvh - 520px), 300px); }
+}
+
+/* ---------- الكمبيوتر: الشريط السفلي يصير قائمة جانبية تنطوي ---------- */
+.nav-add-label, .nav-rail-extra, .nav-rail-toggle { display: none; }
+@media (min-width: 64rem) {
+  :root { --rail: 13.5rem; }
+  html[data-rail-mini] { --rail: 4.75rem; }
+  body:has(.nav-bar) { padding-inline-start: var(--rail); }
+  .nav-bar { inset: 0 auto 0 0; inset-inline-start: 0; inset-inline-end: auto; width: var(--rail); display: flex; flex-direction: column; gap: 0.5rem; padding: calc(env(safe-area-inset-top) + 1rem) 0.6rem 1rem; transition: width 260ms var(--glide); }
+  [dir="rtl"] .nav-bar { left: auto; right: 0; }
+  .nav-glass { border-radius: 0; box-shadow: none; }
+  .nav-glass::before { border-top: 0; border-inline-end: 1px solid color-mix(in srgb, var(--nav-glow) 30%, transparent); -webkit-mask: none; mask: none; }
+  .nav-row { flex-direction: column; height: auto; max-width: none; width: 100%; margin: 0; padding: 0; gap: 0.2rem; }
+  .nav-row > .flex, .nav-rail-extra > .flex { flex: none; flex-direction: column; gap: 0.2rem; }
+  .nav-lamp { display: none; }
+  .nav-item { flex: none; flex-direction: row; justify-content: flex-start; gap: 0.75rem; min-height: 46px; padding: 0 0.85rem; border-radius: 14px; }
+  .nav-item > span { width: auto !important; margin: 0 !important; text-align: start !important; font-size: 0.9rem !important; }
+  .nav-item.is-on { background: color-mix(in srgb, var(--nav-glow) 16%, transparent); }
+  .nav-item.is-on .ico { transform: none; }
+  .nav-well { order: -1; flex: none; display: block; margin-bottom: 0.6rem; }
+  .nav-add { position: static; display: flex; width: 100%; height: 48px; gap: 0.5rem; justify-content: center; border-radius: 16px; border: 0; background: linear-gradient(135deg, var(--add-1), var(--add-2)); }
+  .nav-add .ico { width: 20px; height: 20px; }
+  .nav-add-label { display: inline; font-size: 0.9rem; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .nav-rail-extra { display: block; margin-top: 0.4rem; padding-top: 0.6rem; border-top: 1px solid rgb(255 255 255 / 0.1); }
+  .nav-rail-toggle { display: flex; align-items: center; gap: 0.6rem; min-height: 44px; margin-top: auto; padding: 0 0.85rem; border-radius: 14px; font-size: 0.85rem; color: rgb(255 255 255 / 0.6); }
+  @media (hover: hover) { .nav-rail-toggle:hover { color: #fff; background: rgb(255 255 255 / 0.06); } }
+  .nav-context { position: static; order: -2; display: block; padding: 0 0 0.6rem; pointer-events: auto; }
+  .nav-context > div { display: flex; flex-direction: column; align-items: flex-start; gap: 0.3rem; padding: 0; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .nav-context :is(button, b) { color: #fff; }
+  .pb-nav { padding-bottom: 2.5rem; }
+  body:has(.nav-context) .pb-nav { padding-bottom: 2.5rem; }
+  html[data-rail-mini] .nav-item, html[data-rail-mini] .nav-rail-toggle { justify-content: center; padding: 0; }
+  html[data-rail-mini] :is(.nav-item > span, .nav-add-label, .nav-rail-toggle > span, .nav-context b) { display: none; }
+}
+@media (min-width: 64rem) and (prefers-reduced-motion: reduce) { .nav-bar { transition: none; } }
+/* الفواتير وحسابي في القائمة الجانبية على الكمبيوتر، فما نكررها في رأس الصفحة */
+@media (min-width: 64rem) { .dash .head-pill { display: none; } }

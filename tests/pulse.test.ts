@@ -113,3 +113,38 @@ test("pulseSections: عدد المستعجل يطابق بطاقاته، ولل�
   assert.equal(secs[1].count, 2);
   assert.deepEqual(secs[1].groups.map((g) => g.group), ["pays", "settle"]);
 });
+
+test("pulseTop: يعرض أهم ثلاث بطاقات والمستعجل أول، ويعد الباقي", async () => {
+  const { pulseTop } = await import("../src/lib/pulse.ts");
+  const mk = (key: string, tone: "danger" | "attention" | "calm", group: "pays" | "settle" | "budget") =>
+    ({ key, kind: "pay", group, tone, name: key }) as import("../src/lib/pulse.ts").PulseItem;
+  const items = [mk("a", "calm", "pays"), mk("b", "danger", "budget"), mk("c", "attention", "pays"), mk("d", "calm", "settle"), mk("e", "attention", "settle")];
+  const top = pulseTop(items, 3);
+  const keys = top.sections.flatMap((s) => s.groups.flatMap((g) => g.items.map((i) => i.key)));
+  assert.equal(keys.length, 3);
+  assert.equal(top.hidden, 2);
+  assert.ok(top.sections[0].urgent);
+  assert.deepEqual(new Set(keys), new Set(["b", "c", "e"]));
+  assert.equal(pulseTop(items.slice(0, 2), 3).hidden, 0);
+});
+
+test("activeAccounts: الجاري فقط، آخر تعديل أول، والرقم الأهم صحيح", async () => {
+  const { activeAccounts } = await import("../src/lib/pulse.ts");
+  const ev = (o: Partial<import("../src/types/budget.ts").EventSummary>) => ({
+    id: "x", name: "x", type: "trip", baseCurrency: "SAR", startDate: null, endDate: null, participantCount: 3,
+    plannedTotal: 1000, actualTotal: 400, updatedAt: "2027-01-01T00:00:00Z", isOwner: true, archivedAt: null, ...o,
+  }) as import("../src/types/budget.ts").EventSummary;
+  const list = activeAccounts([
+    ev({ id: "old", updatedAt: "2026-12-01T00:00:00Z" }),
+    ev({ id: "new", updatedAt: "2027-01-02T00:00:00Z", actualTotal: 1100 }),
+    ev({ id: "arch", archivedAt: "2027-01-01" }),
+    ev({ id: "month", type: "monthly" }),
+    ev({ id: "done", endDate: "2026-06-01" }),
+  ], "2027-01-02");
+  assert.deepEqual(list.map((a) => a.id), ["new", "old"]);
+  assert.equal(list[0].label, "متجاوز");
+  assert.equal(list[0].value, 100);
+  assert.equal(list[1].label, "المتبقي");
+  assert.equal(list[1].value, 600);
+  assert.equal(list[1].pct, 40);
+});

@@ -45,3 +45,29 @@ test("حوالة صادرة مصروف والمستفيد", () => {
   assert.equal(r.party, "محمد سعيد");
   assert.equal(r.amount, 300);
 });
+
+test("الراجحي: «لدىTamara69» بدون مسافة، وتاريخ شهر-يوم بدون سنة، ورقم البطاقة ما يطلع", async () => {
+  const { parseBankSms, smsNote } = await import("../src/lib/bankSms.ts");
+  const r = parseBankSms("شراء انترنت\nبSAR 37.82\nلدىTamara69 \nمدى X8095 \nمن5001 \nب12-31 20:02", new Date("2027-01-02T10:00:00Z"));
+  assert.equal(r.direction, "out");
+  assert.equal(r.amount, 37.82);
+  assert.equal(r.party, "Tamara69");
+  assert.equal(r.date, "2026-12-31");
+  assert.equal(smsNote(r), "Tamara69");
+  assert.ok(!JSON.stringify(r).includes("8095"));
+});
+
+test("«شراء انترنت» بدون تاجر ما يصير وصف (ما يروح لجوال ونت)", async () => {
+  const { smsNote } = await import("../src/lib/bankSms.ts");
+  assert.equal(smsNote({ party: null, label: "شراء انترنت" }), "");
+  assert.equal(smsNote({ party: null, label: "شراء عبر نقاط البيع" }), "");
+  assert.equal(smsNote({ party: null, label: "حوالة واردة داخلية" }), "حوالة واردة داخلية");
+});
+
+test("أكثر من رسالة ملصوقة: نقرأ الأولى بتفاصيلها", async () => {
+  const { parseBankSms } = await import("../src/lib/bankSms.ts");
+  const r = parseBankSms("شراء\nبSAR 12\nلدىكودو\nب12-30 13:00\n\nشراء انترنت\nبSAR 37.82\nلدىTamara69\nب12-31 20:02", new Date("2027-01-02T10:00:00Z"));
+  assert.equal(r.amount, 12);
+  assert.equal(r.party, "كودو");
+  assert.equal(r.date, "2026-12-30");
+});

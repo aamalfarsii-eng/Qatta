@@ -19,6 +19,7 @@ export function AddChooser({
   newLabel,
   onIncome,
   onManual,
+  onMore,
   onFiles,
   onBills,
   onPaste,
@@ -34,8 +35,10 @@ export function AddChooser({
   onNew?: () => void;
   newLabel?: string;
   /** المشروع القائم: تسجيل دخل */
-  onIncome?: (amount: number | null) => void;
+  onIncome?: (amount: number | null, title: string) => void;
   onManual: (amount: number | null, title: string) => void;
+  /** تفاصيل أكثر: مخطط، مسترجع، دافع آخر، تقسيم */
+  onMore?: (amount: number | null, title: string) => void;
   onFiles: (files: File[]) => void;
   onBills: () => void;
   /** النص من الحافظة إن سمح الجهاز بقراءتها */
@@ -89,11 +92,14 @@ export function AddChooser({
           // نفس زرّي إضافة مصروف البيت: أحمر للمصروف وأخضر للدخل
           <div className="add-pair">
             <button type="button" className="press is-spend" onClick={() => onManual(amount, what.trim())}>− مصروف</button>
-            <button type="button" className="press is-income" onClick={() => onIncome(amount)}>+ دخل</button>
+            <button type="button" className="press is-income" onClick={() => onIncome(amount, what.trim())}>+ دخل</button>
           </div>
         ) : (
-          <Button size="lg" className="w-full" onClick={() => onManual(amount, what.trim())}>متابعة</Button>
+          <div className="add-pair is-one">
+            <button type="button" className="press is-spend" onClick={() => onManual(amount, what.trim())}>− مصروف</button>
+          </div>
         )}
+        {onMore && <button type="button" onClick={() => onMore(amount, what.trim())} className="press mx-auto flex min-h-10 items-center px-3 text-sm font-semibold text-ink-700">{t("تفاصيل أكثر: مخطط، مسترجع، دافع ثاني")}</button>}
         <div className="flex items-center justify-center gap-2 text-sm font-semibold text-teal-800">
           <button type="button" onClick={onBills} className="press flex min-h-11 items-center gap-1.5 px-3"><Icon name="receipt" size={17} /> من فواتيري</button>
           {onNew && <button type="button" onClick={onNew} className="press flex min-h-11 items-center gap-1.5 px-3"><Icon name="plus" size={16} /> {newLabel}</button>}

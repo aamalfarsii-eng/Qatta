@@ -38,7 +38,7 @@ import { PlannerTabs } from "../planner/PlannerTabs";
 import { SuggestedItems } from "../planner/SuggestedItems";
 import { cancelSuggested } from "@/lib/suggested";
 import { ChatThread, EventSettings, EventTalk, ReceiptImport, SharePanel, SmartImport, SmartPlanner, TravelAssistant, prefetchEventTools } from "./lazyTools";
-import { buildView, hasBuild, mergeBuildView, netTotals, startIncome, tracksIncome } from "@/lib/income";
+import { buildView, hasBuild, INCOME_KEY, mergeBuildView, netTotals, startIncome, tracksIncome } from "@/lib/income";
 import { RunningBoard } from "../projects/RunningBoard";
 import { IncomeForm } from "../projects/IncomeForm";
 import { ProjectInvoices } from "../projects/ProjectInvoices";
@@ -47,6 +47,7 @@ import { myRole, seesAll, canLead, today } from "@/lib/project";
 import { Glyph, Icon, type IconName } from "../Icon";
 import { NavBar } from "../NavBar";
 import { guessCategory } from "@/lib/categoryGuess";
+import { parseBankSms, smsNote } from "@/lib/bankSms";
 import { amountDraft, takeQuickAdd } from "@/lib/quickAdd";
 
 type Tab = "work" | "budget" | "talk" | "people" | "qatta" | "import" | "planner" | "share" | "settings";
@@ -158,7 +159,7 @@ export function EventWorkspace({ taskFocus,startAtInvoices,onTaskSaved, openBill
   const moneyTab = project && !limited && (running || (canLead(role!) && !viewOnlyAccess));
   const workTabs = moneyTab && (!running || workView === "phases" || hasBuild(full));
   // نموذج الدخل: سجل موجود أو جديد بتاريخ
-  const [incomeForm, setIncomeForm] = useState<{ item?: ExpenseItem; date?: string; amount?: number | null } | null>(null);
+  const [incomeForm, setIncomeForm] = useState<{ item?: ExpenseItem; date?: string; amount?: number | null; title?: string; from?: string } | null>(null);
   const [adding, setAdding] = useState(false);
   const [pasting, setPasting] = useState<string | null>(null);
   const HEADER_KEYS: Tab[] = ["talk", "share", "settings"];
@@ -223,13 +224,49 @@ export function EventWorkspace({ taskFocus,startAtInvoices,onTaskSaved, openBill
     setEditing({ draft: { ...draft, categoryKey: categoryKey ?? bundle.categories[0]?.key ?? "supplies", autoCategory: categoryKey == null && draft.categoryKey == null }, isNew: true });
 
   const addManual = (amount: number | null, title = "") => openNew((title && guessCategory(title, bundle.categories)) || undefined, { ...amountDraft(event, amount, today(), running), ...(title ? { title } : {}), ...(running ? { dueDate: today() } : {}) });
+  // ورقة الإضافة الموحدة: المبلغ مكتوب = يُحفظ مدفوعًا من جيبك مباشرة بدون صفحة ثانية، وتعديله بالضغط على البند
+  const quickSpend = (amount: number | null, title = "") => {
+    if (!amount || amount <= 0 || !me || ro) return addManual(amount, title);
+    const categoryKey = (title && guessCategory(title, bundle.categories)) || bundle.categories[0]?.key || "supplies";
+    upsertItem(createItem(event, {
+      title: title || "مصروف", categoryKey, status: "paid", plannedAmount: amount, actualAmount: amount, paidByParticipantId: me.id,
+      ...(monthKey ? { monthKey } : {}), ...(running ? { dueDate: today() } : {}),
+    }));
+    notify("أُضيف المصروف. اضغط عليه لو تبي تعدّل");
+  };
+  // الدخل في أي مشروع: لو ما كان يسجّل الدخل يبدأ الحين، وكل ما قبله يبقى كلفة بناء
+  const quickIncome = (amount: number | null, title?: string, from?: string) => {
+    if (!project || ro) return;
+    const b = running ? full : startIncome(full);
+    if (!amount || amount <= 0) {
+      if (!running) onFullChange(b);
+      return setIncomeForm({ date: today(), amount, title, from });
+    }
+    // المبلغ مكتوب: ينحفظ دخل مستلم باسمك مباشرة، مثل مصروف البيت، وتعديله بالضغط عليه
+    const item = {
+      ...createItem(event, { title: title || "دخل", categoryKey: INCOME_KEY }),
+      status: "paid" as const, plannedAmount: amount, actualAmount: amount, paidByParticipantId: me?.id ?? null, dueDate: today(), vendor: from || null, recurring: false,
+    };
+    onFullChange({ ...b, income: [...(b.income ?? []), item] });
+    notify("أُضيف الدخل. اضغط عليه لو تبي تعدّل");
+  };
+  // رسالة بنك واردة في مشروع: تنفتح كدخل مباشرة
+  const onPasted = (text: string) => {
+    const sms = parseBankSms(text);
+    const sameCur = !sms.currency || sms.currency === event.baseCurrency;
+    if (project && sms.direction === "in" && sms.amount && sameCur) return quickIncome(sms.amount, sms.label ?? undefined, sms.party ?? undefined);
+    // رسالة شراء واضحة: تنحفظ مصروف باسم التاجر مباشرة
+    if (sms.direction === "out" && sms.amount && sameCur && smsNote(sms)) return quickSpend(sms.amount, smsNote(sms));
+    setPasting(text);
+  };
   // إضافة بدأت من زر + في الصفحة الرئيسية: نكملها هنا مرة واحدة
   useEffect(() => {
     const q = takeQuickAdd(event.id);
     if (!q) return;
     if (ro) return notify(locked ? "هذا الشهر مقفل، فما نقدر نضيف فيه" : "صلاحيتك هنا مشاهدة فقط");
-    if (q.kind === "manual") addManual(q.amount, q.title);
-    else if (q.kind === "paste") setPasting(q.text);
+    if (q.kind === "manual") quickSpend(q.amount, q.title);
+    else if (q.kind === "income") quickIncome(q.amount, q.title);
+    else if (q.kind === "paste") onPasted(q.text);
     else openBills(q.files);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [event.id]);
@@ -484,27 +521,28 @@ export function EventWorkspace({ taskFocus,startAtInvoices,onTaskSaved, openBill
               ? [{ key: "more", label: "المزيد", icon: "more" as IconName, active: moreTabs.some((t) => t.key === tab), onClick: () => setMoreOpen(true) }]
               : []),
         ]}
-        add={ro ? null : { label: monthly ? "إضافة مصروف للشهر" : running ? "إضافة دخل أو مصروف" : "إضافة مصروف", onClick: () => setAdding(true) }}
+        add={ro ? null : { label: monthly ? "إضافة مصروف للشهر" : project ? "إضافة دخل أو مصروف" : "إضافة مصروف", onClick: () => setAdding(true) }}
         context={{ back: event.type === "project" ? "المشاريع" : monthly ? "الشهري" : "الأحداث", name: event.name, onBack }}
       />
 
       <AddChooser
         open={adding}
         onClose={() => setAdding(false)}
-        title={monthly ? "إضافة مصروف للشهر" : running ? "إضافة دخل أو مصروف" : "إضافة مصروف"}
+        title={monthly ? "إضافة مصروف للشهر" : project ? "إضافة دخل أو مصروف" : "إضافة مصروف"}
         currency={event.baseCurrency}
         destinations={[{ id: event.id, label: monthly && monthKey ? `${event.name} · ${formatMonth(monthKey)}` : event.name, kind: "" }]}
         destination={event.id}
         onDestination={() => undefined}
-        onIncome={running ? (amount) => { setAdding(false); setIncomeForm({ date: today(), amount }); } : undefined}
-        onManual={(amount, title) => { setAdding(false); addManual(amount, title); }}
+        onIncome={project ? (amount, title) => { setAdding(false); quickIncome(amount, title || undefined); } : undefined}
+        onManual={(amount, title) => { setAdding(false); quickSpend(amount, title); }}
+        onMore={(amount, title) => { setAdding(false); addManual(amount, title); }}
         onFiles={(files) => { setAdding(false); openBills(files); }}
         onBills={() => { setAdding(false); openBills(); }}
-        onPaste={(text) => { setAdding(false); setPasting(text); }}
+        onPaste={(text) => { setAdding(false); onPasted(text); }}
       />
       <Sheet open={!!incomeForm} onClose={() => setIncomeForm(null)} title={incomeForm?.item ? "تعديل الدخل" : "دخل جديد"}>
         {incomeForm && (
-          <IncomeForm key={incomeForm.item?.id ?? "new"} event={event} participants={full.participants} meId={me?.id} initial={incomeForm.item} date={incomeForm.date} amount={incomeForm.amount}
+          <IncomeForm key={incomeForm.item?.id ?? "new"} event={event} participants={full.participants} meId={me?.id} initial={incomeForm.item} date={incomeForm.date} amount={incomeForm.amount} title={incomeForm.title} from={incomeForm.from}
             onSave={(item) => {
               const list = full.income ?? [];
               onFullChange({ ...full, income: list.some((i) => i.id === item.id) ? list.map((i) => (i.id === item.id ? item : i)) : [...list, item] });
