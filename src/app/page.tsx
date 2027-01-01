@@ -641,7 +641,7 @@ export default function Home() {
       sessionStorage.removeItem(draftKey);
     }
     window.sessionStorage.setItem("qatta-demo", "1");
-    setDashboardSection("events");
+    setDashboardSection("pulse");
     showSplash();
     setBooting(true);
     setStorage(getDemoStorage());

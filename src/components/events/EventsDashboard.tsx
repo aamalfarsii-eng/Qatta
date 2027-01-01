@@ -464,7 +464,7 @@ export function EventsDashboard({ openBills,
         )}
         {isPulse && !failed && (loading || events.length > 0) && <PulseView pulse={pulse} hasData={events.length > 0} today={today} loading={loading} onGo={pulseGo} />}
         {scene && <Tiles tiles={tiles} className="on-edge" />}
-        {!isHome && !loading && !failed && visibleEvents.length > 0 && (
+        {!isHome && !isPulse && !loading && !failed && visibleEvents.length > 0 && (
           <GlassTabs label={projects ? "قائمة المشاريع" : "قائمة الأحداث"} tabs={listTabs} value={tab} onChange={pickTab} />
         )}
         {isHome && (

@@ -62,10 +62,10 @@
 
 /* داخل حدث أو مشروع: سطر صغير فوق الشريط يقول وين أنت، ورجوع واضح */
 .nav-context {
-  position: absolute; inset-inline: 0; bottom: 100%; display: flex; justify-content: center; pointer-events: none; padding-bottom: 6px;
+  position: absolute; inset-inline: 0; bottom: 100%; display: flex; justify-content: flex-start; pointer-events: none; padding: 0 12px 8px;
 }
 .nav-context > div {
-  pointer-events: auto; display: inline-flex; max-width: calc(100% - 24px); align-items: center; gap: 0.35rem; min-height: 32px; padding: 0 0.35rem 0 0.35rem;
+  pointer-events: auto; display: inline-flex; max-width: calc(50% - 52px); align-items: center; gap: 0.35rem; min-height: 32px; padding: 0 0.35rem 0 0.35rem;
   border-radius: 999px; font-size: 0.75rem; font-weight: 600; color: var(--color-ink-700);
   background: color-mix(in srgb, var(--color-surface) 92%, transparent); box-shadow: 0 8px 20px -14px rgb(0 0 0 / 0.6), inset 0 0 0 1px var(--card-line, var(--hairline, rgb(0 0 0 / 0.08)));
   -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
@@ -74,3 +74,4 @@
 .nav-context b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-inline-end: 0.5rem; color: var(--color-ink-900); }
 /* مكان سطر المساحة فوق الشريط حتى ما يغطي آخر بطاقة */
 body:has(.nav-context) .pb-nav { padding-bottom: calc(env(safe-area-inset-bottom) + 9.5rem); }
+@media (max-width: 399px) { .nav-context b { display: none; } }
