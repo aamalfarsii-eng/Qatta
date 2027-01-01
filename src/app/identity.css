@@ -213,7 +213,7 @@
 [dir="ltr"] .vista::after { transform: scaleX(-1); }
 .vista-art { position: absolute; bottom: calc(var(--drop) * -1 - var(--low, 0px)); left: 0; width: min(100%, 480px); aspect-ratio: 1050 / 842; --side: linear-gradient(90deg, #000 74%, transparent); --sky: linear-gradient(#000, #000); -webkit-mask: var(--side), var(--sky); -webkit-mask-composite: source-in; mask: var(--side), var(--sky); mask-composite: intersect; }
 [dir="ltr"] .vista-art { left: auto; right: 0; transform: scaleX(-1); }
-.is-trip .vista-art { --sky: linear-gradient(transparent 5%, #000 19%); }
+.is-trip .vista-art, .is-shop .vista-art { --side: linear-gradient(#000, #000); }
 .is-build { --low: 22px; }
 .is-month { --low: 10px; }
 [data-theme="obsidian"] .vista { bottom: -63px; --drop: 0px; border-radius: 0; -webkit-mask-image: linear-gradient(#000 calc(100% - 125px), transparent calc(100% - 6px)); mask-image: linear-gradient(#000 calc(100% - 125px), transparent calc(100% - 6px)); }
@@ -231,12 +231,21 @@ html:not([data-theme="obsidian"]) .head-vista { background: var(--hero-2); borde
 @keyframes vista-in { from { opacity: 0; } }
 .vista-lit { animation: vista-in 900ms 250ms ease both, vista-glow 4.5s 1200ms ease-in-out infinite alternate; }
 @keyframes vista-glow { from { filter: brightness(1); } to { filter: brightness(1.13); } }
+.vista-skin { background: var(--night) center / 100% 100% no-repeat; }
+/* مشاهد لها سماء مرسومة: درب التبانة في «ليل»، وسماء الفجر في «صبح» من خلفية المشهد */
+.vista-night { position: absolute; inset: 0; background: url(/scenes/sky-night.webp) center / 100% 100% no-repeat; -webkit-mask-image: linear-gradient(transparent, #000 22%); mask-image: linear-gradient(transparent, #000 22%); }
+/* المناطيد تسبح بهدوء، والمنطفئ يبهت */
+.vista-balloon { position: absolute; aspect-ratio: 3 / 4; translate: -50% -50%; animation: vista-float 8s ease-in-out infinite alternate; }
+.vista-balloon img { display: block; width: 100%; height: 100%; }
+.vista-balloon[data-lit] img { filter: drop-shadow(0 0 7px rgb(255 160 80 / 0.5)); }
+.vista-balloon:not([data-lit]) img { filter: brightness(0.55) saturate(0.7); opacity: 0.85; }
+@keyframes vista-float { from { transform: translate3d(-3%, 3.5%, 0) rotate(-1.4deg); } to { transform: translate3d(4%, -4.5%, 0) rotate(1.4deg); } }
 .vista-sky { position: absolute; inset: 0; }
 .vista-sky i { position: absolute; width: 2.5px; height: 2.5px; margin: -1.25px; border-radius: 50%; background: rgb(255 255 255 / 0.26); }
 .vista-sky i[data-past] { background: var(--gold, #e5a95c); }
 .vista-moon { position: absolute; width: 30px; height: 30px; margin: -15px; border-radius: 50%; box-shadow: 0 0 26px 7px rgb(244 214 160 / 0.4); }
 .scene[data-over] .vista { filter: sepia(0.25) hue-rotate(-14deg); }
-@media (prefers-reduced-motion: reduce) { .vista-img, .vista-lit, .scene > .scene-plan { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .vista-img, .vista-lit, .vista-balloon, .scene > .scene-plan { animation: none; } }
 
 /* علامة السطر النحاسية */
 .mark { width: 52px; height: 52px; flex: none; }
@@ -416,9 +425,15 @@ html:not([data-moved="web"]) .moved-web, html:not([data-moved="app"]) .moved-app
 [data-sky="dawn"] .vista { background: radial-gradient(90% 34% at 30% 56%, rgb(255 178 98 / 0.62), transparent 74%), linear-gradient(180deg, #14234d 0%, #2c4180 26%, #7d6494 44%, #e79a6c 57%, #3a2c44 72%); }
 [data-sky="dawn"][dir="ltr"] .vista { background: radial-gradient(90% 34% at 70% 56%, rgb(255 178 98 / 0.62), transparent 74%), linear-gradient(180deg, #14234d 0%, #2c4180 26%, #7d6494 44%, #e79a6c 57%, #3a2c44 72%); }
 [data-sky="dawn"] .vista-img { filter: brightness(1.32) saturate(1.16); }
+[data-sky="dawn"] .vista-skin { background-image: var(--day); filter: none; }
+[data-sky="dawn"] .vista-night { display: none; }
+[data-sky="dawn"] .vista-balloon:not([data-lit]) img { filter: brightness(0.85); opacity: 0.9; }
 [data-sky="dawn"] .vista::after { background: radial-gradient(72% 46% at 94% 52%, rgb(18 24 52 / 0.66), transparent); }
 [data-sky="dawn"] :is(.scene-name, .month-pick, .head-btn) { background: rgb(26 38 78 / 0.5); }
 [data-sky="dawn"] .head-vista .vista::after { background: radial-gradient(90% 44% at 76% 14%, rgb(16 26 60 / 0.62) 30%, transparent); }
+/* المشاهد المليانة تحتاج ظلًا أعرض خلف عنوان الحدث وتاريخه */
+.head-vista .vista:is(.is-trip, .is-shop)::after { background: linear-gradient(rgb(9 11 16 / 0.62) 30%, transparent 58%); }
+[data-sky="dawn"] .head-vista .vista:is(.is-trip, .is-shop)::after { background: linear-gradient(rgb(16 26 60 / 0.66) 30%, transparent 58%); }
 [data-sky="dawn"] .bar-glass:not(.is-away) { background: rgb(28 38 68 / 0.76) !important; }
 [data-sky="dawn"] .nav-glass { background: linear-gradient(180deg, rgb(255 255 255 / 0.1), transparent 45%), rgb(27 37 67 / 0.94); }
 [data-sky="dawn"] .nav-add { border-color: #18223f; background: linear-gradient(135deg, var(--add-1), var(--add-2)) padding-box, #18223f; }
