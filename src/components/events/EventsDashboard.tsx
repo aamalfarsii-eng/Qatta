@@ -64,7 +64,7 @@ import { PLAN_ADD_EVENT, requestPlanAdd } from "@/components/plan/planEvents";
 import { PulseView, usePulse, type PulseTarget } from "../pulse/PulseView";
 import { ActiveAccounts, RecentOps, type QuickAction } from "../pulse/HomeBlocks";
 import { AddFan } from "../pulse/AddFan";
-import { Companion, CompanionSetting, useCompanionPrefs } from "../companion/Companion";
+import { Companion, CompanionSetting, useCompanionPrefs, type CompanionAction } from "../companion/Companion";
 import { companionMood, movesOf, newlySettled, readMoves, writeMoves } from "@/lib/companion";
 import { InsightsPanel } from "../insights/InsightsPanel";
 import { ALERT_KINDS, readAlertPrefs, writeAlertPrefs, type AlertPrefs } from "@/lib/alertPrefs";
@@ -403,7 +403,8 @@ export function EventsDashboard({ openBills,
           <div className="flex h-[70px] items-center justify-between px-4 pt-2">
             <span className="brand-spot"><LightLogo key={account ? "account" : section} /></span>
             <div className="flex items-center gap-1 min-[380px]:gap-1.5 min-[400px]:gap-2.5">
-              <Companion mood={mood} line={buddyLine} prefs={buddyPrefs} setPrefs={setBuddyPrefs} actions={[
+              <Companion mood={mood} line={buddyLine} prefs={buddyPrefs} setPrefs={setBuddyPrefs} actions={(() => {
+                const all: CompanionAction[] = [
                 { key: "pulse", label: "نبض حِسبة", icon: "grid", run: () => goSection("pulse") },
                 { key: "add", label: "إضافة مصروف", icon: "plus", run: () => {
                   if (!events.some((e) => !isFinished(e, today) && !e.projectStats?.restricted) && !(mode === "cloud" && !demoMode())) return setCreating("pick");
@@ -413,7 +414,16 @@ export function EventsDashboard({ openBills,
                 } },
                 { key: "bill", label: "تصوير فاتورة", icon: "camera", run: () => leaveAccount(() => { openBills(); window.scrollTo(0, 0); }) },
                 { key: "insights", label: "التحليل الذكي", icon: "spark", run: () => { setInsightsFromPulse(true); goAccount("insights"); } },
-              ]} />
+              
+                  { key: "trip", label: "رحلة أو مناسبة", icon: "calendar", run: () => quickGo("event") },
+                  { key: "project", label: "مشروع جديد", icon: "crane", run: () => quickGo("project") },
+                  { key: "split", label: "قطة سريعة", icon: "coins", run: () => window.dispatchEvent(new Event(QUICK_SPLIT_EVENT)) },
+                  { key: "house", label: "إضافة لمصروف البيت", icon: "moon", run: () => { pickMonthlyTab("house"); goSection("home"); requestPlanAdd(); } },
+                ];
+                // اقتراحات حسب الصفحة اللي أنت فيها
+                const pick = account || isPulse ? ["pulse", "add", "bill", "insights"] : projects ? ["add", "project", "bill", "insights"] : isHome ? ["house", "bill", "insights", "pulse"] : ["add", "trip", "split", "bill"];
+                return pick.map((k) => all.find((a) => a.key === k)!).filter(Boolean);
+              })()} />
               <button type="button" onClick={() => leaveAccount(() => { openBills(); window.scrollTo(0, 0); })} className="head-pill press">
                 <Icon name="receipt" size={19} /><span>فواتيري</span>
               </button>

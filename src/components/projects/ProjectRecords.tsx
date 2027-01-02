@@ -138,6 +138,7 @@ export function ProjectRecords({updateItems,editItem,bundle,seed,clear,add}:{upd
   return <article key={n} className="rounded-xl bg-teal-50 p-3 break-words">
    <button className="w-full text-start font-bold text-teal-900" onClick={()=>{selectSupplier(selected?"":n);search("");choose("")}}>{n} · <span>العقود</span> {contracts.length} · {selected?"عرض الكل":"كشف الحساب"}</button>
    <p>قيمة العقود {value===null?"غير مكتملة":fmt(value)} · المدفوع {fmt(paid)}</p>
+   {(()=>{const base=suppliers.get(n)!;const orig=base.every(c=>c.amount!=null)?sum(base.map(c=>c.amount!)):null;return orig!==null&&value!==null&&Math.abs(value-orig)>0.004?<p className="text-xs text-ink-700">{t("العقد الأصلي {a} · بعد أوامر التغيير {b} ({c})",{a:fmt(orig),b:fmt(value),c:(value>orig?"+":"−")+fmt(Math.abs(value-orig))})}</p>:null})()}
    {balance!==null&&<p>{balance<0?"زيادة مدفوعة ":"المتبقي "}{fmt(Math.abs(balance))}</p>}
    {overdue.length>0&&<p className="font-bold text-red-800">دفعات متأخرة ({overdue.length}) · {fmt(sum(overdue.map(i=>itemPlannedBase(i,cur)-(itemActualBase(i,cur)??0))))}</p>}
    {warranties.length>0&&<p>ضمانات تنتهي خلال 30 يومًا · {warranties.length}</p>}

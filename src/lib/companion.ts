@@ -70,3 +70,11 @@ export function writeMoves(owner: string, m: MovesMemory, store: Store | null = 
     /* التخزين ممنوع */
   }
 }
+
+// ردة فعل الرفيق في لحظات محددة فقط (حفظ، مسح فاتورة، تجاوز، وفر)، مو حركة مستمرة
+export const BUDDY_EVENT = "hisba-buddy";
+export type BuddyKind = "saved" | "scan" | "over" | "savings";
+export function buddyReact(kind: BuddyKind, text: string) {
+  if (typeof window === "undefined") return;
+  window.dispatchEvent(new CustomEvent(BUDDY_EVENT, { detail: { kind, text } }));
+}

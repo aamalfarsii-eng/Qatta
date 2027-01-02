@@ -462,6 +462,16 @@ export function ParticipantsManager({
                     +
                   </button>
                 </div>
+                {event.type === "trip" && !readOnly && (
+                  <details className="text-xs">
+                    <summary className="cursor-pointer whitespace-nowrap font-semibold text-teal-800">{p.activeFrom || p.activeTo ? "حضور جزئي" : "الحضور"}</summary>
+                    <div className="mt-1 grid grid-cols-2 gap-1.5">
+                      <label>وصل<input type="date" className="block w-full rounded-lg border bg-transparent p-1.5" value={/^\d{4}-\d{2}-\d{2}$/.test(p.activeFrom ?? "") ? p.activeFrom! : ""} min={event.startDate ?? undefined} max={event.endDate ?? undefined} disabled={locked} onChange={(e) => updateParticipant(p.id, { activeFrom: e.target.value || null })} /></label>
+                      <label>غادر<input type="date" className="block w-full rounded-lg border bg-transparent p-1.5" value={/^\d{4}-\d{2}-\d{2}$/.test(p.activeTo ?? "") ? p.activeTo! : ""} min={event.startDate ?? undefined} max={event.endDate ?? undefined} disabled={locked} onChange={(e) => updateParticipant(p.id, { activeTo: e.target.value || null })} /></label>
+                    </div>
+                    <p className="mt-1 text-ink-500">المصاريف اللي تاريخها قبل وصوله أو بعد مغادرته ما تنقسم عليه.</p>
+                  </details>
+                )}
                 {!isOwner && !locked && !readOnly && (
                   <button onClick={() => remove(p)} className="-me-2 min-h-10 shrink-0 whitespace-nowrap px-2 text-xs text-over-600 hover:underline" aria-label={`${monthKey ? "إخراج" : "حذف"} ${p.displayName}`}>
                     {monthKey ? "إخراج" : "حذف"}

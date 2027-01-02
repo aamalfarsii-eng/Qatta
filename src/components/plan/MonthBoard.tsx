@@ -35,6 +35,7 @@ import { clipboardText, padAmount } from "@/lib/quickAdd";
 import { guessLine } from "@/lib/spendGuess";
 import { parseBankSms, smsNote, type BankSms } from "@/lib/bankSms";
 import { useRate } from "../budget/useRate";
+import { buddyReact } from "@/lib/companion";
 import { formatAmount } from "@/lib/format";
 import type { PlanCtx } from "./PlanHome";
 import { Icon, IconChip } from "../Icon";
@@ -500,6 +501,7 @@ function LineForm({ ctx, line, isNew, deleting = false, onDone }: { ctx: PlanCtx
         ? copies.map((c) => ({ ...c, title, planned: next.planned, day: next.day, isPrivate: next.isPrivate, ownerId: next.ownerId, updatedAt: next.updatedAt }))
         : [];
     if (!(await ctx.saveLines([next, ...extra], isNew ? "أُضيف" : "حُفظ"))) return;
+    if (isNew) buddyReact("saved", next.kind === "income" ? "انحفظ الدخل في مصروف البيت" : "انحفظ في مصروف البيت");
     // المبلغ الافتراضي للشهور الجاية: «هذا الشهر فقط» يخليه على حاله، «وما بعده» يغيّره
     if (!isNew && ctx.manager && line.recurring && next.planned !== line.planned) {
       const series = line.seriesId ?? line.id;

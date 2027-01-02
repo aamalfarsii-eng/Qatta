@@ -64,7 +64,7 @@ export function PocketsView({ ctx }: { ctx: PlanCtx }) {
                   {goal > 0 ? (
                     <p className="text-xs text-ink-500">
                       {p.goal ? "الهدف" : "هدف مقترح: دخل 3 أشهر"} <span className="num">{money(goal)}</span>
-                      {pct >= 100 ? " · وصلت 🎉" : ` · ${Math.round(pct)}٪`}
+                      {pct >= 100 ? " · وصلت" : ` · ${Math.round(pct)}٪`}
                     </p>
                   ) : (
                     <p className="text-xs text-ink-500">{POCKET_KIND_LABELS[p.kind]}</p>

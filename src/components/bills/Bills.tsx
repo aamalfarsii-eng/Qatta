@@ -1,5 +1,6 @@
 "use client";
 import {priceBefore} from "@/lib/priceCompare";
+import {buddyReact} from "@/lib/companion";
 import { matchesSearch } from "@/lib/search";
 import { billsCsv, billsPrintHtml } from "@/lib/billExport";
 import { downloadText, printHtml } from "@/lib/tableExport";
@@ -194,6 +195,7 @@ export default function Bills({owner,close,openEvent,events=[],current,initialFi
       const priced=ps.filter(p=>Number(p.price)>0);
       const match=r.amount!=null&&priced.length===ps.length&&ps.length>0&&Math.abs(priced.reduce((a,p)=>a+Number(p.price),0)-r.amount)<0.011;
       const level=r.amount==null||found<=2?"منخفضة":found===5&&match?"عالية":"متوسطة";
+      if(r.amount!=null)buddyReact("scan",t("قريت الفاتورة: {v}",{v:money(String(r.amount),SUPPORTED_CURRENCIES.find(c=>c===r.currency)||draft.currency)}));
       say(t("دقة القراءة: {x}",{x:t(level)})+" · "+t(info)+" · "+[t("راجع البيانات وعدد المنتجات مع الأصل قبل الحفظ."),!r.invoiceNumber&&t("لم يتضح الرقم الكامل."),r.amount==null&&t("الإجمالي غير واضح."),!ps.length&&t("أضف المنتجات يدويًا."),!r.date&&t("لم يتضح تاريخ الشراء."),!r.currency&&t("لم تتضح العملة.")].filter(Boolean).join(" "));
     },"تعذّرت القراءة التلقائية. الأصل ما زال مرفقًا. الصق نص الفاتورة أو أكمل يدويًا.");
   }

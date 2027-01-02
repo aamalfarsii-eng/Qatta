@@ -72,8 +72,25 @@ const sum = (xs: number[]): number => fromCents(xs.reduce((a, x) => a + toCents(
 /** المشاركون المشمولون في بند (بعد الاستبعاد). الاستبعاد الكامل يمنع التسوية */
 export function includedParticipants(item: ExpenseItem, participants: Participant[]): Participant[] {
   const excluded = new Set(item.excludedParticipantIds);
-  const inc = participants.filter((p) => !excluded.has(p.id) && p.weight > 0);
+  const inc = participants.filter((p) => !excluded.has(p.id) && p.weight > 0 && presentOn(p, item.dueDate));
   return inc;
+}
+
+// ---------- حضور الرحلة: وصل متأخر أو غادر بدري ----------
+const isDay = (v: string | null | undefined): v is string => !!v && /^\d{4}-\d{2}-\d{2}$/.test(v);
+/** في الرحلات activeFrom/activeTo تاريخ يوم (الشهري يستخدمها شهورًا فما تتأثر) */
+export function presentOn(p: Participant, day: string | null | undefined): boolean {
+  if (!isDay(day)) return true;
+  if (isDay(p.activeFrom) && day < p.activeFrom) return false;
+  if (isDay(p.activeTo) && day > p.activeTo) return false;
+  return true;
+}
+/** أيام حضور المشارك داخل الفترة، شاملة الطرفين */
+export function daysPresent(p: Participant, from: string, to: string): number {
+  const a = isDay(p.activeFrom) && p.activeFrom > from ? p.activeFrom : from;
+  const b = isDay(p.activeTo) && p.activeTo < to ? p.activeTo : to;
+  if (b < a) return 0;
+  return Math.round((Date.parse(b + "T12:00:00Z") - Date.parse(a + "T12:00:00Z")) / 86400000) + 1;
 }
 
 /**
@@ -107,6 +124,14 @@ export function splitCentsByWeight(totalCents: number, weights: { id: string; we
  */
 export function itemShareWeights(item: ExpenseItem, participants: Participant[]): { id: string; weight: number }[] {
   const rule = item.splitRule;
+  if (rule?.byDays && isDay(rule.byDays.from) && isDay(rule.byDays.to)) {
+    const { from, to } = rule.byDays;
+    const excluded = new Set(item.excludedParticipantIds);
+    return participants
+      .filter((p) => !excluded.has(p.id) && p.weight > 0)
+      .map((p) => ({ id: p.id, weight: p.weight * daysPresent(p, from, to) }))
+      .filter((w) => w.weight > 0);
+  }
   if (!rule || rule.mode === "weight") {
     return includedParticipants(item, participants).map((p) => ({ id: p.id, weight: p.weight }));
   }

@@ -12,7 +12,7 @@ import {cleanQty,qtyOf,rescale,unitPrice,withQty} from "@/lib/quantity";
 
 import { AmountInput, Button, Card, SectionTitle, Select, TextInput, cx } from "../ui";
 import {useRate} from "../budget/useRate";
-import { IconChip } from "../Icon";
+import { Icon, IconChip } from "../Icon";
 
 export interface ReceiptRow {
   title: string;
@@ -97,7 +97,7 @@ export function ReceiptImport({
           <div className="mt-2 flex flex-wrap gap-1.5">
             {files.map((f, i) => (
               <button key={i} onClick={() => setFiles((l) => l.filter((_, j) => j !== i))} className="rounded-full bg-sand-100 px-2.5 py-1 text-2xs text-ink-700 hover:bg-over-50" aria-label={`شيل ${f.name}`}>
-                {f.type === "application/pdf" ? "📄" : "🖼"} {i + 1} ✕
+                <Icon name={f.type === "application/pdf" ? "file" : "camera"} size={12} /> {i + 1} ✕
               </button>
             ))}
           </div>

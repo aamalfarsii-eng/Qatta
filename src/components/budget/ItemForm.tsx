@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import type { BudgetCategory, BudgetEvent, CategoryKey, ExpenseItem, ItemPayer, ItemSplitRule, Participant } from "@/types/budget";
 import { CATEGORY_ICONS, CATEGORY_KEYS, CATEGORY_LABELS, SUPPORTED_CURRENCIES } from "@/types/budget";
-import { currencyDecimals, itemSplitIssue, toBase } from "@/lib/accounting";
+import { currencyDecimals, daysPresent, itemSplitIssue, toBase } from "@/lib/accounting";
+import { isoLocal } from "@/lib/quickDates";
 import { PayersEditor, SplitEditor } from "./SplitEditor";
 import { splitsV2Enabled } from "@/lib/features";
 import {useRate} from "./useRate";
@@ -123,7 +124,9 @@ export function ItemForm({
   const [phaseId, setPhaseId] = useState(initial?.phaseId ?? "");
   const [notes, setNotes] = useState(initial?.notes ?? "");
   const [details, setDetails] = useState((event.type==="project"&&!running)||!!initial?.splitRule||!!initial?.payers?.length);
-  const [splitRule, setSplitRule] = useState<ItemSplitRule | null>(initial?.splitRule && initial.splitRule.mode !== "weight" ? initial.splitRule : null);
+  const [splitRule, setSplitRule] = useState<ItemSplitRule | null>(initial?.splitRule && initial.splitRule.mode !== "weight" && !initial.splitRule.byDays ? initial.splitRule : null);
+  // الرحلات: قسمة حسب أيام حضور كل مشارك (اللي وصل متأخر أو غادر بدري يدفع أيامه بس)
+  const [byDays, setByDays] = useState<{ from: string; to: string } | null>(initial?.splitRule?.byDays ?? null);
   const [payers, setPayers] = useState<ItemPayer[] | null>(initial?.payers?.length ? initial.payers : null);
   const [issue, setIssue] = useState<string | null>(null);
 
@@ -163,7 +166,8 @@ export function ItemForm({
     const multiPayers = paid && payers?.length ? payers.filter((p) => p.amount > 0) : null;
     // نرسل الحقول الجديدة فقط عند استخدامها أو عند مسح قيمة سابقة
     const extra: Partial<ExpenseItem> = {};
-    if (splitRule || initial?.splitRule) extra.splitRule = splitRule;
+    if (byDays) extra.splitRule = { mode: "weight", shares: {}, byDays };
+    else if (splitRule || initial?.splitRule) extra.splitRule = splitRule;
     if (multiPayers?.length || initial?.payers?.length) extra.payers = multiPayers?.length ? multiPayers : null;
     const draft = {
       ...base,
@@ -386,7 +390,28 @@ export function ItemForm({
             </Field>
           )}
 
-          {v2 && participants.length > 1 && (
+          {v2 && participants.length > 1 && event.type === "trip" && (
+            <div className="space-y-2 rounded-xl bg-surface p-3 text-sm">
+              <label className="flex items-center gap-2 font-semibold">
+                <input type="checkbox" className="accent-teal-700" checked={!!byDays} onChange={(e) => setByDays(e.target.checked ? { from: event.startDate || dueDate || isoLocal(new Date()), to: event.endDate || event.startDate || dueDate || isoLocal(new Date()) } : null)} />
+                قسّم حسب أيام الحضور
+              </label>
+              {byDays && (
+                <>
+                  <div className="grid grid-cols-2 gap-2">
+                    <label className="text-xs text-ink-500">من<input type="date" className="mt-1 block w-full rounded-lg border bg-transparent p-2" value={byDays.from} onChange={(e) => setByDays({ from: e.target.value, to: byDays.to < e.target.value ? e.target.value : byDays.to })} /></label>
+                    <label className="text-xs text-ink-500">إلى<input type="date" className="mt-1 block w-full rounded-lg border bg-transparent p-2" value={byDays.to} min={byDays.from} onChange={(e) => setByDays({ ...byDays, to: e.target.value })} /></label>
+                  </div>
+                  <ul className="text-xs text-ink-700">
+                    {shown.filter((p) => !excluded.includes(p.id) && p.weight > 0).map((p) => <li key={p.id}>{p.displayName} · {daysPresent(p, byDays.from, byDays.to)} {"يوم"}{p.weight !== 1 ? ` × ${p.weight}` : ""}</li>)}
+                  </ul>
+                  <p className="text-xs text-ink-500">تاريخ الوصول والمغادرة لكل واحد من صفحة المشاركين.</p>
+                </>
+              )}
+            </div>
+          )}
+
+          {v2 && participants.length > 1 && !byDays && (
             <SplitEditor
               participants={shown}
               excluded={excluded}

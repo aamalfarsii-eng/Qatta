@@ -58,3 +58,13 @@ html[data-glass] :is(.pulse-card, .home-account, .payday-card)::after {
   background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--gold) 80%, #fff), transparent); opacity: 0.7;
 }
 html[data-glass] :is(.home-account, .payday-card) { position: relative; }
+
+/* لمسات هادئة: البطاقة داخل البطاقة أهدى (بلا حد ولا ظل)، والخطوط الفاصلة أخف */
+html[data-glass] :is(.frame, .bg-surface, .bg-sand-50, .pulse-card) :is(.bg-surface, .bg-sand-50) {
+  background: rgb(255 255 255 / 0.045) !important;
+  box-shadow: none !important;
+  border-color: transparent !important;
+}
+html[data-glass] :is(.frame, .bg-surface, .bg-sand-50, .pulse-card) :is(.border-sand-100, .border-sand-200, .divide-sand-100 > *, .divide-sand-200 > *) {
+  border-color: rgb(255 255 255 / 0.07) !important;
+}

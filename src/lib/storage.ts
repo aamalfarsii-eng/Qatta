@@ -684,7 +684,7 @@ const itemToRow = (i: ExpenseItem): Row => ({
   due_date: i.dueDate,
   notes: i.notes,
   // الأعمدة الجديدة تُرسل فقط عند استخدامها حتى تبقى البنود القديمة متوافقة
-  ...(i.splitRule !== undefined ? { split_rule: i.splitRule && i.splitRule.mode !== "weight" ? i.splitRule : null } : {}),
+  ...(i.splitRule !== undefined ? { split_rule: i.splitRule && (i.splitRule.mode !== "weight" || i.splitRule.byDays) ? i.splitRule : null } : {}),
   ...(i.payers !== undefined ? { payers: i.payers && i.payers.length ? i.payers : null } : {}),
 });
 

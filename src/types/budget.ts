@@ -104,6 +104,8 @@ export interface ItemSplitRule {
   mode: SplitMode;
   /** معرّف المشارك ← المبلغ أو النسبة. المستبعدون لا يدخلون */
   shares: Record<string, number>;
+  /** الرحلات: قسّم بالأوزان × أيام حضور كل مشارك داخل هذه الفترة (YYYY-MM-DD) */
+  byDays?: { from: string; to: string } | null;
 }
 export interface ItemPayer {
   participantId: string;

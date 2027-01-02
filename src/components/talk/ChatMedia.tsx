@@ -22,7 +22,7 @@ export function MessageMedia({ attachment }: { attachment: ChatAttachment }) {
     };
   }, [attachment.path]);
 
-  if (failed) return <p className="text-xs text-ink-500">{attachment.kind === "audio" ? "🎤 ما قدرت أفتح التسجيل" : "📷 ما قدرت أفتح الصورة"}</p>;
+  if (failed) return <p className="text-xs text-ink-500"><Icon name={attachment.kind === "audio" ? "mic" : "camera"} size={12} /> {attachment.kind === "audio" ? "ما قدرت أفتح التسجيل" : "ما قدرت أفتح الصورة"}</p>;
 
   if (attachment.kind === "audio") {
     return (
@@ -120,7 +120,7 @@ export function VoiceRecorder({ onDone, onError, disabled }: { onDone: (blob: Bl
   if (!recording) {
     return (
       <button onClick={start} disabled={disabled} className="press rounded-full px-2.5 py-1 text-sm text-teal-700 hover:bg-teal-50 disabled:opacity-40" aria-label="تسجيل رسالة صوتية">
-        🎤
+        <Icon name="mic" size={18} />
       </button>
     );
   }

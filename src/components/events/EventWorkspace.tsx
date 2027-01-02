@@ -13,6 +13,8 @@ import { CATEGORY_LABELS, EVENT_TYPE_ICONS, EVENT_TYPE_LABELS } from "@/types/bu
 import { createItem } from "@/lib/factory";
 import {EventSummaryPanel} from "./EventSummaryPanel";
 import { formatMoney } from "@/lib/format";
+import { t as tr } from "@/lib/i18n";
+import { buddyReact } from "@/lib/companion";
 import { computeTotals, spendable, plannerRoom, releaseSavings } from "@/lib/accounting";
 import { dateRange } from "@/lib/dateRange";
 import { activeParticipants, closeMonth, formatMonth, isMonthly, latestMonthKey, mergeMonthView, monthView, monthsOf, reopenMonth, startNextMonth } from "@/lib/monthly";
@@ -336,7 +338,7 @@ export function EventWorkspace({ taskFocus,startAtInvoices,onTaskSaved, openBill
 
       {/* الشريط ثابت أعلى الشاشة في الجوال والكمبيوتر */}
       {!limited && (
-        <VarianceBar onBack={onBack} away={headAway} running={running && !(tab === "work" && workView === "phases") ? netTotals(bundle) : undefined} totals={running ? computeTotals(build) : totals} currency={event.baseCurrency} contingencyPercent={event.contingencyPercent} building={event.type === "project" && !running && !event.archivedAt} spend={!running && !project && !monthly ? spendable(bundle) : undefined} onReleaseSavings={ro ? undefined : () => { const r = releaseSavings(bundle.items); if (r.changed) { onChange({ ...bundle, items: r.items }); notify(`رجع الوفر للمتاح من ${r.changed} ${r.changed === 1 ? "بند" : "بنود"}`); } }} />
+        <VarianceBar onBack={onBack} away={headAway} running={running && !(tab === "work" && workView === "phases") ? netTotals(bundle) : undefined} totals={running ? computeTotals(build) : totals} currency={event.baseCurrency} contingencyPercent={event.contingencyPercent} building={event.type === "project" && !running && !event.archivedAt} spend={!running && !project && !monthly ? spendable(bundle) : undefined} onReleaseSavings={ro ? undefined : () => { const r = releaseSavings(bundle.items); if (r.changed) { onChange({ ...bundle, items: r.items }); buddyReact("savings", tr("وفّرتوا، والوفر رجع للمتاح")); notify(`رجع الوفر للمتاح من ${r.changed} ${r.changed === 1 ? "بند" : "بنود"}`); } }} />
       )}
 
       {limited && headAway && (
@@ -666,6 +668,10 @@ export function EventWorkspace({ taskFocus,startAtInvoices,onTaskSaved, openBill
               upsertItem(item);
               setEditing(null);
               notify(editing.isNew ? "أُضيف البند" : "حُفظ البند");
+              // ردة فعل الرفيق: تجاوز الميزانية بعد الحفظ، أو حفظ عادي
+              const after = computeTotals({ ...bundle, items: bundle.items.some((i) => i.id === item.id) ? bundle.items.map((i) => (i.id === item.id ? item : i)) : [...bundle.items, item] });
+              if (after.plannedWithContingency > 0 && after.remainingBudget < -0.004 && totals.remainingBudget >= -0.004) buddyReact("over", tr("تجاوزتوا الميزانية بـ {v}", { v: formatMoney(-after.remainingBudget, event.baseCurrency) }));
+              else if (editing.isNew && item.status === "paid") buddyReact("saved", tr("انحفظ في {x}", { x: event.name }));
             }}
             onDelete={
               editing.isNew || !editing.draft.id

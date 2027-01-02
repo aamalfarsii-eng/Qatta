@@ -8,6 +8,7 @@ import { afterBack, pushBack } from "@/lib/backStack";
 import { t } from "@/lib/i18n";
 import { copyText } from "../ui";
 import { haptic } from "../motion";
+import { Icon } from "../Icon";
 
 export const SCAN_EVENT = "hasba:scan";
 
@@ -158,7 +159,7 @@ function ScannerView({ onClose }: { onClose: () => void }) {
         <button type="button" onClick={onClose} className="press grid h-11 w-11 place-items-center rounded-full bg-black/40 text-2xl" aria-label={t("إغلاق")}>×</button>
         {torch && (
           <button type="button" onClick={toggleTorch} aria-pressed={torchOn} className={`press grid h-11 w-11 place-items-center rounded-full text-xl ${torchOn ? "bg-amber-300 text-black" : "bg-black/40"}`} aria-label={t("الفلاش")}>
-            <span aria-hidden>⚡</span>
+            <Icon name="bulb" size={20} />
           </button>
         )}
       </div>

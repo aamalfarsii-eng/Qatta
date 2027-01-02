@@ -16,6 +16,7 @@ import { FirstSmsEntry } from "@/components/auth/FirstSmsEntry";
 import { smsLoginEnabled } from "@/lib/smsFlag";
 import type { DashboardSection } from "@/components/events/EventsDashboard";
 import type { TalkFocus } from "@/lib/talkCore";
+import { BuddyToast } from "@/components/companion/BuddyToast";
 import { Sheet, useToast } from "@/components/ui";
 import { MascotLoader } from "@/components/art/Mascot";
 import { copyEventPlan,createEventBundle, touch, type NewEventInput } from "@/lib/factory";
@@ -862,6 +863,7 @@ export default function Home() {
         />
       )}
       {toast}
+      <BuddyToast />
     </>
   );
 }
