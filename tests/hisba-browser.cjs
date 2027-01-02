@@ -26,7 +26,13 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
  try{
  await p.goto('http://127.0.0.1:'+(Number(process.env.PORT)||3000),{timeout:80000});
  await test('استكشف حِسبة');
- await width(320,'login');await click('English');await test('Explore Hisba');await click('العربية');
+ await width(320,'login');
+ const switchLanguage=async(label,expected)=>{
+   await Promise.all([p.waitForEvent('load'),click(label)]);
+   await test(expected);
+ };
+ await switchLanguage('English','Explore Hisba');
+ await switchLanguage('العربية','استكشف حِسبة');
  await click('استكشف حِسبة'); await test('دفعة المقاول الثانية');
  for(const w of [320,390,768,1366]) await width(w,'home');
  if(process.env.HISBA_CAPTURE) await p.screenshot({path:'../desktop.png',timeout:45000,animations:'disabled'});
@@ -35,6 +41,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
  await p.getByRole('button',{name:/التحويلات بين المشاركين/}).first().click();assert.ok(!(await body()).includes('دفعة المقاول الثانية'));await click('الكل');await test('دفعة المقاول الثانية');
  await width(390,'home');
  if(process.env.HISBA_CAPTURE) await p.screenshot({path:'../mobile.png',timeout:45000,animations:'disabled'});
+ await p.locator('.buddy.is-still:visible').first().waitFor();
  await btn('رفيق حِسبة');await test('فتح أول تنبيه');await btn('إغلاق');
  await click('فواتيري');
  const q=p.getByRole('searchbox');for(const s of ['001','٠٠١','۰۰۱','اكْواب','٢٠٠','٢٠٢٦-١٢-١٨']){await q.fill(s);await p.getByText(/001 · متجر المنزل/).waitFor();assert.ok(!(await body()).includes('سوق الحي'));}
@@ -47,7 +54,11 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
  await width(390,'trip');await click('المصروفات');await test('الشاليه ثلاث ليالٍ');await click('التخطيط');await test('إضافة بند مخطط');await click('الرحلة');await test('الحجوزات والمدن');await click('الملخص');
  await click('ملخص الرحلة والميزانية اليومية');await test('تنزيل كشف فردي');
  await btn('إضافة مصروف');await test('مصروف مدفوع');await width(320,'entry');
- await btn('1');await btn('0');await btn('0');await click('متابعة المصروف');await test('حفظ المصروف');await click('حفظ المصروف');await test('4,930');
+ await btn('1');await btn('0');await btn('0');await click('متابعة المصروف');await test('حفظ المصروف');
+ await click('تفاصيل');
+ const family=p.locator('summary').filter({hasText:'قسمة حسب الأيام وأفراد العائلة'});
+ await family.click();await width(320,'family');await test('الحصص');await click('تطبيق ومراجعة المبالغ');await family.click();
+ await click('حفظ المصروف');await test('4,930');
  await btn('إضافة مصروف');await click('بند مخطط');await btn('5');await btn('0');await click('متابعة التخطيط');await click('حفظ في الخطة');await test('4,930');
  await btn('إضافة مصروف');await click('مبلغ مسترجع');await btn('2');await btn('0');await click('متابعة الاسترجاع');await click('حفظ الاسترجاع');await test('4,910');
  await btn('إضافة مصروف');await click('تسجيل تسوية');await test('التحويلات المطلوبة');
